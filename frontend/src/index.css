@@ -9,6 +9,23 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Inter variable (axes wght 100-900 + opsz), rsms/inter v4.1, licence OFL :
+ * public/fonts/Inter-LICENSE.txt. Police d'interface par defaut. */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/InterVariable-Italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
 @font-face {
   font-family: 'Sarpanch';
   src: url('/fonts/Sarpanch-Black.ttf') format('truetype');
@@ -34,6 +51,9 @@
   --color-kerpta-800: #954308;
   --color-kerpta-900: #7a370b;
   --color-kerpta-950: #461a00;
+
+  /* Inter : police d'interface (font-sans par defaut) */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
   /* Sarpanch : reservee au logo */
   --font-sarpanch: 'Sarpanch', sans-serif;
@@ -208,6 +228,10 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  html {
+    /* Ajuste le dessin d'Inter a la taille (axe opsz) */
+    font-optical-sizing: auto;
   }
   body {
     @apply bg-background text-foreground;
