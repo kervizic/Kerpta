@@ -90,7 +90,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
       <span className="w-32 shrink-0 text-body text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2 text-body">{children}</div>
     </div>
   )
 }

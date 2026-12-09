@@ -6,6 +6,7 @@
 // tableau en desktop, cartes en mobile, filtres par colonne, tri, selection
 // multiple et actions groupees, pagination, etats chargement / vide / erreur.
 // Les donnees viennent du parent (TanStack Query) : DataList n'appelle aucune API.
+// Pas de cadre propre : la page la pose dans une <Section> (flush ou non).
 
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, ListFilter, type LucideIcon } from 'lucide-react'
@@ -181,7 +182,6 @@ function DesktopTable<T>({
   onFiltersChange,
   setFilter,
 }: DataListProps<T> & { filters: FilterValues; setFilter: (key: string, value: FilterValue) => void }) {
-  const shape = useShape()
   const keys = useMemo(() => rows.map(rowKey), [rows, rowKey])
   const selectedIndices = useMemo(
     () => (selection ? keys.flatMap((k, i) => (selection.selected.has(k) ? [i] : [])) : []),
@@ -290,7 +290,7 @@ function DesktopTable<T>({
   }
 
   return (
-    <div className={cn('overflow-x-auto bg-card shadow-surface-2', shape.container)}>
+    <div className="overflow-x-auto">
       <Table aria-label={label} aria-busy={loading || undefined} selectedIndices={selectedIndices}>
         <TableHeader>
           <TableRow>
@@ -373,13 +373,12 @@ function MobileCards<T>({
   empty,
   selection,
 }: DataListProps<T>) {
-  const shape = useShape()
   const slot = (s: MobileSlot) => columns.filter((c) => (c.mobile ?? 'meta') === s)
-  const card = cn('bg-card p-4 shadow-surface-2', shape.container)
+  const card = 'py-3'
 
   if (loading) {
     return (
-      <ul className="flex flex-col gap-2" aria-hidden>
+      <ul className="flex flex-col divide-y divide-border" aria-hidden>
         {Array.from({ length: 3 }, (_, i) => (
           <li key={i} className={cn(card, 'flex flex-col gap-2')}>
             <SkeletonBar className="h-4 w-1/2" />
@@ -398,12 +397,12 @@ function MobileCards<T>({
     )
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col divide-y divide-border">
       {rows.map((row) => {
         const key = rowKey(row)
         const activate = onRowClick ? () => onRowClick(row) : undefined
         return (
-          <li key={key} className={cn(card, 'flex gap-3', selection?.selected.has(key) && 'ring-1 ring-ring')}>
+          <li key={key} className={cn(card, 'flex gap-3')} aria-selected={selection ? selection.selected.has(key) : undefined}>
             {selection && (
               <Checkbox
                 className="mt-0.5"

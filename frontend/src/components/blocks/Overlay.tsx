@@ -7,7 +7,7 @@
 // fournis par le Dialog @fluid (Radix) : un Overlay ouvert depuis un autre
 // se pose au-dessus et Echap ne ferme que le plus haut.
 
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import {
   Dialog,
@@ -49,11 +49,18 @@ export function Overlay({
   size = 'lg',
   children,
 }: OverlayProps) {
+  const bodyRef = useRef<HTMLDivElement>(null)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size={size === 'sm' ? 'sm' : size === 'md' ? 'lg' : 'xl'}
         showCloseButton={false}
+        onOpenAutoFocus={(e) => {
+          // Le focus va au corps (Tab mene au premier champ), pas a un bouton
+          // d'en-tete dont l'info-bulle s'ouvrirait aussitot.
+          e.preventDefault()
+          bodyRef.current?.focus()
+        }}
         {...(description ? {} : { 'aria-describedby': undefined })}
         className={cn(
           'flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0',
@@ -73,7 +80,9 @@ export function Overlay({
             <IconButton label="Fermer" icon={X} shortcut="Esc" onClick={() => onOpenChange(false)} />
           </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">{children}</div>
+        <div ref={bodyRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 outline-none">
+          {children}
+        </div>
         {footer && (
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
             {footer}

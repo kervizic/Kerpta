@@ -181,9 +181,9 @@ export function LineEditor({
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 {cols.reference && <Th className="w-28">Réf.</Th>}
-                <Th>Désignation</Th>
+                <Th className="min-w-64">Désignation</Th>
                 {cols.quantity && <Th className="w-20 text-right">Qté</Th>}
-                {cols.unit && <Th className="w-28">Unité</Th>}
+                {cols.unit && <Th className="w-24">Unité</Th>}
                 <Th className="w-28 text-right">PU HT</Th>
                 {cols.discount_percent && <Th className="w-20 text-right">Remise</Th>}
                 {cols.vat_rate && <Th className="w-24">TVA</Th>}
@@ -342,7 +342,8 @@ interface CellProps {
 
 function DescriptionCell({ line, index, readOnly, products, onProductQuery, update, applyProduct }: CellProps) {
   const [name, detail] = splitDescription(line.description)
-  const options: Option[] = products.map((p) => ({ value: p.id, label: p.reference ? `${p.name} (${p.reference})` : p.name }))
+  const [showDetail, setShowDetail] = useState(false)
+  const options: Option[] = products.map((p) => ({ value: p.id, label: p.name }))
   const current = line.product_id && options.some((o) => o.value === line.product_id) ? line.product_id : name ? FREE : ''
   if (current === FREE) options.unshift({ value: FREE, label: name })
   return (
@@ -365,14 +366,24 @@ function DescriptionCell({ line, index, readOnly, products, onProductQuery, upda
           if (p) applyProduct(p)
         }}
       />
-      <TextareaInput
-        aria-label={`Détail, ligne ${index + 1}`}
-        placeholder="Détail (optionnel)"
-        rows={1}
-        value={detail}
-        disabled={readOnly}
-        onChange={(e) => update({ description: joinDescription(name, e.target.value) })}
-      />
+      {detail || showDetail ? (
+        <TextareaInput
+          aria-label={`Détail, ligne ${index + 1}`}
+          placeholder="Détail (optionnel)"
+          rows={1}
+          autoFocus={showDetail && !detail}
+          value={detail}
+          disabled={readOnly}
+          onBlur={() => setShowDetail(false)}
+          onChange={(e) => update({ description: joinDescription(name, e.target.value) })}
+        />
+      ) : (
+        !readOnly && (
+          <Button variant="ghost" size="compact" leadingIcon={Plus} className="self-start" onClick={() => setShowDetail(true)}>
+            Détail
+          </Button>
+        )
+      )}
     </div>
   )
 }

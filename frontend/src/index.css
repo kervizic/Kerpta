@@ -1028,10 +1028,13 @@ html.transitioning *, html.transitioning *::before, html.transitioning *::after 
 }
 
 /* ── Raccord Kerpta sur le systeme @fluid ─────────────────────────────────
- * L'anneau de focus des composants @fluid suit le token ring de Kerpta. */
+ * L'anneau de focus des composants @fluid suit le token ring de Kerpta, et
+ * l'accent @fluid (interrupteur actif, selection de texte) devient l'orange
+ * Kerpta : un seul accent dans l'application. */
 :root,
 .dark {
   --focus-ring: var(--ring);
+  --fluid-accent: var(--primary);
 }
 
 @layer base {

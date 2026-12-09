@@ -52,7 +52,7 @@ export interface MoneyInputProps extends Omit<InputProps, 'type' | 'value' | 'on
   suffix?: string | null
 }
 
-/** Montant : saisie libre (virgule acceptee), aligne a droite, suffixe EUR. */
+/** Montant : virgule decimale a l'ecran, point dans la valeur, aligne a droite, suffixe EUR. */
 export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
   ({ id, value, onValueChange, suffix = '€', className, ...props }, ref) => (
     <div className="relative">
@@ -62,7 +62,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
         type="text"
         inputMode="decimal"
         autoComplete="off"
-        value={value}
+        value={value.replace('.', ',')}
         onChange={(e) => onValueChange(e.target.value.replace(',', '.').replace(/[^0-9.-]/g, ''))}
         className={cn('text-right tabular-nums', suffix && 'pr-8', className)}
         {...props}
