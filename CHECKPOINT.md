@@ -337,3 +337,9 @@ Neutres = gamme gray v3 (continuite avec les pages actuelles). Texte orange sur 
 - Paquets `cn` et `shadcn` (CSS `shadcn/tailwind.css`) : les composants shadcn radix-nova actuels importent `cn` directement ; hors liste de la spec 19 -> accord requis avant l'etape 2. Sinon : tailwind-merge 2 -> 3 (montee majeure, compatible Tailwind v4).
 - Vulnerabilites restantes (7) : toutes demandent une montee majeure (vitest 2 -> 5, zod 3 -> 4). Outillage de test uniquement pour vitest ; zod est embarque dans le bundle.
 - Redemarrage de la stack VPS (accord Emmanuel).
+
+## Incident pendant l'etape 1 (2026-12-09 ~15:58 UTC)
+- Le hook local `.claude/settings.local.json` (PostToolUse sur `git push`) lance `docker compose up -d --build <services>` sur le VPS. Le push de la fusion sur beta l'a declenche : `up -d --build frontend` a cree frontend et api et demarre redis et postgres en cascade (depends_on).
+- **Postgres ne demarre pas** : l'image postgres 18 refuse le volume (`/var/lib/postgresql/18/docker` present, mise en page 18+ attendue : un seul montage sur `/var/lib/postgresql`). L'entrypoint sort avant de toucher aux donnees ; boucle de redemarrage (`unless-stopped`).
+- Correctif applique : `docker stop kerpta-postgres kerpta-redis`. Etat final : aucun conteneur Kerpta en marche (frontend et api a l'etat Created). Donnees non modifiees.
+- A decider : desactiver ou conditionner ce hook tant que la stack est arretee ; corriger le montage du volume postgres (docker-compose.yml) avant toute relance.
