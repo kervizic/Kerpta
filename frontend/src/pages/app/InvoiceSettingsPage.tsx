@@ -145,15 +145,15 @@ function BankAccountsSection() {
               <td className="px-3 py-2 text-center">
                 {a.rib_url ? (
                   <div className="flex items-center justify-center gap-1">
-                    <a href={a.rib_url} target="_blank" rel="noopener noreferrer" className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="Voir le RIB">
+                    <a href={a.rib_url} target="_blank" rel="noopener noreferrer" className="p-1 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700" title="Voir le RIB">
                       <ExternalLink className="w-3.5 h-3.5 text-kerpta" />
                     </a>
-                    <button onClick={() => handleRibDelete(a.id)} className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30" title="Supprimer le RIB">
+                    <button onClick={() => handleRibDelete(a.id)} className="p-1 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30" title="Supprimer le RIB">
                       <X className="w-3.5 h-3.5 text-red-400" />
                     </button>
                   </div>
                 ) : (
-                  <button onClick={() => handleRibUpload(a.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="Joindre un RIB">
+                  <button onClick={() => handleRibUpload(a.id)} className="p-1 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700" title="Joindre un RIB">
                     <Upload className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" />
                   </button>
                 )}
@@ -161,8 +161,8 @@ function BankAccountsSection() {
               <td className="px-3 py-2 text-center">{a.is_default && <Star className="w-4 h-4 text-kerpta mx-auto" />}</td>
               <td className="px-3 py-2">
                 <div className="flex gap-1 justify-end">
-                  <button onClick={() => openModal(a)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" /></button>
-                  <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                  <button onClick={() => openModal(a)} className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700"><Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" /></button>
+                  <button onClick={() => handleDelete(a.id)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
                 </div>
               </td>
             </tr>
@@ -178,7 +178,7 @@ function BankAccountsSection() {
             <input type="text" {...register('iban')} placeholder="IBAN *" required className={INPUT} />
             <input type="text" {...register('bic')} placeholder="BIC" className={INPUT} />
             <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-              <input type="checkbox" {...register('isDefault')} className="rounded border-gray-300 text-kerpta focus:ring-kerpta-400" />
+              <input type="checkbox" {...register('isDefault')} className="rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400" />
               Compte par défaut
             </label>
             <div className="flex justify-end gap-2 pt-2">
@@ -238,8 +238,8 @@ function BillingProfilesSection() {
               <td className="px-3 py-2 text-center">{p.is_default && <Star className="w-4 h-4 text-kerpta mx-auto" />}</td>
               <td className="px-3 py-2">
                 <div className="flex gap-1 justify-end">
-                  <button onClick={() => setModal(p)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" /></button>
-                  <button onClick={() => handleDelete(p.id)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                  <button onClick={() => setModal(p)} className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700"><Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" /></button>
+                  <button onClick={() => handleDelete(p.id)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
                 </div>
               </td>
             </tr>
@@ -338,7 +338,7 @@ function UnitsSection() {
                   placeholder="Libellé de l'unité..."
                   className={`flex-1 ${INPUT}`}
                 />
-                <button onClick={() => removeRow(u.id)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                <button onClick={() => removeRow(u.id)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                   <Trash2 className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-red-500" />
                 </button>
               </div>
@@ -445,7 +445,7 @@ function PaymentMethodsSection() {
                   placeholder="Libellé du mode de règlement..."
                   className={`flex-1 ${INPUT}`}
                 />
-                <button onClick={() => removeRow(m.id)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                <button onClick={() => removeRow(m.id)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                   <Trash2 className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-red-500" />
                 </button>
               </div>
@@ -545,7 +545,7 @@ function VatRatesSection() {
                   placeholder="Libellé (ex: Normal, Réduit...)"
                   className={`flex-1 ${INPUT}`}
                 />
-                <button onClick={() => removeRate(i)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                <button onClick={() => removeRate(i)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                   <Trash2 className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-red-500" />
                 </button>
               </div>
@@ -637,7 +637,7 @@ function RoundingSection() {
               <select
                 value={config[field.key]}
                 onChange={(e) => handleChange(field.key, parseInt(e.target.value))}
-                className="px-2 py-1 text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 bg-white dark:bg-gray-800 dark:text-gray-200"
+                className="px-2 py-1 text-xs border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 bg-white dark:bg-gray-800 dark:text-gray-200"
               >
                 {DECIMAL_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>

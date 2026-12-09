@@ -28,7 +28,7 @@ interface ModalOverlayProps {
 export default function ModalOverlay({ onClose, size = 'full', title, children, nested }: ModalOverlayProps) {
   return (
     <div
-      className={`${OVERLAY_BACKDROP}${nested ? ' !z-[60]' : ''}`}
+      className={`${OVERLAY_BACKDROP}${nested ? ' z-[60]!' : ''}`}
       onClick={onClose}
     >
       <div

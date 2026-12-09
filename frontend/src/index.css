@@ -1,3 +1,13 @@
+/* Kerpta - Application comptable web francaise
+ * Copyright (C) 2026 Emmanuel Kervizic
+ * Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+ *
+ * Feuille de style unique : Tailwind CSS v4 + theme Kerpta.
+ * Reference : docs/Agent/19 - Refonte UI.md
+ */
+
+@import "tailwindcss";
+
 @font-face {
   font-family: 'Sarpanch';
   src: url('/fonts/Sarpanch-Black.ttf') format('truetype');
@@ -6,9 +16,51 @@
   font-display: swap;
 }
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Mode sombre pilote par la classe .dark sur <html> (stores/themeStore.ts) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Echelle de marque et polices ───────────────────────────────────────── */
+@theme {
+  --color-kerpta-50: #fff8eb;
+  --color-kerpta-100: #ffecc6;
+  --color-kerpta-200: #ffda88;
+  --color-kerpta-300: #ffc34a;
+  --color-kerpta-400: #ffb020;
+  --color-kerpta: #ff9900;
+  --color-kerpta-500: #ff9900;
+  --color-kerpta-600: #e07800;
+  --color-kerpta-700: #b85800;
+  --color-kerpta-800: #954308;
+  --color-kerpta-900: #7a370b;
+  --color-kerpta-950: #461a00;
+
+  /* Sarpanch : reservee au logo */
+  --font-sarpanch: 'Sarpanch', sans-serif;
+}
+
+/* ── Compatibilite v3 (guide officiel de migration) ─────────────────────── */
+@layer base {
+  /* v3 : bordure par defaut gray-200 (v4 : currentColor) */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+
+  /* v3 : placeholder gray-400 (v4 : couleur du texte a 50 %) */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+
+  /* v3 : curseur pointeur sur les boutons (v4 : default) */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* ── DatePicker (react-day-picker) ──────────────────────────────────────── */
 .datepicker-kerpta .rdp-root {

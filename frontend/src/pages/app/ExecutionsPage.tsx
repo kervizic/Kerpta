@@ -441,19 +441,19 @@ function ExecutionDetailPanel({
               <div className="flex items-center gap-2 flex-wrap text-xs">
                 {detail.source_quote_number && (
                   <>
-                    <span className="px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 rounded">
+                    <span className="px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 rounded-sm">
                       Devis {detail.source_quote_number}
                     </span>
                     <ArrowRight className="w-3 h-3 text-gray-300" />
                   </>
                 )}
-                <span className="px-2 py-1 bg-kerpta/10 text-kerpta dark:text-kerpta-400 rounded font-semibold">
+                <span className="px-2 py-1 bg-kerpta/10 text-kerpta dark:text-kerpta-400 rounded-sm font-semibold">
                   {detail.number}
                 </span>
                 {detail.linked_documents.map(ld => (
                   <span key={ld.id} className="flex items-center gap-1">
                     <ArrowRight className="w-3 h-3 text-gray-300" />
-                    <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded">
+                    <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-sm">
                       {ld.other_execution.number}
                     </span>
                   </span>
@@ -461,7 +461,7 @@ function ExecutionDetailPanel({
                 {detail.invoice_number && (
                   <>
                     <ArrowRight className="w-3 h-3 text-gray-300" />
-                    <span className="px-2 py-1 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded">
+                    <span className="px-2 py-1 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded-sm">
                       Facture {detail.invoice_number}
                     </span>
                   </>
@@ -566,7 +566,7 @@ function ExecutionDetailPanel({
             <button onClick={onDuplicate} className={BTN_SM}>
               <Copy className="w-3.5 h-3.5" /> Dupliquer
             </button>
-            <button onClick={onArchive} className={`${BTN_SM} !border-gray-300 !text-gray-600 dark:!text-gray-400`}>
+            <button onClick={onArchive} className={`${BTN_SM} border-gray-300! text-gray-600! dark:text-gray-400!`}>
               <Archive className="w-3.5 h-3.5" /> Archiver
             </button>
             {detail.status === 'draft' && (

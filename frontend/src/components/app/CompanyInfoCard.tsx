@@ -330,12 +330,12 @@ export default function CompanyInfoCard({ siren, hideIdentity = false }: Company
                       {formatSiret(etab.siret)}
                     </span>
                     {etab.siege && (
-                      <span className="text-xs bg-kerpta-100 text-kerpta-700 px-1.5 py-0.5 rounded font-medium">
+                      <span className="text-xs bg-kerpta-100 text-kerpta-700 px-1.5 py-0.5 rounded-sm font-medium">
                         Siège
                       </span>
                     )}
                     {isClosed && (
-                      <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">
+                      <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded-sm font-medium">
                         Fermé
                       </span>
                     )}

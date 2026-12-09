@@ -416,7 +416,7 @@ function InvoicesList() {
                     type="checkbox"
                     checked={invoices.length > 0 && selected.size === invoices.length}
                     onChange={toggleSelectAll}
-                    className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                    className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                   />
                 </th>
                 <ColumnFilterHeader filter={INVOICE_FILTERS[0]} value={filters.number || ''} onChange={(v) => updateFilter('number', v)} />
@@ -445,7 +445,7 @@ function InvoicesList() {
                           type="checkbox"
                           checked={selected.has(inv.id)}
                           onChange={() => toggleSelect(inv.id)}
-                          className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                          className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                         />
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-200 whitespace-nowrap">
@@ -499,7 +499,7 @@ function InvoicesList() {
                         checked={selected.has(inv.id)}
                         onChange={(e) => { e.stopPropagation(); toggleSelect(inv.id) }}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                        className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                       />
                       <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{inv.number || inv.proforma_number || '—'}</span>
                     </div>
@@ -1124,16 +1124,16 @@ function InvoiceFormPage({ invoiceId, onClose }: { invoiceId?: string; onClose?:
                         <td className="px-1 py-1.5">
                           <div className="flex gap-0.5">
                             {line.product_id && (
-                              <button onClick={() => setEditProductId(line.product_id)} className="p-1 rounded hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition" title="Modifier l'article">
+                              <button onClick={() => setEditProductId(line.product_id)} className="p-1 rounded-sm hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition" title="Modifier l'article">
                                 <Pencil className="w-3.5 h-3.5 text-gray-400 hover:text-kerpta-600" />
                               </button>
                             )}
                             {line.product_id && (
-                              <button onClick={() => refreshLine(i)} className="p-1 rounded hover:bg-blue-50 transition" title="Actualiser depuis le catalogue">
+                              <button onClick={() => refreshLine(i)} className="p-1 rounded-sm hover:bg-blue-50 transition" title="Actualiser depuis le catalogue">
                                 <RefreshCw className="w-3.5 h-3.5 text-gray-400 hover:text-blue-500" />
                               </button>
                             )}
-                            <button onClick={() => removeLine(i)} className="p-1 rounded hover:bg-red-50 transition" title="Supprimer">
+                            <button onClick={() => removeLine(i)} className="p-1 rounded-sm hover:bg-red-50 transition" title="Supprimer">
                               <Trash2 className="w-3.5 h-3.5 text-gray-400 hover:text-red-500" />
                             </button>
                           </div>
@@ -1236,16 +1236,16 @@ function InvoiceFormPage({ invoiceId, onClose }: { invoiceId?: string; onClose?:
                     {!readOnly && (
                       <div className="flex items-center gap-1 ml-auto">
                         {line.product_id && (
-                          <button onClick={() => setEditProductId(line.product_id)} className="p-1.5 rounded hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition">
+                          <button onClick={() => setEditProductId(line.product_id)} className="p-1.5 rounded-sm hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition">
                             <Pencil className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                           </button>
                         )}
                         {line.product_id && (
-                          <button onClick={() => refreshLine(i)} className="p-1.5 rounded hover:bg-blue-50 transition">
+                          <button onClick={() => refreshLine(i)} className="p-1.5 rounded-sm hover:bg-blue-50 transition">
                             <RefreshCw className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                           </button>
                         )}
-                        <button onClick={() => removeLine(i)} className="p-1.5 rounded hover:bg-red-50 transition">
+                        <button onClick={() => removeLine(i)} className="p-1.5 rounded-sm hover:bg-red-50 transition">
                           <Trash2 className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                         </button>
                       </div>

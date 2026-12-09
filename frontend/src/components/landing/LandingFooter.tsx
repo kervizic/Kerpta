@@ -30,7 +30,7 @@ export function LandingFooter({ content }: { content: Record<string, unknown> })
   return (
     <footer className="relative border-t border-gray-200 dark:border-white/5 py-12 px-6">
       {/* Dégradé de fond subtil */}
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent to-gray-50/80 dark:to-slate-950/80 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-b from-transparent to-gray-50/80 dark:to-slate-950/80 pointer-events-none" />
 
       <div className="relative max-w-5xl mx-auto">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">

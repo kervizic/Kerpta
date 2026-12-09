@@ -208,7 +208,7 @@ function FtpModal({
   if (!open) return null
 
   const inputCls =
-    'block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-kerpta-400 focus:border-kerpta-400 outline-none transition'
+    'block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-kerpta-400 focus:border-kerpta-400 outline-hidden transition'
 
   return (
     <ModalOverlay onClose={onClose} size="md" title="Connexion FTP / SFTP">
@@ -244,7 +244,7 @@ function FtpModal({
                 setValue('port', e.target.checked ? '22' : '21')
               }}
               checked={useSftp}
-              className="w-4 h-4 rounded border-gray-300 text-kerpta focus:ring-kerpta-400"
+              className="w-4 h-4 rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400"
             />
             <span className="text-sm text-gray-700">Utiliser SFTP (recommandé)</span>
           </label>
@@ -340,7 +340,7 @@ export default function StorageSettingsPage() {
           <p className="text-sm text-amber-800">
             <strong>Comment ça marche ?</strong> Connectez un service de stockage ci-dessous.
             Vos devis, factures et autres documents seront automatiquement sauvegardés sur votre
-            espace de stockage, dans un dossier dédié <code className="bg-amber-100 px-1 rounded">Kerpta/</code>.
+            espace de stockage, dans un dossier dédié <code className="bg-amber-100 px-1 rounded-sm">Kerpta/</code>.
           </p>
         </div>
 

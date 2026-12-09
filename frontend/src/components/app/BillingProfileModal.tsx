@@ -294,7 +294,7 @@ export default function BillingProfileModal({ profile, onClose, onSaved }: Props
                       type="checkbox"
                       checked={legalMentionsAuto}
                       onChange={(e) => handleToggleAuto(e.target.checked)}
-                      className="rounded border-gray-300 text-kerpta focus:ring-kerpta-400"
+                      className="rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400"
                     />
                     Mode automatique
                   </label>
@@ -348,7 +348,7 @@ export default function BillingProfileModal({ profile, onClose, onSaved }: Props
                           <input
                             type="checkbox"
                             {...register('earlyPaymentDiscount')}
-                            className="rounded border-gray-300 text-kerpta focus:ring-kerpta-400"
+                            className="rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400"
                           />
                           Escompte pour paiement anticipé
                         </label>
@@ -382,7 +382,7 @@ export default function BillingProfileModal({ profile, onClose, onSaved }: Props
               </div>
 
               <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                <input type="checkbox" {...register('isDefault')} className="rounded border-gray-300 text-kerpta focus:ring-kerpta-400" />
+                <input type="checkbox" {...register('isDefault')} className="rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400" />
                 Profil par défaut
               </label>
 

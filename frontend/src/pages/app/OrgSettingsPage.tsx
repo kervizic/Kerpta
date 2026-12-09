@@ -880,7 +880,7 @@ export default function OrgSettingsPage() {
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   onBlur={() => blurSave('name', 'name', editName, org.org_name)}
-                  className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 />
               ) : (
                 <span className="font-medium text-gray-900">{org.org_name || '—'}</span>
@@ -910,7 +910,7 @@ export default function OrgSettingsPage() {
                     setEditLegalForm(e.target.value)
                     void saveField('legal_form', { legal_form: e.target.value || null })
                   }}
-                  className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 >
                   <option value="">Non renseigné</option>
                   <option value="SAS">SAS</option>
@@ -952,7 +952,7 @@ export default function OrgSettingsPage() {
                   onBlur={() => blurSave('siren', 'siren', editSiren, org.org_siren)}
                   placeholder="123456789"
                   maxLength={9}
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 />
               ) : (
                 <span className="font-mono text-gray-900">{org.org_siren || '—'}</span>
@@ -983,7 +983,7 @@ export default function OrgSettingsPage() {
                   onBlur={() => blurSave('siret', 'siret', editSiret, org.org_siret)}
                   placeholder="12345678901234"
                   maxLength={14}
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 />
               ) : (
                 <span className="font-mono text-gray-900">{org.org_siret || '—'}</span>
@@ -1013,7 +1013,7 @@ export default function OrgSettingsPage() {
                   onChange={(e) => setEditVatNumber(e.target.value)}
                   onBlur={() => blurSave('vat_number', 'vat_number', editVatNumber, org.vat_number)}
                   placeholder="FR12345678901"
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 />
               ) : (
                 <span className="font-mono text-gray-900">{org.vat_number || '—'}</span>
@@ -1043,7 +1043,7 @@ export default function OrgSettingsPage() {
                   onChange={(e) => setEditApeCode(e.target.value)}
                   onBlur={() => blurSave('ape_code', 'ape_code', editApeCode, org.ape_code)}
                   placeholder="6201Z"
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                 />
               ) : (
                 <span className="font-mono text-gray-900">{org.ape_code || '—'}</span>
@@ -1059,7 +1059,7 @@ export default function OrgSettingsPage() {
                 onChange={(e) => setEditRcsCity(e.target.value)}
                 onBlur={() => blurSave('rcs_city', 'rcs_city', editRcsCity, org.rcs_city)}
                 placeholder="Paris"
-                className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
               />
             </div>
 
@@ -1094,7 +1094,7 @@ export default function OrgSettingsPage() {
                       placeholder="10000"
                       step="0.01"
                       min="0"
-                      className="w-full px-3 py-1.5 pr-8 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                      className="w-full px-3 py-1.5 pr-8 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">€</span>
                   </div>
@@ -1155,7 +1155,7 @@ export default function OrgSettingsPage() {
                     onChange={(e) => setEditAddrVoie(e.target.value)}
                     onBlur={blurSaveAddress}
                     placeholder="Numéro et voie"
-                    className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                   <input
                     type="text"
@@ -1163,7 +1163,7 @@ export default function OrgSettingsPage() {
                     onChange={(e) => setEditAddrComplement(e.target.value)}
                     onBlur={blurSaveAddress}
                     placeholder="Complément d'adresse (optionnel)"
-                    className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -1173,7 +1173,7 @@ export default function OrgSettingsPage() {
                       onBlur={blurSaveAddress}
                       placeholder="Code postal"
                       maxLength={5}
-                      className="px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                      className="px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                     />
                     <input
                       type="text"
@@ -1181,7 +1181,7 @@ export default function OrgSettingsPage() {
                       onChange={(e) => setEditAddrCommune(e.target.value)}
                       onBlur={blurSaveAddress}
                       placeholder="Commune"
-                      className="px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                      className="px-3 py-1.5 text-sm border border-amber-300 bg-amber-50/30 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                     />
                   </div>
                 </>
@@ -1216,7 +1216,7 @@ export default function OrgSettingsPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 onBlur={() => blurSave('email', 'email', email, org.email)}
                 placeholder="contact@monentreprise.fr"
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
               />
             </div>
             <div>
@@ -1229,7 +1229,7 @@ export default function OrgSettingsPage() {
                 onChange={(e) => setPhone(e.target.value)}
                 onBlur={() => blurSave('phone', 'phone', phone, org.phone)}
                 placeholder="+33 1 23 45 67 89"
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
               />
             </div>
             <div>
@@ -1242,7 +1242,7 @@ export default function OrgSettingsPage() {
                 onChange={(e) => setWebsite(e.target.value)}
                 onBlur={() => blurSave('website', 'website', website, org.website)}
                 placeholder="https://www.monentreprise.fr"
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
               />
             </div>
           </div>
@@ -1271,7 +1271,7 @@ export default function OrgSettingsPage() {
                   setVatRegime(e.target.value)
                   void saveField('vat_regime', { vat_regime: e.target.value || null })
                 }}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300 bg-white"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300 bg-white"
               >
                 <option value="">Non renseigné</option>
                 <option value="none">Franchise en base (non assujetti)</option>
@@ -1296,7 +1296,7 @@ export default function OrgSettingsPage() {
                   setAccountingRegime(e.target.value)
                   void saveField('accounting_regime', { accounting_regime: e.target.value || null })
                 }}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300 bg-white"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300 bg-white"
               >
                 <option value="">Non renseigné</option>
                 <option value="micro">Micro-entreprise</option>
@@ -1324,7 +1324,7 @@ export default function OrgSettingsPage() {
                   setVatExigibility(e.target.value)
                   void saveField('vat_exigibility', { vat_exigibility: e.target.value || 'encaissements' })
                 }}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300 bg-white max-w-xs"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300 bg-white max-w-xs"
               >
                 <option value="encaissements">Sur les encaissements</option>
                 <option value="debits">Sur les débits</option>
@@ -1428,17 +1428,17 @@ export default function OrgSettingsPage() {
                               {siretFormatted}
                             </span>
                             {etab.siege && (
-                              <span className="text-xs bg-kerpta-100 text-kerpta-700 px-1.5 py-0.5 rounded font-medium shrink-0">
+                              <span className="text-xs bg-kerpta-100 text-kerpta-700 px-1.5 py-0.5 rounded-sm font-medium shrink-0">
                                 Siège social
                               </span>
                             )}
                             {isClosed && (
-                              <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium shrink-0">
+                              <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded-sm font-medium shrink-0">
                                 Fermé
                               </span>
                             )}
                             {isSelected && (
-                              <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium shrink-0">
+                              <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded-sm font-medium shrink-0">
                                 Facturation
                               </span>
                             )}
@@ -1510,7 +1510,7 @@ export default function OrgSettingsPage() {
                   <select
                     value={sh.type}
                     onChange={(e) => handleUpdateShareholder(sh.id, 'type', e.target.value)}
-                    className="px-2 py-1 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300 bg-white"
+                    className="px-2 py-1 text-xs border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300 bg-white"
                   >
                     <option value="physical">Personne physique</option>
                     <option value="legal">Personne morale</option>
@@ -1537,7 +1537,7 @@ export default function OrgSettingsPage() {
                         if (e.target.value !== (sh.first_name ?? ''))
                           handleUpdateShareholder(sh.id, 'first_name', e.target.value)
                       }}
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                     />
                   </div>
                   <div>
@@ -1549,7 +1549,7 @@ export default function OrgSettingsPage() {
                         if (e.target.value !== (sh.last_name ?? ''))
                           handleUpdateShareholder(sh.id, 'last_name', e.target.value)
                       }}
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                     />
                   </div>
                 </div>
@@ -1568,7 +1568,7 @@ export default function OrgSettingsPage() {
                           if (e.target.value !== (sh.company_name ?? ''))
                             handleUpdateShareholder(sh.id, 'company_name', e.target.value)
                         }}
-                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                       />
                     </div>
                     <div>
@@ -1581,7 +1581,7 @@ export default function OrgSettingsPage() {
                           if (e.target.value !== (sh.company_siren ?? ''))
                             handleUpdateShareholder(sh.id, 'company_siren', e.target.value)
                         }}
-                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300 font-mono"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300 font-mono"
                       />
                     </div>
                   </div>
@@ -1592,7 +1592,7 @@ export default function OrgSettingsPage() {
                       <span className="text-xs text-gray-500 font-medium">Représentants</span>
                       <button
                         onClick={() => handleAddRepresentative(sh.id)}
-                        className="flex items-center gap-1 px-2 py-1 text-xs text-kerpta-600 hover:bg-kerpta-50 rounded transition"
+                        className="flex items-center gap-1 px-2 py-1 text-xs text-kerpta-600 hover:bg-kerpta-50 rounded-sm transition"
                       >
                         <UserPlus className="w-3 h-3" /> Ajouter
                       </button>
@@ -1610,7 +1610,7 @@ export default function OrgSettingsPage() {
                             if (e.target.value !== rep.first_name)
                               handleUpdateRepresentative(sh.id, rep.id, 'first_name', e.target.value)
                           }}
-                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                         />
                         <input
                           type="text"
@@ -1620,7 +1620,7 @@ export default function OrgSettingsPage() {
                             if (e.target.value !== rep.last_name)
                               handleUpdateRepresentative(sh.id, rep.id, 'last_name', e.target.value)
                           }}
-                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                         />
                         <input
                           type="text"
@@ -1630,7 +1630,7 @@ export default function OrgSettingsPage() {
                             if (e.target.value !== (rep.quality ?? ''))
                               handleUpdateRepresentative(sh.id, rep.id, 'quality', e.target.value)
                           }}
-                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                          className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                         />
                         <button
                           onClick={() => handleDeleteRepresentative(sh.id, rep.id)}
@@ -1657,7 +1657,7 @@ export default function OrgSettingsPage() {
                       if (e.target.value !== (sh.quality ?? ''))
                         handleUpdateShareholder(sh.id, 'quality', e.target.value)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
                 <div>
@@ -1670,7 +1670,7 @@ export default function OrgSettingsPage() {
                       if (v !== (sh.shares_count ?? null))
                         handleUpdateShareholder(sh.id, 'shares_count', v)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
                 <div>
@@ -1686,7 +1686,7 @@ export default function OrgSettingsPage() {
                       if (v !== (sh.ownership_pct ?? null))
                         handleUpdateShareholder(sh.id, 'ownership_pct', v)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
                 <div>
@@ -1698,7 +1698,7 @@ export default function OrgSettingsPage() {
                       if (e.target.value !== (sh.entry_date ?? ''))
                         handleUpdateShareholder(sh.id, 'entry_date', e.target.value || null)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
               </div>
@@ -1714,7 +1714,7 @@ export default function OrgSettingsPage() {
                       if (e.target.value !== (sh.exit_date ?? ''))
                         handleUpdateShareholder(sh.id, 'exit_date', e.target.value || null)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
                 <div className="col-span-3">
@@ -1746,7 +1746,7 @@ export default function OrgSettingsPage() {
                       if (parts.length >= 3) addr.commune = parts[2]
                       handleUpdateShareholder(sh.id, 'address', addr)
                     }}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-300"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-300"
                   />
                 </div>
               </div>

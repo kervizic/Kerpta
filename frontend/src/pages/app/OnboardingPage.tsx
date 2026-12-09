@@ -144,7 +144,7 @@ export default function OnboardingPage({
 
 function ChoiceStep({ onSelect }: { onSelect: (step: Step) => void }) {
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+    <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-8">
       <h1 className="text-xl font-semibold text-gray-900 mb-2">Bienvenue sur Kerpta</h1>
       <p className="text-sm text-gray-500 mb-8">
         Avant de commencer, configurez votre espace de travail.
@@ -282,7 +282,7 @@ function CreateStep({
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+    <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-8">
       <button
         onClick={onBack}
         className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 mb-6 transition"
@@ -307,7 +307,7 @@ function CreateStep({
             onChange={(e) => setSiret(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void lookupSiret()}
             placeholder="362 521 879 00034"
-            className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
+            className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
           />
           <button
             type="button"
@@ -359,7 +359,7 @@ function CreateStep({
             </label>
             <select
               {...register('vatRegime')}
-              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent bg-white"
+              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent bg-white"
             >
               <option value="">- Sélectionner -</option>
               <option value="none">Franchise de base (sans TVA)</option>
@@ -377,7 +377,7 @@ function CreateStep({
               <input
                 type="email"
                 {...register('email')}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
               />
               {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email.message}</p>}
             </div>
@@ -388,7 +388,7 @@ function CreateStep({
               <input
                 type="tel"
                 {...register('phone')}
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
               />
             </div>
           </div>
@@ -473,7 +473,7 @@ function JoinStep({
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+    <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-8">
       <button
         onClick={onBack}
         className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 mb-6 transition"
@@ -496,7 +496,7 @@ function JoinStep({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void searchOrgs()}
               placeholder="Nom de l'entreprise ou SIREN…"
-              className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
+              className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent"
             />
             <button
               type="button"
@@ -561,7 +561,7 @@ function JoinStep({
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
               placeholder="Présentez-vous en quelques mots…"
-              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 focus:border-transparent resize-none"
+              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 focus:border-transparent resize-none"
             />
           </div>
 
@@ -595,7 +595,7 @@ function JoinPendingStep({
   onNewOrg: () => void
 }) {
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+    <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-8 text-center">
       <div className="w-14 h-14 rounded-2xl bg-green-50 border border-green-200 flex items-center justify-center mx-auto mb-5">
         <CheckCircle2 className="w-7 h-7 text-green-600" />
       </div>

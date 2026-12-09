@@ -162,7 +162,7 @@ function InputField({
       <input
         type={type}
         placeholder={placeholder}
-        className={`w-full px-3 py-2 rounded-lg bg-gray-50 border text-gray-900 text-sm placeholder:text-gray-400 focus:outline-none focus:border-kerpta-400 focus:ring-1 focus:ring-kerpta-400/20 transition ${
+        className={`w-full px-3 py-2 rounded-lg bg-gray-50 border text-gray-900 text-sm placeholder:text-gray-400 focus:outline-hidden focus:border-kerpta-400 focus:ring-1 focus:ring-kerpta-400/20 transition ${
           error ? 'border-red-300' : 'border-gray-200'
         }`}
         {...(registration
@@ -216,13 +216,13 @@ function ProviderRow({
               onChange({ ...config, enabled: next })
               if (next) setExpanded(true)
             }}
-            className={`relative inline-flex rounded-full transition-colors focus:outline-none ${
+            className={`relative inline-flex rounded-full transition-colors focus:outline-hidden ${
               config.enabled ? 'bg-kerpta' : 'bg-gray-300'
             }`}
             style={{ minWidth: '2.5rem', height: '1.375rem' }}
           >
             <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+              className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
                 config.enabled ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
@@ -680,7 +680,7 @@ export default function ConfigApiKeysPage() {
           {authUrl && (
             <p className="text-xs text-gray-500 mb-4">
               Instance GoTrue :{' '}
-              <code className="text-gray-700 bg-gray-100 px-1 rounded">{authUrl}</code>
+              <code className="text-gray-700 bg-gray-100 px-1 rounded-sm">{authUrl}</code>
             </p>
           )}
 

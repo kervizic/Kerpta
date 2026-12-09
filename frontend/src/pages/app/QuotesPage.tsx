@@ -400,7 +400,7 @@ function QuotesList() {
                     type="checkbox"
                     checked={quotes.length > 0 && selected.size === quotes.length}
                     onChange={toggleSelectAll}
-                    className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                    className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                   />
                 </th>
                 <ColumnFilterHeader filter={QUOTE_FILTERS[0]} value={filters.number || ''} onChange={(v) => updateFilter('number', v)} />
@@ -428,7 +428,7 @@ function QuotesList() {
                           type="checkbox"
                           checked={selected.has(q.id)}
                           onChange={() => toggleSelect(q.id)}
-                          className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                          className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                         />
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-200 whitespace-nowrap">{q.number}</td>
@@ -477,7 +477,7 @@ function QuotesList() {
                         checked={selected.has(q.id)}
                         onChange={(e) => { e.stopPropagation(); toggleSelect(q.id) }}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
+                        className="w-4 h-4 rounded-sm border-gray-300 dark:border-gray-600 text-kerpta focus:ring-kerpta-400"
                       />
                       <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{q.number}</span>
                     </div>
@@ -1041,16 +1041,16 @@ function QuoteFormPage({ quoteId, onClose }: { quoteId?: string; onClose?: () =>
                       <td className="px-1">
                         <div className="h-[30px] flex items-center gap-0.5">
                           {line.product_id && (
-                            <button onClick={() => setEditProductId(line.product_id)} className="p-1 rounded hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition" title="Modifier l'article">
+                            <button onClick={() => setEditProductId(line.product_id)} className="p-1 rounded-sm hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition" title="Modifier l'article">
                               <Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-kerpta-600" />
                             </button>
                           )}
                           {line.product_id && (
-                            <button onClick={() => refreshLine(i)} className="p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-900/30 transition" title="Actualiser depuis le catalogue">
+                            <button onClick={() => refreshLine(i)} className="p-1 rounded-sm hover:bg-blue-50 dark:hover:bg-blue-900/30 transition" title="Actualiser depuis le catalogue">
                               <RefreshCw className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-blue-500" />
                             </button>
                           )}
-                          <button onClick={() => removeLine(i)} className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                          <button onClick={() => removeLine(i)} className="p-1 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                             <Trash2 className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-red-500" />
                           </button>
                         </div>
@@ -1152,16 +1152,16 @@ function QuoteFormPage({ quoteId, onClose }: { quoteId?: string; onClose?: () =>
                     </div>
                     <div className="flex items-center gap-1 ml-auto">
                       {line.product_id && (
-                        <button onClick={() => setEditProductId(line.product_id)} className="p-1.5 rounded hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition">
+                        <button onClick={() => setEditProductId(line.product_id)} className="p-1.5 rounded-sm hover:bg-kerpta-50 dark:hover:bg-kerpta-900/30 transition">
                           <Pencil className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                         </button>
                       )}
                       {line.product_id && (
-                        <button onClick={() => refreshLine(i)} className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-900/30 transition">
+                        <button onClick={() => refreshLine(i)} className="p-1.5 rounded-sm hover:bg-blue-50 dark:hover:bg-blue-900/30 transition">
                           <RefreshCw className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                         </button>
                       )}
-                      <button onClick={() => removeLine(i)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition">
+                      <button onClick={() => removeLine(i)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition">
                         <Trash2 className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                       </button>
                     </div>

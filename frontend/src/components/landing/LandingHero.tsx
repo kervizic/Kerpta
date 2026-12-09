@@ -62,7 +62,7 @@ export function LandingHero({ content }: { content: Record<string, unknown> }) {
             <span key={i}>
               {i > 0 && <br />}
               {i === 1 ? (
-                <span className="bg-gradient-to-r from-kerpta to-amber-500 bg-clip-text text-transparent">
+                <span className="bg-linear-to-r from-kerpta to-amber-500 bg-clip-text text-transparent">
                   {line}
                 </span>
               ) : (

@@ -20,7 +20,7 @@ export function LandingNav() {
           <span className="font-sarpanch text-2xl leading-none">
             <span className="text-[#888888] dark:text-gray-300">KER</span><span className="text-kerpta">PTA</span>
           </span>
-          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-kerpta-50 text-kerpta-600 border border-kerpta-200 dark:bg-kerpta/20 dark:text-kerpta-300 dark:border-kerpta/30">
+          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-kerpta-50 text-kerpta-600 border border-kerpta-200 dark:bg-kerpta/20 dark:text-kerpta-300 dark:border-kerpta/30">
             AGPL-3.0
           </span>
         </a>

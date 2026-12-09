@@ -505,7 +505,7 @@ export default function LineMapper({ importLines, clientId, onLinesReady }: Line
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
                   <input
                     type="text"
-                    className={INPUT + ' pl-8 !h-[32px] !text-xs'}
+                    className={INPUT + ' pl-8 h-[32px]! text-xs!'}
                     value={quoteSearchQuery}
                     onChange={(e) => searchQuotes(e.target.value)}
                     placeholder="Rechercher un devis (numero, client)..."
@@ -648,7 +648,7 @@ function LineMapperRow({
             {line.extracted_designation || line.extracted_description || '-'}
           </span>
           {line.extracted_reference && (
-            <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/40 px-1.5 py-0.5 rounded">
+            <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/40 px-1.5 py-0.5 rounded-sm">
               {line.extracted_reference}
             </span>
           )}
@@ -1018,7 +1018,7 @@ function LineSearchDropdown({
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
         <input
           type="text"
-          className={INPUT + ' pl-8 !h-[34px] !text-xs'}
+          className={INPUT + ' pl-8 h-[34px]! text-xs!'}
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={handleFocus}
