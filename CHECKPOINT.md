@@ -391,3 +391,23 @@ Accord d'Emmanuel : "Oui relance tout".
 - `docker/redis` : `FROM redis:alpine` flottant, meme risque que postgres -> epingler.
 - L'api tourne avec uvicorn `--reload` et `KERPTA_DEV_RESET_CONTENT=true` (reinitialise `platform_content` a chaque demarrage) : configuration de dev sur le VPS.
 - Volume anonyme a supprimer plus tard, apres validation (action de niveau 4).
+
+---
+
+# Checkpoint - 2026-12-09 (worker Celery remis en marche)
+
+## Cause
+- `kerpta-worker` arrete depuis la relance : la reconstruction avait installe kombu 5.7.0 (non epingle), dont le transport redis exige redis-py >= 6.1 (`VersionMismatch`), alors que `requirements.txt` epingle `redis==5.2.0`.
+
+## Correctif (branche fix/worker-deps, fusion 17a2f7b)
+- `backend/requirements.txt` : `kombu==5.6.2` (derniere version dont l'extra redis accepte 5.2.0 : `>=4.5.2,<6.5`, et compatible celery 5.4.0 : `kombu<6.0`), `amqp==5.4.2`, `billiard==4.3.2`, `vine==5.1.0` (versions deja installees, conformes aux contraintes de celery 5.4.0 et kombu 5.6.2). Contraintes lues sur PyPI.
+- `docker/redis/Dockerfile` : `FROM redis:8.12-alpine` (version en service : Redis 8.12.2). Image redis non reconstruite (meme version), le conteneur n'a pas ete touche.
+- Nota : kombu 5.6 n'est pas la paire "officielle" de celery 5.4 (celery 5.5 bornait kombu < 5.6, celery 5.6 exige kombu >= 5.6). Les contraintes declarees sont respectees et le worker demarre ; si un probleme apparait, repli sur `kombu==5.5.4`.
+
+## Etat apres deploiement (`docker compose up -d --build api worker`)
+- Tous les conteneurs Up, 0 redemarrage (api, worker). Worker : "Connected to redis://redis:6379/0", "celery@... ready", taches `extract_document_task` et `generate_recurring_invoices` enregistrees.
+- `/health` api : 200. Alembic : `0030`.
+
+## Points ouverts
+- Avertissement Celery `broker_connection_retry_on_startup` (sans effet en 5.4, a regler avant Celery 6).
+- Fichier non suivi `provider_token` dans `/opt/kerpta` sur le VPS (preexistant, non touche, a examiner : possible secret).
