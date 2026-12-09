@@ -25,6 +25,8 @@ const DATE_FORMATS = {
   short: new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
   long: new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
   medium: new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }),
+  /** Date et heure (horodatage complet ISO). */
+  datetime: new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
 } as const
 
 /** "2026-12-09" -> Date locale (sans decalage de fuseau). */
@@ -51,10 +53,11 @@ export interface DateTextProps {
 }
 
 export function DateText({ value, format = 'short', className }: DateTextProps) {
-  const date = value instanceof Date ? value : value ? parseISODate(value) : null
-  if (!date) return <span className={className}>{'—'}</span>
+  const date =
+    value instanceof Date ? value : !value ? null : format === 'datetime' ? new Date(value) : parseISODate(value)
+  if (!date || Number.isNaN(date.getTime())) return <span className={className}>{'—'}</span>
   return (
-    <time dateTime={toISODate(date)} className={cn('tabular-nums whitespace-nowrap', className)}>
+    <time dateTime={format === 'datetime' ? date.toISOString() : toISODate(date)} className={cn('tabular-nums whitespace-nowrap', className)}>
       {DATE_FORMATS[format].format(date)}
     </time>
   )

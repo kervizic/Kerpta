@@ -43,8 +43,8 @@ export function Totals({ totals, discount, showVatBreakdown = false, className }
         <Money value={totals.subtotalHT} />
       </Row>
       {discount && discount.type !== 'none' && discountValue > 0 && (
-        <Row label="Remise globale">
-          {discount.type === 'percent' ? formatRate(discountValue) : <Money value={-discountValue} />}
+        <Row label={discount.type === 'percent' ? `Remise globale (${formatRate(discountValue)})` : 'Remise globale'}>
+          <Money value={-totals.discountAmount} />
         </Row>
       )}
       {showVatBreakdown &&

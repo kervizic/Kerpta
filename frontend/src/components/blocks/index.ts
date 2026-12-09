@@ -19,7 +19,7 @@ export {
   type MobileSlot,
   type SortState,
 } from './DataList'
-export { Overlay, ConfirmDialog, type OverlayProps, type OverlaySize, type ConfirmDialogProps } from './Overlay'
+export { Overlay, ConfirmDialog, LegacyLayer, type OverlayProps, type OverlaySize, type ConfirmDialogProps } from './Overlay'
 export { Field, FieldGrid, type FieldProps } from './Field'
 export {
   TextInput,
@@ -32,15 +32,8 @@ export {
   SwitchInput,
   type Option,
 } from './controls'
-export {
-  LineEditor,
-  emptyEditorLine,
-  DEFAULT_LINE_COLUMNS,
-  type EditorLine,
-  type LineColumn,
-  type LineEditorProps,
-  type ProductOption,
-} from './LineEditor'
+export { LineEditor, type LineEditorProps, type ProductOption } from './LineEditor'
+export { emptyEditorLine, DEFAULT_LINE_COLUMNS, type EditorLine, type LineColumn } from '@/lib/documentLines'
 export { Totals, type TotalsProps } from './Totals'
 export { StatusBadge, ToneBadge, type StatusBadgeProps, type ToneBadgeProps } from './StatusBadge'
 export { Money, DateText, parseISODate, toISODate, type MoneyProps, type DateTextProps } from './Money'
@@ -48,3 +41,4 @@ export { SettingsList, type SettingsListProps } from './SettingsList'
 export { EmptyState, ErrorState, Skeleton, type EmptyStateProps, type ErrorStateProps, type SkeletonProps } from './States'
 export { Toaster, toast } from './Toast'
 export { Tabs, type TabOption, type TabsProps } from './Tabs'
+export { FileDrop, FileButton, IMAGE_OR_PDF, type FileDropProps, type FileButtonProps } from './FileInput'

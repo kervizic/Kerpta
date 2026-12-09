@@ -8,7 +8,7 @@
 // Les donnees viennent du parent (TanStack Query) : DataList n'appelle aucune API.
 // Pas de cadre propre : la page la pose dans une <Section> (flush ou non).
 
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, ListFilter, type LucideIcon } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton as SkeletonBar } from '@/components/ui/skeleton'
@@ -543,6 +543,10 @@ function MobileFilters<T>({
   onApply: (filters: FilterValues) => void
 }) {
   const [draft, setDraft] = useState<FilterValues>(filters)
+  // Le panneau repart des filtres en vigueur a chaque ouverture.
+  useEffect(() => {
+    if (open) setDraft(filters)
+  }, [open, filters])
   const reset = () => {
     const cleared: FilterValues = {}
     for (const c of columns) if (c.filter) cleared[c.key] = emptyFilterValue(c.filter)

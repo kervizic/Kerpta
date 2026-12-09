@@ -16,45 +16,14 @@ import {
   calcLineTTC,
   formatRate,
   unitPriceFromTTC,
-  type MoneyLine,
   type VatFormula,
 } from '@/lib/money'
 import { cn } from '@/lib/utils'
+import { DEFAULT_LINE_COLUMNS, emptyEditorLine, type EditorLine, type LineColumn } from '@/lib/documentLines'
 import { Button, IconButton } from './Button'
 import { ComboboxInput, MoneyInput, SelectInput, TextInput, TextareaInput, type Option } from './controls'
 import { Money } from './Money'
 import { TONE_CLASSES, WEIGHT } from './tokens'
-
-export interface EditorLine extends MoneyLine {
-  key: string
-  product_id: string | null
-  reference: string
-  /** Nom (1re ligne) + detail eventuel (lignes suivantes). */
-  description: string
-  unit: string
-}
-
-export type LineColumn =
-  | 'reference'
-  | 'quantity'
-  | 'unit'
-  | 'unit_price'
-  | 'discount_percent'
-  | 'vat_rate'
-  | 'total_ht'
-  | 'total_ttc'
-
-/** Colonnes par defaut : toutes, sauf la saisie TTC (comme /billing/document-columns). */
-export const DEFAULT_LINE_COLUMNS: Record<LineColumn, boolean> = {
-  reference: true,
-  quantity: true,
-  unit: true,
-  unit_price: true,
-  discount_percent: true,
-  vat_rate: true,
-  total_ht: true,
-  total_ttc: false,
-}
 
 export interface ProductOption {
   id: string
@@ -79,20 +48,6 @@ export interface LineEditorProps {
   readOnly?: boolean
   onEditProduct?: (productId: string) => void
   onRefreshProduct?: (lineKey: string) => void
-}
-
-export function emptyEditorLine(): EditorLine {
-  return {
-    key: crypto.randomUUID(),
-    product_id: null,
-    reference: '',
-    description: '',
-    quantity: '1',
-    unit: '',
-    unit_price: '0',
-    vat_rate: '20',
-    discount_percent: '0',
-  }
 }
 
 const FREE = '__free__'
