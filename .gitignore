@@ -56,3 +56,6 @@ docs/.obsidian/workspace.json
 backups/
 *.sql.gz
 *.log
+
+# ── Captures d'ecran de verification (non versionnees) ────────────────────────
+.captures/

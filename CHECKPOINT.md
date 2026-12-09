@@ -411,3 +411,50 @@ Accord d'Emmanuel : "Oui relance tout".
 ## Points ouverts
 - Avertissement Celery `broker_connection_retry_on_startup` (sans effet en 5.4, a regler avant Celery 6).
 - Fichier non suivi `provider_token` dans `/opt/kerpta` sur le VPS (preexistant, non touche, a examiner : possible secret).
+
+---
+
+# Checkpoint - 2026-12-09 (etape 2 refonte UI : kit de blocs + /kit)
+
+Spec : `docs/Agent/19 - Refonte UI.md`, etape 2 (cochee). Branche `feature/ui-step2`. Aucune page metier reecrite.
+
+## Dependances (package.json, verrou regenere sans node_modules)
+- Montees : `tailwind-merge` 2.6 -> 3.7 (cn etendu aux roles typographiques @fluid), `vitest` 2.1 -> 5.1, `zod` 3.25 -> 4.6, `@hookform/resolvers` 3.9 -> 7.0, `react-hook-form` plancher 7.55.
+- Ajouts : `@radix-ui/react-{checkbox,dialog,dropdown-menu,popover,scroll-area,select,slot,switch,tabs,tooltip}`, `@base-ui/react` 1.9 (input-group), `@daypicker/react` 10.0 (calendar), `@tanstack/react-table` 8.21 (data-table), `sonner` 2.0. Pas de paquet `shadcn` ni `cn` (import du skeleton reecrit vers `@/lib/utils`).
+
+## Composants installes (registre par URL, saveur Radix, non modifies)
+- @fluid (src/components/ui) : badge, banner, button, calendar, card, checkbox, combobox, command-menu, context-menu, data-table, date-picker(-core), dialog, dropdown(-search, -sub), field, fluid-hover-highlight, input, input-group, menu-item, scroll-area, select, sidebar(-core, -menu), switch, table, tabs, textarea, tooltip ; libs : springs, font-weight, size-context, type-scale, shape-context, icon-context, key-cap, omit, popup, elevated, surface-context, surface-classes ; hooks : use-fluid-hover, use-keyboard-nav-gate, use-merge-split, use-touch-primary ; bloc `sidebar-app` (src/components/sidebar-app, pour l'etape 3) ; CSS tokens, surfaces, typography, reveal fusionnes dans index.css.
+- shadcn standard : skeleton seulement. Textarea, calendar, label (FieldLabel) existent chez @fluid ; popover = Radix direct dans les filtres ; toast = sonner habille aux tokens ; separator inutile (bordures).
+
+## Blocs (src/components/blocks, index.ts)
+Button + IconButton (Button.tsx), Page, Section, DataList (+ filters.tsx), Overlay + ConfirmDialog (Overlay.tsx), Field + FieldGrid, controles (controls.tsx : TextInput, NumberInput, MoneyInput, DateInput, SelectInput, ComboboxInput, TextareaInput, SwitchInput), LineEditor, Totals, StatusBadge + ToneBadge, Money + DateText (Money.tsx), SettingsList, EmptyState + ErrorState + Skeleton (States.tsx), Toaster + toast (Toast.tsx), Tabs ; tokens.ts (tons -> classes, graisses @fluid).
+
+## lib
+- `lib/status.ts` : registre statut -> libelle + ton (devis, facture, execution, contrat, import), libelles accentues.
+- `lib/money.ts` : calcLineHT, calcLineVAT, calcLineTTC, unitPriceFromTTC, calcTotals (avec vatByRate), formatEuro / formatAmount / formatRate.
+- **Ecart Devis / Factures** : la TVA ligne est ecrite `round(ht * (taux/100) * 100)/100` en devis et `round(ht * taux / 100 * 100)/100` en factures ; un centime d'ecart sur certains demi-centimes (89,00 HT a 5,5 % : 4,90 devis, 4,89 facture ; 0,35 HT a 10 % : 0,03 devis, 0,04 facture). Garde derriere `vatFormula: 'quote' | 'invoice'`. Aucune des deux n'est un ROUND_HALF_UP exact (le backend fait foi). Autres heritages conserves : remise globale fixe sans effet sur la TVA ; remise ligne de 100 % + saisie TTC -> prix "Infinity". HT et prix depuis TTC : identiques dans les deux pages.
+
+## Tests
+- `src/lib/money.test.ts` (32 tests) et `src/lib/status.test.ts` (10 tests) : 42 verts (vitest 5.1.2, node 22, VPS). `npm run test` execute dans l'etape builder du Dockerfile (environ 8 s).
+
+## Theme (gris neutres shadcn) : contrastes recalcules
+| Paire | Clair | Sombre |
+|---|---|---|
+| foreground / background, card | 18.97 / 19.80 | 18.97 / 17.18 |
+| muted-foreground / background, card | 4.54 / 4.74 | 7.85 / 7.11 |
+| muted-foreground / muted | **4.35 (sous AA)** | 6.00 |
+| primary-foreground / primary | 6.97 | 6.97 |
+| neutral fg / bg | 9.51 | 10.21 |
+| info, success, warning, danger, brand (fg / bg) | 6.16, 4.79, 4.84, 5.91, 4.99 | 8.15, 10.62, 10.39, 8.51, 9.34 |
+| ring / card (non-texte) | 3.39 | 8.37 |
+- Regression par rapport a l'etape 1 (4.87) : #737373 standard sur fond muted. Les blocs n'ecrivent pas de texte secondaire sur `bg-muted`.
+
+## /kit
+- Route publique `/kit` (router.tsx, lazy), hors navigation, aucune API. Chaque bloc dans ses etats (normal, desactive, chargement, vide, erreur), bascule clair / sombre, faux ecran Devis (DataList filtrable / triable / selectionnable / pagine + Overlay plein ecran + LineEditor + Totals + overlay empile + confirmation). `/kit?devis=1` ouvre directement DV-2026-0003.
+- Audit impeccable : 16/20 (detail : `.impeccable/audit/`, non versionne). Corrige : cartes imbriquees, focus initial des overlays, accent orange, virgule decimale. Laisse : bordure des cases a cocher @fluid tres claire (P2), squelettes peu contrastes (P3), annee absente des dates de l'annee courante (P3), suffixes non attenues en desactive (P3).
+- Grep blocks + KitPage* : 0 `gray-`, 0 hex, 0 `text-[`.
+- PRODUCT.md cree (skill impeccable), redige sans entretien a partir des specs 01 et 19, points inferes marques.
+
+## Points ouverts
+- Arbitrer l'ecart de TVA Devis / Factures (et l'arrondi ROUND_HALF_UP cote front) avant l'etape 4.
+- muted-foreground sur fond muted a 4.35 : accepter ou foncer d'un cran (#6b6b6b, hors palette standard).

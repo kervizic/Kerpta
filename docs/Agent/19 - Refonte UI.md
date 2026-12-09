@@ -106,7 +106,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 |---|---|---|---|
 | 0 | Assainir | Dépôt propre, code mort supprimé (`OrdersPage.tsx`, section "types de commande" qui appelle une route disparue), doublons de docs, `package-lock.json`, état du VPS | `git status` propre, VPS debout |
 | 1 | Stack | Tailwind v4, shadcn init (Radix), motion, Inter, tokens. Les anciennes pages continuent de compiler (pont temporaire dans `formStyles.ts`) | build VPS OK, l'application s'affiche comme avant |
-| 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile |
+| 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile. **Faite le 2026-12-09** (voir CHECKPOINT.md) |
 | 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | **arrêt : validation visuelle d'Emmanuel** |
 | 4 | Ventes | Factures, Suivi, Contrats, Clients, Catalogue, Import IA. Raccordement Suivi dans Contrats et Factures, retrait du type `attachement` des devis | chaque écran passe l'audit |
 | 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
@@ -128,3 +128,21 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   `motion`, paquets Radix requis par les composants installés, `tw-animate-css` si shadcn l'exige.
 - Si une étape demande une décision (changement cassant, choix d'architecture non couvert ici),
   s'arrêter et poser la question dans le rendu.
+
+## 6. Écarts décidés pendant l'étape 2 (2026-12-09)
+
+- Gris : gris neutres standard shadcn (base `neutral`) au lieu des gris bleutés (décision Emmanuel).
+- Dépendances ajoutées en plus de la liste de la section 5, toutes exigées par les composants
+  @fluid ou décidées par Emmanuel : `@base-ui/react` (input-group @fluid, même en saveur Radix),
+  `@daypicker/react` 10 (calendar et date-picker @fluid), `@tanstack/react-table` (data-table @fluid),
+  `sonner` (Toast), `tailwind-merge` 3, `vitest` 5, `zod` 4 et `@hookform/resolvers` 7.
+- `lucide-react` est la seule source d'icônes. Les composants @fluid sont écrits dans
+  `src/components/ui/` par URL de registre (pas de CLI) ; le bloc `sidebar-app` est installé dans
+  `src/components/sidebar-app/` pour l'étape 3.
+- `DataList` est construit sur la `Table` @fluid (et non sur `DataTable`, trop riche pour le besoin) ;
+  il n'a pas de cadre propre et se pose dans une `Section`.
+- L'accent @fluid (`--fluid-accent`) et l'anneau de focus (`--focus-ring`) suivent les tokens
+  Kerpta (`--primary`, `--ring`) : un seul accent orange.
+- `lib/money.ts` conserve l'écart de calcul de TVA entre Devis et Factures derrière
+  `vatFormula: 'quote' | 'invoice'` ; arbitrage à faire par Emmanuel avant l'étape 4.
+
