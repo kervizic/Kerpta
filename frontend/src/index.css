@@ -7,6 +7,7 @@
  */
 
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @font-face {
   font-family: 'Sarpanch';
@@ -38,21 +39,184 @@
   --font-sarpanch: 'Sarpanch', sans-serif;
 }
 
-/* ── Compatibilite v3 (guide officiel de migration) ─────────────────────── */
+/* ── Tokens shadcn exposes a Tailwind (bg-background, text-muted-foreground...) */
+/* Rayons : volontairement absents ici. L'echelle Tailwind par defaut reste en
+ * place pour les pages existantes ; la paire imbriquee @fluid arrive a l'etape 2. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Tons semantiques (spec 19 : cinq tons + brand) -> bg-success-bg,
+   * text-success-fg, border-success-border... */
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-fg: var(--neutral-fg);
+  --color-neutral-border: var(--neutral-border);
+  --color-info-bg: var(--info-bg);
+  --color-info-fg: var(--info-fg);
+  --color-info-border: var(--info-border);
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-success-border: var(--success-border);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-border: var(--warning-border);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-border: var(--danger-border);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-border: var(--brand-border);
+}
+
+/* Valeurs : neutres froids (gamme gray deja utilisee par l'application),
+ * orange Kerpta en accent. Contrastes AA verifies par calcul (CHECKPOINT.md). */
+:root {
+  --background: #f9fafb;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --primary: #ff9900;
+  --primary-foreground: #461a00;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #111827;
+  --muted: #f3f4f6;
+  --muted-foreground: #646b78;
+  --accent: #f3f4f6;
+  --accent-foreground: #111827;
+  --destructive: #dc2626;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #d86f00;
+  --chart-1: #ff9900;
+  --chart-2: #2563eb;
+  --chart-3: #16a34a;
+  --chart-4: #9333ea;
+  --chart-5: #64748b;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111827;
+  --sidebar-primary: #ff9900;
+  --sidebar-primary-foreground: #461a00;
+  --sidebar-accent: #f3f4f6;
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #e5e7eb;
+  --sidebar-ring: #d86f00;
+
+  --neutral-bg: #f3f4f6;
+  --neutral-fg: #374151;
+  --neutral-border: #e5e7eb;
+  --info-bg: #eff6ff;
+  --info-fg: #1d4ed8;
+  --info-border: #bfdbfe;
+  --success-bg: #f0fdf4;
+  --success-fg: #15803d;
+  --success-border: #bbf7d0;
+  --warning-bg: #fffbeb;
+  --warning-fg: #b45309;
+  --warning-border: #fde68a;
+  --danger-bg: #fef2f2;
+  --danger-fg: #b91c1c;
+  --danger-border: #fecaca;
+  --brand-bg: #fff8eb;
+  --brand-fg: #ad5200;
+  --brand-border: #ffda88;
+}
+
+.dark {
+  --background: #030712;
+  --foreground: #f9fafb;
+  --card: #1f2937;
+  --card-foreground: #f9fafb;
+  --popover: #1f2937;
+  --popover-foreground: #f9fafb;
+  --primary: #ff9900;
+  --primary-foreground: #461a00;
+  --secondary: #374151;
+  --secondary-foreground: #f9fafb;
+  --muted: #374151;
+  --muted-foreground: #a9b0bb;
+  --accent: #374151;
+  --accent-foreground: #f9fafb;
+  --destructive: #f87171;
+  --border: #374151;
+  --input: #4b5563;
+  --ring: #ff9900;
+  --chart-1: #ffb020;
+  --chart-2: #60a5fa;
+  --chart-3: #4ade80;
+  --chart-4: #c084fc;
+  --chart-5: #94a3b8;
+  --sidebar: #111827;
+  --sidebar-foreground: #f9fafb;
+  --sidebar-primary: #ff9900;
+  --sidebar-primary-foreground: #461a00;
+  --sidebar-accent: #1f2937;
+  --sidebar-accent-foreground: #f9fafb;
+  --sidebar-border: #1f2937;
+  --sidebar-ring: #ff9900;
+
+  --neutral-bg: #1f2937;
+  --neutral-fg: #d1d5db;
+  --neutral-border: #374151;
+  --info-bg: #172554;
+  --info-fg: #93c5fd;
+  --info-border: #1e40af;
+  --success-bg: #052e16;
+  --success-fg: #86efac;
+  --success-border: #166534;
+  --warning-bg: #451a03;
+  --warning-fg: #fcd34d;
+  --warning-border: #92400e;
+  --danger-bg: #450a0a;
+  --danger-fg: #fca5a5;
+  --danger-border: #991b1b;
+  --brand-bg: #461a00;
+  --brand-fg: #ffc34a;
+  --brand-border: #954308;
+}
+
 @layer base {
-  /* v3 : bordure par defaut gray-200 (v4 : currentColor) */
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
   }
 
-  /* v3 : placeholder gray-400 (v4 : couleur du texte a 50 %) */
+  /* Compatibilite v3 (guide officiel de migration) */
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: var(--muted-foreground);
   }
 
   /* v3 : curseur pointeur sur les boutons (v4 : default) */
