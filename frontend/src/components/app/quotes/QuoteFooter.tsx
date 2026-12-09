@@ -48,7 +48,7 @@ export function QuoteFooter({ readOnly, pending, canSave, onCancel, onSave, onDe
       <Button variant="ghost" className="mr-auto" onClick={onCancel}>
         Annuler
       </Button>
-      <Button variant="tertiary" leadingIcon={FileDown} loading={pending === 'pdf'} disabled={locked} onClick={() => onSave('pdf')}>
+      <Button variant="secondary" leadingIcon={FileDown} loading={pending === 'pdf'} disabled={locked} onClick={() => onSave('pdf')}>
         Télécharger le PDF
       </Button>
       <Button variant="secondary" leadingIcon={Check} disabled={locked} onClick={() => onDecision('accept')}>

@@ -77,7 +77,7 @@ export function QuoteHeaderFields({
         <Field label="Date d’expiration">
           <DateInput
             value={form.expiryDate}
-            clearable
+            clearable={!readOnly}
             placeholder="Aucune"
             disabled={readOnly}
             onValueChange={(expiryDate) => onPatch({ expiryDate })}

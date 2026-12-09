@@ -93,13 +93,14 @@ export interface DateInputProps {
   onValueChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  /** Croix d'effacement (desactivee par defaut : une date obligatoire ne s'efface pas). */
   clearable?: boolean
   id?: string
   'aria-label'?: string
 }
 
 /** Date en francais (semaine du lundi), saisie au clavier ou au calendrier. */
-export function DateInput({ value, onValueChange, placeholder = 'Choisir une date', id, ...props }: DateInputProps) {
+export function DateInput({ value, onValueChange, placeholder = 'Choisir une date', id, clearable = false, ...props }: DateInputProps) {
   const date = value ? parseISODate(value) ?? undefined : undefined
   return (
     <DatePicker
@@ -110,6 +111,7 @@ export function DateInput({ value, onValueChange, placeholder = 'Choisir une dat
       calendarProps={{ weekStartsOn: 1 }}
       value={date}
       onValueChange={(d) => onValueChange(d ? toISODate(d) : '')}
+      clearable={clearable}
       {...props}
     />
   )

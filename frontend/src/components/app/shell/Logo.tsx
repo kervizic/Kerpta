@@ -6,7 +6,7 @@
 
 export function Logo() {
   return (
-    <a href="/" aria-label="Kerpta, accueil" className="inline-flex rounded-sm font-sarpanch text-title leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <a href="/" aria-label="Kerpta, accueil" className="inline-flex rounded-sm font-sarpanch text-display leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="text-muted-foreground">KER</span>
       <span className="text-primary">PTA</span>
     </a>

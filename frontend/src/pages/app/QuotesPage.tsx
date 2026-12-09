@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, FileDown, Plus, Upload } from 'lucide-react'
-import { Button, DataList, IconButton, Page, Section, Tabs, toast, type FilterValues } from '@/components/blocks'
+import { Button, DataList, IconButton, Page, Section, SwitchInput, Tabs, toast, type FilterValues } from '@/components/blocks'
 import { ImportOverlay } from '@/components/app/ImportOverlay'
 import { QuoteOverlay } from '@/components/app/quotes/QuoteOverlay'
 import { quoteColumns, toQuoteFilters } from '@/components/app/quotes/quoteColumns'
@@ -17,7 +17,6 @@ import { useInvalidateQuotes, useQuoteBatch, useQuoteList, useQuotePdf } from '@
 import { QUOTE_PAGE_SIZE, type Quote } from '@/lib/quotes'
 
 type Scope = 'all' | 'me'
-type Archived = 'active' | 'archived'
 
 /** Overlay ouvert : creation ou devis existant ; `seq` remonte le formulaire a chaque ouverture. */
 interface OverlayTarget {
@@ -28,7 +27,7 @@ interface OverlayTarget {
 export default function QuotesPage() {
   const role = useActiveOrgRole()
   const [scope, setScope] = useState<Scope>(role === 'commercial' ? 'me' : 'all')
-  const [archived, setArchived] = useState<Archived>('active')
+  const [archived, setArchived] = useState(false)
   const [filters, setFilters] = useState<FilterValues>({})
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -38,7 +37,7 @@ export default function QuotesPage() {
 
   const { types } = useQuoteDocumentTypes()
   const columns = useMemo(() => quoteColumns(types), [types])
-  const list = useQuoteList({ page, filters: toQuoteFilters(filters), archived: archived === 'archived', assigned: scope })
+  const list = useQuoteList({ page, filters: toQuoteFilters(filters), archived, assigned: scope })
   const batch = useQuoteBatch()
   const downloadPdf = useQuotePdf()
   const invalidate = useInvalidateQuotes()
@@ -101,10 +100,10 @@ export default function QuotesPage() {
                 onAction: (ids) => void runBatch(() => batch.pdf.mutateAsync(ids), 'Le téléchargement des PDF a échoué.'),
               },
               {
-                label: archived === 'archived' ? 'Désarchiver' : 'Archiver',
-                icon: archived === 'archived' ? ArchiveRestore : Archive,
+                label: archived ? 'Désarchiver' : 'Archiver',
+                icon: archived ? ArchiveRestore : Archive,
                 onAction: (ids) =>
-                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: archived !== 'archived' }), 'L’archivage a échoué.'),
+                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: !archived }), 'L’archivage a échoué.'),
               },
             ],
           }}
@@ -120,14 +119,10 @@ export default function QuotesPage() {
                 value={scope}
                 onValueChange={resetPage(setScope)}
               />
-              <Tabs
-                label="Archivage"
-                items={[
-                  { value: 'active', label: 'En cours' },
-                  { value: 'archived', label: 'Archivés' },
-                ]}
-                value={archived}
-                onValueChange={resetPage((v: Archived) => {
+              <SwitchInput
+                label="Archivés"
+                checked={archived}
+                onCheckedChange={resetPage((v: boolean) => {
                   setArchived(v)
                   setSelected(new Set())
                 })}

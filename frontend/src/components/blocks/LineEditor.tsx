@@ -136,12 +136,12 @@ export function LineEditor({
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 {cols.reference && <Th className="w-28">Réf.</Th>}
-                <Th className="min-w-64">Désignation</Th>
-                {cols.quantity && <Th className="w-20 text-right">Qté</Th>}
-                {cols.unit && <Th className="w-24">Unité</Th>}
-                <Th className="w-28 text-right">PU HT</Th>
-                {cols.discount_percent && <Th className="w-20 text-right">Remise</Th>}
-                {cols.vat_rate && <Th className="w-24">TVA</Th>}
+                <Th className="w-full min-w-64">Désignation</Th>
+                {cols.quantity && <Th className="w-24 min-w-24 text-right">Qté</Th>}
+                {cols.unit && <Th className="w-28 min-w-28">Unité</Th>}
+                <Th className="w-28 min-w-28 text-right">PU HT</Th>
+                {cols.discount_percent && <Th className="w-24 min-w-24 text-right">Remise</Th>}
+                {cols.vat_rate && <Th className="w-24 min-w-24">TVA</Th>}
                 {cols.total_ht && <Th className="w-28 text-right">Total HT</Th>}
                 {cols.total_ttc && <Th className="w-32 text-right">Total TTC</Th>}
                 {!readOnly && (
