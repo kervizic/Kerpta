@@ -100,7 +100,7 @@ export interface DataListProps<T> {
 const SKELETON_ROWS = 5
 
 export function DataList<T>(props: DataListProps<T>) {
-  const { label, columns, rows, rowKey, selection, filters = {}, onFiltersChange, pagination, toolbar } = props
+  const { label, columns, rows, selection, filters = {}, onFiltersChange, pagination, toolbar } = props
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const filterColumns = columns.filter((c) => c.filter)
   const activeFilters = countActiveFilters(filters)
