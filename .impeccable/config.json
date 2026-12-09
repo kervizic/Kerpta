@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-09T16:29:37.387Z",
+        "reason": "Spec docs/Agent/19 - Refonte UI.md (decision Emmanuel 2026-12-09) impose Inter variable opsz comme police d'interface, requise par fluid-functionalism"
+      }
+    ]
+  }
+}
