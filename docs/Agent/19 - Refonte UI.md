@@ -107,7 +107,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 0 | Assainir | Dépôt propre, code mort supprimé (`OrdersPage.tsx`, section "types de commande" qui appelle une route disparue), doublons de docs, `package-lock.json`, état du VPS | `git status` propre, VPS debout |
 | 1 | Stack | Tailwind v4, shadcn init (Radix), motion, Inter, tokens. Les anciennes pages continuent de compiler (pont temporaire dans `formStyles.ts`) | build VPS OK, l'application s'affiche comme avant |
 | 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile. **Faite le 2026-12-09** (voir CHECKPOINT.md) |
-| 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | **arrêt : validation visuelle d'Emmanuel** |
+| 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | **arrêt : validation visuelle d'Emmanuel**. **Livrée le 2026-12-09, en attente de validation** (inventaire `19a`, aperçu `/kit?ecran=devis`, voir CHECKPOINT.md) |
 | 4 | Ventes | Factures, Suivi, Contrats, Clients, Catalogue, Import IA. Raccordement Suivi dans Contrats et Factures, retrait du type `attachement` des devis | chaque écran passe l'audit |
 | 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
 | 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
@@ -146,3 +146,18 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - `lib/money.ts` conserve l'écart de calcul de TVA entre Devis et Factures derrière
   `vatFormula: 'quote' | 'invoice'` ; arbitrage à faire par Emmanuel avant l'étape 4.
 
+
+## 7. Écarts décidés pendant l'étape 3 (2026-12-09, sans validation, réversibles)
+
+- Accès API des hooks par contexte (`lib/apiContext.tsx`) : `orgGet/orgPost/...` par défaut, adaptateur
+  factice uniquement dans l'aperçu `/kit?ecran=devis` (`pages/kit/`). Les clés de cache incluent l'organisation active.
+- Logique pure hors des composants : `lib/quotes.ts` (paramètres de liste, formulaire <-> charge utile),
+  `lib/documentLines.ts` (type de ligne, colonnes). `LineEditor` les réexporte.
+- Coque : variante `sidebar` à plat du bloc @fluid (et non `inset`) pour éviter carte dans carte ; tiroir
+  sous 1024 px comme avant ; logo, sélecteur d'organisation, sections repliables, profil et thème en pied.
+- Une `Section` posée dans un `Overlay` se rend à plat (titre + filet), automatiquement.
+- Kit enrichi : `ConfirmDialog` accepte des champs, `FileDrop` / `FileButton`, `DateText` horodaté, ligne
+  « Total HT avant remise » et montant de remise dans `Totals`, `DateInput` sans croix par défaut,
+  `LegacyLayer` (hôte temporaire des anciens panneaux, à supprimer à l'étape 4).
+- Fiche client, création de client et fiche article restent les anciens composants (réécrits avec
+  Clients et Catalogue à l'étape 4), ouverts par-dessus l'overlay via `LegacyLayer` ; indisponibles dans l'aperçu.

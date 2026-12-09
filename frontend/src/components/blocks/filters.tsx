@@ -100,8 +100,8 @@ export function FilterControl({ label, def, value, onChange, debounceMs = 300 }:
       const [from, to] = Array.isArray(value) ? value : ['', '']
       return (
         <div className="flex flex-col gap-2">
-          <DateInput aria-label={`${label} : du`} placeholder="Du" value={from ?? ''} onValueChange={(v) => onChange([v, to ?? ''])} />
-          <DateInput aria-label={`${label} : au`} placeholder="Au" value={to ?? ''} onValueChange={(v) => onChange([from ?? '', v])} />
+          <DateInput clearable aria-label={`${label} : du`} placeholder="Du" value={from ?? ''} onValueChange={(v) => onChange([v, to ?? ''])} />
+          <DateInput clearable aria-label={`${label} : au`} placeholder="Au" value={to ?? ''} onValueChange={(v) => onChange([from ?? '', v])} />
         </div>
       )
     }

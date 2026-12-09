@@ -7,7 +7,8 @@
 // fournis par le Dialog @fluid (Radix) : un Overlay ouvert depuis un autre
 // se pose au-dessus et Echap ne ferme que le plus haut.
 
-import { useRef, type ReactNode } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import {
   Dialog,
@@ -21,6 +22,13 @@ import { cn } from '@/lib/utils'
 import { Button, IconButton } from './Button'
 
 export type OverlaySize = 'sm' | 'md' | 'lg' | 'full'
+
+const InOverlayContext = createContext(false)
+
+/** Vrai a l'interieur d'un Overlay : les Sections s'y rendent a plat (pas de carte dans le panneau). */
+export function useInOverlay(): boolean {
+  return useContext(InOverlayContext)
+}
 
 export interface OverlayProps {
   open: boolean
@@ -81,7 +89,7 @@ export function Overlay({
           </div>
         </header>
         <div ref={bodyRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 outline-none">
-          {children}
+          <InOverlayContext.Provider value>{children}</InOverlayContext.Provider>
         </div>
         {footer && (
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
@@ -105,6 +113,8 @@ export interface ConfirmDialogProps {
   /** Confirmation en cours (bouton en chargement, fermeture bloquee). */
   pending?: boolean
   onConfirm: () => void
+  /** Champs complementaires (ex. reference de commande du client). */
+  children?: ReactNode
 }
 
 /** Confirmation des actions destructives (remplace confirm() natif). */
@@ -118,6 +128,7 @@ export function ConfirmDialog({
   destructive = false,
   pending = false,
   onConfirm,
+  children,
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -126,6 +137,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+        {children && <div className="flex flex-col gap-4 pt-4">{children}</div>}
         <DialogFooter>
           <Button variant="tertiary" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel}
@@ -136,5 +148,28 @@ export function ConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * Hote TEMPORAIRE d'un ancien panneau (fiche client, fiche article...) ouvert
+ * par-dessus un Overlay : il le place dans une couche de dialogue au-dessus
+ * (focus, Echap et clics restent a l'ancien panneau). A supprimer quand ces
+ * panneaux seront reecrits avec le kit (etape 4 de la spec 19).
+ */
+export function LegacyLayer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <DialogPrimitive.Root open onOpenChange={(next) => !next && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          className="fixed inset-0 z-(--z-modal) outline-none"
+        >
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }

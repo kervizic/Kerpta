@@ -162,9 +162,22 @@ describe('money - totaux du document', () => {
     expect(t.vatByRate['5.5']).toEqual({ base: 50, vat: 2.75 })
   })
 
+  it('test_montant_de_remise_globale_affiche', () => {
+    const l = [line('2', '50', '20'), line('1', '25', '5.5')]
+    expect(calcTotals(l, 'percent', '10', 'quote').discountAmount).toBeCloseTo(12.5, 10)
+    expect(calcTotals(l, 'fixed', '15', 'quote').discountAmount).toBe(15)
+    expect(calcTotals(l, 'none', '15', 'quote').discountAmount).toBe(0)
+  })
+
+  it('test_montant_de_remise_sans_effet_sur_les_totaux', () => {
+    const l = [line('3', '19.99', '20', '10')]
+    const t = calcTotals(l, 'percent', '12.5', 'quote')
+    expect(t.subtotalHT).toBe(Math.round((calcTotals(l, 'none', '', 'quote').subtotalHT - t.discountAmount) * 100) / 100)
+  })
+
   it('test_document_sans_ligne', () => {
     const t = calcTotals([], 'none', '', 'quote')
-    expect(t).toEqual({ subtotalHT: 0, totalVAT: 0, totalTTC: 0, vatByRate: {} })
+    expect(t).toEqual({ subtotalHT: 0, totalVAT: 0, totalTTC: 0, discountAmount: 0, vatByRate: {} })
   })
 })
 

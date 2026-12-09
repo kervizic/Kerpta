@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
+import { useInOverlay } from './Overlay'
 import { WEIGHT } from './tokens'
 
 export interface SectionProps {
@@ -21,7 +22,29 @@ export interface SectionProps {
 
 export function Section({ title, description, actions, flush = false, className, children }: SectionProps) {
   const shape = useShape()
+  const flat = useInOverlay()
   const hasHeader = Boolean(title || actions)
+  if (flat) {
+    // Dans un Overlay : meme titre de section, sans carte ; un filet separe les sections.
+    return (
+      <section className={cn('flex flex-col gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0', className)}>
+        {hasHeader && (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              {title && (
+                <h2 className="text-subtitle text-foreground" style={WEIGHT.semibold}>
+                  {title}
+                </h2>
+              )}
+              {description && <p className="mt-0.5 text-body text-muted-foreground">{description}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+        )}
+        {children}
+      </section>
+    )
+  }
   return (
     <section className={cn('bg-card text-card-foreground shadow-surface-2', shape.container, className)}>
       {hasHeader && (

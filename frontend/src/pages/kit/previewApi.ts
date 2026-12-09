@@ -1,0 +1,219 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Adaptateur d'API FACTICE de l'apercu /kit?ecran=devis : donnees fictives
+// en memoire, aucun appel reseau, aucune donnee reelle. Monte uniquement par
+// pages/kit/KitScreenPreview.tsx ; aucune route /app ne l'importe.
+
+import { toast } from '@/components/blocks'
+import type { ApiAdapter } from '@/lib/apiContext'
+import { calcTotals } from '@/lib/money'
+import type { Attachment } from '@/hooks/useAttachments'
+import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
+import type { ClientOption } from '@/hooks/useClients'
+import type { CatalogProduct } from '@/hooks/useProducts'
+import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
+import { KIT_CLIENT_OPTIONS, KIT_PRODUCTS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
+
+const PROFILES: BillingProfile[] = [
+  { id: 'bp1', name: 'Standard', is_default: true, footer: 'Paiement à 30 jours fin de mois. Pénalités de retard : 3 fois le taux légal.' },
+  { id: 'bp2', name: 'Collectivités', is_default: false, footer: 'Paiement par mandat administratif à 30 jours.' },
+]
+
+const TYPES: QuoteDocumentType[] = [
+  { key: 'devis', title: 'Devis', columns: {} },
+  { key: 'bpu', title: 'BPU', columns: { quantity: false, total_ht: false } },
+  { key: 'attachement', title: 'Attachement', columns: { unit_price: false } },
+]
+
+const CLIENTS: ClientOption[] = KIT_CLIENT_OPTIONS.map((c, i) => ({
+  id: c.value,
+  name: c.label,
+  billing_profile_id: c.label.startsWith('Mairie') ? 'bp2' : i === 0 ? 'bp1' : null,
+}))
+
+const PRODUCTS: CatalogProduct[] = KIT_PRODUCTS.map((p) => ({ ...p }))
+
+function toDetail(i: number): QuoteDetail {
+  const q = KIT_QUOTES[i]
+  const client = CLIENTS.find((c) => c.name === q.client)
+  const lines = kitQuoteLines().slice(0, 2 + (i % 3))
+  return withTotals({
+    id: q.id,
+    number: q.number,
+    client_id: client?.id ?? 'c1',
+    client_name: q.client,
+    document_type: q.type,
+    is_avenant: i === 9,
+    avenant_number: i === 9 ? 1 : null,
+    status: q.status,
+    issue_date: q.issue_date,
+    expiry_date: null,
+    created_at: q.issue_date,
+    show_quantity: true,
+    contract_id: null,
+    bpu_source_id: null,
+    billing_profile_id: client?.billing_profile_id ?? 'bp1',
+    discount_type: i % 5 === 1 ? 'percent' : 'none',
+    discount_value: i % 5 === 1 ? 5 : 0,
+    notes: null,
+    footer: PROFILES[0].footer,
+    subtotal_ht: 0,
+    total_vat: 0,
+    total_ttc: 0,
+    lines: lines.map((l, n) => ({
+      id: `${q.id}-l${n}`,
+      product_id: l.product_id,
+      reference: l.reference || null,
+      description: l.description,
+      quantity: parseFloat(l.quantity),
+      unit: l.unit || null,
+      unit_price: parseFloat(l.unit_price),
+      vat_rate: parseFloat(l.vat_rate),
+      discount_percent: parseFloat(l.discount_percent),
+      total_ht: 0,
+      total_vat: 0,
+    })),
+  })
+}
+
+/** Totaux recalcules comme le ferait le serveur (approximation d'apercu). */
+function withTotals(q: QuoteDetail): QuoteDetail {
+  const form = quoteToForm(q)
+  const t = calcTotals(form.lines, form.discountType, form.discountValue, 'quote')
+  return { ...q, subtotal_ht: t.subtotalHT, total_vat: t.totalVAT, total_ttc: t.totalTTC }
+}
+
+export function createPreviewApi(): ApiAdapter {
+  const quotes = new Map<string, QuoteDetail>(KIT_QUOTES.map((q, i) => [q.id, toDetail(i)]))
+  const archived = new Set<string>(['q21', 'q22'])
+  const attachments = new Map<string, Attachment[]>([
+    ['q3', [{ id: 'a1', filename: 'bon-pour-accord-signe.pdf', file_size: 184_320, file_url: '', content_type: 'application/pdf', import_id: null, created_at: '2026-11-18T10:42:00Z' }]],
+  ])
+  let seq = quotes.size
+
+  const notice = (title: string) => toast.info(title, 'Aperçu avec des données fictives : rien n’est envoyé.')
+  const delay = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 180))
+
+  function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
+    return withTotals({
+      ...base,
+      client_id: p.client_id,
+      client_name: CLIENTS.find((c) => c.id === p.client_id)?.name ?? null,
+      document_type: p.document_type,
+      issue_date: p.issue_date,
+      expiry_date: p.expiry_date,
+      billing_profile_id: p.billing_profile_id,
+      discount_type: p.discount_type,
+      discount_value: p.discount_value,
+      notes: p.notes,
+      footer: p.footer,
+      lines: p.lines.map((l, n) => ({ ...l, id: `${base.id}-l${n}`, description: l.description, total_ht: 0, total_vat: 0 })),
+    })
+  }
+
+  function list(params: Record<string, unknown> = {}) {
+    const s = (k: string) => (params[k] == null ? '' : String(params[k]).toLowerCase())
+    const rows = [...quotes.values()]
+      .filter((q) => (s('archived') === 'true') === archived.has(q.id))
+      .filter((q) => !s('search') || q.number.toLowerCase().includes(s('search')))
+      .filter((q) => !s('document_type') || q.document_type === s('document_type'))
+      .filter((q) => !s('client_search') || (q.client_name ?? '').toLowerCase().includes(s('client_search')))
+      .filter((q) => !s('status') || q.status === s('status'))
+      .filter((q) => !s('date_from') || q.issue_date >= s('date_from'))
+      .filter((q) => !s('date_to') || q.issue_date <= s('date_to'))
+      .sort((a, b) => b.number.localeCompare(a.number))
+    const page = Number(params.page ?? 1)
+    return { items: rows.slice((page - 1) * QUOTE_PAGE_SIZE, page * QUOTE_PAGE_SIZE), total: rows.length }
+  }
+
+  async function get(url: string, params?: Record<string, unknown>): Promise<unknown> {
+    if (url === '/quotes') return list(params)
+    const quote = /^\/quotes\/([^/]+)$/.exec(url)
+    if (quote) return quotes.get(quote[1]) ?? Promise.reject(new Error('introuvable'))
+    if (url === '/clients') return { items: CLIENTS }
+    if (url === '/billing/profiles') return PROFILES
+    if (url === '/billing/quote-document-types') return TYPES
+    if (url === '/billing/vat-rates') return ['20', '10', '5.5', '2.1', '0'].map((rate) => ({ rate, label: `TVA ${rate} %` }))
+    if (url === '/billing/units') return KIT_UNITS.map((label, i) => ({ id: `u${i}`, label }))
+    if (url === '/billing/document-columns') return {}
+    if (url === '/attachments') return attachments.get(String(params?.parent_id)) ?? []
+    if (url === '/catalog/products') {
+      const q = String(params?.search ?? '').toLowerCase()
+      return { items: PRODUCTS.filter((p) => p.name.toLowerCase().includes(q) || (p.reference ?? '').toLowerCase().includes(q)).slice(0, 8) }
+    }
+    const product = /^\/catalog\/products\/([^/]+)$/.exec(url)
+    if (product) return PRODUCTS.find((p) => p.id === product[1]) ?? Promise.reject(new Error('introuvable'))
+    return Promise.reject(new Error(`Apercu : ${url} non simule`))
+  }
+
+  async function post(url: string, body?: unknown): Promise<unknown> {
+    if (url === '/quotes') {
+      seq += 1
+      const id = `q${seq}`
+      const base = { ...toDetail(0), id, number: `DV-2026-${String(seq).padStart(4, '0')}`, status: 'draft', is_avenant: false, avenant_number: null }
+      quotes.set(id, applyPayload(base, body as QuotePayload))
+      return { id, number: base.number }
+    }
+    const action = /^\/quotes\/([^/]+)\/(send|accept|invoice|duplicate)$/.exec(url)
+    if (action) {
+      const q = quotes.get(action[1])
+      if (!q) throw new Error('introuvable')
+      if (action[2] === 'duplicate') {
+        seq += 1
+        const id = `q${seq}`
+        quotes.set(id, { ...q, id, number: `DV-2026-${String(seq).padStart(4, '0')}`, status: 'draft' })
+        return { id }
+      }
+      quotes.set(q.id, { ...q, status: action[2] === 'send' ? 'sent' : 'accepted' })
+      if (action[2] === 'invoice') notice('Facture créée (simulation)')
+      return {}
+    }
+    if (url === '/quotes/batch/archive') {
+      const { ids, archive } = body as { ids: string[]; archive: boolean }
+      ids.forEach((id) => (archive ? archived.add(id) : archived.delete(id)))
+      return {}
+    }
+    if (url === '/catalog/products') {
+      const id = `p${PRODUCTS.length + 1}`
+      PRODUCTS.push({ id, ...(body as Omit<CatalogProduct, 'id'>) })
+      return { id }
+    }
+    if (url === '/attachments' && body instanceof FormData) {
+      const file = body.get('file') as File
+      const parent = String(body.get('parent_id'))
+      const item: Attachment = { id: `a${Date.now()}`, filename: file.name, file_size: file.size, file_url: '', content_type: file.type, import_id: null, created_at: new Date().toISOString() }
+      attachments.set(parent, [...(attachments.get(parent) ?? []), item])
+      return item
+    }
+    if (url === '/ai/extract-document') return { import_id: 'imp1', status: 'pending' }
+    throw new Error(`Apercu : ${url} non simule`)
+  }
+
+  return {
+    get: <T,>(url: string, params?: Record<string, unknown>) => get(url, params).then((v) => delay(v as T)),
+    post: <T,>(url: string, body?: unknown) => post(url, body).then((v) => delay(v as T)),
+    patch: <T,>(url: string, body?: unknown) => {
+      const m = /^\/quotes\/([^/]+)$/.exec(url)
+      const q = m && quotes.get(m[1])
+      if (q) quotes.set(q.id, applyPayload(q, body as QuotePayload))
+      return delay(({} as unknown) as T)
+    },
+    delete: <T,>(url: string) => {
+      const id = url.split('/').pop()
+      attachments.forEach((items, key) => attachments.set(key, items.filter((a) => a.id !== id)))
+      return delay((null as unknown) as T)
+    },
+    download: async (_url, filename) => {
+      notice(`Téléchargement simulé : ${filename}`)
+    },
+    postDownload: async (_url, _body, pick) => {
+      notice(`Téléchargement simulé : ${pick('application/zip')}`)
+    },
+    openPage: (url) => {
+      notice(`Ouverture simulée : ${url}`)
+    },
+    preview: true,
+  }
+}

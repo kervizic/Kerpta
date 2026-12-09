@@ -1,0 +1,172 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Devis : lecture (liste, detail) et ecritures (enregistrement, envoi,
+// acceptation, facturation, duplication, actions groupees) en TanStack Query.
+// Memes routes et memes charges utiles que l'ancienne QuotesPage.
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useApi, type ApiAdapter } from '@/lib/apiContext'
+import {
+  batchPdfFilename,
+  buildQuoteListParams,
+  buildQuotePayload,
+  filterByStatuses,
+  newProductPayload,
+  type QuoteDetail,
+  type QuoteForm,
+  type QuoteListQuery,
+  type QuoteListResponse,
+} from '@/lib/quotes'
+import { useOrgScope } from './useOrgScope'
+
+const QUOTES = 'quotes'
+
+export function useQuoteList(query: QuoteListQuery) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [QUOTES, org, 'list', query],
+    queryFn: () => api.get<QuoteListResponse>('/quotes', buildQuoteListParams(query)),
+    placeholderData: keepPreviousData,
+  })
+  return {
+    ...result,
+    rows: filterByStatuses(result.data?.items ?? [], query.filters.status),
+    total: result.data?.total ?? 0,
+  }
+}
+
+export function useQuote(id: string | null) {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: [QUOTES, org, 'detail', id],
+    queryFn: () => api.get<QuoteDetail>(`/quotes/${id}`),
+    enabled: Boolean(id),
+    staleTime: 0,
+  })
+}
+
+/**
+ * Cree un article hors catalogue pour chaque ligne decrite sans article,
+ * l'une apres l'autre ; un echec laisse la ligne telle quelle (comme avant).
+ */
+async function createMissingProducts(api: ApiAdapter, form: QuoteForm): Promise<QuoteForm> {
+  const lines = [...form.lines]
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (l.product_id || !l.description.trim()) continue
+    try {
+      const created = await api.post<{ id: string }>('/catalog/products', newProductPayload(l))
+      lines[i] = { ...l, product_id: created.id }
+    } catch {
+      // On continue : le devis est enregistre avec une ligne libre.
+    }
+  }
+  return { ...form, lines }
+}
+
+/** Suite donnee a l'enregistrement. */
+export type QuoteFollowUp =
+  | { kind: 'none' }
+  | { kind: 'send' }
+  | { kind: 'pdf' }
+  | { kind: 'accept'; clientReference: string }
+  | { kind: 'invoice'; clientReference: string }
+
+/** Le devis est enregistre (id connu) mais l'action qui suivait a echoue. */
+export class QuoteFollowUpError extends Error {
+  readonly quoteId: string
+  readonly original: unknown
+  constructor(quoteId: string, original: unknown) {
+    super('follow-up failed')
+    this.quoteId = quoteId
+    this.original = original
+  }
+}
+
+export interface SaveQuoteInput {
+  quoteId: string | null
+  form: QuoteForm
+  followUp: QuoteFollowUp
+}
+
+export function useSaveQuote() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ quoteId, form, followUp }: SaveQuoteInput) => {
+      const withProducts = await createMissingProducts(api, form)
+      const payload = buildQuotePayload(withProducts)
+      let savedId: string
+      if (quoteId) {
+        await api.patch(`/quotes/${quoteId}`, payload)
+        savedId = quoteId
+      } else {
+        savedId = (await api.post<{ id: string; number: string }>('/quotes', payload)).id
+      }
+
+      const body = 'clientReference' in followUp ? { client_reference: followUp.clientReference || null } : undefined
+      try {
+        switch (followUp.kind) {
+          case 'send':
+            await api.post(`/quotes/${savedId}/send`)
+            break
+          case 'pdf':
+            await api.download(`/quotes/${savedId}/pdf?download=1`, 'devis.pdf')
+            break
+          case 'accept':
+            await api.post(`/quotes/${savedId}/accept`, body)
+            break
+          case 'invoice': {
+            const resp = await api.post<{ invoice_id?: string }>(`/quotes/${savedId}/invoice`, body)
+            if (resp?.invoice_id) api.openPage(`/app/factures?open=${resp.invoice_id}`)
+            break
+          }
+        }
+      } catch (err) {
+        throw new QuoteFollowUpError(savedId, err)
+      }
+      return { id: savedId, form: withProducts }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: [QUOTES] }),
+  })
+}
+
+export function useDuplicateQuote() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/quotes/${id}/duplicate`, {}),
+    onSettled: () => qc.invalidateQueries({ queryKey: [QUOTES] }),
+  })
+}
+
+/** Actions groupees de la liste. */
+export function useQuoteBatch() {
+  const api = useApi()
+  const qc = useQueryClient()
+  const archive = useMutation({
+    mutationFn: ({ ids, archive }: { ids: string[]; archive: boolean }) =>
+      api.post('/quotes/batch/archive', { ids, archive }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [QUOTES] }),
+  })
+  const pdf = useMutation({
+    mutationFn: (ids: string[]) => api.postDownload('/quotes/batch/pdf', { ids }, batchPdfFilename),
+  })
+  return { archive, pdf, pending: archive.isPending || pdf.isPending }
+}
+
+/** PDF d'un devis, nomme d'apres son numero. */
+export function useQuotePdf() {
+  const api = useApi()
+  return (id: string, filename: string) => api.download(`/quotes/${id}/pdf?download=1`, filename)
+}
+
+/** Rechargement de la liste (apres un import IA). */
+export function useInvalidateQuotes() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ queryKey: [QUOTES] })
+}

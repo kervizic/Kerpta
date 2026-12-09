@@ -6,7 +6,7 @@
 // sombre, avec des donnees fictives. Hors authentification, non liee dans la
 // navigation, aucun appel API (spec 19, etape 2). Retiree a l'etape 7.
 
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Bell, FileDown, Moon, Pencil, Plus, Sun, Trash2 } from 'lucide-react'
 import {
   Button,
@@ -93,7 +93,22 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+// Apercu d'un ecran complet (coque + page) sur donnees fictives : /kit?ecran=devis
+const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
+
 export default function KitPage() {
+  const screen = new URLSearchParams(window.location.search).get('ecran')
+  if (screen === 'devis') {
+    return (
+      <Suspense fallback={null}>
+        <KitScreenPreview />
+      </Suspense>
+    )
+  }
+  return <KitCatalog />
+}
+
+function KitCatalog() {
   const { theme, toggle } = useThemeStore()
   const openDevis = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('devis')
   return (
@@ -138,7 +153,7 @@ export default function KitPage() {
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"
-          description="DataList + Overlay + LineEditor + Totals. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
+          description="Démonstration du kit. L’écran réel (coque + page Devis sur données fictives) : /kit?ecran=devis. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
           actions={<KitNewQuoteButton />}
         >
           <KitQuotesScreen openFirst={openDevis} />

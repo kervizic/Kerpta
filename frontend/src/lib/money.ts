@@ -45,6 +45,11 @@ export interface DocumentTotals {
   subtotalHT: number
   totalVAT: number
   totalTTC: number
+  /**
+   * Montant de la remise globale, pour affichage (non arrondi) : en %, somme
+   * des HT de ligne x taux ; en montant fixe, la valeur saisie. 0 sans remise.
+   */
+  discountAmount: number
   /** Ventilation par taux, cle = taux en chaine ("20", "5.5", "0"). */
   vatByRate: Record<string, VatBreakdown>
 }
@@ -119,17 +124,20 @@ export function calcTotals(
     vatByRate[rateKey].vat += vat
   }
 
+  let discountAmount = 0
   if (discountType === 'percent') {
     const disc = (parseFloat(discountValue) || 0) / 100
+    discountAmount = subtotalHT * disc
     subtotalHT -= subtotalHT * disc
     totalVAT -= totalVAT * disc
   } else if (discountType === 'fixed') {
+    discountAmount = parseFloat(discountValue) || 0
     subtotalHT -= parseFloat(discountValue) || 0
   }
 
   subtotalHT = round2(subtotalHT)
   totalVAT = round2(totalVAT)
-  return { subtotalHT, totalVAT, totalTTC: round2(subtotalHT + totalVAT), vatByRate }
+  return { subtotalHT, totalVAT, totalTTC: round2(subtotalHT + totalVAT), discountAmount, vatByRate }
 }
 
 const EUR = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })

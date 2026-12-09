@@ -12,16 +12,17 @@ export const orgPost = orgClient.post;
 export const orgPatch = orgClient.patch;
 export const orgDelete = orgClient.delete;
 
-/** Telecharge un fichier binaire (PDF, ZIP...) avec authentification + org header. */
-export async function orgDownload(url: string, defaultFilename: string): Promise<void> {
+function orgAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = localStorage.getItem("supabase_access_token");
   if (token) headers.Authorization = `Bearer ${token}`;
   const orgId = localStorage.getItem("kerpta_active_org");
   if (orgId) headers["X-Organization-Id"] = orgId;
+  return headers;
+}
 
-  const response = await fetch(`${API_BASE}${url}`, { headers });
-
+/** Enregistre la reponse binaire sous le nom fourni par le serveur ou, a defaut, `defaultFilename`. */
+async function saveResponse(response: Response, defaultFilename: string): Promise<void> {
   if (!response.ok) {
     if (response.status === 401) {
       localStorage.removeItem("supabase_access_token");
@@ -46,4 +47,27 @@ export async function orgDownload(url: string, defaultFilename: string): Promise
   a.click();
   a.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+/** Telecharge un fichier binaire (PDF, ZIP...) avec authentification + org header. */
+export async function orgDownload(url: string, defaultFilename: string): Promise<void> {
+  const response = await fetch(`${API_BASE}${url}`, { headers: orgAuthHeaders() });
+  await saveResponse(response, defaultFilename);
+}
+
+/**
+ * Telecharge le fichier renvoye par un POST JSON (export groupe).
+ * `pickFilename` choisit le nom par defaut selon le type de contenu (zip ou pdf).
+ */
+export async function orgPostDownload(
+  url: string,
+  body: unknown,
+  pickFilename: (contentType: string) => string,
+): Promise<void> {
+  const response = await fetch(`${API_BASE}${url}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...orgAuthHeaders() },
+    body: JSON.stringify(body),
+  });
+  await saveResponse(response, pickFilename(response.headers.get("content-type") || ""));
 }

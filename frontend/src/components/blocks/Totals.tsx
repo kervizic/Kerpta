@@ -37,16 +37,22 @@ export function Totals({ totals, discount, showVatBreakdown = false, className }
     .map(Number)
     .sort((a, b) => b - a)
   const discountValue = parseFloat(discount?.value ?? '') || 0
+  const hasDiscount = discount !== undefined && discount.type !== 'none' && discountValue > 0
   return (
     <dl className={cn('ml-auto flex w-full max-w-xs flex-col gap-2', className)} aria-label="Totaux du document">
+      {hasDiscount && (
+        <>
+          <Row label="Total HT avant remise">
+            <Money value={totals.subtotalHT + totals.discountAmount} />
+          </Row>
+          <Row label={discount?.type === 'percent' ? `Remise globale (${formatRate(discountValue)})` : 'Remise globale'}>
+            <Money value={-totals.discountAmount} />
+          </Row>
+        </>
+      )}
       <Row label="Total HT">
         <Money value={totals.subtotalHT} />
       </Row>
-      {discount && discount.type !== 'none' && discountValue > 0 && (
-        <Row label="Remise globale">
-          {discount.type === 'percent' ? formatRate(discountValue) : <Money value={-discountValue} />}
-        </Row>
-      )}
       {showVatBreakdown &&
         rates.map((rate) => {
           const b = totals.vatByRate[String(rate)]

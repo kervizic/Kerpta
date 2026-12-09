@@ -1,0 +1,47 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Cadre de l'application : barre laterale (repliable en desktop, tiroir sous
+// 1024 px), zone principale et notifications. Les pages encore anciennes
+// (PageLayout) s'y affichent telles quelles.
+
+import { useEffect, type ReactNode } from 'react'
+import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
+import { SidebarInsetTopbar } from '@/components/sidebar-app/inset-topbar'
+import { Toaster } from '@/components/blocks'
+import { Logo } from './Logo'
+import { Sidebar, type SidebarProps } from './Sidebar'
+
+/** Sous cette largeur, la barre laterale devient un tiroir (comme l'ancien point lg). */
+export const SHELL_MOBILE_BREAKPOINT = 1024
+
+export interface AppFrameProps extends SidebarProps {
+  children: ReactNode
+}
+
+export function AppFrame({ children, ...sidebar }: AppFrameProps) {
+  return (
+    <SidebarProvider mobileBreakpoint={SHELL_MOBILE_BREAKPOINT} persist={false}>
+      <Sidebar {...sidebar} />
+      <SidebarInset>
+        <CloseDrawerOnNavigate path={sidebar.path} />
+        <Topbar />
+        <div className="flex min-w-0 flex-1 overflow-hidden">{children}</div>
+      </SidebarInset>
+      <Toaster />
+    </SidebarProvider>
+  )
+}
+
+function Topbar() {
+  const { isMobile } = useSidebar()
+  return <SidebarInsetTopbar className="px-2">{isMobile && <Logo />}</SidebarInsetTopbar>
+}
+
+/** Le tiroir mobile se ferme a chaque changement de page. */
+function CloseDrawerOnNavigate({ path }: { path: string }) {
+  const { setOpenMobile } = useSidebar()
+  useEffect(() => setOpenMobile(false), [path, setOpenMobile])
+  return null
+}

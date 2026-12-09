@@ -1,0 +1,59 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Acces API des hooks de donnees (src/hooks). Par defaut : les vrais appels
+// orgGet / orgPost / orgPatch / orgDelete. La seule autre implementation est
+// l'adaptateur factice de l'apercu public /kit?ecran=devis, monte uniquement
+// par cette page : aucune route /app ne fournit d'autre adaptateur.
+
+import { createContext, useContext, type ReactNode } from 'react'
+import { orgDelete, orgDownload, orgGet, orgPatch, orgPost, orgPostDownload } from '@/lib/orgApi'
+
+export interface ApiAdapter {
+  get: <T>(url: string, params?: Record<string, unknown>) => Promise<T>
+  post: <T>(url: string, body?: unknown) => Promise<T>
+  patch: <T>(url: string, body?: unknown) => Promise<T>
+  delete: <T>(url: string) => Promise<T>
+  /** Telechargement d'un fichier (GET). */
+  download: (url: string, defaultFilename: string) => Promise<void>
+  /** Telechargement du fichier renvoye par un POST JSON. */
+  postDownload: (url: string, body: unknown, pickFilename: (contentType: string) => string) => Promise<void>
+  /** Ouverture d'une autre page de l'application (rechargement complet). */
+  openPage: (url: string) => void
+  /**
+   * Apercu sans donnees reelles (/kit) : les anciens panneaux qui appellent
+   * l'API directement (fiche client, fiche article) ne s'ouvrent pas.
+   */
+  preview?: boolean
+}
+
+export const orgApi: ApiAdapter = {
+  get<T>(url: string, params?: Record<string, unknown>) {
+    return orgGet<T>(url, params)
+  },
+  post<T>(url: string, body?: unknown) {
+    return orgPost<T>(url, body)
+  },
+  patch<T>(url: string, body?: unknown) {
+    return orgPatch<T>(url, body)
+  },
+  delete<T>(url: string) {
+    return orgDelete<T>(url)
+  },
+  download: orgDownload,
+  postDownload: orgPostDownload,
+  openPage: (url) => {
+    window.location.href = url
+  },
+}
+
+const ApiContext = createContext<ApiAdapter>(orgApi)
+
+export function ApiProvider({ api, children }: { api: ApiAdapter; children: ReactNode }) {
+  return <ApiContext.Provider value={api}>{children}</ApiContext.Provider>
+}
+
+export function useApi(): ApiAdapter {
+  return useContext(ApiContext)
+}
