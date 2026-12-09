@@ -35,8 +35,9 @@ export function AppFrame({ children, ...sidebar }: AppFrameProps) {
 }
 
 function Topbar() {
-  const { isMobile } = useSidebar()
-  return <SidebarInsetTopbar className="px-2">{isMobile && <Logo />}</SidebarInsetTopbar>
+  // Le logo de la barre laterale n'est plus visible : tiroir mobile ferme ou barre repliee.
+  const { isMobile, open } = useSidebar()
+  return <SidebarInsetTopbar className="px-2">{(isMobile || !open) && <Logo />}</SidebarInsetTopbar>
 }
 
 /** Le tiroir mobile se ferme a chaque changement de page. */
