@@ -343,3 +343,51 @@ Neutres = gamme gray v3 (continuite avec les pages actuelles). Texte orange sur 
 - **Postgres ne demarre pas** : l'image postgres 18 refuse le volume (`/var/lib/postgresql/18/docker` present, mise en page 18+ attendue : un seul montage sur `/var/lib/postgresql`). L'entrypoint sort avant de toucher aux donnees ; boucle de redemarrage (`unless-stopped`).
 - Correctif applique : `docker stop kerpta-postgres kerpta-redis`. Etat final : aucun conteneur Kerpta en marche (frontend et api a l'etat Created). Donnees non modifiees.
 - A decider : desactiver ou conditionner ce hook tant que la stack est arretee ; corriger le montage du volume postgres (docker-compose.yml) avant toute relance.
+
+---
+
+# Checkpoint - 2026-12-09 (relance de la stack VPS, correctif postgres)
+
+Accord d'Emmanuel : "Oui relance tout".
+
+## Cause exacte de l'incident postgres
+- `docker/postgres/Dockerfile` construisait depuis le tag flottant `postgres:alpine`. En mars 2026, ce tag etait PostgreSQL 18 (PGDATA `/var/lib/postgresql/18/docker`, VOLUME de l'image sur `/var/lib/postgresql`).
+- Le compose montait le volume nomme `kerpta_postgres_data` sur `/var/lib/postgresql/data` : **ce volume est toujours reste vide**. Les vraies donnees (119 Mo) vivaient dans un **volume anonyme** `f002720f7bde...` cree par la directive VOLUME de l'image, conserve par compose a chaque recreation du conteneur.
+- Le 2026-12-09, le hook d'auto-deploiement a reconstruit l'image : `postgres:alpine` = PostgreSQL 19 (PGDATA `19/docker`), qui refuse les donnees 18 trouvees dans le volume anonyme.
+- Fragilite cachee depuis mars : un `docker compose down` suivi d'un `docker volume prune` aurait detruit toutes les donnees.
+
+## Correctif (commit 933e66e, fusion 5183f45)
+- `FROM postgres:18.7-alpine` (majeure epinglee ; la mineure exacte de mars, 18.2 ou 18.3, n'est pas inscrite dans les donnees ; le format disque est identique pour toutes les mineures 18).
+- `postgres_data` monte sur `/var/lib/postgresql` (disposition officielle 18+).
+- Donnees copiees octet pour octet (`cp -a`, verifie par `diff -r`) du volume anonyme vers `kerpta_postgres_data` (qui etait vide). Le volume anonyme est **laisse intact** comme seconde copie.
+- Demarrage : "Database directory appears to contain a database; Skipping initialization", "database system was shut down at 2026-10-10 10:45:50 UTC" (arret propre).
+
+## Sauvegardes (VPS, dossier ignore par git, droits 600)
+- `/opt/kerpta/backups/pgdata-anon-20261209-162207.tar.gz` (22,98 Mo, 2381 entrees, sha256 6243f184...) : volume anonyme complet.
+- `/opt/kerpta/backups/pgdata-named-20261209-162207.tar.gz` (86 octets) : volume nomme avant copie (vide).
+- Volume anonyme `f002720f7bdec2de21689c05188195e65b0e9e84f89586ce89ca34909cd01847` : NE PAS SUPPRIMER tant que la nouvelle disposition n'est pas validee. Ne jamais lancer `docker volume prune`.
+
+## Retour arriere
+1. `cd /opt/kerpta && docker compose stop api worker frontend supabase-auth postgres`
+2. Code : `git revert -m 1 5183f45` sur beta (machine locale), push, puis `git pull origin beta` sur le VPS. Attention : le revert remet le tag flottant ; garder au minimum `FROM postgres:18.7-alpine`.
+3. Donnees, au choix :
+   - remonter le volume anonyme d'origine : dans le service postgres, `- pgdata_orig:/var/lib/postgresql` et en volumes `pgdata_orig: { external: true, name: f002720f7bdec2de21689c05188195e65b0e9e84f89586ce89ca34909cd01847 }` ;
+   - ou restaurer l'archive dans un NOUVEAU volume : `docker volume create kerpta_pg_restore && docker run --rm -v kerpta_pg_restore:/v -v /opt/kerpta/backups:/b alpine tar xzpf /b/pgdata-anon-20261209-162207.tar.gz -C /v`, puis le monter sur `/var/lib/postgresql`.
+4. `docker compose up -d --no-deps postgres`, verifier `alembic_version`, puis le reste.
+
+## Etat apres relance
+- postgres (healthy), redis (healthy), auth, api, frontend : Up, 0 redemarrage. litellm non demarre (absent de la stack avant l'arret).
+- Base : alembic `0030` (= tete du code, aucune migration appliquee au demarrage de l'api ; GoTrue : "Migrations already up to date"), 59 tables public, 16 tables auth, organizations 1, users 1, quotes 7, invoices 7, clients 3. Bases : kerpta, litellm, postgres.
+- https://kerpta.fr : 200, index du build de l'etape 1 (preload InterVariable.woff2, CSS index-Dosbgbcn.css avec tokens), `/health` api : 200 `{"status":"ok"}`.
+- Captures (accueil public) : desktop clair, desktop sombre, mobile 390 px : Inter chargee, orange en accent, rendu sombre coherent.
+- **worker ARRETE** : l'image reconstruite embarque kombu 5.7.0 (non epingle) qui exige redis-py >= 6.1, alors que `requirements.txt` epingle `redis==5.2.0` -> `VersionMismatch` au demarrage. L'api (image du 2026-12-09) a les memes versions : l'envoi de taches Celery echouera tant que ce n'est pas corrige. Correctif hors perimetre (backend) : decision Emmanuel.
+
+## Hook local
+- Hook PostToolUse "git push -> docker compose up -d --build" retire de `.claude/settings.local.json` (seules les permissions restent).
+- Sauvegarde : `.claude/settings.local.json.bak-20261209-162239`, ignoree par git (motif ajoute au .gitignore).
+
+## Points ouverts
+- Worker / kombu (voir ci-dessus).
+- `docker/redis` : `FROM redis:alpine` flottant, meme risque que postgres -> epingler.
+- L'api tourne avec uvicorn `--reload` et `KERPTA_DEV_RESET_CONTENT=true` (reinitialise `platform_content` a chaque demarrage) : configuration de dev sur le VPS.
+- Volume anonyme a supprimer plus tard, apres validation (action de niveau 4).
