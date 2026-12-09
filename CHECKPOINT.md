@@ -476,7 +476,7 @@ Spec : `docs/Agent/19 - Refonte UI.md` etape 3 (livree, en attente de validation
 - AppShell 196 + AppSidebar 562 = 758 -> AppShell 88 + `shell/` 608 = 696.
 
 ## Verification
-- Build Docker frontend vert sur le VPS ; vitest : 76 tests (42 + 34 nouveaux : lib/quotes 18, lib/documentLines 5, shell/nav 8, money +2... dont parametres de filtre et pagination, charges utiles, colonnes, visibilite du menu).
+- Build Docker frontend vert sur le VPS ; vitest : 76 tests (42 + 34 nouveaux : lib/quotes 19 - parametres de filtre et de pagination, charges utiles, chargement du formulaire ; lib/documentLines 5 - colonnes ; shell/nav 8 - visibilite du menu ; lib/money 2 - montant de remise).
 - `curl -sI` 200 sur `/`, `/login`, `/kit`, `/kit?ecran=devis` ; aucun conteneur en restart.
 - Grep page + coque + quotes + kit : 0 `gray-`, 0 hex, 0 `text-[`, 0 import de formStyles.
 - Clavier verifie sur l'apercu : ligne focusable + Entree ouvre l'overlay, focus dans le corps, Tab saute les champs desactives, Echap ferme l'overlay le plus haut.
