@@ -55,35 +55,35 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 30. [x] `GET /quotes` avec : `page`, `search` (filtre N°), `document_type` (filtre Type), `client_search` (filtre Client), `date_from` / `date_to` (filtre Date), `status` (seulement si un seul statut coché), `archived=true` (bascule Archivés), `assigned_to=me` (bascule Mes docs). - `hooks/useQuotes.ts` (`buildQuoteListParams`)
 31. [x] Plusieurs statuts cochés : filtrage côté navigateur sur la page reçue (comportement d'origine). - `hooks/useQuotes.ts` (`filterByStatuses`)
 32. [x] Filtres texte appliqués après 300 ms de pause. - bloc `DataList` (filtres texte), `hooks/useQuotes.ts`
-33. [x] Retour en page 1 à chaque changement de filtre ou de bascule. - `components/app/quotes/QuotesPage.tsx`
-34. [x] Pagination par 25 (taille serveur par défaut), boutons Précédent / Suivant, « page x sur y ». - `QuotesPage.tsx` + bloc `DataList`
+33. [x] Retour en page 1 à chaque changement de filtre ou de bascule. - `pages/app/QuotesPage.tsx`
+34. [x] Pagination par 25 (taille serveur par défaut), boutons Précédent / Suivant, « page x sur y ». - `pages/app/QuotesPage.tsx` + bloc `DataList`
 35. [x] Types de document depuis `GET /billing/quote-document-types` (libellés), repli Devis / BPU / Attachement. - `hooks/useBilling.ts` (`useQuoteDocumentTypes`)
 36. [x] Libellé de type « Avenant n°X » pour un avenant. - `hooks/useQuotes.ts` (`quoteTypeLabel`)
 37. [x] Colonnes : N°, Type, Client (tiret si absent), Date, Total HT, Statut, action PDF. - `components/app/quotes/quoteColumns.tsx`
 38. [x] Filtres de colonne : N° (texte), Type (liste : Devis, BPU, Attachement), Client (texte), Date (période), Statut (choix multiple). - `components/app/quotes/quoteColumns.tsx`
 39. [x] Nombre de filtres actifs visible. - bloc `DataList` (icône de filtre active en desktop, « Filtres (n) » en mobile)
-40. [x] Bascule « Mes docs / Tous », par défaut « Mes docs » pour le rôle `commercial`. - `QuotesPage.tsx`
-41. [x] Bascule « Archivés ». - `QuotesPage.tsx`
+40. [x] Bascule « Mes docs / Tous », par défaut « Mes docs » pour le rôle `commercial`. - `pages/app/QuotesPage.tsx`
+41. [x] Bascule « Archivés » (interrupteur, distinct de « Tous / Mes devis »). - `pages/app/QuotesPage.tsx`
 42. [x] Sélection multiple et « tout sélectionner » (page courante). - bloc `DataList`
 43. [x] Action groupée PDF : `POST /quotes/batch/pdf {ids}` -> fichier `devis.zip` ou `devis.pdf` selon le type renvoyé. - `hooks/useQuotes.ts` (`useQuoteBatch`), `lib/orgApi.ts` (`orgPostDownload`)
-44. [x] Action groupée Archiver / Désarchiver (selon la bascule) : `POST /quotes/batch/archive {ids, archive}`. - `hooks/useQuotes.ts`, `QuotesPage.tsx`
-45. [x] Après action groupée : sélection vidée, liste rechargée. - `QuotesPage.tsx`
-46. [x] Clic sur une ligne (ou Entrée) : ouverture du devis en overlay. - `QuotesPage.tsx` + bloc `DataList`
+44. [x] Action groupée Archiver / Désarchiver (selon la bascule) : `POST /quotes/batch/archive {ids, archive}`. - `hooks/useQuotes.ts`, `pages/app/QuotesPage.tsx`
+45. [x] Après action groupée : sélection vidée, liste rechargée. - `pages/app/QuotesPage.tsx`
+46. [x] Clic sur une ligne (ou Entrée) : ouverture du devis en overlay. - `pages/app/QuotesPage.tsx` + bloc `DataList`
 47. [x] PDF d'une ligne : `GET /quotes/{id}/pdf?download=1`, nom `{numero}.pdf`. - `quoteColumns.tsx`
-48. [x] États chargement et vide (« Aucun devis trouvé »). Nouveau : état d'erreur avec « Réessayer ». - `QuotesPage.tsx` + bloc `DataList`
+48. [x] États chargement et vide (« Aucun devis trouvé »). Nouveau : état d'erreur avec « Réessayer ». - `pages/app/QuotesPage.tsx` + bloc `DataList`
 49. [x] Mobile : cartes (case à cocher, numéro, statut, client, type et date, total HT, PDF). - `quoteColumns.tsx` (emplacements mobiles) + bloc `DataList`
 50. [x] Mobile : panneau de filtres. - bloc `DataList`
-51. [x] « Import IA » : envoi d'un fichier (image ou PDF) à `POST /ai/extract-document`, puis fermeture et rechargement de la liste. - `components/app/ImportOverlay.tsx`, `hooks/useImports.ts`
-52. [x] « Nouveau devis » : overlay de création. - `QuotesPage.tsx`
+51. [~] « Import IA » : envoi d'un fichier (image ou PDF, clic ou glisser-déposer, aperçu des images) à `POST /ai/extract-document`, puis fermeture et rechargement de la liste. Écart : un toast confirme l'envoi (l'ancienne modale se fermait sans message) ; une erreur reste affichée dans l'overlay. - `components/app/ImportOverlay.tsx`, `hooks/useImports.ts`
+52. [x] « Nouveau devis » : overlay de création. - `pages/app/QuotesPage.tsx`
 53. [x] Fermeture de l'overlay : liste rechargée. - `hooks/useQuotes.ts` (invalidation après chaque mutation)
-54. [~] Erreurs des actions groupées : ignorées en silence à l'origine ; désormais un toast d'erreur. - `QuotesPage.tsx`
+54. [~] Erreurs des actions groupées : ignorées en silence à l'origine ; désormais un toast d'erreur. - `pages/app/QuotesPage.tsx`
 
 ## D. Formulaire de devis (création, modification, consultation)
 
 55. [x] Chargement `GET /quotes/{id}` : client, type, dates, profil, remise, notes, pied, lignes (aucune ligne -> une ligne vide). - `hooks/useQuotes.ts` (`useQuote`, `quoteToForm`)
 56. [x] Attente pendant le chargement. - `components/app/quotes/QuoteOverlay.tsx`
 57. [x] Titre « Nouveau devis » / « Modifier le devis » et badge de statut. - `QuoteOverlay.tsx`
-58. [x] Client : liste `GET /clients?page_size=100`, recherche, entrée « Nouveau client » -> formulaire de création -> client choisi. - `components/app/quotes/QuoteHeaderFields.tsx`, `hooks/useClients.ts`
+58. [~] Client : liste `GET /clients?page_size=100`, recherche, « Nouveau client » -> formulaire de création -> client choisi. Écarts : « Nouveau client » est un bouton à côté du champ (et non la dernière ligne de la liste) ; la recherche est celle du combobox @fluid (sous-chaîne) et non « chaque mot » ; la liste est rechargée après création (l'ancienne ne l'était pas : le client créé n'apparaissait pas). - `components/app/quotes/QuoteHeaderFields.tsx`, `hooks/useClients.ts`
 59. [x] Choix d'un client : application de son profil de facturation (et du pied de page du profil). - `components/app/quotes/useQuoteForm.ts`
 60. [x] « Voir le client » : fiche client (ClientPanel compact, ancienne version jusqu'à l'étape 4). - `QuoteHeaderFields.tsx`, `QuoteOverlay.tsx`
 61. [x] Type de document : liste des types (repli Devis / BPU / Attachement). Le type `attachement` reste proposé. - `QuoteHeaderFields.tsx`
@@ -92,7 +92,7 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 64. [x] Colonnes des lignes : `GET /billing/document-columns` fusionné aux valeurs par défaut, puis intersection avec les colonnes du type de document. - `hooks/useBilling.ts` (`resolveLineColumns`)
 65. [x] Taux de TVA : `GET /billing/vat-rates`, repli 20 / 10 / 5,5 / 2,1 / 0. - `hooks/useBilling.ts`
 66. [x] Lignes : référence, désignation avec recherche d'article (`GET /catalog/products?search&page_size=8&client_id`, à partir de 2 caractères, 300 ms), détail, quantité, unité (`GET /billing/units`, saisie libre), PU HT, TVA, remise %, total HT, saisie TTC (prix recalculé). - bloc `LineEditor`, `hooks/useProducts.ts`, `hooks/useBilling.ts`
-67. [x] Saisie libre d'une désignation : la ligne n'est plus liée à un article. - bloc `LineEditor`
+67. [~] Saisie libre d'une désignation : la ligne n'est plus liée à un article. Écart (bloc validé à l'étape 2) : la saisie libre se valide par la ligne « Saisie libre « ... » » du combobox ; un texte tapé puis abandonné sans la choisir n'est pas conservé. À tester par Emmanuel. - bloc `LineEditor`
 68. [x] Choix d'un article : référence, nom + description, unité, prix (absent -> 0), TVA. - bloc `LineEditor`, `hooks/useProducts.ts`
 69. [x] « Modifier l'article » : fiche article (ProductDetailModal, ancienne version jusqu'à l'étape 4). - `QuoteOverlay.tsx`
 70. [x] « Actualiser depuis le catalogue » : `GET /catalog/products/{id}`, mêmes champs recopiés (sans toucher quantité ni remise). - `useQuoteForm.ts`
@@ -101,7 +101,7 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 73. [x] Alerte TVA à 0 % (mention légale à configurer). - bloc `LineEditor`
 74. [x] Remise globale : aucune / pourcentage / montant fixe + valeur. - `components/app/quotes/QuoteOptionsFields.tsx`
 75. [x] Notes internes, pied de page. - `QuoteOptionsFields.tsx`
-76. [x] Récapitulatif : total HT, remise (montant), TVA, TTC, calculés par `lib/money.ts` avec `vatFormula: 'quote'` (résultats identiques). - bloc `Totals` (enrichi), `QuoteOverlay.tsx`
+76. [~] Récapitulatif : total HT, remise (montant), TVA, TTC, calculés par `lib/money.ts` avec `vatFormula: 'quote'` (résultats identiques, testés). Écart d'affichage : avec une remise, une ligne « Total HT avant remise » précède la remise puis le total HT net (l'ancien écran affichait le HT net au-dessus de la remise). - bloc `Totals` (enrichi), `QuoteOverlay.tsx`
 77. [x] Enregistrement : création préalable d'un article hors catalogue (`POST /catalog/products {name, description, unit, unit_price, vat_rate (20 si vide), reference, is_in_catalog: false}`) pour chaque ligne décrite sans article ; un échec n'empêche pas l'enregistrement. - `hooks/useQuotes.ts` (`createMissingProducts`)
 78. [x] Charge utile identique (client_id, document_type, issue_date, expiry_date ou null, billing_profile_id ou null, discount_type, discount_value, notes ou null, footer ou null, lignes avec product_id, client_product_variant_id null, position, reference, description, quantity (1 si vide), unit, unit_price, vat_rate, discount_percent). - `hooks/useQuotes.ts` (`buildQuotePayload`, testé)
 79. [x] `POST /quotes` en création, `PATCH /quotes/{id}` en modification. - `hooks/useQuotes.ts` (`useSaveQuote`)
@@ -113,11 +113,14 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 85. [x] « Accepter » : confirmation avec n° de commande client facultatif ; enregistrement puis `POST /quotes/{id}/accept {client_reference}`. - `components/app/quotes/QuoteDecisionDialog.tsx`, `hooks/useQuotes.ts`
 86. [x] « Facturer » : même confirmation ; enregistrement puis `POST /quotes/{id}/invoice {client_reference}` puis ouverture de `/app/factures?open={invoice_id}`. - `QuoteDecisionDialog.tsx`, `hooks/useQuotes.ts`
 87. [~] Accepter / Facturer sur un devis non encore créé : ne faisait rien à l'origine (bouton sans effet) ; désormais le devis est créé puis accepté ou facturé. - `hooks/useQuotes.ts`
-88. [x] Pièces jointes : `GET /attachments?parent_type=quote&parent_id`, taille, date, badge « Import IA », téléchargement `GET /attachments/{id}/file`, suppression `DELETE /attachments/{id}` ; ajout `POST /attachments` (formulaire : file, parent_type, parent_id ; images et PDF). - `components/app/AttachmentsSection.tsx`, `hooks/useAttachments.ts`
+88. [~] Pièces jointes : `GET /attachments?parent_type=quote&parent_id`, taille, date, badge « Import IA », téléchargement `GET /attachments/{id}/file`, suppression `DELETE /attachments/{id}` ; ajout `POST /attachments` (formulaire : file, parent_type, parent_id ; images et PDF). Écart : la suppression demande confirmation (aucune à l'origine). - `components/app/AttachmentsSection.tsx`, `hooks/useAttachments.ts`
 89. [x] Fermeture : Annuler, croix, Échap, clic sur le voile. - bloc `Overlay`
 90. [~] Erreurs d'enregistrement : ignorées en silence à l'origine ; désormais un toast d'erreur et l'overlay reste ouvert. - `QuoteOverlay.tsx`
 
-## E. Points en suspens
+## E. Bilan et points en suspens
+
+90 points relevés : 90 couverts (78 à l’identique, 12 avec un écart assumé `[~]` décrit ci-dessus). Aucun
+point en suspens bloquant.
 
 Aucun point de l'inventaire n'est perdu. Restent volontairement en ancienne version, ouverts
 par-dessus le nouvel overlay via un hôte temporaire (`LegacyLayer` du bloc `Overlay`) :
