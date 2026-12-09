@@ -11,6 +11,7 @@ const LandingPage = lazy(() => import('@/pages/LandingPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const CallbackPage = lazy(() => import('@/pages/CallbackPage'))
 const InvitePage = lazy(() => import('@/pages/InvitePage'))
+const KitPage = lazy(() => import('@/pages/KitPage'))
 const AppShell = lazy(() => import('@/components/app/AppShell'))
 
 function LoadingScreen() {
@@ -60,6 +61,13 @@ const inviteRoute = createRoute({
   },
 })
 
+// Kit de blocs (spec 19, etape 2) : public, hors navigation, retire a l'etape 7
+const kitRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/kit',
+  component: () => <KitPage />,
+})
+
 // ── Route app (layout avec sidebar) ───────────────────────────────────────────
 
 const appRoute = createRoute({
@@ -75,6 +83,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   callbackRoute,
   inviteRoute,
+  kitRoute,
   appRoute,
 ])
 

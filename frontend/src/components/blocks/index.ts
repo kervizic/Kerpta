@@ -1,0 +1,50 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Kit de blocs Kerpta (spec 19, section 3). Les pages n'importent que d'ici.
+
+export { Button, IconButton, type ButtonProps, type ButtonVariant, type IconButtonProps } from './Button'
+export { Page, type PageProps } from './Page'
+export { Section, type SectionProps } from './Section'
+export {
+  DataList,
+  type BulkAction,
+  type DataColumn,
+  type DataListPagination,
+  type DataListProps,
+  type FilterDef,
+  type FilterValue,
+  type FilterValues,
+  type MobileSlot,
+  type SortState,
+} from './DataList'
+export { Overlay, ConfirmDialog, type OverlayProps, type OverlaySize, type ConfirmDialogProps } from './Overlay'
+export { Field, FieldGrid, type FieldProps } from './Field'
+export {
+  TextInput,
+  NumberInput,
+  MoneyInput,
+  DateInput,
+  SelectInput,
+  ComboboxInput,
+  TextareaInput,
+  SwitchInput,
+  type Option,
+} from './controls'
+export {
+  LineEditor,
+  emptyEditorLine,
+  DEFAULT_LINE_COLUMNS,
+  type EditorLine,
+  type LineColumn,
+  type LineEditorProps,
+  type ProductOption,
+} from './LineEditor'
+export { Totals, type TotalsProps } from './Totals'
+export { StatusBadge, ToneBadge, type StatusBadgeProps, type ToneBadgeProps } from './StatusBadge'
+export { Money, DateText, parseISODate, toISODate, type MoneyProps, type DateTextProps } from './Money'
+export { SettingsList, type SettingsListProps } from './SettingsList'
+export { EmptyState, ErrorState, Skeleton, type EmptyStateProps, type ErrorStateProps, type SkeletonProps } from './States'
+export { Toaster, toast } from './Toast'
+export { Tabs, type TabOption, type TabsProps } from './Tabs'

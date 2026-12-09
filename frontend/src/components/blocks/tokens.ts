@@ -1,0 +1,29 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Classes partagees par les blocs : tons semantiques et graisses @fluid.
+// Seul endroit ou un ton devient des classes Tailwind.
+
+import type { CSSProperties } from 'react'
+import { fontWeights } from '@/lib/font-weight'
+import type { Tone } from '@/lib/status'
+
+export const TONE_CLASSES: Record<Tone, string> = {
+  neutral: 'bg-neutral-bg text-neutral-fg border-neutral-border',
+  info: 'bg-info-bg text-info-fg border-info-border',
+  success: 'bg-success-bg text-success-fg border-success-border',
+  warning: 'bg-warning-bg text-warning-fg border-warning-border',
+  danger: 'bg-danger-bg text-danger-fg border-danger-border',
+  brand: 'bg-brand-bg text-brand-fg border-brand-border',
+}
+
+/** Ton neutre attenue (statut annule) : sans fond, texte secondaire. */
+export const MUTED_TONE_CLASSES = 'bg-transparent text-muted-foreground border-border'
+
+/** Les trois graisses @fluid (axe wght + opsz d'Inter). */
+export const WEIGHT: Record<'normal' | 'semibold' | 'bold', CSSProperties> = {
+  normal: { fontVariationSettings: fontWeights.normal },
+  semibold: { fontVariationSettings: fontWeights.semibold },
+  bold: { fontVariationSettings: fontWeights.bold },
+}

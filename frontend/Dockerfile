@@ -14,6 +14,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+# Tests vitest (calculs financiers, registre des statuts) : un echec bloque le build
+RUN npm run test
 RUN npm run build
 
 # Générer favicon.svg + icon-512.svg (vrai tracé Sarpanch) + apple-touch-icon.png
