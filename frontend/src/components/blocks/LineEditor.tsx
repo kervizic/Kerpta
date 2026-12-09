@@ -132,20 +132,20 @@ export function LineEditor({
       <div className="flex flex-col gap-3">
         {/* Desktop */}
         <div className="hidden overflow-x-auto md:block">
-          <table className="w-full border-collapse text-body" aria-label="Lignes du document">
+          <table className="w-full table-fixed border-collapse text-body" aria-label="Lignes du document">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                {cols.reference && <Th className="w-24 min-w-24">Réf.</Th>}
-                <Th className="w-full min-w-48">Désignation</Th>
-                {cols.quantity && <Th className="w-24 min-w-24 text-right">Qté</Th>}
-                {cols.unit && <Th className="w-24 min-w-24">Unité</Th>}
-                <Th className="w-28 min-w-28 text-right">PU HT</Th>
-                {cols.discount_percent && <Th className="w-24 min-w-24 text-right">Remise</Th>}
-                {cols.vat_rate && <Th className="w-20 min-w-20">TVA</Th>}
-                {cols.total_ht && <Th className="w-28 min-w-28 text-right">Total HT</Th>}
+                {cols.reference && <Th className="w-24">Réf.</Th>}
+                <Th>Désignation</Th>
+                {cols.quantity && <Th className="w-20 text-right">Qté</Th>}
+                {cols.unit && <Th className="w-24">Unité</Th>}
+                <Th className="w-28 text-right">PU HT</Th>
+                {cols.discount_percent && <Th className="w-20 text-right">Remise</Th>}
+                {cols.vat_rate && <Th className="w-24">TVA</Th>}
+                {cols.total_ht && <Th className="w-28 text-right">Total HT</Th>}
                 {cols.total_ttc && <Th className="w-32 text-right">Total TTC</Th>}
                 {!readOnly && (
-                  <Th className="w-px">
+                  <Th className="w-24">
                     <span className="sr-only">Actions</span>
                   </Th>
                 )}
@@ -302,7 +302,7 @@ function DescriptionCell({ line, index, readOnly, products, onProductQuery, upda
   const current = line.product_id && options.some((o) => o.value === line.product_id) ? line.product_id : name ? FREE : ''
   if (current === FREE) options.unshift({ value: FREE, label: name })
   return (
-    <div className="flex min-w-48 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <ComboboxInput
         aria-label={`Désignation, ligne ${index + 1}`}
         placeholder="Article ou saisie libre"
