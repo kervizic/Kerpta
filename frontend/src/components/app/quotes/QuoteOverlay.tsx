@@ -9,8 +9,10 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { FileDown } from 'lucide-react'
 import {
   ErrorState,
+  IconButton,
   LegacyLayer,
   LineEditor,
   Overlay,
@@ -155,6 +157,20 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
       title={title}
       description={detail.data?.number}
       status={status ? <StatusBadge kind="quote" status={status} /> : undefined}
+      actions={
+        form && (
+          <IconButton
+            label={readOnly ? 'Télécharger le PDF' : 'Enregistrer et télécharger le PDF'}
+            icon={FileDown}
+            loading={pending === 'pdf'}
+            disabled={pending !== null || (!readOnly && !form.clientId)}
+            onClick={() => {
+              if (readOnly && quoteId) void downloadPdf(quoteId, 'devis.pdf')
+              else void submit('pdf', { kind: 'pdf' })
+            }}
+          />
+        )
+      }
       footer={
         form && (
           <QuoteFooter
@@ -162,11 +178,8 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             pending={pending}
             canSave={Boolean(form.clientId)}
             onCancel={close}
-            onSave={(action) => void submit(action, action === 'save' ? { kind: 'none' } : action === 'pdf' ? { kind: 'pdf' } : { kind: 'send' })}
+            onSave={(action) => void submit(action, action === 'save' ? { kind: 'none' } : { kind: 'send' })}
             onDecision={setDecision}
-            onDownload={() => {
-              if (quoteId) void downloadPdf(quoteId, 'devis.pdf')
-            }}
             onDuplicate={() => void onDuplicate()}
           />
         )
