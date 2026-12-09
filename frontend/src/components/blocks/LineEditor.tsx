@@ -138,7 +138,7 @@ export function LineEditor({
                 {cols.reference && <Th className="w-24">Réf.</Th>}
                 <Th>Désignation</Th>
                 {cols.quantity && <Th className="w-20 text-right">Qté</Th>}
-                {cols.unit && <Th className="w-24">Unité</Th>}
+                {cols.unit && <Th className="w-36">Unité</Th>}
                 <Th className="w-28 text-right">PU HT</Th>
                 {cols.discount_percent && <Th className="w-20 text-right">Remise</Th>}
                 {cols.vat_rate && <Th className="w-24">TVA</Th>}
