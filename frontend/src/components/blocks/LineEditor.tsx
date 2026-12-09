@@ -253,11 +253,11 @@ export function LineEditor({
         </div>
 
         {/* Mobile */}
-        <ul className="flex flex-col gap-2 md:hidden" aria-label="Lignes du document">
+        <ul className="flex flex-col divide-y divide-border border-y border-border md:hidden" aria-label="Lignes du document">
           {lines.map((line, i) => {
             const c = cellProps(line, i)
             return (
-              <li key={line.key} className={cn('flex flex-col gap-2 border border-border p-3', shape.container)}>
+              <li key={line.key} className="flex flex-col gap-2 py-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-body text-muted-foreground">Ligne {i + 1}</span>
                   {actions(line, i)}
