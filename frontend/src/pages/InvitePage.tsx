@@ -102,7 +102,7 @@ export default function InvitePage({ token }: { token: string }) {
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-8">
           {loading && (
             <div className="flex flex-col items-center py-6">
               <Loader2 className="w-8 h-8 animate-spin text-kerpta mb-3" />

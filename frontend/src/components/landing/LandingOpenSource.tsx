@@ -103,7 +103,7 @@ export function LandingOpenSource({ content }: { content: Record<string, unknown
   return (
     <section id="open-source" className="py-24 px-6 relative">
       {/* Séparateur supérieur */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
 
       <div className="max-w-5xl mx-auto">
         {/* En-tête */}
@@ -123,7 +123,7 @@ export function LandingOpenSource({ content }: { content: Record<string, unknown
           <div className="lg:col-span-2 flex flex-col gap-6">
             {/* Prérequis */}
             {requirements.length > 0 && (
-              <div className="rounded-2xl bg-white border border-gray-200 shadow-sm dark:bg-white/[0.02] dark:border-white/5 p-6">
+              <div className="rounded-2xl bg-white border border-gray-200 shadow-xs dark:bg-white/[0.02] dark:border-white/5 p-6">
                 <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-4">
                   Prérequis
                 </h3>
@@ -148,7 +148,7 @@ export function LandingOpenSource({ content }: { content: Record<string, unknown
               href={githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-2xl bg-white border border-gray-200 shadow-sm dark:bg-white/[0.02] dark:border-white/5 p-6 hover:border-gray-300 hover:shadow dark:hover:border-white/10 dark:hover:bg-white/[0.04] transition-all group"
+              className="flex items-center gap-3 rounded-2xl bg-white border border-gray-200 shadow-xs dark:bg-white/[0.02] dark:border-white/5 p-6 hover:border-gray-300 hover:shadow-sm dark:hover:border-white/10 dark:hover:bg-white/[0.04] transition-all group"
             >
               <span className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-white/5 flex items-center justify-center shrink-0 group-hover:bg-gray-200 dark:group-hover:bg-white/10 transition-colors">
                 <Github className="w-5 h-5 text-gray-700 dark:text-white" />
@@ -182,7 +182,7 @@ export function LandingOpenSource({ content }: { content: Record<string, unknown
           <div className="lg:col-span-3">
             <div className="relative space-y-6">
               {/* Ligne verticale de connexion */}
-              <div className="absolute left-4 top-8 bottom-8 w-px bg-gradient-to-b from-kerpta/40 via-kerpta/20 to-transparent pointer-events-none" />
+              <div className="absolute left-4 top-8 bottom-8 w-px bg-linear-to-b from-kerpta/40 via-kerpta/20 to-transparent pointer-events-none" />
 
               {steps.map((step) => (
                 <div key={step.step} className="relative pl-12">

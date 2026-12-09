@@ -15,7 +15,8 @@ Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
 
 | Couche | Technologie |
 |--------|-------------|
-| Frontend | React 19 + Vite + TypeScript strict + shadcn/ui + TanStack Router/Query + Zustand |
+| Frontend | React 19 + Vite 6 + TypeScript strict + Tailwind CSS v4 (`@tailwindcss/vite`, theme `@theme` dans `index.css`) + shadcn/ui (Radix) + motion + TanStack Router/Query + Zustand |
+| UI | Tokens de theme shadcn + tons semantiques, police Inter variable auto-hebergee, refonte en cours : `docs/Agent/19 - Refonte UI.md` |
 | Backend | Python 3.12 + FastAPI + SQLAlchemy 2.0 async + Alembic + Pydantic v2 |
 | Auth | Supabase Auth self-hosted - OAuth uniquement (Google/Microsoft/Apple) |
 | BDD | PostgreSQL 18 + RLS isolation par organization_id |
@@ -59,22 +60,26 @@ Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
 
 ## Architecture frontend
 
+**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.**
+
 - Pages dans `src/pages/`, composants dans `src/components/`
-- Ne jamais modifier `src/components/ui/` (shadcn) sauf instruction explicite
+- `src/components/ui/` : composants shadcn et @fluid installes, jamais modifies (on les enveloppe ou on les compose)
 - API via TanStack Query uniquement - pas de fetch direct
 - Appels API via `orgGet/orgPost/orgPatch/orgDelete` de `src/lib/orgApi.ts`
 - State global via Zustand - pas de prop drilling profond
 - Routing : AppShell fait du path matching dans `/app/$` - pas de routes separees
-- **Styles centralises dans `src/lib/formStyles.ts`** - TOUJOURS importer les constantes :
-  - Boutons : BTN, BTN_SM, BTN_SECONDARY, BTN_DANGER, BTN_DANGER_SM, BTN_CLOSE, BTN_LINK
-  - Inputs : INPUT, SELECT, LINE_INPUT, LINE_SELECT, TEXTAREA
-  - Overlays : OVERLAY_BACKDROP, OVERLAY_PANEL, OVERLAY_HEADER
-  - Containers : CARD, SECTION, LABEL, BADGE_COUNT
-- Couleur principale : palette `kerpta` (#ff9900) - JAMAIS `orange-*` Tailwind
+- **Theme** : Tailwind v4, pas de `tailwind.config.js`. Tout est dans `src/index.css` :
+  - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter) et `font-sarpanch` (logo uniquement)
+  - variables shadcn en clair (`:root`) et sombre (`.dark`) : `background`, `foreground`, `card`, `muted`, `muted-foreground`, `primary` (#ff9900), `border`, `input`, `ring`...
+  - tons semantiques `neutral`, `info`, `success`, `warning`, `danger` + `brand`, chacun en `-bg`, `-fg`, `-border` (ex. `bg-success-bg text-success-fg`)
+  - utiliser les tokens (`bg-card`, `text-muted-foreground`...), jamais de hex ni de `gray-xxx` dans du nouveau code
+- `cn()` de `src/lib/utils.ts` pour composer des classes ; `components.json` configure shadcn (style radix-nova) et le registre `@fluid`
+- Animations : `motion` (`motion/react`), racine sous `MotionConfig reducedMotion="user"`, ressorts @fluid, uniquement `transform`/`opacity`
+- **Pont temporaire `src/lib/formStyles.ts`** (supprime a l'etape 7 de la refonte) : les anciennes pages importent encore BTN, BTN_SM, BTN_SECONDARY, BTN_DANGER, BTN_DANGER_SM, BTN_CLOSE, BTN_LINK, INPUT, SELECT, LINE_INPUT, LINE_SELECT, TEXTAREA, OVERLAY_*, CARD, SECTION, LABEL, BADGE_COUNT. Ces constantes reposent sur les tokens. Le nouveau code utilise le kit de blocs de la spec 19
+- Couleur principale : token `primary` / palette `kerpta` - JAMAIS `orange-*` Tailwind
 - Responsive : cards mobile (`md:hidden`), table desktop (`hidden md:block`)
-- Dark mode : toutes les classes `dark:` obligatoires
+- Dark mode : variante `dark:` pilotee par la classe `.dark` sur `<html>` (themeStore) ; les tokens basculent seuls
 - Overlays : toute navigation intra-page ouvre un overlay, jamais une nouvelle page
-- Si un pattern UI n'existe pas dans formStyles.ts, le creer d'abord puis l'importer
 - Formatage montants : `toLocaleString('fr-FR', { minimumFractionDigits: 2 })`
 
 ## Domaine metier

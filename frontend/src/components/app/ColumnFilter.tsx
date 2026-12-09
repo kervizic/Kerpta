@@ -84,7 +84,7 @@ function FilterPopover({
     left = window.innerWidth - 210
   }
 
-  const inputCls = 'w-full px-2.5 py-1.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400'
+  const inputCls = 'w-full px-2.5 py-1.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400'
 
   return createPortal(
     <div
@@ -151,7 +151,7 @@ function FilterPopover({
                       onChange([...arr, opt.value])
                     }
                   }}
-                  className="rounded border-gray-300 text-kerpta focus:ring-kerpta-400 w-3.5 h-3.5"
+                  className="rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400 w-3.5 h-3.5"
                 />
                 {opt.label}
               </label>

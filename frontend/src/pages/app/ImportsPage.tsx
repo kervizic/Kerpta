@@ -700,7 +700,7 @@ function ImportDetailOverlay({
 
   return (
     <div className={OVERLAY_BACKDROP} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`${OVERLAY_PANEL} ${showFile ? '!max-w-7xl' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`${OVERLAY_PANEL} ${showFile ? 'max-w-7xl!' : ''}`} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={OVERLAY_HEADER}>
           <div className="flex items-center gap-3 min-w-0">
@@ -988,19 +988,19 @@ function ImportDetailOverlay({
                               <tr key={line.position} className="border-b border-gray-50 dark:border-gray-700">
                                 {/* Designation IA */}
                                 <td className="px-2 py-2">
-                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded px-2 py-1 text-gray-700 dark:text-gray-300 truncate max-w-[250px]" title={line.extracted_designation || ''}>
+                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-sm px-2 py-1 text-gray-700 dark:text-gray-300 truncate max-w-[250px]" title={line.extracted_designation || ''}>
                                     {line.extracted_designation || '-'}
                                   </div>
                                 </td>
                                 {/* Ref */}
                                 <td className="px-2 py-2">
-                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded px-2 py-1 text-gray-700 dark:text-gray-300 font-mono text-[10px]">
+                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-sm px-2 py-1 text-gray-700 dark:text-gray-300 font-mono text-[10px]">
                                     {line.extracted_reference || '-'}
                                   </div>
                                 </td>
                                 {/* PU HT */}
                                 <td className="px-2 py-2 text-right">
-                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded px-2 py-1 text-gray-700 dark:text-gray-300 text-right">
+                                  <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-sm px-2 py-1 text-gray-700 dark:text-gray-300 text-right">
                                     {line.extracted_unit_price != null ? fmtCurrency(line.extracted_unit_price) : '-'}
                                   </div>
                                 </td>
@@ -1050,7 +1050,7 @@ function ImportDetailOverlay({
                                       </span>
                                       <button
                                         onClick={() => acceptSuggestion(line.position, sug)}
-                                        className="p-0.5 rounded hover:bg-green-100 dark:hover:bg-green-900/30 transition"
+                                        className="p-0.5 rounded-sm hover:bg-green-100 dark:hover:bg-green-900/30 transition"
                                         title="Accepter la suggestion"
                                       >
                                         <Check className="w-3.5 h-3.5 text-green-600" />

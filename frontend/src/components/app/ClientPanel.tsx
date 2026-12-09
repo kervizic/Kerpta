@@ -352,7 +352,7 @@ export default function ClientPanel({ clientId, compact = false, onClose }: Clie
                 {freeAddressMode ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-semibold rounded uppercase">Saisie libre</span>
+                      <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-semibold rounded-sm uppercase">Saisie libre</span>
                     </div>
                     <AutoSaveField label="" value={client.billing_address?.voie || ''} placeholder="Adresse" onSave={(v) => saveField({ billing_address: { ...client.billing_address, voie: v || null } })} />
                     <AutoSaveField label="" value={client.billing_address?.complement || ''} placeholder="Complément" onSave={(v) => saveField({ billing_address: { ...client.billing_address, complement: v || null } })} />
@@ -406,8 +406,8 @@ export default function ClientPanel({ clientId, compact = false, onClose }: Clie
                           <div className="flex items-center gap-2">
                             <Building2 className="w-4 h-4 text-gray-400 dark:text-gray-500 shrink-0" />
                             <span className="text-sm font-mono font-medium text-gray-900 dark:text-white">{formatSiret(etab.siret)}</span>
-                            {etab.siege && <span className="px-1.5 py-0.5 bg-kerpta-100 dark:bg-kerpta-900/40 text-kerpta-700 dark:text-kerpta-400 text-[10px] font-semibold rounded uppercase">Siège</span>}
-                            {isClosed && <span className="px-1.5 py-0.5 bg-red-100 text-red-700 text-[10px] font-semibold rounded uppercase">Fermé</span>}
+                            {etab.siege && <span className="px-1.5 py-0.5 bg-kerpta-100 dark:bg-kerpta-900/40 text-kerpta-700 dark:text-kerpta-400 text-[10px] font-semibold rounded-sm uppercase">Siège</span>}
+                            {isClosed && <span className="px-1.5 py-0.5 bg-red-100 text-red-700 text-[10px] font-semibold rounded-sm uppercase">Fermé</span>}
                             {isSelected && <Check className="w-4 h-4 text-kerpta-600 ml-auto shrink-0" />}
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-6">{formatEtabAddress(etab.adresse)}</p>
@@ -586,7 +586,7 @@ function ContactRow({ contact, onSave, onDelete }: {
     <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-xl space-y-2 relative group">
       <button
         onClick={onDelete}
-        className="absolute top-2 right-2 p-1 rounded hover:bg-red-50 opacity-0 group-hover:opacity-100 transition"
+        className="absolute top-2 right-2 p-1 rounded-sm hover:bg-red-50 opacity-0 group-hover:opacity-100 transition"
         title="Supprimer"
       >
         <Trash2 className="w-3 h-3 text-red-400" />

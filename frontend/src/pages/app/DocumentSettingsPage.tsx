@@ -359,7 +359,7 @@ function PageFooterSection() {
               <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-2 text-center">Apercu</p>
               <div className="flex items-end gap-3">
                 {/* Colonne gauche : logo */}
-                <div className="w-12 flex-shrink-0">
+                <div className="w-12 shrink-0">
                   {showAnyLogo && logoSrc && (
                     <img src={logoSrc} alt="Logo" className="max-h-8 max-w-[50px] object-contain" />
                   )}
@@ -371,7 +371,7 @@ function PageFooterSection() {
                   ))}
                 </div>
                 {/* Colonne droite : page */}
-                <div className="w-14 flex-shrink-0 text-right">
+                <div className="w-14 shrink-0 text-right">
                   {showPageNumber && (
                     <span className="text-[10px] text-gray-400 dark:text-gray-500">Page 1 / 1</span>
                   )}
@@ -680,11 +680,11 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                   const isModified = sizeVal !== undefined || weightVal !== undefined
                   return (
                     <div key={f.weightKey} className="flex items-center gap-3">
-                      <span className="text-xs text-gray-600 dark:text-gray-400 w-44 flex-shrink-0">{f.label}</span>
+                      <span className="text-xs text-gray-600 dark:text-gray-400 w-44 shrink-0">{f.label}</span>
                       <select
                         value={sizeVal ?? 9}
                         onChange={(e) => updateFontSize(f.key, parseInt(e.target.value))}
-                        className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 w-16"
+                        className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 w-16"
                       >
                         {FONT_SIZE_OPTIONS.map((s) => (
                           <option key={s} value={s}>{s}pt</option>
@@ -694,7 +694,7 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                         <select
                           value={weightVal ?? 400}
                           onChange={(e) => updateFontWeight(f.weightKey!, parseInt(e.target.value))}
-                          className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 w-28"
+                          className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 w-28"
                         >
                           {FONT_WEIGHT_OPTIONS.map((w) => (
                             <option key={w.value} value={w.value}>{w.label}</option>
@@ -706,7 +706,7 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                           updateFontSize(f.key, 9)
                           if (f.weightKey) updateFontWeight(f.weightKey, 400)
                         }}
-                        className={`flex-shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`}
+                        className={`shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`}
                         title="Reinitialiser"
                         disabled={!isModified}
                       >
@@ -729,21 +729,21 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                   const colorVal = themeData.colors?.[c.key] || ''
                   return (
                     <div key={c.key} className="flex items-center gap-3">
-                      <span className="text-xs text-gray-600 dark:text-gray-400 w-44 flex-shrink-0">{c.label}</span>
+                      <span className="text-xs text-gray-600 dark:text-gray-400 w-44 shrink-0">{c.label}</span>
                       <input
                         type="color"
                         value={themeData.colors?.[c.key] || '#555555'}
                         onChange={(e) => updateColor(c.key, e.target.value)}
-                        className="w-8 h-8 rounded border border-gray-200 dark:border-gray-600 cursor-pointer"
+                        className="w-8 h-8 rounded-sm border border-gray-200 dark:border-gray-600 cursor-pointer"
                       />
                       <input
                         type="text"
                         value={colorVal}
                         onChange={(e) => updateColor(c.key, e.target.value)}
                         placeholder="Defaut du theme"
-                        className="h-[30px] w-24 px-2 py-0.5 text-xs font-mono border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400"
+                        className="h-[30px] w-24 px-2 py-0.5 text-xs font-mono border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400"
                       />
-                      <button onClick={() => updateColor(c.key, '')} className={`flex-shrink-0 p-1 transition ${colorVal ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!colorVal}>
+                      <button onClick={() => updateColor(c.key, '')} className={`shrink-0 p-1 transition ${colorVal ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!colorVal}>
                         <RotateCcw className="w-3 h-3" />
                       </button>
                     </div>
@@ -767,7 +767,7 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
 
                   const isModified = borders[f.key] !== undefined && borders[f.key] !== defVal
                   const resetBtn = (
-                    <button onClick={() => updateBorder(f.key, defVal)} className={`flex-shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!isModified}>
+                    <button onClick={() => updateBorder(f.key, defVal)} className={`shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!isModified}>
                       <RotateCcw className="w-3 h-3" />
                     </button>
                   )
@@ -775,17 +775,17 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                   if (f.type === 'color') {
                     return (
                       <div key={f.key} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 flex-shrink-0">{f.label}</span>
-                        <input className="w-8 h-8 rounded border border-gray-200 dark:border-gray-600 cursor-pointer" type="color" value={(currentVal as string) || '#ffffff'} onChange={(e) => updateBorder(f.key, e.target.value)} />
-                        <input placeholder="Aucun" className="h-[30px] w-24 px-2 py-0.5 text-xs font-mono border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400" type="text" value={currentVal as string} onChange={(e) => updateBorder(f.key, e.target.value)} />
+                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 shrink-0">{f.label}</span>
+                        <input className="w-8 h-8 rounded-sm border border-gray-200 dark:border-gray-600 cursor-pointer" type="color" value={(currentVal as string) || '#ffffff'} onChange={(e) => updateBorder(f.key, e.target.value)} />
+                        <input placeholder="Aucun" className="h-[30px] w-24 px-2 py-0.5 text-xs font-mono border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400" type="text" value={currentVal as string} onChange={(e) => updateBorder(f.key, e.target.value)} />
                         {resetBtn}
                       </div>
                     )
                   } else if (f.type === 'width') {
                     return (
                       <div key={f.key} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 flex-shrink-0">{f.label}</span>
-                        <select value={currentVal as number} onChange={(e) => updateBorder(f.key, parseFloat(e.target.value))} className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 w-20">
+                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 shrink-0">{f.label}</span>
+                        <select value={currentVal as number} onChange={(e) => updateBorder(f.key, parseFloat(e.target.value))} className="h-[30px] px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 w-20">
                           {[0, 0.5, 1, 1.5, 2, 3, 4, 5].map((w) => <option key={w} value={w}>{w === 0 ? 'Aucun' : `${w}px`}</option>)}
                         </select>
                         {resetBtn}
@@ -794,7 +794,7 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                   } else {
                     return (
                       <div key={f.key} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 flex-shrink-0">{f.label}</span>
+                        <span className="text-xs text-gray-600 dark:text-gray-400 w-52 shrink-0">{f.label}</span>
                         <button onClick={() => updateBorder(f.key, currentVal ? 0 : 1)} className={`px-3 py-1.5 text-xs rounded-full border transition cursor-pointer ${currentVal ? 'bg-kerpta-50 dark:bg-kerpta-900/30 border-kerpta-200 dark:border-kerpta-700 text-kerpta-700 dark:text-kerpta-400' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-gray-300'}`}>
                           {currentVal ? 'Oui' : 'Non'}
                         </button>
@@ -826,14 +826,14 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                               onChange={(e) => updateLabel(f.key, e.target.value)}
                               placeholder={f.defaultLabel}
                               maxLength={30}
-                              className="h-[30px] w-full px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400"
+                              className="h-[30px] w-full px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400"
                             />
                             {(() => {
                               const labelModified = (styling.column_labels[f.key] ?? '') !== '' && styling.column_labels[f.key] !== f.defaultLabel
                               return (
                                 <button
                                   onClick={() => updateLabel(f.key, f.defaultLabel)}
-                                  className={`flex-shrink-0 p-1 transition ${labelModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`}
+                                  className={`shrink-0 p-1 transition ${labelModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`}
                                   title="Reinitialiser"
                                   disabled={!labelModified}
                                 >
@@ -895,10 +895,10 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                         const isModified = spacingVal !== undefined && spacingVal !== f.def
                         return (
                           <div key={f.key} className="flex items-center gap-3">
-                            <span className="text-xs text-gray-600 dark:text-gray-400 w-52 flex-shrink-0 flex items-center gap-1">
+                            <span className="text-xs text-gray-600 dark:text-gray-400 w-52 shrink-0 flex items-center gap-1">
                               {f.label}
                               <span className="group relative">
-                                <Info className="w-3 h-3 text-gray-400 dark:text-gray-500 cursor-help flex-shrink-0" />
+                                <Info className="w-3 h-3 text-gray-400 dark:text-gray-500 cursor-help shrink-0" />
                                 <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block w-56 text-[10px] text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 shadow-lg z-50">{f.hint}</span>
                               </span>
                             </span>
@@ -908,10 +908,10 @@ function DocumentStylingSection({ activeTheme }: { activeTheme: string }) {
                               max={300}
                               value={spacingVal ?? f.def}
                               onChange={(e) => updateSpacing(f.key, parseInt(e.target.value) || f.def)}
-                              className="h-[30px] w-20 px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 text-right"
+                              className="h-[30px] w-20 px-2 py-0.5 text-xs border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 text-right"
                             />
                             <span className="text-[10px] text-gray-400 dark:text-gray-500 w-6">{f.unit}</span>
-                            <button onClick={() => updateSpacing(f.key, f.def)} className={`flex-shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!isModified}>
+                            <button onClick={() => updateSpacing(f.key, f.def)} className={`shrink-0 p-1 transition ${isModified ? 'text-kerpta-500 dark:text-kerpta-400 hover:text-kerpta-600' : 'text-gray-300 dark:text-gray-600 cursor-default'}`} title="Reinitialiser" disabled={!isModified}>
                               <RotateCcw className="w-3 h-3" />
                             </button>
                           </div>
@@ -1075,19 +1075,19 @@ function DocumentTypesSection({ endpoint, title, description }: { endpoint: stri
                 <div className="flex items-center justify-between px-4 py-3">
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-medium text-gray-900 dark:text-white">{t.title}</span>
-                    <span className="text-[10px] text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded font-mono">{t.key}</span>
+                    <span className="text-[10px] text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded-sm font-mono">{t.key}</span>
                     <div className="flex gap-1 flex-wrap">
                       {ALL_COLUMNS.filter((c) => t.columns[c.key] !== false).map((c) => (
-                        <span key={c.key} className="text-[10px] bg-kerpta-50 dark:bg-kerpta-900/30 text-kerpta-600 dark:text-kerpta-400 px-1.5 py-0.5 rounded">{c.label}</span>
+                        <span key={c.key} className="text-[10px] bg-kerpta-50 dark:bg-kerpta-900/30 text-kerpta-600 dark:text-kerpta-400 px-1.5 py-0.5 rounded-sm">{c.label}</span>
                       ))}
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
-                    <button onClick={() => startEdit(idx)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Modifier">
+                    <button onClick={() => startEdit(idx)} className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Modifier">
                       <Pencil className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" />
                     </button>
                     {types.length > 1 && (
-                      <button onClick={() => remove(idx)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                      <button onClick={() => remove(idx)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                         <Trash2 className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 hover:text-red-500" />
                       </button>
                     )}

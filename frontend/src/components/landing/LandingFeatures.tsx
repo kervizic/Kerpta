@@ -56,7 +56,7 @@ export function LandingFeatures({ content }: { content: Record<string, unknown> 
             return (
               <div
                 key={i}
-                className="group relative rounded-2xl border border-gray-100 bg-white shadow-sm p-6 hover:shadow-md hover:border-gray-200 dark:border-white/5 dark:bg-white/[0.02] dark:hover:bg-white/[0.05] dark:hover:border-white/10 transition-all"
+                className="group relative rounded-2xl border border-gray-100 bg-white shadow-xs p-6 hover:shadow-md hover:border-gray-200 dark:border-white/5 dark:bg-white/[0.02] dark:hover:bg-white/[0.05] dark:hover:border-white/10 transition-all"
               >
                 <div
                   className={`inline-flex items-center justify-center w-10 h-10 rounded-xl ${colors.bg} ring-1 ${colors.ring} mb-4`}

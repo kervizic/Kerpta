@@ -399,7 +399,7 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string; onCl
                   value={sliceLabel}
                   onChange={(e) => setSliceLabel(e.target.value)}
                   placeholder="Libellé période (ex: Mars 2026)"
-                  className="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400"
+                  className="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400"
                 />
                 <button
                   onClick={createSituation}
@@ -569,7 +569,7 @@ function SituationEditorPanel({ contractId: _contractId, situationId, onClose }:
 
   return (
     <div
-      className={`${OVERLAY_BACKDROP} !z-[60]`}
+      className={`${OVERLAY_BACKDROP} z-[60]!`}
       onClick={onClose}
     >
       <div
@@ -649,7 +649,7 @@ function SituationEditorPanel({ contractId: _contractId, situationId, onClose }:
                           step="0.01"
                           value={l.completion_percent}
                           onChange={(e) => updateLinePercent(i, e.target.value)}
-                          className="w-20 px-2 py-1 text-sm text-right border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded focus:outline-none focus:ring-2 focus:ring-kerpta-400"
+                          className="w-20 px-2 py-1 text-sm text-right border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-sm focus:outline-hidden focus:ring-2 focus:ring-kerpta-400"
                         />
                       ) : (
                         <span className="text-gray-700 dark:text-gray-200">{Number(l.completion_percent).toFixed(1)}%</span>

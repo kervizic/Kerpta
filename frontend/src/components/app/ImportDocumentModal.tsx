@@ -99,7 +99,7 @@ export default function ImportDocumentModal({ documentType, onClose, onImported 
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
             Import IA - {docLabel}
           </h3>
-          <button onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
+          <button onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm">
             <X className="w-5 h-5 text-gray-400" />
           </button>
         </div>

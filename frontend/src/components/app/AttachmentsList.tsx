@@ -91,7 +91,7 @@ export default function AttachmentsList({ parentType, parentId, refreshKey }: At
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-800 dark:text-gray-200 truncate">{att.filename}</span>
                 {att.import_id && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400 shrink-0">
                     <Sparkles className="w-2.5 h-2.5" /> Import IA
                   </span>
                 )}
@@ -102,7 +102,7 @@ export default function AttachmentsList({ parentType, parentId, refreshKey }: At
             </div>
             <button
               onClick={() => orgDownload(`/attachments/${att.id}/file`, att.filename || 'piece-jointe')}
-              className="p-1.5 text-gray-400 hover:text-kerpta transition rounded cursor-pointer"
+              className="p-1.5 text-gray-400 hover:text-kerpta transition rounded-sm cursor-pointer"
               title="Telecharger"
             >
               <Download className="w-4 h-4" />
@@ -110,7 +110,7 @@ export default function AttachmentsList({ parentType, parentId, refreshKey }: At
             <button
               onClick={() => handleDelete(att.id)}
               disabled={deletingId === att.id}
-              className="p-1.5 text-gray-400 hover:text-red-500 transition rounded disabled:opacity-50"
+              className="p-1.5 text-gray-400 hover:text-red-500 transition rounded-sm disabled:opacity-50"
               title="Supprimer"
             >
               {deletingId === att.id ? (

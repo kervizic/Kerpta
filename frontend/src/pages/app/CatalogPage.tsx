@@ -158,7 +158,7 @@ function ProductsList({ initialSelectedId }: { initialSelectedId?: string } = {}
             type="text" value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder="Rechercher un article..."
-            className="w-full pl-10 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400"
+            className="w-full pl-10 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400"
           />
         </div>
 
@@ -425,13 +425,13 @@ export function ProductDetailModal({ productId, onClose }: { productId: string; 
                     onChange={(e) => setEditName(e.target.value)}
                     onBlur={() => { if (editName.trim() && editName !== product.name) saveField('name', editName.trim()); else setEditingName(false) }}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur() } else if (e.key === 'Escape') setEditingName(false) }}
-                    className="text-lg font-semibold text-gray-900 dark:text-white w-full px-2 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded-lg focus:outline-none focus:ring-1 focus:ring-kerpta-400"
+                    className="text-lg font-semibold text-gray-900 dark:text-white w-full px-2 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-kerpta-400"
                   />
                 ) : (
                   <div className="flex items-center gap-1.5 group">
                     <h2 className="text-lg font-semibold text-gray-900 dark:text-white truncate">{product.name}</h2>
                     <button onClick={() => { setEditName(product.name); setEditingName(true) }}
-                      className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition opacity-0 group-hover:opacity-100">
+                      className="p-1 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition opacity-0 group-hover:opacity-100">
                       <Pencil className="w-3.5 h-3.5 text-gray-400" />
                     </button>
                   </div>
@@ -445,7 +445,7 @@ export function ProductDetailModal({ productId, onClose }: { productId: string; 
                       onBlur={() => { saveField('reference', editRef.trim() || null); setEditingRef(false) }}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setEditingRef(false) }}
                       placeholder="Référence"
-                      className="text-xs text-gray-500 dark:text-gray-400 font-mono px-1.5 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 w-32"
+                      className="text-xs text-gray-500 dark:text-gray-400 font-mono px-1.5 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 w-32"
                     />
                   ) : (
                     <button onClick={() => { setEditRef(product.reference || ''); setEditingRef(true) }}
@@ -606,7 +606,7 @@ export function ProductDetailModal({ productId, onClose }: { productId: string; 
                   onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null) }}
                   rows={3}
                   placeholder="Description de l'article..."
-                  className="w-full text-sm text-gray-600 dark:text-gray-300 px-1 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 resize-y"
+                  className="w-full text-sm text-gray-600 dark:text-gray-300 px-1 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 resize-y"
                 />
               ) : (
                 <p className="text-sm text-gray-600 dark:text-gray-300 whitespace-pre-line">{product.description || 'Aucune description'}</p>
@@ -675,7 +675,7 @@ function EditableInfoCard({ label, value, editingField, fieldKey, editFieldValue
             value={editFieldValue}
             onChange={(e) => { onChangeValue(e.target.value); }}
             onBlur={onSave}
-            className="w-full mt-1 text-sm font-semibold text-gray-900 dark:text-white px-1 py-0.5 border border-kerpta-300 rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400 bg-white dark:bg-gray-900"
+            className="w-full mt-1 text-sm font-semibold text-gray-900 dark:text-white px-1 py-0.5 border border-kerpta-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400 bg-white dark:bg-gray-900"
           >
             {selectOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -688,7 +688,7 @@ function EditableInfoCard({ label, value, editingField, fieldKey, editFieldValue
             onChange={(e) => onChangeValue(e.target.value)}
             onBlur={onSave}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') onCancel() }}
-            className="w-full mt-1 text-sm font-semibold text-gray-900 dark:text-white px-1 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded focus:outline-none focus:ring-1 focus:ring-kerpta-400"
+            className="w-full mt-1 text-sm font-semibold text-gray-900 dark:text-white px-1 py-0.5 border border-kerpta-300 dark:bg-gray-900 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-kerpta-400"
           />
         )
       ) : (
@@ -1009,7 +1009,7 @@ function PurchaseLinkFormModal({ productId, onClose, onSaved }: {
           )}
           <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
             <input type="checkbox" {...register('isDefault')}
-              className="rounded border-gray-300 text-kerpta-600 focus:ring-kerpta-400" />
+              className="rounded-sm border-gray-300 text-kerpta-600 focus:ring-kerpta-400" />
             Achat par défaut
           </label>
           <div className="flex justify-end gap-2 pt-2">

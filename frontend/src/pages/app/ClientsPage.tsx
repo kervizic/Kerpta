@@ -161,7 +161,7 @@ function ClientsList() {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder="Rechercher un client..."
-            className="w-full pl-10 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-kerpta-400 bg-white dark:bg-gray-800 dark:text-white"
+            className="w-full pl-10 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-kerpta-400 bg-white dark:bg-gray-800 dark:text-white"
           />
         </div>
 
@@ -629,7 +629,7 @@ export function CreateClientForm({ onClose, onCreated }: { onClose?: () => void;
                           <div className="flex items-center gap-2 mb-1">
                             <Building2 className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                             <span className="text-sm font-mono font-medium text-gray-900 dark:text-white">{formatSiret(etab.siret)}</span>
-                            {etab.siege && <span className="px-1.5 py-0.5 bg-kerpta-100 dark:bg-kerpta-900/40 text-kerpta-700 dark:text-kerpta-400 text-[10px] font-semibold rounded uppercase">Siège</span>}
+                            {etab.siege && <span className="px-1.5 py-0.5 bg-kerpta-100 dark:bg-kerpta-900/40 text-kerpta-700 dark:text-kerpta-400 text-[10px] font-semibold rounded-sm uppercase">Siège</span>}
                             {isSelected && <CheckCircle2 className="w-4 h-4 text-kerpta-600 ml-auto" />}
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400 ml-6">{formatAddress(etab.adresse)}</p>

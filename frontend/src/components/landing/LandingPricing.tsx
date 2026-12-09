@@ -43,8 +43,8 @@ export function LandingPricing({ content }: { content: Record<string, unknown> }
     <section id="pricing" className="py-24 px-6">
       <div className="relative">
         <div className="absolute inset-0 -z-10">
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
+          <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-linear-to-r from-transparent via-gray-200 dark:via-slate-700 to-transparent" />
         </div>
 
         <div className="max-w-5xl mx-auto">
@@ -64,7 +64,7 @@ export function LandingPricing({ content }: { content: Record<string, unknown> }
                 className={`relative rounded-2xl p-8 flex flex-col ${
                   plan.highlighted
                     ? 'bg-kerpta-600/10 border border-kerpta/40 ring-1 ring-kerpta/30'
-                    : 'bg-white border border-gray-200 shadow-sm dark:bg-white/[0.02] dark:border-white/5'
+                    : 'bg-white border border-gray-200 shadow-xs dark:bg-white/[0.02] dark:border-white/5'
                 }`}
               >
                 {/* Badge */}

@@ -84,7 +84,7 @@ function ToggleSwitch({ on }: { on: boolean }) {
       style={{ width: 40, height: 22 }}
     >
       <div
-        className={`absolute top-0.5 w-[18px] h-[18px] rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[20px]' : 'translate-x-0.5'}`}
+        className={`absolute top-0.5 w-[18px] h-[18px] rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-[20px]' : 'translate-x-0.5'}`}
       />
     </div>
   )

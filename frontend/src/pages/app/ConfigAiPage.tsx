@@ -154,7 +154,7 @@ function CopyBlock({ text }: { text: string }) {
       <code className="text-xs text-gray-700 dark:text-gray-300 font-mono flex-1 select-all">{text}</code>
       <button
         onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
-        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition shrink-0"
+        className="p-1 rounded-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition shrink-0"
         title="Copier"
       >
         {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5 text-gray-400" />}
@@ -487,18 +487,18 @@ export default function ConfigAiPage() {
                   <Circle className={`w-3 h-3 ${p.last_check_ok ? 'fill-green-500 text-green-500' : p.last_check_ok === false ? 'fill-red-500 text-red-500' : 'fill-gray-300 text-gray-300'}`} />
                   <div>
                     <span className="text-sm font-medium text-gray-900 dark:text-white">{p.name}</span>
-                    <span className="text-[10px] text-gray-400 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded font-mono ml-2">{p.type}</span>
+                    <span className="text-[10px] text-gray-400 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded-sm font-mono ml-2">{p.type}</span>
                     <p className="text-xs text-gray-400">{p.model_count} modeles - {p.base_url || 'API cloud'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button onClick={() => syncProvider(p.id)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Synchroniser les modeles">
+                  <button onClick={() => syncProvider(p.id)} className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Synchroniser les modeles">
                     <RefreshCw className="w-3.5 h-3.5 text-gray-400" />
                   </button>
-                  <button onClick={() => { setEditProvider(p); providerForm.reset({ name: p.name, type: p.type, base_url: p.base_url || '', api_key: '' }); setShowProviderModal(true) }} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Editer">
+                  <button onClick={() => { setEditProvider(p); providerForm.reset({ name: p.name, type: p.type, base_url: p.base_url || '', api_key: '' }); setShowProviderModal(true) }} className="p-1.5 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition" title="Editer">
                     <Pencil className="w-3.5 h-3.5 text-gray-400" />
                   </button>
-                  <button onClick={() => deleteProvider(p.id)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
+                  <button onClick={() => deleteProvider(p.id)} className="p-1.5 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Supprimer">
                     <Trash2 className="w-3.5 h-3.5 text-gray-400 hover:text-red-500" />
                   </button>
                 </div>
@@ -531,7 +531,7 @@ export default function ConfigAiPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-gray-800 dark:text-gray-200">{m.display_name}</span>
                           {m.capabilities?.map((c) => (
-                            <span key={c} className="text-[10px] bg-kerpta-50 dark:bg-kerpta-900/30 text-kerpta-600 dark:text-kerpta-400 px-1.5 py-0.5 rounded">{c}</span>
+                            <span key={c} className="text-[10px] bg-kerpta-50 dark:bg-kerpta-900/30 text-kerpta-600 dark:text-kerpta-400 px-1.5 py-0.5 rounded-sm">{c}</span>
                           ))}
                         </div>
                         <div className="flex items-center gap-1">
@@ -541,7 +541,7 @@ export default function ConfigAiPage() {
                           >
                             {m.is_active ? 'Actif' : 'Inactif'}
                           </button>
-                          <button onClick={() => deleteModel(m.id)} className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30">
+                          <button onClick={() => deleteModel(m.id)} className="p-1 rounded-sm hover:bg-red-50 dark:hover:bg-red-900/30">
                             <Trash2 className="w-3 h-3 text-gray-400 hover:text-red-500" />
                           </button>
                         </div>
@@ -769,7 +769,7 @@ export default function ConfigAiPage() {
                     const h = ((d.tokens_in + d.tokens_out) / maxTokens) * 100
                     return (
                       <div key={d.date} className="flex-1 min-w-0" title={`${d.date}: ${d.calls} appels`}>
-                        <div className="bg-kerpta-400 dark:bg-kerpta-500 rounded-t" style={{ height: `${Math.max(h, 2)}%` }} />
+                        <div className="bg-kerpta-400 dark:bg-kerpta-500 rounded-t-sm" style={{ height: `${Math.max(h, 2)}%` }} />
                       </div>
                     )
                   })}

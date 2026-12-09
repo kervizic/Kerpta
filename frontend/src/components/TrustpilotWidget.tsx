@@ -10,7 +10,7 @@ export function TrustpilotWidget() {
       href="https://fr.trustpilot.com/review/kerpta.fr"
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl border border-kerpta text-sm font-semibold transition-all bg-white hover:bg-kerpta-50 dark:bg-gray-900 dark:hover:bg-kerpta-900/20 shadow-sm"
+      className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl border border-kerpta text-sm font-semibold transition-all bg-white hover:bg-kerpta-50 dark:bg-gray-900 dark:hover:bg-kerpta-900/20 shadow-xs"
     >
       <span className="text-gray-700 dark:text-gray-200">Évaluez-nous sur</span>
       <span className="inline-flex items-center gap-1">
