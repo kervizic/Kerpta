@@ -7,7 +7,7 @@
 // fournis par le Dialog @fluid (Radix) : un Overlay ouvert depuis un autre
 // se pose au-dessus et Echap ne ferme que le plus haut.
 
-import { useRef, type ReactNode } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import {
@@ -22,6 +22,13 @@ import { cn } from '@/lib/utils'
 import { Button, IconButton } from './Button'
 
 export type OverlaySize = 'sm' | 'md' | 'lg' | 'full'
+
+const InOverlayContext = createContext(false)
+
+/** Vrai a l'interieur d'un Overlay : les Sections s'y rendent a plat (pas de carte dans le panneau). */
+export function useInOverlay(): boolean {
+  return useContext(InOverlayContext)
+}
 
 export interface OverlayProps {
   open: boolean
@@ -82,7 +89,7 @@ export function Overlay({
           </div>
         </header>
         <div ref={bodyRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 outline-none">
-          {children}
+          <InOverlayContext.Provider value>{children}</InOverlayContext.Provider>
         </div>
         {footer && (
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">

@@ -220,17 +220,15 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             />
           </Section>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Section title="Options">
+          <Section title="Options et récapitulatif">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <QuoteOptionsFields form={form} readOnly={readOnly} onPatch={patch} />
-            </Section>
-            <Section title="Récapitulatif">
               <Totals
                 totals={calcTotals(form.lines, form.discountType, form.discountValue, 'quote')}
                 discount={{ type: form.discountType, value: form.discountValue }}
               />
-            </Section>
-          </div>
+            </div>
+          </Section>
 
           {readOnly && quoteId && <AttachmentsSection parentType="quote" parentId={quoteId} />}
         </>

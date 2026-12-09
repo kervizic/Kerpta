@@ -54,7 +54,7 @@ export function Sidebar({ path, onNavigate, user, orgs, activeOrgId, onSelectOrg
   const hasActiveOrg = Boolean(orgs && orgs.length > 0)
 
   return (
-    <FluidSidebar variant="inset">
+    <FluidSidebar variant="sidebar">
       <SidebarHeader>
         <div className="flex h-8 items-center px-2">
           <Logo />
