@@ -41,6 +41,10 @@ docker-compose.override.yml
 .DS_Store
 Thumbs.db
 
+# ── Etat local (Obsidian, Claude Code) ─────────────────────────────────────────
+docs/.obsidian/workspace.json
+.claude/settings.local.json
+
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .idea/
 .vscode/
