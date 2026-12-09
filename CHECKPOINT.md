@@ -458,3 +458,35 @@ Button + IconButton (Button.tsx), Page, Section, DataList (+ filters.tsx), Overl
 ## Points ouverts
 - Arbitrer l'ecart de TVA Devis / Factures (et l'arrondi ROUND_HALF_UP cote front) avant l'etape 4.
 - muted-foreground sur fond muted a 4.35 : accepter ou foncer d'un cran (#6b6b6b, hors palette standard).
+
+# Checkpoint - 2026-12-09 (etape 3 refonte UI : coque + ecran Devis, ARRET pour validation)
+
+Spec : `docs/Agent/19 - Refonte UI.md` etape 3 (livree, en attente de validation visuelle d'Emmanuel ; ecarts en section 7). Inventaire de non-regression : `docs/Agent/19a - Inventaire fonctionnel Devis et coque.md` (90 points : 78 a l'identique, 12 avec ecart assume, 0 en suspens). Branche `feature/ui-step3`, fusionnee dans `beta`, deployee. Ne pas commencer l'etape 4 avant validation.
+
+## Livre
+- Coque : `components/app/AppShell.tsx` (session, organisations, modules) + `components/app/shell/` (AppFrame, Sidebar sur le bloc @fluid sidebar-app, OrgSwitcher, Logo, nav.ts = regles de visibilite, routes.tsx = routage par chemin). Variante `sidebar` a plat, tiroir sous 1024 px, repliable en desktop (bouton ou touche `[`). `PageLayout` inchange : les 13 autres pages s'affichent dans la nouvelle coque.
+- Ecran Devis : `pages/app/QuotesPage.tsx` (151 lignes, aucune className) + `components/app/quotes/` (QuoteOverlay, en-tete, options, pied, confirmation accepter / facturer, colonnes, etat du formulaire) + `components/app/AttachmentsSection.tsx`, `components/app/ImportOverlay.tsx`.
+- Donnees : `hooks/useQuotes.ts`, `useBilling.ts`, `useClients.ts`, `useProducts.ts`, `useAttachments.ts`, `useImports.ts`, `useOrgScope.ts` (organisation active dans chaque cle de cache). Acces API par `lib/apiContext.tsx` (orgApi par defaut). Logique pure testee : `lib/quotes.ts`, `lib/documentLines.ts`.
+- Apercu public : `/kit?ecran=devis` = vraie coque + vraie page sur l'adaptateur factice `pages/kit/previewApi.ts` (memoire, aucun appel reseau, QueryClient isole). Refuse de s'afficher hors de `/kit` ; aucune route /app n'importe l'adaptateur. Les anciens panneaux (fiche client, creation client, fiche article) y sont desactives.
+- Kit enrichi : ConfirmDialog avec champs, FileDrop / FileButton, LegacyLayer (temporaire), Totals (Total HT avant remise + montant), DateText `datetime`, DateInput sans croix par defaut, Section a plat dans un Overlay, LineEditor en table-fixed, panneau de filtres mobile resynchronise, `calcTotals().discountAmount`.
+- Supprimes (orphelins verifies par grep) : `AppSidebar.tsx`, ancienne `QuotesPage.tsx` (remplacee en place), `sidebar-app/app-sidebar.tsx`, `nav-data.ts`, `search-field.tsx`. Conserves car encore importes par d'autres pages : ClientCombobox, ProductAutocomplete, UnitCombobox, DatePicker, ColumnFilter, MobileFilterPanel, AttachmentsList, AttachDocumentButton, ImportDocumentModal, ClientPanel, ModalOverlay, PageLayout, BillingProfileModal.
+
+## Volumes (lignes)
+- Ancienne QuotesPage 1421 -> page 151 + `components/app/quotes/` 698 = 849 (aucun fichier > 300).
+- AppShell 196 + AppSidebar 562 = 758 -> AppShell 88 + `shell/` 608 = 696.
+
+## Verification
+- Build Docker frontend vert sur le VPS ; vitest : 76 tests (42 + 34 nouveaux : lib/quotes 18, lib/documentLines 5, shell/nav 8, money +2... dont parametres de filtre et pagination, charges utiles, colonnes, visibilite du menu).
+- `curl -sI` 200 sur `/`, `/login`, `/kit`, `/kit?ecran=devis` ; aucun conteneur en restart.
+- Grep page + coque + quotes + kit : 0 `gray-`, 0 hex, 0 `text-[`, 0 import de formStyles.
+- Clavier verifie sur l'apercu : ligne focusable + Entree ouvre l'overlay, focus dans le corps, Tab saute les champs desactives, Echap ferme l'overlay le plus haut.
+- Audit impeccable : 16/20 (a11y 3, perf 3, theming 4, responsive 3, integrite 3). Corrige : cartes imbriquees, colonnes de l'editeur de lignes (actions hors champ, unite qui debordait), pied mobile sur 3 rangees, logo absent barre repliee, croix d'effacement sur la date d'emission. Faux positif : contraste du « PTA » orange (logotype, exempte WCAG 1.4.3).
+- Captures : `.captures/step3/` (01 liste clair, 02 liste sombre, 03 liste mobile 390, 04 overlay desktop, 05 overlay mobile, 06 barre repliee, 07 menu mobile ; 04a / 05a = avant correctifs). Pas de capture de l'ancienne page : elle appelle l'API directement et ne peut pas tourner sans session.
+
+## Non verifie (a tester par Emmanuel une fois connecte)
+- Ecran reel connecte : chargement des vrais devis, filtres serveur, enregistrement, envoi, PDF, accepter, facturer (redirection Factures), dupliquer, archivage et PDF groupes, pieces jointes, import IA, fiche client / article (anciens panneaux dans LegacyLayer), changement d'organisation, menus selon role et modules.
+
+## Points ouverts
+- Arbitrages deja listes (TVA Devis / Factures, muted-foreground sur muted).
+- Gros bloc JS `tabs-*.js` 533 ko (preexistant, composants @fluid partages) : decoupage a prevoir.
+- Les dates de l'annee courante s'affichent sans annee (« ven. 8 mai », comportement du date-picker @fluid).
