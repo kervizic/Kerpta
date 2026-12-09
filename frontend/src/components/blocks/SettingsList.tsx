@@ -10,8 +10,6 @@
 
 import { useState, type ReactNode } from 'react'
 import { Check, Pencil, Plus, Star, Trash2, X } from 'lucide-react'
-import { useShape } from '@/lib/shape-context'
-import { cn } from '@/lib/utils'
 import { Button, IconButton } from './Button'
 import { ConfirmDialog } from './Overlay'
 import { Section } from './Section'
@@ -65,7 +63,6 @@ export function SettingsList<T>({
   onDelete,
   readOnly = false,
 }: SettingsListProps<T>) {
-  const shape = useShape()
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [toDelete, setToDelete] = useState<T | null>(null)
@@ -121,7 +118,7 @@ export function SettingsList<T>({
     )
   else
     content = (
-      <ul className={cn('divide-y divide-border border border-border', shape.container)}>
+      <ul className="-mx-3 divide-y divide-border">
         {items.map((item) => {
           const key = itemKey(item)
           const label = itemLabel(item)

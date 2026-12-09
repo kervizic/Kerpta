@@ -43,8 +43,6 @@ import {
 } from '@/components/blocks'
 import { calcTotals } from '@/lib/money'
 import { STATUS_REGISTRY, type DocumentKind, type Tone } from '@/lib/status'
-import { useShape } from '@/lib/shape-context'
-import { cn } from '@/lib/utils'
 import { useThemeStore } from '@/stores/themeStore'
 import { WEIGHT } from '@/components/blocks/tokens'
 import { KitNewQuoteButton, KitQuotesScreen } from './KitPageQuotes'
@@ -488,18 +486,16 @@ function SettingsDemo() {
 // ── Etats ────────────────────────────────────────────────────────────────────
 
 function StatesDemo() {
-  const shape = useShape()
-  const frame = cn('border border-border bg-background', shape.container)
   return (
     <Demo title="États et notifications" states="Retours homogènes : vide, erreur, chargement, notifications éphémères.">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className={cn(frame, 'p-2')}>
+      <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="p-2">
           <EmptyState title="Aucun devis" description="Créez votre premier devis pour commencer." action={<Button variant="primary" size="compact" leadingIcon={Plus}>Nouveau devis</Button>} />
         </div>
-        <div className={cn(frame, 'p-2')}>
+        <div className="p-2">
           <ErrorState onRetry={() => toast.info('Nouvel essai')} />
         </div>
-        <div className={cn(frame, 'p-4')}>
+        <div className="p-4">
           <Skeleton rows={5} />
         </div>
       </div>
