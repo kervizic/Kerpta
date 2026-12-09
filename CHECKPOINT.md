@@ -250,3 +250,46 @@ Refonte complete de la chaine documentaire Devis → Facture. Les commandes, bon
 - Implementer module IA (PROMPT-CLAUDE-CODE-IA.md)
 - Tests : atteindre 80% coverage
 - Bug quote_ids toujours pas teste end-to-end
+
+---
+
+# Checkpoint - 2026-12-09 (reprise + etape 0 refonte UI)
+
+Reprise apres arret du projet depuis le 2026-04-13.
+
+## Decision
+L'application n'est pas en service : le frontend est **reecrit a neuf** (pas retouche page par page).
+Feuille de route et regles : `docs/Agent/19 - Refonte UI.md`. Ce run = etape 0 (assainir), aucun changement visuel.
+
+## Fait
+### Depot
+- `docs/00 - AGENT.md` : modification accidentelle annulee
+- `.DS_Store` racine et `docs/.obsidian/workspace.json` sortis du suivi git, ajoutes au `.gitignore` (avec `.claude/settings.local.json`)
+- Spec obsolete `PROMPT-CLAUDE-CODE-COMMANDES.md` supprimee
+- Spec 19 et skill `.claude/skills/cc-run/SKILL.md` committes
+- Doublons de docs supposes (accents NFD/NFC) : aucun doublon reel, un seul fichier sur disque par nom, identique au fichier suivi (git `core.precomposeunicode=true`). Rien supprime.
+
+### Code (worktree feature/ui-step0, fusionne sur beta)
+- `frontend/src/pages/app/OrdersPage.tsx` supprime (code mort, remplace par ExecutionsPage)
+- `InvoiceSettingsPage.tsx` : section "Types de commande" retiree (route `/orders/types` absente du backend depuis la migration 0030), import `SELECT` devenu inutile retire
+- `frontend/package-lock.json` ajoute (`npm install --package-lock-only --ignore-scripts`, sans node_modules)
+
+### VPS
+- Etat trouve : **tous les conteneurs Kerpta arretes depuis le 2026-10-10** (Exited 0, restart policy `no`), kerpta.fr repond 502 (nginx hote). Disque 59 % (32 Go libres).
+- `/opt/kerpta` a jour sur beta (92b7268). Build image frontend OK (`docker compose build frontend`, inclut `tsc -b`).
+- Stack NON redemarree : `up -d frontend` demarre en cascade api/postgres/redis/auth (depends_on). Decision a prendre par Emmanuel.
+
+## Points ouverts
+- Redemarrer la stack Kerpta sur le VPS (validation humaine requise)
+- Version Alembic non lue (postgres arrete)
+- Fichier vide non suivi `/opt/kerpta/provider_token` (mars 2026) a examiner/supprimer
+- `npm audit` : 7 vulnerabilites (esbuild <=0.24.2, zod <4.6.6, tinypool, @vitest/mocker) - a traiter a l'etape 1 (montee de stack)
+
+## Prochaines etapes (spec 19)
+1. Stack : Tailwind v4, shadcn (Radix), motion, Inter, tokens
+2. Kit de blocs + `lib/status.ts` + `lib/money.ts` (tests) + page `/kit`
+3. Pilote : nouvelle coque + ecran Devis (arret pour validation visuelle)
+4. Ventes : Factures, Suivi, Contrats, Clients, Catalogue, Import IA
+5. Reglages
+6. Entree et vitrine
+7. Cloture : suppression de formStyles.ts et de l'ancien code, mise a jour CLAUDE.md / rules / spec 03
