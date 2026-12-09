@@ -3,10 +3,10 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Pied de l'overlay devis : actions selon le statut.
-// Modifiable (brouillon, envoye) : enregistrer, PDF, envoyer, accepter, facturer.
-// Consultation (accepte, refuse, expire) : PDF et dupliquer.
+// Modifiable (brouillon, envoye) : enregistrer, envoyer, accepter, facturer.
+// Consultation (accepte, refuse, expire) : dupliquer. Le PDF est dans l'en-tete.
 
-import { Check, Copy, FileDown, Receipt, Send } from 'lucide-react'
+import { Check, Copy, Receipt, Send } from 'lucide-react'
 import { Button } from '@/components/blocks'
 
 /** Action en cours (bouton en chargement). */
@@ -19,22 +19,18 @@ export interface QuoteFooterProps {
   /** Sans client, rien ne peut etre enregistre. */
   canSave: boolean
   onCancel: () => void
-  onSave: (action: 'save' | 'pdf' | 'send') => void
+  onSave: (action: 'save' | 'send') => void
   onDecision: (decision: 'accept' | 'invoice') => void
-  onDownload: () => void
   onDuplicate: () => void
 }
 
-export function QuoteFooter({ readOnly, pending, canSave, onCancel, onSave, onDecision, onDownload, onDuplicate }: QuoteFooterProps) {
+export function QuoteFooter({ readOnly, pending, canSave, onCancel, onSave, onDecision, onDuplicate }: QuoteFooterProps) {
   const busy = pending !== null
   if (readOnly) {
     return (
       <>
         <Button variant="ghost" onClick={onCancel}>
           Fermer
-        </Button>
-        <Button variant="secondary" leadingIcon={FileDown} onClick={onDownload}>
-          Télécharger le PDF
         </Button>
         <Button variant="primary" leadingIcon={Copy} loading={pending === 'duplicate'} disabled={busy} onClick={onDuplicate}>
           Dupliquer
@@ -47,9 +43,6 @@ export function QuoteFooter({ readOnly, pending, canSave, onCancel, onSave, onDe
     <>
       <Button variant="ghost" className="mr-auto" onClick={onCancel}>
         Annuler
-      </Button>
-      <Button variant="secondary" leadingIcon={FileDown} loading={pending === 'pdf'} disabled={locked} onClick={() => onSave('pdf')}>
-        Télécharger le PDF
       </Button>
       <Button variant="secondary" leadingIcon={Check} disabled={locked} onClick={() => onDecision('accept')}>
         Accepter

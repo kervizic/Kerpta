@@ -106,10 +106,10 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 78. [x] Charge utile identique (client_id, document_type, issue_date, expiry_date ou null, billing_profile_id ou null, discount_type, discount_value, notes ou null, footer ou null, lignes avec product_id, client_product_variant_id null, position, reference, description, quantity (1 si vide), unit, unit_price, vat_rate, discount_percent). - `hooks/useQuotes.ts` (`buildQuotePayload`, testé)
 79. [x] `POST /quotes` en création, `PATCH /quotes/{id}` en modification. - `hooks/useQuotes.ts` (`useSaveQuote`)
 80. [x] « Envoyer » : enregistrement puis `POST /quotes/{id}/send`. - `useSaveQuote`
-81. [x] « Télécharger PDF » : enregistrement puis téléchargement `devis.pdf`. - `useSaveQuote`
+81. [x] « Télécharger PDF » : enregistrement puis téléchargement `devis.pdf` (bouton icône dans l'en-tête de l'overlay). - `useSaveQuote`, `QuoteOverlay.tsx`
 82. [x] Après enregistrement : fermeture de l'overlay. - `QuoteOverlay.tsx`
 83. [x] Boutons désactivés pendant l'enregistrement ou sans client. - `components/app/quotes/QuoteFooter.tsx`
-84. [~] Consultation seule si le devis n'est ni brouillon ni envoyé : plus d'Enregistrer / Envoyer / Accepter / Facturer ; PDF et « Dupliquer » (`POST /quotes/{id}/duplicate {}` puis fermeture) ; pièces jointes et « Joindre ». Écart : les champs sont désormais désactivés (ils restaient modifiables sans pouvoir être enregistrés). - `QuoteFooter.tsx`, `QuoteOverlay.tsx`
+84. [~] Consultation seule si le devis n'est ni brouillon ni envoyé : plus d'Enregistrer / Envoyer / Accepter / Facturer ; PDF (bouton icône d'en-tête) et « Dupliquer » (`POST /quotes/{id}/duplicate {}` puis fermeture) ; pièces jointes et « Joindre ». Écart : les champs sont désormais désactivés (ils restaient modifiables sans pouvoir être enregistrés). - `QuoteFooter.tsx`, `QuoteOverlay.tsx`
 85. [x] « Accepter » : confirmation avec n° de commande client facultatif ; enregistrement puis `POST /quotes/{id}/accept {client_reference}`. - `components/app/quotes/QuoteDecisionDialog.tsx`, `hooks/useQuotes.ts`
 86. [x] « Facturer » : même confirmation ; enregistrement puis `POST /quotes/{id}/invoice {client_reference}` puis ouverture de `/app/factures?open={invoice_id}`. - `QuoteDecisionDialog.tsx`, `hooks/useQuotes.ts`
 87. [~] Accepter / Facturer sur un devis non encore créé : ne faisait rien à l'origine (bouton sans effet) ; désormais le devis est créé puis accepté ou facturé. - `hooks/useQuotes.ts`
