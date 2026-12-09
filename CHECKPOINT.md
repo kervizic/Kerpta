@@ -293,3 +293,47 @@ Feuille de route et regles : `docs/Agent/19 - Refonte UI.md`. Ce run = etape 0 (
 5. Reglages
 6. Entree et vitrine
 7. Cloture : suppression de formStyles.ts et de l'ancien code, mise a jour CLAUDE.md / rules / spec 03
+
+---
+
+# Checkpoint - 2026-12-09 (etape 1 refonte UI : stack)
+
+Spec : `docs/Agent/19 - Refonte UI.md`, etape 1. Aucune reecriture d'ecran.
+
+## Fait (worktree feature/ui-step1, fusionne sur beta)
+- **Tailwind 3.4.19 -> 4.3.5** : `@tailwindcss/vite` dans vite.config.ts ; supprimes : tailwind.config.js, postcss.config.js, autoprefixer, postcss (direct). `index.css` : `@import "tailwindcss"`, `@custom-variant dark (&:where(.dark, .dark *))` (themeStore inchange), `@theme` (kerpta-50..950 + kerpta-500 ajoute = #ff9900, `--font-sans` Inter, `--font-sarpanch`).
+- **Renommages v4** (guide officiel, appliques par script sur les litteraux de chaine, relus mot par mot) : `rounded` -> `rounded-sm` x89, `rounded-t` -> `rounded-t-sm` x1, `outline-none` -> `outline-hidden` x62, `shadow-sm` -> `shadow-xs` x10, `shadow` -> `shadow-sm` x3, `flex-shrink-0` -> `shrink-0` x14, `bg-gradient-to-*` -> `bg-linear-to-*` x6, important prefixe -> suffixe x10 (`!z-[60]` -> `z-[60]!`...). Aucun `ring` nu, `*-opacity-*`, `flex-grow`, `[--var]` trouve. Compat v3 gardees : curseur pointeur des boutons, couleur de placeholder, bordure par defaut (via `border-border`).
+- **shadcn** : `components.json` (style `radix-nova`, Tailwind v4, alias `@/components`, `@/components/ui`, `@/lib/utils`, `@/lib`, `@/hooks`, registre `@fluid`), `src/lib/utils.ts` (`cn` = clsx + tailwind-merge), variables shadcn clair/sombre, `tw-animate-css` 1.4.0.
+- **Tons** : `neutral`, `info`, `success`, `warning`, `danger` + `brand`, en `--{ton}-bg/-fg/-border` -> classes `bg-success-bg`, `text-success-fg`, `border-success-border`.
+- **motion** 15.0.2, racine sous `MotionConfig reducedMotion="user"` (main.tsx).
+- **Inter** v4.1 variable (wght + opsz) auto-hebergee : `public/fonts/InterVariable.woff2`, `InterVariable-Italic.woff2`, `Inter-LICENSE.txt` (OFL), preload dans index.html.
+- **Pont formStyles.ts** : memes 23 exports, zero `gray-`, zero hex ; DatePicker sur les variables.
+- **Verrou** regenere (`--package-lock-only --ignore-scripts`, sans node_modules).
+- CLAUDE.md : tableau Stack + section Architecture frontend.
+
+## Tokens et contrastes (WCAG, calcules)
+| Paire | Clair | Sombre |
+|---|---|---|
+| primary-foreground #461a00 / primary #ff9900 | 6.97 | 6.97 |
+| foreground / background | 16.98 | 19.27 |
+| foreground / card | 17.74 | 14.05 |
+| muted-foreground / background, card, muted | 5.13 / 5.36 / 4.87 | 9.22 / 6.72 / 4.72 |
+| ring / card (non-texte, >= 3) | 3.39 | 6.86 |
+| destructive / card | 4.83 | 5.31 |
+| neutral fg/bg, fg/card | 9.37 / 10.31 | 9.96 / 9.96 |
+| info | 6.16 / 6.70 | 8.15 / 8.14 |
+| success | 4.79 / 5.02 | 10.62 / 10.45 |
+| warning | 4.84 / 5.02 | 10.39 / 10.18 |
+| danger | 5.91 / 6.47 | 8.51 / 7.73 |
+| brand | 4.99 / 5.27 | 9.34 / 9.20 |
+
+Neutres = gamme gray v3 (continuite avec les pages actuelles). Texte orange sur fond clair : `brand-fg` #ad5200 (l'orange #ff9900 sur blanc ne fait que 2.14).
+
+## Verification
+- Build Docker frontend (tsc -b + vite build) vert sur le VPS, clone jetable puis `/opt/kerpta` apres fusion. Stack NON demarree.
+- Rendu visuel non verifie (stack arretee).
+
+## Points ouverts / questions
+- Paquets `cn` et `shadcn` (CSS `shadcn/tailwind.css`) : les composants shadcn radix-nova actuels importent `cn` directement ; hors liste de la spec 19 -> accord requis avant l'etape 2. Sinon : tailwind-merge 2 -> 3 (montee majeure, compatible Tailwind v4).
+- Vulnerabilites restantes (7) : toutes demandent une montee majeure (vitest 2 -> 5, zod 3 -> 4). Outillage de test uniquement pour vitest ; zod est embarque dans le bundle.
+- Redemarrage de la stack VPS (accord Emmanuel).
