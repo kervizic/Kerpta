@@ -13,14 +13,15 @@ import { LoginView } from '@/components/app/entry/LoginView'
 import { Toaster, toast } from '@/components/blocks'
 import { providerLabel } from '@/lib/session'
 import { PreviewLinkGuard } from './PreviewLinkGuard'
-import { CALLBACK_STATES, INVITE_STATES, LOGIN_STATES, pickState } from './previewEntry'
+import { PREVIEW_PATH, pickState } from './preview'
+import { CALLBACK_STATES, INVITE_STATES, LOGIN_STATES } from './previewEntry'
 
 export type EntryScreen = 'connexion' | 'retour-connexion' | 'invitation'
 
 const unavailable = (what: string) => toast.info(`${what} : indisponible dans l’aperçu`)
 
 export default function KitEntryPreview({ screen }: { screen: EntryScreen }) {
-  if (window.location.pathname !== '/kit') return null
+  if (window.location.pathname !== PREVIEW_PATH) return null
   const etat = new URLSearchParams(window.location.search).get('etat')
 
   return (

@@ -43,8 +43,3 @@ export const INVITE_STATES: Record<string, InviteState> = {
   invalide: { kind: 'invalid', message: 'Invitation expirée' },
   acceptee: { kind: 'accepted', orgName: INVITE.org_name },
 }
-
-/** Etat demande par &etat=, ou le premier de la table si absent ou inconnu. */
-export function pickState<T>(states: Record<string, T>, etat: string | null): T {
-  return etat !== null && Object.hasOwn(states, etat) ? states[etat] : Object.values(states)[0]
-}

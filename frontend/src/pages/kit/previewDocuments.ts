@@ -7,14 +7,17 @@
 // aucun appel reseau, aucune donnee reelle. Les totaux suivent lib/money.ts.
 
 import type { ContractDetail, ContractQuote } from '@/lib/contracts'
+import { RECEIVABLE_STATUSES } from '@/lib/dashboard'
 import type { EditorLine } from '@/lib/documentLines'
 import type { ExecutionDetail, ExecutionLine } from '@/lib/executions'
 import type { InvoiceDetail, InvoicePayload } from '@/lib/invoices'
 import { calcLineHT, calcLineVAT, calcProgressLine, calcProgressTotals, calcTotals } from '@/lib/money'
 import { KIT_CLIENT_OPTIONS, kitQuoteLines } from '../KitPageData'
+import { fromToday } from './preview'
 
 const CLIENTS = KIT_CLIENT_OPTIONS
 const INVOICE_STATUSES = ['draft', 'validated', 'sent', 'partial', 'paid', 'overdue', 'paid', 'sent', 'cancelled']
+const RECEIVABLE: readonly string[] = RECEIVABLE_STATUSES
 const EXEC_STATUSES = ['draft', 'validated', 'invoiced']
 const EXEC_TYPES = ['order', 'delivery', 'work_report', 'progress'] as const
 const PREFIX: Record<string, string> = { order: 'BC', delivery: 'BL', work_report: 'AT', progress: 'SA' }
@@ -66,7 +69,8 @@ function makeInvoice(i: number): InvoiceDetail {
     situation_number: null,
     status,
     issue_date: date(i),
-    due_date: date(i + 1),
+    // A encaisser : echeance autour d'aujourd'hui (tableau de bord), passee si en retard.
+    due_date: RECEIVABLE.includes(status) ? fromToday(status === 'overdue' || i % 2 === 1 ? -(3 + i) : 10 + i) : date(i + 1),
     billing_profile_id: 'bp1',
     ...totals,
     amount_paid: String(paid),

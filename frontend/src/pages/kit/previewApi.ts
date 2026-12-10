@@ -14,9 +14,11 @@ import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
 import { createCatalogPreview } from './previewCatalog'
+import { fromToday } from './preview'
 import { createClientsPreview } from './previewClients'
 import { createImportsPreview } from './previewImports'
 import { createDocumentsPreview } from './previewDocuments'
+import { createOnboardingPreview } from './previewOnboarding'
 import { createSettingsPreview } from './previewSettings'
 import { KIT_CLIENT_OPTIONS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
 
@@ -51,7 +53,8 @@ function toDetail(i: number): QuoteDetail {
     avenant_number: i === 9 ? 1 : null,
     status: q.status,
     issue_date: q.issue_date,
-    expiry_date: null,
+    // Devis envoyes : validite autour d'aujourd'hui (tableau de bord), deux depassees.
+    expiry_date: q.status === 'sent' ? fromToday(i % 8 === 5 ? -i : 30 - i) : null,
     created_at: q.issue_date,
     show_quantity: true,
     contract_id: null,
@@ -103,6 +106,7 @@ export function createPreviewApi(): ApiAdapter {
   const catalog = createCatalogPreview(notice)
   const imports = createImportsPreview(notice)
   const settings = createSettingsPreview(notice)
+  const onboarding = createOnboardingPreview()
 
   function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
     return withTotals({
@@ -138,6 +142,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function get(url: string, params?: Record<string, unknown>): Promise<unknown> {
+    const joinable = onboarding.get(url, params)
+    if (joinable !== undefined) return joinable
     const setting = settings.get(url, params)
     if (setting !== undefined) return setting
     const doc = documents.get(url, params)
@@ -174,6 +180,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function post(url: string, body?: unknown): Promise<unknown> {
+    const created = onboarding.post(url)
+    if (created !== undefined) return created
     const setting = settings.post(url, body)
     if (setting !== undefined) return setting
     const doc = documents.post(url, body)

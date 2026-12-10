@@ -94,11 +94,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Apercu d'un ecran complet (coque + page) sur donnees fictives :
-// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue|imports|reglages-*
+// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue|imports|reglages-*|onboarding|tableau-de-bord
 const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
 const PREVIEW_SCREENS = [
   'devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue', 'imports',
   'reglages-structure', 'reglages-modules', 'reglages-stockage', 'reglages-cles-api', 'reglages-ia', 'reglages-vente', 'reglages-documents',
+  'onboarding', 'tableau-de-bord',
 ] as const
 
 // Apercu d'un ecran d'entree (vue seule) : /kit?ecran=connexion|retour-connexion|invitation&etat=...
@@ -171,7 +172,7 @@ function KitCatalog() {
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"
-          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue, imports. Écrans d'entrée (vue seule, état choisi par &etat=) : /kit?ecran=connexion (chargement, fournisseurs, aucun, erreur), retour-connexion (en-cours, erreur), invitation (chargement, apercu, nominative, invalide, acceptee). Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
+          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue, imports, puis onboarding (état choisi par &etat= : choix, creation, rejoindre) et tableau-de-bord (documents, vide, erreur). Écrans d'entrée (vue seule, état choisi par &etat=) : /kit?ecran=connexion (chargement, fournisseurs, aucun, erreur), retour-connexion (en-cours, erreur), invitation (chargement, apercu, nominative, invalide, acceptee). Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
           actions={<KitNewQuoteButton />}
         >
           <KitQuotesScreen openFirst={openDevis} />
