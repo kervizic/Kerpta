@@ -167,6 +167,8 @@ export interface ProgressLineInput {
   total_contract: string | number | null | undefined
   current_pct: string | number | null | undefined
   previously_invoiced?: string | number | null
+  /** Taux de TVA de la ligne (la facture issue de la situation l'applique). */
+  vat_rate?: string | number | null
 }
 
 export interface ProgressLineAmounts {
@@ -191,11 +193,23 @@ export function calcProgressLine(line: ProgressLineInput): ProgressLineAmounts {
   }
 }
 
-/** Totaux d'une situation : HT = somme des montants a facturer, sans TVA (regle du backend). */
+/**
+ * Totaux d'une situation, tels que la facture qui en sera issue les calculera
+ * (executions.py, invoice_execution : une ligne de facture par ligne, quantite 1,
+ * prix = montant a facturer, TVA de la ligne). Le backend enregistre la
+ * situation avec une TVA nulle (_calc_document_totals) : ecart signale.
+ */
 export function calcProgressTotals(lines: readonly ProgressLineInput[]): DocumentTotals {
-  const ht = lines.reduce((sum, l) => sum + toCents(calcProgressLine(l).amount), 0n)
-  const subtotalHT = centsToNumber(ht)
-  return { subtotalHT, totalVAT: 0, totalTTC: subtotalHT, discountAmount: 0, vatByRate: {} }
+  return calcTotals(
+    lines.map((l) => ({
+      quantity: '1',
+      unit_price: String(calcProgressLine(l).amount),
+      vat_rate: String(l.vat_rate ?? '0'),
+      discount_percent: '0',
+    })),
+    'none',
+    '',
+  )
 }
 
 // ── Totaux ───────────────────────────────────────────────────────────────────

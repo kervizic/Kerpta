@@ -10,7 +10,7 @@ import type { ContractDetail, ContractQuote } from '@/lib/contracts'
 import type { EditorLine } from '@/lib/documentLines'
 import type { ExecutionDetail, ExecutionLine } from '@/lib/executions'
 import type { InvoiceDetail, InvoicePayload } from '@/lib/invoices'
-import { calcLineHT, calcLineVAT, calcProgressLine, calcTotals } from '@/lib/money'
+import { calcLineHT, calcLineVAT, calcProgressLine, calcProgressTotals, calcTotals } from '@/lib/money'
 import { KIT_CLIENT_OPTIONS, kitQuoteLines } from '../KitPageData'
 
 const CLIENTS = KIT_CLIENT_OPTIONS
@@ -103,8 +103,8 @@ function makeExecution(i: number): ExecutionDetail {
         cumulative_amount: String(a.cumulative), line_invoice_amount: String(a.amount),
       }
     })
-    const ht = lines.reduce((s, l) => s + Number(l.line_invoice_amount), 0)
-    totals = { subtotal_ht: String(ht), total_vat: '0', total_ttc: String(ht) }
+    const t = calcProgressTotals(lines)
+    totals = { subtotal_ht: String(t.subtotalHT), total_vat: String(t.totalVAT), total_ttc: String(t.totalTTC) }
   } else {
     const editor = kitQuoteLines().slice(0, 2 + (i % 2))
     lines = apiLines(`e${i + 1}`, editor)

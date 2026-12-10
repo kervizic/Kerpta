@@ -217,12 +217,32 @@ describe('money - situations', () => {
     })
   })
 
-  it('test_situation_sans_tva_comme_le_backend', () => {
+  it('test_situation_tva_par_ligne_comme_la_facture_issue', () => {
+    // SA-2026-0008 de l'apercu : 18 000 x 65 % - 7 200 = 4 500 ; 9 600 x 25 % = 2 400 ; TVA 20 %
     const t = calcProgressTotals([
-      { total_contract: 1000, current_pct: 50 },
-      { total_contract: '200', current_pct: '', previously_invoiced: null },
+      { total_contract: '18000', current_pct: '65', previously_invoiced: '7200', vat_rate: '20' },
+      { total_contract: '9600', current_pct: '25', previously_invoiced: '0', vat_rate: '20' },
     ])
-    expect(t).toEqual({ subtotalHT: 500, totalVAT: 0, totalTTC: 500, discountAmount: 0, vatByRate: {} })
+    expect(t.subtotalHT).toBe(6900)
+    expect(t.totalVAT).toBe(1380)
+    expect(t.totalTTC).toBe(8280)
+    expect(t.vatByRate).toEqual({ '20': { base: 6900, vat: 1380 } })
+  })
+
+  it('test_situation_taux_mixtes_et_arrondi_par_ligne', () => {
+    // 1 234,56 x 27,5 % = 339,50 a 5,5 % -> 18,6725 -> 18,67 ; 200 x 0 % -> 0 ; ligne sans taux -> 0 %
+    const t = calcProgressTotals([
+      { total_contract: '1234.56', current_pct: '27.5', vat_rate: '5.5' },
+      { total_contract: '200', current_pct: '', previously_invoiced: null, vat_rate: '20' },
+      { total_contract: 1000, current_pct: 50 },
+    ])
+    expect(t).toEqual({
+      subtotalHT: 839.5,
+      totalVAT: 18.67,
+      totalTTC: 858.17,
+      discountAmount: 0,
+      vatByRate: { '5.5': { base: 339.5, vat: 18.67 }, '20': { base: 0, vat: 0 }, '0': { base: 500, vat: 0 } },
+    })
   })
 })
 
