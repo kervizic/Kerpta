@@ -46,6 +46,8 @@ export interface SettingsListProps<T> {
   /** Ajout / renommage en ligne : item null = creation. */
   onInlineSave?: (item: T | null, label: string) => void
   onDelete?: (item: T) => void
+  /** Texte de la confirmation de suppression (defaut : « Cette action est définitive. »). */
+  deleteDescription?: (item: T) => string
   /** Lecture seule : aucune action. */
   readOnly?: boolean
 }
@@ -71,6 +73,7 @@ export function SettingsList<T>({
   onEdit,
   onInlineSave,
   onDelete,
+  deleteDescription,
   readOnly = false,
 }: SettingsListProps<T>) {
   const [editing, setEditing] = useState<string | null>(null)
@@ -185,7 +188,7 @@ export function SettingsList<T>({
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
         title={toDelete ? `Supprimer « ${itemLabel(toDelete)} » ?` : 'Supprimer ?'}
-        description="Cette action est définitive."
+        description={(toDelete && deleteDescription?.(toDelete)) || 'Cette action est définitive.'}
         confirmLabel="Supprimer"
         destructive
         onConfirm={() => {
