@@ -40,7 +40,10 @@ que l'utilisateur voit ; les changements proposés sont numérotés `Pn` (tablea
 ### Retour de connexion (`/callback`)
 1. « Connexion en cours… » le temps d'ouvrir la session.
 2. Puis `/invite/{jeton}` si l'utilisateur était parti se connecter depuis un lien d'invitation
-   (P4), sinon `/app`.
+   (P4), sinon `/app`. Le jeton mis de côté n'est repris que s'il a le format d'un jeton
+   d'invitation (16 à 128 caractères parmi lettres, chiffres, `_` et `-`, comme les jetons
+   émis par le serveur, 43 caractères) ; sinon il est ignoré et l'utilisateur arrive sur `/app`.
+   Dans les deux cas, le jeton mis de côté est effacé.
 3. En cas d'erreur du fournisseur ou de jeton absent : « Erreur de connexion », le message,
    « Réessayer » (retour à `/login`).
 
@@ -161,10 +164,11 @@ au lieu de naviguer ; les liens externes s'ouvrent dans un nouvel onglet.
 - [ ] `/callback#error=access_denied&error_description=...` affiche « Erreur de connexion », la description décodée et « Réessayer » qui mène à `/login` ; aucune session n'est ouverte.
 - [ ] `/callback` sans `access_token` affiche l'erreur de jeton absent.
 - [ ] `/callback#access_token=<jeton>` ouvre la session (jeton et utilisateur en localStorage), efface le fragment de l'adresse et mène à `/app`.
-- [ ] Même cas avec `pending_invite_token=abc` en sessionStorage : mène à `/invite/abc` et la clé est effacée.
+- [ ] Même cas avec `pending_invite_token=jeton-fictif_0123456789AB` en sessionStorage : mène à `/invite/jeton-fictif_0123456789AB` et la clé est effacée.
+- [ ] Même cas avec un `pending_invite_token` non conforme (`abc`, trop court ; `../app`, `https://exemple.fr`, caractères interdits ; plus de 128 caractères) : mène à `/app`, jamais ailleurs, et la clé est effacée.
 
 ### Invitation
-- [ ] Sans session, `/invite/abc` enregistre `abc` en sessionStorage et mène à `/login` ; après connexion, l'utilisateur revient sur `/invite/abc`.
+- [ ] Sans session, `/invite/jeton-fictif_0123456789AB` enregistre `jeton-fictif_0123456789AB` en sessionStorage et mène à `/login` ; après connexion, l'utilisateur revient sur `/invite/jeton-fictif_0123456789AB`.
 - [ ] Une invitation valide affiche l'organisation, le rôle (owner = « Propriétaire », accountant = « Comptable », commercial = « Commercial », employee = « Employé », custom = « Personnalisé »), la date d'expiration et, si nominative, l'adresse attendue.
 - [ ] Le rôle owner porte le même libellé sur l'invitation et dans le sélecteur d'organisation.
 - [ ] « Accepter l'invitation » désactive le bouton pendant l'envoi ; en cas de succès, « Vous avez rejoint {organisation} » puis, sous 3 s, le tableau de bord de cette organisation, qui est l'organisation active du sélecteur.
@@ -260,7 +264,9 @@ logos de marque sur la connexion.
   de bord affiche des totaux enregistrés, il n'en calcule aucun.
 - À relire de près, hors barrière : l'ouverture de session (`CallbackPage`, `authStore`) et la
   redirection après connexion (P4) : aucune destination ne doit venir d'ailleurs que du jeton
-  d'invitation mis de côté, et uniquement vers `/invite/{jeton}`.
+  d'invitation mis de côté, et uniquement vers `/invite/{jeton}`. Un jeton mis de côté qui
+  n'a pas le format d'un jeton d'invitation (16 à 128 caractères parmi lettres, chiffres, `_`
+  et `-`) est ignoré et mène à `/app`.
 - Hors de cette spec, la correction préalable de « Marquer payée » touche `services/invoices.py`,
   en zone critique « Montants et TVA » : test obligatoire dans le même commit.
 
@@ -334,3 +340,8 @@ lecture de l'API et corriger `seed.py`.
   comptent les avoirs. Critères ajoutés : super-admin sans organisation (Onboarding), avoirs dans
   « À finaliser » (Tableau de bord), liens neutralisés (Aperçus) ; critère « Chaque état listé »
   précisé. Report par l'analyste.
+- 2026-12-10 : format du jeton d'invitation mis de côté écrit dans la spec, aligné sur le plan
+  (`lib/session.ts`) : 16 à 128 caractères parmi lettres, chiffres, `_` et `-` ; un jeton non
+  conforme est ignoré et mène à `/app`. Exemple `abc` des critères « Retour de connexion » et
+  « Invitation » remplacé par un jeton fictif conforme ; critère ajouté pour le jeton non
+  conforme. Soulevé par le relecteur (refus de T1), report par l'analyste.
