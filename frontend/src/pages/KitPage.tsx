@@ -93,15 +93,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// Apercu d'un ecran complet (coque + page) sur donnees fictives : /kit?ecran=devis
+// Apercu d'un ecran complet (coque + page) sur donnees fictives :
+// /kit?ecran=devis|factures|suivi|contrats
 const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
+const PREVIEW_SCREENS = ['devis', 'factures', 'suivi', 'contrats'] as const
 
 export default function KitPage() {
-  const screen = new URLSearchParams(window.location.search).get('ecran')
-  if (screen === 'devis') {
+  const screen = PREVIEW_SCREENS.find((s) => s === new URLSearchParams(window.location.search).get('ecran'))
+  if (screen) {
     return (
       <Suspense fallback={null}>
-        <KitScreenPreview />
+        <KitScreenPreview screen={screen} />
       </Suspense>
     )
   }
@@ -153,7 +155,7 @@ function KitCatalog() {
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"
-          description="Démonstration du kit. L’écran réel (coque + page Devis sur données fictives) : /kit?ecran=devis. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
+          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
           actions={<KitNewQuoteButton />}
         >
           <KitQuotesScreen openFirst={openDevis} />
@@ -427,7 +429,7 @@ function OverlaysDemo() {
 function LinesDemo() {
   const [lines, setLines] = useState<EditorLine[]>(kitQuoteLines)
   const [ttc, setTtc] = useState(false)
-  const totals = calcTotals(lines, 'none', '', 'invoice')
+  const totals = calcTotals(lines, 'none', '')
   const readOnlyLines = kitQuoteLines().slice(0, 2)
   return (
     <Demo
@@ -438,7 +440,6 @@ function LinesDemo() {
       <LineEditor
         lines={lines}
         onChange={setLines}
-        vatFormula="invoice"
         columns={{ total_ttc: ttc }}
         units={KIT_UNITS}
         products={KIT_PRODUCTS}
@@ -448,7 +449,7 @@ function LinesDemo() {
       <Totals totals={totals} showVatBreakdown />
       <div className="border-t border-border pt-4">
         <p className="mb-2 text-body text-muted-foreground">Lecture seule (facture validée)</p>
-        <LineEditor lines={readOnlyLines} onChange={() => undefined} vatFormula="invoice" readOnly />
+        <LineEditor lines={readOnlyLines} onChange={() => undefined} readOnly />
       </div>
     </Demo>
   )
@@ -521,7 +522,7 @@ function StatesDemo() {
         <Button variant="tertiary" onClick={() => toast.warning('Facture FA-2026-0006 en retard', 'Échéance dépassée de 12 jours.')}>Avertissement</Button>
       </Row>
       <p className="text-body text-muted-foreground" style={WEIGHT.normal}>
-        <Money value={calcTotals(kitQuoteLines(), 'none', '', 'quote').totalTTC} /> : total TTC du devis de démonstration.
+        <Money value={calcTotals(kitQuoteLines(), 'none', '').totalTTC} /> : total TTC du devis de démonstration.
       </p>
     </Demo>
   )

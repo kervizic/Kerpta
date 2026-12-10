@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ProductOption } from '@/components/blocks'
-import { useApi } from '@/lib/apiContext'
+import { useApi, type ApiAdapter } from '@/lib/apiContext'
+import { newProductPayload, type EditorLine } from '@/lib/documentLines'
 import { useOrgScope } from './useOrgScope'
 
 /** Article tel que renvoye par /catalog/products (prix parfois absent). */
@@ -57,4 +58,24 @@ export function useProductSearch(clientId: string | null) {
 export function useFetchProduct() {
   const api = useApi()
   return useCallback((id: string) => api.get<CatalogProduct>(`/catalog/products/${id}`), [api])
+}
+
+/**
+ * Enregistrement d'un document : cree un article hors catalogue pour chaque
+ * ligne decrite sans article, l'une apres l'autre ; un echec laisse la ligne
+ * libre et n'empeche pas l'enregistrement (comportement d'origine).
+ */
+export async function createMissingProducts(api: ApiAdapter, lines: readonly EditorLine[]): Promise<EditorLine[]> {
+  const result = [...lines]
+  for (let i = 0; i < result.length; i++) {
+    const l = result[i]
+    if (l.product_id || !l.description.trim()) continue
+    try {
+      const created = await api.post<{ id: string }>('/catalog/products', newProductPayload(l))
+      result[i] = { ...l, product_id: created.id }
+    } catch {
+      // On continue : le document est enregistre avec une ligne libre.
+    }
+  }
+  return result
 }

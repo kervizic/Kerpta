@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Valeurs attendues calculees avec les fonctions d'origine de QuotesPage.tsx
-// et InvoicesPage.tsx (copiees telles quelles), pour verrouiller un
-// comportement strictement identique.
+// Formule unique alignee sur le backend (Decimal, ROUND_HALF_UP) : les valeurs
+// attendues des lignes sont celles de services/quotes.py et invoices.py,
+// recalculees avec le module decimal de Python.
 
 import { describe, expect, it } from 'vitest'
 import {
@@ -12,45 +12,84 @@ import {
   calcLineHT,
   calcLineTTC,
   calcLineVAT,
+  calcProgressLine,
+  calcProgressTotals,
   calcTotals,
   formatAmount,
   formatEuro,
   formatRate,
+  toAmount,
+  toCents,
   unitPriceFromTTC,
   type MoneyLine,
-  type VatFormula,
 } from './money'
 
 function line(quantity: string, unit_price: string, vat_rate: string, discount_percent = '0'): MoneyLine {
   return { quantity, unit_price, vat_rate, discount_percent }
 }
 
-const FORMULAS: VatFormula[] = ['quote', 'invoice']
-
 describe('money - taux de TVA', () => {
   it('test_taux_tva_francais_proposes', () => {
     expect([...VAT_RATES]).toEqual([20, 10, 5.5, 2.1, 0])
   })
 
-  for (const formula of FORMULAS) {
-    it(`test_tva_a_chaque_taux_sur_100_euros_ht (${formula})`, () => {
-      expect(calcLineVAT(line('1', '100', '20'), formula)).toBe(20)
-      expect(calcLineVAT(line('1', '100', '10'), formula)).toBe(10)
-      expect(calcLineVAT(line('1', '100', '5.5'), formula)).toBe(5.5)
-      expect(calcLineVAT(line('1', '100', '2.1'), formula)).toBe(2.1)
-      expect(calcLineVAT(line('1', '100', '0'), formula)).toBe(0)
-    })
+  it('test_tva_a_chaque_taux_sur_100_euros_ht', () => {
+    expect(calcLineVAT(line('1', '100', '20'))).toBe(20)
+    expect(calcLineVAT(line('1', '100', '10'))).toBe(10)
+    expect(calcLineVAT(line('1', '100', '5.5'))).toBe(5.5)
+    expect(calcLineVAT(line('1', '100', '2.1'))).toBe(2.1)
+    expect(calcLineVAT(line('1', '100', '0'))).toBe(0)
+  })
 
-    it(`test_tva_zero_pourcent_ttc_egal_ht (${formula})`, () => {
-      const l = line('1', '100', '0')
-      expect(calcLineTTC(l, formula)).toBe(100)
-    })
+  it('test_tva_zero_pourcent_ttc_egal_ht', () => {
+    expect(calcLineTTC(line('1', '100', '0'))).toBe(100)
+  })
 
-    it(`test_taux_reduit_2_1_arrondi_au_centime (${formula})`, () => {
-      // 25,00 x 2,1 % = 0,525 -> 0,53
-      expect(calcLineVAT(line('2', '12.5', '2.1'), formula)).toBe(0.53)
-    })
-  }
+  it('test_taux_reduit_2_1_arrondi_au_centime', () => {
+    // 25,00 x 2,1 % = 0,525 -> 0,53
+    expect(calcLineVAT(line('2', '12.5', '2.1'))).toBe(0.53)
+  })
+})
+
+describe('money - regle du backend (ROUND_HALF_UP)', () => {
+  it('test_tva_89_ht_a_5_5_pourcent_comme_le_backend', () => {
+    // 4,895 -> 4,90 (l'ancienne formule des factures donnait 4,89)
+    expect(calcLineVAT(line('1', '89', '5.5'))).toBe(4.9)
+    expect(calcLineVAT(line('1', '89.00', '5.5'))).toBe(4.9)
+  })
+
+  it('test_tva_0_35_ht_a_10_pourcent_comme_le_backend', () => {
+    // 0,035 -> 0,04 (l'ancienne formule des devis donnait 0,03)
+    expect(calcLineVAT(line('1', '0.35', '10'))).toBe(0.04)
+  })
+
+  it('test_tva_calculee_sur_le_ht_deja_arrondi', () => {
+    // 2,5 x 0,15 = 0,375 -> HT 0,38 ; TVA 5,5 % de 0,38 = 0,0209 -> 0,02
+    expect(calcLineHT(line('2.5', '0.15', '5.5'))).toBe(0.38)
+    expect(calcLineVAT(line('2.5', '0.15', '5.5'))).toBe(0.02)
+  })
+
+  it('test_quantite_a_trois_decimales', () => {
+    // 0,333 x 3 = 0,999 -> 1,00 ; TVA 0,20
+    expect(calcLineHT(line('0.333', '3', '20'))).toBe(1)
+    expect(calcLineVAT(line('0.333', '3', '20'))).toBe(0.2)
+  })
+
+  it('test_montant_negatif_arrondi_en_s_eloignant_de_zero', () => {
+    // -10,005 -> -10,01 ; TVA -2,002 -> -2,00
+    expect(calcLineHT(line('1', '-10.005', '20'))).toBe(-10.01)
+    expect(calcLineVAT(line('1', '-10.005', '20'))).toBe(-2)
+  })
+
+  it('test_grands_montants_sans_perte', () => {
+    expect(calcLineHT(line('150000', '33.33', '20'))).toBe(4999500)
+    expect(calcLineVAT(line('150000', '33.33', '20'))).toBe(999900)
+  })
+
+  it('test_saisie_avec_exposant_ou_espaces', () => {
+    expect(calcLineHT(line(' 2 ', '1e1', '0'))).toBe(20)
+    expect(toCents('12.345')).toBe(1235n)
+  })
 })
 
 describe('money - lignes', () => {
@@ -64,27 +103,24 @@ describe('money - lignes', () => {
   it('test_remise_ligne_100_pourcent_donne_zero', () => {
     const l = line('1', '100', '20', '100')
     expect(calcLineHT(l)).toBe(0)
-    expect(calcLineVAT(l, 'quote')).toBe(0)
+    expect(calcLineVAT(l)).toBe(0)
   })
 
-  it('test_ttc_ligne_somme_non_rearrondie_comme_a_l_origine', () => {
-    const l = line('3', '19.99', '20', '10')
-    expect(calcLineTTC(l, 'quote')).toBe(53.97 + 10.79)
-    expect(calcLineTTC(l, 'invoice')).toBe(53.97 + 10.79)
+  it('test_ttc_ligne_exact_au_centime', () => {
+    expect(calcLineTTC(line('3', '19.99', '20', '10'))).toBe(64.76)
   })
 
   it('test_montants_nuls', () => {
     const l = line('0', '100', '20')
     expect(calcLineHT(l)).toBe(0)
-    expect(calcLineVAT(l, 'quote')).toBe(0)
-    expect(calcLineTTC(l, 'invoice')).toBe(0)
+    expect(calcLineVAT(l)).toBe(0)
+    expect(calcLineTTC(l)).toBe(0)
   })
 
   it('test_ligne_vide_vaut_zero', () => {
     const l = line('', '', '', '')
     expect(calcLineHT(l)).toBe(0)
-    expect(calcLineVAT(l, 'quote')).toBe(0)
-    expect(calcLineVAT(l, 'invoice')).toBe(0)
+    expect(calcLineVAT(l)).toBe(0)
   })
 
   it('test_saisie_non_numerique_vaut_zero', () => {
@@ -92,71 +128,61 @@ describe('money - lignes', () => {
   })
 
   it('test_arrondi_demi_centime_sur_le_ht', () => {
-    // 0,005 -> 0,01 (Math.round sur x100)
     expect(calcLineHT(line('1', '0.005', '20'))).toBe(0.01)
-    expect(calcLineVAT(line('1', '0.005', '20'), 'quote')).toBe(0)
-  })
-})
-
-describe('money - ecart devis / factures (conserve, a arbitrer)', () => {
-  it('test_ecart_tva_89_ht_a_5_5_pourcent', () => {
-    // valeur exacte 4,895 : le devis donne 4,90, la facture 4,89
-    const l = line('1', '89', '5.5')
-    expect(calcLineVAT(l, 'quote')).toBe(4.9)
-    expect(calcLineVAT(l, 'invoice')).toBe(4.89)
-  })
-
-  it('test_ecart_tva_0_35_ht_a_10_pourcent', () => {
-    // valeur exacte 0,035 : le devis donne 0,03, la facture 0,04
-    const l = line('1', '0.35', '10')
-    expect(calcLineVAT(l, 'quote')).toBe(0.03)
-    expect(calcLineVAT(l, 'invoice')).toBe(0.04)
+    expect(calcLineVAT(line('1', '0.005', '20'))).toBe(0)
   })
 })
 
 describe('money - totaux du document', () => {
   const lines = [line('1', '100', '20'), line('1', '50', '5.5')]
 
-  for (const formula of FORMULAS) {
-    it(`test_totaux_sans_remise (${formula})`, () => {
-      const t = calcTotals(lines, 'none', '', formula)
-      expect(t.subtotalHT).toBe(150)
-      expect(t.totalVAT).toBe(22.75)
-      expect(t.totalTTC).toBe(172.75)
-    })
+  it('test_totaux_sans_remise', () => {
+    const t = calcTotals(lines, 'none', '')
+    expect(t.subtotalHT).toBe(150)
+    expect(t.totalVAT).toBe(22.75)
+    expect(t.totalTTC).toBe(172.75)
+  })
 
-    it(`test_remise_globale_pourcentage_reduit_ht_et_tva (${formula})`, () => {
-      const t = calcTotals(lines, 'percent', '10', formula)
-      expect(t.subtotalHT).toBe(135)
-      expect(t.totalVAT).toBe(20.48)
-      expect(t.totalTTC).toBe(155.48)
-    })
-  }
+  it('test_remise_globale_pourcentage_reduit_ht_et_tva', () => {
+    const t = calcTotals(lines, 'percent', '10')
+    expect(t.subtotalHT).toBe(135)
+    // 22,75 x 0,9 = 20,475 -> 20,48
+    expect(t.totalVAT).toBe(20.48)
+    expect(t.totalTTC).toBe(155.48)
+  })
 
   it('test_remise_globale_fixe_ne_reduit_que_le_ht', () => {
-    const t = calcTotals(lines, 'fixed', '50', 'quote')
+    const t = calcTotals(lines, 'fixed', '50')
     expect(t.subtotalHT).toBe(100)
     expect(t.totalVAT).toBe(22.75)
     expect(t.totalTTC).toBe(122.75)
   })
 
   it('test_remise_globale_vide_ignoree', () => {
-    const t = calcTotals(lines, 'percent', '', 'invoice')
-    expect(t.subtotalHT).toBe(150)
+    expect(calcTotals(lines, 'percent', '').subtotalHT).toBe(150)
   })
 
   it('test_totaux_plusieurs_taux_et_remises', () => {
     const many = [line('3', '19.99', '20', '10'), line('1.5', '33.33', '10', '5'), line('1', '89', '5.5')]
-    for (const formula of FORMULAS) {
-      const t = calcTotals(many, 'percent', '12.5', formula)
-      expect(t.subtotalHT).toBe(166.66)
-      expect(t.totalVAT).toBe(17.88)
-      expect(t.totalTTC).toBe(184.54)
-    }
+    expect(calcTotals(many, 'none', '').totalVAT).toBe(20.44)
+    const t = calcTotals(many, 'percent', '12.5')
+    // HT 190,47 - arrondi(23,80875) = 166,66 ; TVA arrondi(20,44 x 0,875 = 17,885) = 17,89
+    expect(t.subtotalHT).toBe(166.66)
+    expect(t.totalVAT).toBe(17.89)
+    expect(t.totalTTC).toBe(184.55)
+  })
+
+  it('test_totaux_egaux_a_la_somme_des_lignes_comme_le_backend', () => {
+    const many = [line('1', '89', '5.5'), line('1', '0.35', '10'), line('7', '13.37', '5.5')]
+    const t = calcTotals(many, 'none', '')
+    // backend : 89,00 + 0,35 + 93,59 = 182,94 ; 4,90 + 0,04 + 5,15 = 10,09
+    expect(t.subtotalHT).toBe(182.94)
+    expect(t.totalVAT).toBe(10.09)
+    expect(t.totalTTC).toBe(193.03)
   })
 
   it('test_ventilation_tva_par_taux', () => {
-    const t = calcTotals([...lines, line('2', '10', '20')], 'none', '', 'invoice')
+    const t = calcTotals([...lines, line('2', '10', '20')], 'none', '')
     expect(Object.keys(t.vatByRate).sort()).toEqual(['20', '5.5'])
     expect(t.vatByRate['20']).toEqual({ base: 120, vat: 24 })
     expect(t.vatByRate['5.5']).toEqual({ base: 50, vat: 2.75 })
@@ -164,20 +190,48 @@ describe('money - totaux du document', () => {
 
   it('test_montant_de_remise_globale_affiche', () => {
     const l = [line('2', '50', '20'), line('1', '25', '5.5')]
-    expect(calcTotals(l, 'percent', '10', 'quote').discountAmount).toBeCloseTo(12.5, 10)
-    expect(calcTotals(l, 'fixed', '15', 'quote').discountAmount).toBe(15)
-    expect(calcTotals(l, 'none', '15', 'quote').discountAmount).toBe(0)
+    expect(calcTotals(l, 'percent', '10').discountAmount).toBe(12.5)
+    expect(calcTotals(l, 'fixed', '15').discountAmount).toBe(15)
+    expect(calcTotals(l, 'none', '15').discountAmount).toBe(0)
   })
 
-  it('test_montant_de_remise_sans_effet_sur_les_totaux', () => {
+  it('test_ht_net_egal_ht_avant_remise_moins_remise', () => {
     const l = [line('3', '19.99', '20', '10')]
-    const t = calcTotals(l, 'percent', '12.5', 'quote')
-    expect(t.subtotalHT).toBe(Math.round((calcTotals(l, 'none', '', 'quote').subtotalHT - t.discountAmount) * 100) / 100)
+    const t = calcTotals(l, 'percent', '12.5')
+    expect(t.subtotalHT + t.discountAmount).toBeCloseTo(calcTotals(l, 'none', '').subtotalHT, 10)
   })
 
   it('test_document_sans_ligne', () => {
-    const t = calcTotals([], 'none', '', 'quote')
+    const t = calcTotals([], 'none', '')
     expect(t).toEqual({ subtotalHT: 0, totalVAT: 0, totalTTC: 0, discountAmount: 0, vatByRate: {} })
+  })
+})
+
+describe('money - situations', () => {
+  it('test_ligne_de_situation_cumule_moins_deja_facture', () => {
+    // 1 234,56 x 27,5 % = 339,504 -> 339,50 ; deja facture 100 -> 239,50
+    expect(calcProgressLine({ total_contract: '1234.56', current_pct: '27.5', previously_invoiced: '100' })).toEqual({
+      cumulative: 339.5,
+      previouslyInvoiced: 100,
+      amount: 239.5,
+    })
+  })
+
+  it('test_situation_sans_tva_comme_le_backend', () => {
+    const t = calcProgressTotals([
+      { total_contract: 1000, current_pct: 50 },
+      { total_contract: '200', current_pct: '', previously_invoiced: null },
+    ])
+    expect(t).toEqual({ subtotalHT: 500, totalVAT: 0, totalTTC: 500, discountAmount: 0, vatByRate: {} })
+  })
+})
+
+describe('money - decimaux de l api', () => {
+  it('test_decimal_json_en_nombre', () => {
+    expect(toAmount('1234.50')).toBe(1234.5)
+    expect(toAmount(null)).toBe(0)
+    expect(toAmount('abc')).toBe(0)
+    expect(toAmount(0.1 + 0.2)).toBe(0.3)
   })
 })
 
@@ -197,14 +251,13 @@ describe('money - saisie TTC', () => {
     expect(unitPriceFromTTC(0, line('1', '0', '20'))).toBe('0')
   })
 
-  it('test_remise_100_pourcent_comportement_d_origine', () => {
-    // Division par zero heritee des pages d'origine : a corriger avec Emmanuel.
-    expect(unitPriceFromTTC(10, line('1', '0', '20', '100'))).toBe('Infinity')
+  it('test_remise_100_pourcent_prix_nul_au_lieu_de_infinity', () => {
+    expect(unitPriceFromTTC(10, line('1', '0', '20', '100'))).toBe('0')
   })
 
   it('test_aller_retour_ht_ttc', () => {
     for (const l of [line('3', '19.99', '20', '10'), line('7', '13.37', '5.5')]) {
-      const ttc = Math.round(calcLineTTC(l, 'quote') * 100) / 100
+      const ttc = calcLineTTC(l)
       expect(unitPriceFromTTC(ttc, l)).toBe(l.unit_price)
     }
   })

@@ -11,6 +11,7 @@ import { toISODate } from '@/components/blocks'
 import type { BillingProfile } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { CatalogProduct } from '@/hooks/useProducts'
+import { applyCatalogProduct } from '@/lib/documentLines'
 import { emptyQuoteForm, quoteToForm, type QuoteDetail, type QuoteForm } from '@/lib/quotes'
 
 /** Applique un profil : profil choisi, et son pied de page s'il en a un. */
@@ -49,25 +50,7 @@ export function useQuoteForm(quoteId: string | null, detail: QuoteDetail | undef
 
   /** Recopie l'article source dans la ligne (quantite et remise inchangees). */
   const refreshLine = (lineKey: string, product: CatalogProduct) =>
-    setForm((f) =>
-      f
-        ? {
-            ...f,
-            lines: f.lines.map((l) =>
-              l.key === lineKey
-                ? {
-                    ...l,
-                    reference: product.reference || '',
-                    description: product.name + (product.description ? `\n${product.description}` : ''),
-                    unit: product.unit || '',
-                    unit_price: product.unit_price != null ? String(product.unit_price) : '0',
-                    vat_rate: String(product.vat_rate),
-                  }
-                : l,
-            ),
-          }
-        : f,
-    )
+    setForm((f) => (f ? { ...f, lines: f.lines.map((l) => (l.key === lineKey ? applyCatalogProduct(l, product) : l)) } : f))
 
   return { form, setForm, patch, selectClient, selectProfile, refreshLine }
 }

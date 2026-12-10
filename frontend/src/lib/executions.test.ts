@@ -1,0 +1,101 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+import { describe, expect, it } from 'vitest'
+import {
+  buildExecutionListParams,
+  buildExecutionPayload,
+  emptyExecutionForm,
+  execTypeLabel,
+  executionChain,
+  executionToForm,
+  isExecutionEditable,
+  type ExecutionDetail,
+} from './executions'
+
+function detail(over: Partial<ExecutionDetail> = {}): ExecutionDetail {
+  return {
+    id: 'e1', exec_type: 'order', number: 'BC-2026-0001', client_id: 'c1', client_name: 'Client', status: 'draft',
+    period_label: null, client_reference: null, observation_date: null, source_quote_id: 'q1', contract_id: null,
+    invoice_id: null, situation_number: null, subtotal_ht: '100.00', total_vat: '20.00', total_ttc: '120.00',
+    discount_type: 'none', discount_value: '0', is_archived: false, created_at: null, notes: null, billing_profile_id: null,
+    source_quote_number: null, contract_reference: null, invoice_number: null, linked_documents: [],
+    lines: [{ id: 'l1', position: 0, description: 'Pose', quantity: '2', unit_price: '50', vat_rate: '20', discount_percent: '0', source_line_id: 'ql1', source_quote_id: 'q1' }],
+    ...over,
+  }
+}
+
+describe('suivi - liste', () => {
+  it('test_parametres_de_liste', () => {
+    expect(buildExecutionListParams({ page: 3, type: 'delivery', status: 'validated', search: 'BL-' })).toEqual({
+      page: 3, page_size: 25, exec_type: 'delivery', status: 'validated', search: 'BL-',
+    })
+    expect(buildExecutionListParams({ page: 1, type: '', status: '', search: '' })).toEqual({ page: 1, page_size: 25 })
+  })
+
+  it('test_libelles_de_type', () => {
+    expect(execTypeLabel('work_report')).toBe('Attachement')
+    expect(execTypeLabel('inconnu')).toBe('inconnu')
+  })
+
+  it('test_seul_le_brouillon_est_modifiable', () => {
+    expect(isExecutionEditable('draft')).toBe(true)
+    expect(isExecutionEditable('validated')).toBe(false)
+    expect(isExecutionEditable('invoiced')).toBe(false)
+  })
+})
+
+describe('suivi - chaine documentaire', () => {
+  it('test_devis_document_lies_facture', () => {
+    const d = detail({
+      source_quote_number: 'DV-2026-0003',
+      invoice_number: 'FA-2026-0007',
+      linked_documents: [{ id: 'k1', link_type: 'fulfills', other_execution: { ...detail(), id: 'e2', exec_type: 'delivery', number: 'BL-2026-0001' } }],
+    })
+    expect(executionChain(d).map((s) => s.label)).toEqual(['Devis DV-2026-0003', 'Commande BC-2026-0001', 'Bon de livraison BL-2026-0001', 'Facture FA-2026-0007'])
+    expect(executionChain(d).filter((s) => s.current).length).toBe(1)
+  })
+})
+
+describe('suivi - formulaire', () => {
+  it('test_creation_charge_utile_comme_l_ancien_formulaire', () => {
+    const form = { ...emptyExecutionForm('delivery'), clientId: 'c1' }
+    const p = buildExecutionPayload(form, true)
+    expect(p).toMatchObject({ exec_type: 'delivery', client_id: 'c1' })
+    expect(p.client_reference).toBeUndefined()
+    expect(p.notes).toBeUndefined()
+    expect(p.lines).toHaveLength(1)
+  })
+
+  it('test_type_inconnu_ramene_a_commande', () => {
+    expect(emptyExecutionForm('xyz').execType).toBe('order')
+  })
+
+  it('test_modification_garde_l_origine_des_lignes_et_n_envoie_pas_le_type', () => {
+    const form = executionToForm(detail())
+    const p = buildExecutionPayload({ ...form, notes: 'Livré' }, false)
+    expect('exec_type' in p).toBe(false)
+    expect(p.notes).toBe('Livré')
+    expect(p.lines?.[0]).toMatchObject({ description: 'Pose', quantity: 2, unit_price: 50, source_line_id: 'ql1', source_quote_id: 'q1' })
+  })
+
+  it('test_situation_creation_avec_pourcentages_bornes', () => {
+    const form = emptyExecutionForm('progress')
+    form.clientId = 'c1'
+    form.progressLines = [{ ...form.progressLines[0], description: 'Lot 1', total_contract: '1000', current_pct: '120' }]
+    const p = buildExecutionPayload(form, true)
+    expect(p.lines?.[0]).toMatchObject({ description: 'Lot 1', total_contract: 1000, current_pct: 100, unit_price: 0 })
+  })
+
+  it('test_situation_existante_n_envoie_pas_ses_lignes', () => {
+    const d = detail({
+      exec_type: 'progress',
+      lines: [{ id: 'l1', position: 0, description: 'Lot 1', unit_price: '0', vat_rate: '20', total_contract: '1000', previous_pct: '30', current_pct: '50', previously_invoiced: '300' }],
+    })
+    const form = executionToForm(d)
+    expect(form.progressLines[0]).toMatchObject({ previous_pct: '30', current_pct: '50', previously_invoiced: '300' })
+    const p = buildExecutionPayload(form, false)
+    expect('lines' in p).toBe(false)
+  })
+})

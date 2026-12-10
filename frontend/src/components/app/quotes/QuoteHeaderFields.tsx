@@ -4,31 +4,27 @@
 
 // En-tete du devis : client, type de document, dates, profil de facturation.
 
-import { Eye, UserPlus } from 'lucide-react'
-import { ComboboxInput, DateInput, Field, FieldGrid, IconButton, SelectInput } from '@/components/blocks'
+import { DateInput, Field, FieldGrid, SelectInput } from '@/components/blocks'
+import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { QuoteForm } from '@/lib/quotes'
 
-const NO_PROFILE = '__none__'
-
 export interface QuoteHeaderFieldsProps {
   form: QuoteForm
   readOnly: boolean
-  clients: readonly ClientOption[]
   types: readonly QuoteDocumentType[]
   profiles: readonly BillingProfile[]
   onPatch: (changes: Partial<QuoteForm>) => void
   onSelectClient: (clientId: string, client: ClientOption | undefined) => void
   onSelectProfile: (profileId: string) => void
-  onViewClient: () => void
+  onViewClient: (clientId: string) => void
   onNewClient: () => void
 }
 
 export function QuoteHeaderFields({
   form,
   readOnly,
-  clients,
   types,
   profiles,
   onPatch,
@@ -37,30 +33,10 @@ export function QuoteHeaderFields({
   onViewClient,
   onNewClient,
 }: QuoteHeaderFieldsProps) {
-  const clientOptions = clients.map((c) => ({ value: c.id, label: c.name }))
-  const profileOptions = [
-    { value: NO_PROFILE, label: 'Aucun' },
-    ...profiles.map((p) => ({ value: p.id, label: p.is_default ? `${p.name} (défaut)` : p.name })),
-  ]
   return (
     <div className="flex flex-col gap-4">
       <FieldGrid>
-        <Field label="Client" required>
-          <div className="flex items-center gap-1">
-            <div className="min-w-0 flex-1">
-              <ComboboxInput
-                options={clientOptions}
-                value={form.clientId}
-                placeholder="Rechercher un client..."
-                emptyText="Aucun client trouvé"
-                disabled={readOnly}
-                onValueChange={(id) => onSelectClient(id, clients.find((c) => c.id === id))}
-              />
-            </div>
-            {form.clientId && <IconButton label="Voir le client" icon={Eye} onClick={onViewClient} />}
-            {!readOnly && <IconButton label="Nouveau client" icon={UserPlus} onClick={onNewClient} />}
-          </div>
-        </Field>
+        <ClientField value={form.clientId} readOnly={readOnly} onSelect={onSelectClient} onView={onViewClient} onCreate={onNewClient} />
         <Field label="Type de document">
           <SelectInput
             options={types.map((t) => ({ value: t.key, label: t.title }))}
@@ -83,14 +59,7 @@ export function QuoteHeaderFields({
             onValueChange={(expiryDate) => onPatch({ expiryDate })}
           />
         </Field>
-        <Field label="Profil de facturation">
-          <SelectInput
-            options={profileOptions}
-            value={form.billingProfileId || NO_PROFILE}
-            disabled={readOnly}
-            onValueChange={(id) => onSelectProfile(id === NO_PROFILE ? '' : id)}
-          />
-        </Field>
+        <ProfileField value={form.billingProfileId} profiles={profiles} readOnly={readOnly} onSelect={onSelectProfile} />
       </FieldGrid>
     </div>
   )

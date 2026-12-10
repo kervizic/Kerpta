@@ -1,0 +1,128 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Lignes d'une situation d'avancement : designation, total du contrat,
+// % precedent, % cumule, TVA, montant a facturer (cumule - deja facture).
+// Meme presentation que LineEditor : tableau en desktop, cartes en mobile.
+
+import { Plus, Trash2 } from 'lucide-react'
+import { SizeProvider } from '@/lib/size-context'
+import { VAT_RATES, calcProgressLine, formatRate } from '@/lib/money'
+import { emptyProgressLine, type ProgressFormLine } from '@/lib/executions'
+import { Button, IconButton } from './Button'
+import { MoneyInput, SelectInput, TextInput } from './controls'
+import { MobileField, Td, Th } from './LineEditor'
+import { Money } from './Money'
+import { WEIGHT } from './tokens'
+
+export interface ProgressLineEditorProps {
+  lines: readonly ProgressFormLine[]
+  onChange: (lines: ProgressFormLine[]) => void
+  readOnly?: boolean
+  vatRates?: readonly number[]
+}
+
+export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates = VAT_RATES }: ProgressLineEditorProps) {
+  const update = (key: string, patch: Partial<ProgressFormLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  const vatOptions = vatRates.map((r) => ({ value: String(r), label: formatRate(r) }))
+  const amount = (l: ProgressFormLine) => calcProgressLine(l).amount
+
+  const fields = (l: ProgressFormLine, i: number) => ({
+    description: (
+      <TextInput aria-label={`Désignation, ligne ${i + 1}`} value={l.description} disabled={readOnly} onChange={(e) => update(l.key, { description: e.target.value })} />
+    ),
+    total: (
+      <MoneyInput aria-label={`Total du contrat, ligne ${i + 1}`} value={l.total_contract} disabled={readOnly} onValueChange={(v) => update(l.key, { total_contract: v })} />
+    ),
+    previous: <span className="inline-flex h-7 items-center tabular-nums text-muted-foreground">{formatRate(parseFloat(l.previous_pct) || 0)}</span>,
+    current: (
+      <MoneyInput suffix="%" aria-label={`% cumulé, ligne ${i + 1}`} value={l.current_pct} disabled={readOnly} onValueChange={(v) => update(l.key, { current_pct: v })} />
+    ),
+    vat: (
+      <SelectInput aria-label={`TVA, ligne ${i + 1}`} options={vatOptions} value={String(parseFloat(l.vat_rate) || 0)} disabled={readOnly} onValueChange={(v) => update(l.key, { vat_rate: v })} />
+    ),
+    remove: !readOnly && (
+      <IconButton label={`Supprimer la ligne ${i + 1}`} icon={Trash2} disabled={lines.length <= 1} onClick={() => onChange(lines.filter((x) => x.key !== l.key))} />
+    ),
+  })
+
+  return (
+    <SizeProvider size="compact">
+      <div className="flex flex-col gap-3">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full table-fixed border-collapse text-body" aria-label="Lignes de la situation">
+            <thead>
+              <tr className="border-b border-border text-left text-muted-foreground">
+                <Th>Désignation</Th>
+                <Th className="w-32 text-right">Total contrat</Th>
+                <Th className="w-24 text-right">% précédent</Th>
+                <Th className="w-24 text-right">% cumulé</Th>
+                <Th className="w-24">TVA</Th>
+                <Th className="w-28 text-right">À facturer</Th>
+                {!readOnly && (
+                  <Th className="w-12">
+                    <span className="sr-only">Actions</span>
+                  </Th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l, i) => {
+                const f = fields(l, i)
+                return (
+                  <tr key={l.key} className="border-b border-border align-top">
+                    <Td>{f.description}</Td>
+                    <Td>{f.total}</Td>
+                    <Td className="text-right">{f.previous}</Td>
+                    <Td>{f.current}</Td>
+                    <Td>{f.vat}</Td>
+                    <Td className="text-right">
+                      <span className="inline-flex h-7 items-center text-foreground" style={WEIGHT.semibold}>
+                        <Money value={amount(l)} />
+                      </span>
+                    </Td>
+                    {!readOnly && <Td>{f.remove}</Td>}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="flex flex-col divide-y divide-border border-y border-border md:hidden" aria-label="Lignes de la situation">
+          {lines.map((l, i) => {
+            const f = fields(l, i)
+            return (
+              <li key={l.key} className="flex flex-col gap-2 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-body text-muted-foreground">Ligne {i + 1}</span>
+                  {f.remove}
+                </div>
+                {f.description}
+                <div className="grid grid-cols-2 gap-2">
+                  <MobileField label="Total contrat">{f.total}</MobileField>
+                  <MobileField label="% précédent">{f.previous}</MobileField>
+                  <MobileField label="% cumulé">{f.current}</MobileField>
+                  <MobileField label="TVA">{f.vat}</MobileField>
+                </div>
+                <div className="flex items-baseline justify-between border-t border-border pt-2">
+                  <span className="text-body text-muted-foreground">À facturer</span>
+                  <span className="text-body text-foreground" style={WEIGHT.semibold}>
+                    <Money value={amount(l)} />
+                  </span>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+
+        {!readOnly && (
+          <Button variant="ghost" leadingIcon={Plus} className="self-start" onClick={() => onChange([...lines, emptyProgressLine()])}>
+            Ajouter une ligne
+          </Button>
+        )}
+      </div>
+    </SizeProvider>
+  )
+}
