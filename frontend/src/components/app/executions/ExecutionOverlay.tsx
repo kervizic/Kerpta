@@ -25,6 +25,7 @@ import {
   DocumentLinesSection,
   DocumentOptionsFields,
   DocumentSummarySection,
+  ReadOnlyScope,
   useLegacyPanels,
 } from '@/components/app/documents'
 import { useVatRates } from '@/hooks/useBilling'
@@ -178,6 +179,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
         )
       ) : (
         <>
+          <ReadOnlyScope active={readOnly}>
           <Section title="En-tête">
             <ExecutionHeaderFields
               form={form}
@@ -190,7 +192,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
             />
           </Section>
 
-          {d && (
+          {d && executionChain(d).length > 1 && (
             <Section title="Chaîne documentaire">
               <DocumentChain steps={executionChain(d)} />
             </Section>
@@ -225,6 +227,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
           <DocumentSummarySection totals={totals} title="Notes et récapitulatif">
             <DocumentOptionsFields values={{ notes: form.notes }} readOnly={readOnly} onPatch={patch} notesLabel="Notes" />
           </DocumentSummarySection>
+          </ReadOnlyScope>
         </>
       )}
 

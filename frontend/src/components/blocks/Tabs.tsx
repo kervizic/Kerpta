@@ -6,6 +6,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import { Tabs as FluidTabs, TabsItem } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 
 export interface TabOption<V extends string = string> {
   value: V
@@ -24,16 +25,14 @@ export interface TabsProps<V extends string = string> {
 
 export function Tabs<V extends string = string>({ items, value, onValueChange, label, className }: TabsProps<V>) {
   const selected = Math.max(0, items.findIndex((t) => t.value === value))
+  // Trop d'onglets pour la largeur (mobile) : defilement horizontal plutot que coupure.
   return (
-    <FluidTabs
-      selectedIndex={selected}
-      onSelect={(i) => onValueChange(items[i].value)}
-      aria-label={label}
-      className={className}
-    >
-      {items.map((t, i) => (
-        <TabsItem key={t.value} index={i} label={t.label} icon={t.icon} />
-      ))}
-    </FluidTabs>
+    <div className={cn('max-w-full overflow-x-auto', className)}>
+      <FluidTabs selectedIndex={selected} onSelect={(i) => onValueChange(items[i].value)} aria-label={label} className="w-max">
+        {items.map((t, i) => (
+          <TabsItem key={t.value} index={i} label={t.label} icon={t.icon} />
+        ))}
+      </FluidTabs>
+    </div>
   )
 }

@@ -12,3 +12,4 @@ export { DocumentSummarySection, type DocumentSummarySectionProps } from './Docu
 export { DocumentOptionsFields, type DocumentOptions, type DocumentOptionsFieldsProps } from './DocumentOptionsFields'
 export { DocumentFooter, type DocumentAction, type DocumentFooterProps } from './DocumentFooter'
 export { useLegacyPanels } from './LegacyPanels'
+export { ReadOnlyScope } from './ReadOnlyScope'

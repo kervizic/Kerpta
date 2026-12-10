@@ -490,3 +490,43 @@ Spec : `docs/Agent/19 - Refonte UI.md` etape 3 (livree, en attente de validation
 - Arbitrages deja listes (TVA Devis / Factures, muted-foreground sur muted).
 - Gros bloc JS `tabs-*.js` 533 ko (preexistant, composants @fluid partages) : decoupage a prevoir.
 - Les dates de l'annee courante s'affichent sans annee (« ven. 8 mai », comportement du date-picker @fluid).
+
+---
+
+# Checkpoint - 2026-12-10 (specs a jour + etape 4a refonte UI : Factures, Suivi, Contrats)
+
+Validation d'avance d'Emmanuel ("continue d'avancer") : l'arret de fin d'etape 3 est leve.
+
+## Partie A - specs (branche docs/specs-refonte-ui, fusion 15f13fe)
+- Mis a jour d'apres le code et le VPS : Agent 00, 03, 07, 08, 19 ; Humain 00, 03, 07, 08 ; CLAUDE.md et .claude/rules/architecture.md (frontend = blocs, formStyles interdit dans le code nouveau), .claude/rules/agents.md (ligne formStyles). Aucune mention de hook d'auto-deploiement n'existait.
+- Corrections notables : 03 decrivait un autre theme (#E8711A, Google Fonts, barre basse mobile) ; 07 contenait une chaine Agent Zero / PR / develop fictive, RS256 (c'est HS256), sauvegarde quotidienne inexistante, docker-compose.prod.yml absent, Resend et Mindee inutilises ; 00 annoncait une synchro SIRENE nocturne inexistante et une colonne supprimee en 0017 ; Stack CLAUDE.md : PDF = WeasyPrint (pas Playwright).
+- Fonctions cassees relevees (rien corrige, backend) : `POST /invoices/{id}/mark-paid` lit `invoices.situation_id` (colonne supprimee en 0030) ; validation Import IA en commande et factures recurrentes ecrivent dans `orders` (supprimee) ; pas de Celery Beat ; LiteLLM non demarre donc extraction IA en echec ; stockage S3 unique de plateforme, identifiants en clair ; RLS contournee (connexion superutilisateur) ; workflows GitHub inutilisables ; tables `mail_*` sans migration.
+
+## Partie B - etape 4a (branche feature/ui-step4a, fusionnee dans beta, deployee)
+- TVA : `lib/money.ts` = regle du backend (quotes.py, invoices.py, executions.py identiques) : HT ligne = ROUND_HALF_UP(qte x PU x (1 - remise/100)), TVA ligne = ROUND_HALF_UP(HT ligne x taux/100), totaux = sommes ; calcul en centimes entiers (BigInt), `vatFormula` supprimee. Avant / apres : 89,00 HT a 5,5 % -> devis 4,90 / facture 4,89 avant, 4,90 partout apres (backend 4,90) ; 0,35 HT a 10 % -> devis 0,03 / facture 0,04 avant, 0,04 partout (backend 0,04).
+- Ecart backend signale (non modifie) : le backend N'APPLIQUE PAS la remise globale aux totaux enregistres (subtotal_ht, total_vat, total_ttc = sommes des lignes) ; le PDF affiche une ligne de remise sans la deduire du TTC. Le front, lui, deduit la remise a l'affichage (comportement d'origine conserve). Devis et factures ont la meme regle cote backend.
+- `--muted-foreground` clair #737373 -> #6b6b6b : 5,11 sur background, 5,33 sur card, 4,89 sur muted (etait 4,35).
+- Ecrans : Factures (1480 -> page 149 + components/app/invoices 520), Suivi (780 -> page 93 + components/app/executions 376 + bloc ProgressLineEditor 128), Contrats (678 -> page 58 + components/app/contracts 262). Logique : lib/invoices 288, lib/executions 282, lib/contracts 118 ; hooks useInvoices 132, useExecutions 130, useContracts 52. Communs : components/app/documents (414 lignes), l'ecran Devis y passe aussi.
+- Blocs ajoutes : Notice, DescriptionList, Meter, ProgressLineEditor ; LineEditor.zeroVatAction ; Tabs defilants.
+- Raccordements : Contrats -> section Suivi (`GET /contracts/{id}/executions`) + Nouvelle situation (`POST /executions/from-contract/{id}`, remplace les routes /situations mortes). Factures -> document d'execution source : **donnee absente** (`execution_document_id` selectionne par le service mais pas dans le schema InvoiceOut) ; front pret, rien d'invente.
+- Suivi : l'ancienne page appelait `/api/v1/api/v1/executions` (jamais fonctionnelle) ; chemins corriges. Brouillons modifiables (PATCH existant). Lignes d'une situation existante en lecture : PATCH les recreerait sans % precedent ni deja facture (ExecutionLineIn) -> a corriger backend.
+- Type `attachement` des devis : non retire. VPS : `SELECT document_type, count(*) FROM quotes` -> devis 7, aucun attachement. (execution_documents : 0 ; contracts : 0 ; factures avec execution_document_id : 0 / 7.)
+- Supprimes (orphelins, grep) : AttachmentsList, AttachDocumentButton, DatePicker (+ CSS .datepicker-kerpta). La dependance `react-day-picker` n'est plus utilisee : a retirer a l'etape 7 (verrou).
+- Apercus : `/kit?ecran=factures|suivi|contrats` (pages/kit/previewDocuments.ts, adaptateur factice).
+- Inventaire 19b : 110 points, 69 identiques, 40 ecarts assumes, 1 en suspens (110).
+
+## Verification
+- Build Docker frontend vert sur le VPS (clone jetable a chaque etape puis /opt/kerpta) ; vitest 108 tests (8 fichiers : money 38, invoices 11, executions 9, contracts 4, documentLines 9, quotes 19, status 10, nav 8).
+- `curl` 200 sur /, /login, /kit et les 4 apercus ; conteneurs Up, aucun restart.
+- Grep des fichiers nouveaux : 0 gray-, 0 hex, 0 text-[, 0 formStyles, 0 dark:.
+- Detecteur impeccable (3 apercus + sources) : un seul signalement, le "PTA" orange du logo (faux positif connu, logotype).
+- Captures `.captures/step4a/` : 01-03 Factures (liste, overlay, mobile 390), 04-06 Suivi, 07-09 Contrats, 10 overlay devis, 11 planche des 4 overlays, 12+ apres polish.
+
+## Non verifie (a tester connecte)
+- Donnees reelles : enregistrement / validation / envoi / avoir de factures, proforma PDF, marquer payee (route backend cassee), PDF groupes, archivage ; Suivi : creation, modification, validation, facturation (reponse `{invoices: [...]}`), suppression ; Contrats : nouvelle situation depuis un vrai contrat ; anciens panneaux (fiche client, article, profil) dans LegacyLayer.
+
+## Questions pour Emmanuel
+- Remise globale : faut-il que le backend l'applique aux totaux enregistres (et au Factur-X), ou que le front cesse de la deduire ?
+- Exposer `execution_document_id` dans InvoiceOut (une ligne de schema) ?
+- Ajouter previous_pct / previously_invoiced a ExecutionLineIn (ou ne recalculer que current_pct) pour permettre la saisie des % d'une situation existante ?
+- Reparer `mark-paid` (situation_id) ?
