@@ -86,7 +86,7 @@ function makeClient(i: number, name: string, type: string): ClientDetail {
     type,
     name,
     siret: dupuis ? '81234567800015' : company ? `4${String(10000000000000 + i * 7919131).slice(1)}` : null,
-    email: `contact@${name.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')}.fr`,
+    email: `contact@${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')}.fr`,
     phone: `02 99 ${String(10 + i).padStart(2, '0')} ${String(20 + i * 3).padStart(2, '0')} ${String(40 + i).padStart(2, '0')}`,
     billing_profile_id: name.startsWith('Mairie') ? 'bp2' : i % 3 === 0 ? 'bp1' : null,
     billing_profile_name: name.startsWith('Mairie') ? 'Collectivités' : i % 3 === 0 ? 'Standard' : null,
