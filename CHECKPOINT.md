@@ -548,7 +548,7 @@ Spec : `docs/Agent/19 - Refonte UI.md` etape 4b (livree, ecarts en section 10). 
 - Import IA : page 1197 -> 71 ; `components/app/imports/` (1062 : colonnes, detail, LineMapper 470, import catalogue) ; `lib/imports.ts` 631 (mapping pur, teste) ; `hooks/useImports.ts` 220. LineMapper 1187 et ImportDocumentModal 202 supprimes.
 - Branchements : fiche client, creation de client et fiche article ouvertes en overlay empile depuis Devis, Factures, Suivi, Contrats (`components/app/documents/LegacyPanels.tsx`), disponibles dans l'apercu. `LegacyLayer` ne sert plus qu'a BillingProfileModal (etape 5).
 - Kit : AutoSave (+ CommitMoneyInput), ChoiceList, SuggestInput, TextLink, PickList, FilePreview, CodeBlock ; ClientField parametrable ; `ApiAdapter.blob` / `external`.
-- Supprimes (grep) : ClientPanel, CreateClientForm, ancienne CatalogPage (NewProductModal, ProductDetailModal), LineMapper, ImportDocumentModal, ProductAutocomplete, ClientCombobox, ColumnFilter, MobileFilterPanel (environ 4 300 lignes). Conserves (reglages, etape 5) : CompanyInfoCard, ModalOverlay, PageLayout, BillingProfileModal, LegacyLayer.
+- Supprimes (grep) : ClientPanel, CreateClientForm, ancienne CatalogPage (NewProductModal, ProductDetailModal), LineMapper, ImportDocumentModal, ProductAutocomplete, ClientCombobox, ColumnFilter, MobileFilterPanel (fichiers supprimes : 2 795 lignes, hors pages reecrites). Conserves (reglages, etape 5) : CompanyInfoCard, ModalOverlay, PageLayout, BillingProfileModal, LegacyLayer.
 - Apercus : `/kit?ecran=clients|catalogue|imports` (previewClients, previewCatalog, previewImports).
 
 ## Verification
