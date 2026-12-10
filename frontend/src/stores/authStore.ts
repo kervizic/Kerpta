@@ -8,6 +8,7 @@
 import { create } from 'zustand'
 import { navigate } from '@/hooks/useRoute'
 import { apiClient } from '@/lib/api'
+import { pickActiveOrg } from '@/lib/session'
 
 export interface AuthUser {
   id: string
@@ -44,7 +45,8 @@ interface AuthState {
   login: (token: string, user: AuthUser) => void
   logout: () => void
   fetchMe: () => Promise<void>
-  fetchOrgs: () => Promise<void>
+  /** Recharge les organisations ; preferredOrgId (creee ou rejointe) devient active si presente. */
+  fetchOrgs: (preferredOrgId?: string) => Promise<void>
   setActiveOrg: (orgId: string) => void
   /** Vérifie si l'utilisateur a une permission donnée pour l'org active */
   hasPermission: (perm: string) => boolean
@@ -100,12 +102,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  async fetchOrgs() {
+  async fetchOrgs(preferredOrgId) {
     try {
       const data = await apiClient.get<OrgMembership[]>('/organizations/me')
-      const { activeOrgId } = get()
-      const validActive = data.find((o) => o.org_id === activeOrgId)
-      const newActiveId = validActive ? activeOrgId : (data[0]?.org_id ?? null)
+      const newActiveId = pickActiveOrg(data.map((o) => o.org_id), get().activeOrgId, preferredOrgId)
       if (newActiveId) localStorage.setItem(ACTIVE_ORG_KEY, newActiveId)
       const activeOrg = data.find((o) => o.org_id === newActiveId)
       set({ orgs: data, activeOrgId: newActiveId, permissions: activeOrg?.permissions ?? null })

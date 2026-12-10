@@ -8,20 +8,8 @@ import { Building2, Users } from 'lucide-react'
 import { DropdownLabel, DropdownSeparator } from '@/components/ui/dropdown'
 import { MenuItem } from '@/components/ui/menu-item'
 import { SidebarWorkspaceHeader, WorkspaceTile } from '@/components/sidebar-app/workspace-header'
+import { roleLabel } from '@/lib/roles'
 import type { OrgMembership } from '@/stores/authStore'
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: 'Propriétaire',
-  admin: 'Administrateur',
-  commercial: 'Commercial',
-  accountant: 'Comptable',
-  member: 'Membre',
-}
-
-export function roleLabel(role: string | undefined): string {
-  if (!role) return ''
-  return ROLE_LABELS[role] ?? role.charAt(0).toUpperCase() + role.slice(1)
-}
 
 function initials(name: string): string {
   return name
