@@ -1,128 +1,93 @@
 # Infrastructure & DevOps
 
-## Stack technique complète
+## Stack technique
 
-**Backend** : Python avec le framework **FastAPI** pour l'API REST. La base de données est **PostgreSQL 18**. Les tâches longues ou asynchrones (génération de PDF, envoi d'emails, calculs différés) sont confiées à **Celery** avec **Redis** comme file d'attente. **Kerpta ne stocke aucun fichier sur ses propres serveurs** — chaque organisation connecte son propre espace de stockage (Google Drive, OneDrive, Dropbox, FTP ou S3). Les fichiers y sont envoyés directement.
+**Backend** : Python avec le framework **FastAPI** pour l'API. La base de données est **PostgreSQL 18**. Les tâches longues (comme l'extraction IA d'un document importé) sont confiées à **Celery**, avec **Redis** comme file d'attente. Les PDF sont produits par **WeasyPrint** et embarquent le fichier **Factur-X**.
 
-**Frontend** : **React 19** avec **TypeScript**.
+**Frontend** : **React 19** avec **TypeScript**, servi par un petit serveur nginx.
 
-**Authentification** : **Supabase Auth** en self-hosted (installé sur notre propre serveur, pas sur les serveurs de Supabase). Gère exclusivement la connexion OAuth (Google, Microsoft, Apple). La connexion par email et mot de passe est désactivée — il n'y a aucun mot de passe dans Kerpta.
+**Authentification** : **Supabase Auth** installé sur notre propre serveur. Connexion uniquement par Google, Microsoft ou Apple : il n'y a aucun mot de passe dans Kerpta.
 
-**Infrastructure** : **OVH VPS** (hébergement en France, important pour le RGPD). **Docker** pour containeriser tous les services. **nginx** comme reverse proxy et terminaison SSL.
+**Hébergement** : un **VPS OVH** (en France, important pour le RGPD). Tous les services tournent dans des conteneurs **Docker**, décrits dans un seul fichier `docker-compose.yml`. Le nginx du serveur fait le lien entre les adresses (kerpta.fr, api.kerpta.fr, auth.kerpta.fr) et les conteneurs, et gère les certificats HTTPS.
 
-**CI/CD** : **GitHub Actions** pour les tests automatiques et le déploiement.
-
-**Licence** : **AGPL-3.0**, la même que Grafana, Odoo, Nextcloud. Cette licence oblige quiconque qui modifie le code et fournit un service réseau à publier ses modifications — protection contre les concurrents qui voudraient s'approprier le code.
+**Licence** : **AGPL-3.0**. Quiconque modifie le code et le propose comme service en ligne doit publier ses modifications.
 
 ---
 
-## Stockage des fichiers — principe fondateur
+## Les services qui tournent
 
-**Kerpta ne stocke aucun fichier sur ses serveurs.** Ni les PDFs de factures, ni les justificatifs de dépenses, ni les bulletins de paie. Cette décision est à la fois un argument RGPD fort et une économie de coûts directe.
+Sur le serveur, six conteneurs sont en marche : la base de données, Redis, l'authentification, l'API, le worker Celery et le frontend. Un septième, **LiteLLM** (la passerelle vers les modèles d'intelligence artificielle), est décrit dans la configuration mais **n'est pas démarré**. Tant qu'il ne l'est pas, l'extraction automatique des documents importés ne peut pas fonctionner.
 
-Concrètement, chaque organisation configure son propre espace de stockage une seule fois dans les Paramètres. Kerpta supporte cinq types de connexion : FTP ou SFTP (pour les entreprises qui ont leur propre serveur), Google Drive, Microsoft OneDrive, Dropbox (via connexion OAuth, sans mot de passe saisi dans Kerpta), et tout stockage compatible S3 comme OVH Object Storage, AWS S3 ou Scaleway (via clé d'accès).
+Il n'y a pas non plus de planificateur de tâches (Celery Beat) : les tâches prévues à heure fixe ne tournent donc pas.
 
-Quand Kerpta génère un fichier — par exemple une facture PDF — il le crée en mémoire, l'envoie directement dans l'espace de stockage de l'organisation, et n'en conserve que l'adresse (l'URL) dans la base de données. Le contenu du fichier ne passe jamais par le disque du serveur Kerpta.
-
-**Avantages :**
-- RGPD : Kerpta n'est pas responsable du contenu des documents de l'organisation, puisqu'il ne les héberge pas.
-- Coût : pas de stockage objet à provisionner ni à faire payer — les organisations utilisent l'espace qu'elles possèdent déjà.
-- Si aucun stockage n'est configuré, les fichiers peuvent toujours être téléchargés directement depuis l'interface sans être persistés.
-
-Les identifiants de connexion au stockage sont stockés chiffrés en base de données — Kerpta ne peut pas les lire sans la clé de chiffrement du serveur.
+Quelques réglages de développement sont encore actifs sur le serveur (rechargement automatique du code, réinitialisation du contenu du site vitrine à chaque démarrage). Ils devront être retirés avant la mise en service.
 
 ---
 
-## Premier démarrage — assistant de configuration
+## Des versions figées pour éviter les mauvaises surprises
 
-Quand Kerpta est installé pour la première fois, l'application détecte qu'elle n'est pas encore configurée et affiche automatiquement un assistant en trois étapes, servi directement par le serveur. Cette interface minimale est indépendante de l'application React — elle fonctionne même si la base de données n'est pas encore connectée.
+Le 9 décembre 2026, une simple reconstruction a fait passer la base de données de PostgreSQL 18 à PostgreSQL 19 sans qu'on le demande : la nouvelle version a refusé de démarrer sur les données existantes. Aucune donnée n'a été perdue, mais la leçon est retenue : les versions sont désormais **figées**. PostgreSQL est bloqué en 18.7 et Redis en 8.12. Passer à une nouvelle version majeure de PostgreSQL demandera une migration planifiée, jamais une simple reconstruction.
 
-**Étape 1 — Connexion à la base de données.** Un formulaire simple demande l'adresse du serveur PostgreSQL, le port, le nom de la base, l'utilisateur et le mot de passe. Kerpta teste la connexion et, si elle fonctionne, enregistre ces informations dans le fichier de configuration du serveur et crée automatiquement toutes les tables nécessaires.
-
-**Étape 2 — Configuration OAuth.** L'administrateur choisit quels fournisseurs d'authentification activer parmi Google, Microsoft et Apple, et renseigne les identifiants fournis par ces services (un identifiant application et un secret). Au moins un fournisseur doit être activé. Ces informations sont enregistrées dans la configuration du serveur. À partir de là, aucun mot de passe ne sera jamais utilisé dans Kerpta — toute connexion passe par ces fournisseurs.
-
-**Étape 3 — Création du super-administrateur.** Des boutons de connexion OAuth apparaissent (selon les fournisseurs configurés à l'étape 2). L'administrateur se connecte avec son compte Google ou Microsoft. Comme c'est le tout premier utilisateur, il est automatiquement créé en tant que super-administrateur de la plateforme. L'assistant est alors terminé et Kerpta passe en mode normal.
-
-Une fois cet assistant terminé, il n'est plus accessible — toute tentative d'y accéder redirige vers l'application. Si un utilisateur malveillant tente d'accéder à `/setup` après la configuration, il est renvoyé vers la page de connexion normale.
+Le même jour, une bibliothèque de Celery (kombu) a été mise à jour toute seule et a empêché le worker de démarrer. Ses versions et celles de ses dépendances sont maintenant figées elles aussi, et on les fera évoluer ensemble.
 
 ---
 
-## Services externes utilisés
+## Les données et leur sauvegarde
 
-**Resend** : envoi d'emails transactionnels (factures, invitations, relances). Alternative moderne à SendGrid ou Mailgun.
+Les données de PostgreSQL vivent dans un volume Docker nommé, monté à l'emplacement attendu par les versions récentes de PostgreSQL. Avant l'incident, elles se trouvaient en réalité dans un volume « anonyme » qu'un simple nettoyage Docker aurait pu effacer. Elles ont été recopiées à l'identique dans le bon volume, et l'ancien volume est conservé comme seconde copie tant que la nouvelle organisation n'est pas validée. Il ne faut jamais lancer de nettoyage des volumes Docker sur ce serveur.
 
-**Mindee API** : reconnaissance optique de caractères (OCR) pour lire automatiquement les justificatifs de dépenses photographiés.
-
-**INSEE Sirene** : API officielle pour auto-compléter les informations d'une société à partir de son SIRET.
-
-**DocuSeal** : signature électronique. Service auto-hébergé (voir section dédiée ci-dessous).
+**Il n'y a pas encore de sauvegarde automatique.** Une copie complète des données a été faite à la main le 9 décembre 2026 et rangée dans un dossier protégé du serveur. La procédure de sauvegarde (archive du volume, base arrêtée, ou export SQL à chaud) et de restauration (remonter l'ancien volume ou restaurer une archive dans un nouveau volume, puis redémarrer la base en premier) est décrite pas à pas dans la version Agent de ce document.
 
 ---
 
-## Signature électronique — DocuSeal
+## Comment on déploie
 
-Pour permettre à tes clients de signer leurs devis en ligne sans sortir de l'application, Kerpta s'appuie sur **DocuSeal**, un service de signature électronique open source qu'on héberge soi-même.
+Pendant la phase beta, chaque modification est fusionnée sur la branche `beta`, puis déployée **explicitement** : on se connecte au serveur, on récupère le code et on reconstruit uniquement les services concernés (l'API et le worker pour le backend, le frontend pour l'interface).
 
-**Pourquoi DocuSeal ?** C'est le seul projet open source (licence AGPL-3.0, compatible avec Kerpta) qui combine : déploiement simple en un seul container Docker, API REST complète, composant React intégrable directement dans Kerpta, webhooks pour être notifié en temps réel de l'avancée de la signature. Les solutions payantes comme DocuSign ou HelloSign facturent à l'enveloppe et hébergent les documents sur leurs serveurs — incompatible avec la philosophie RGPD de Kerpta.
+Il n'y a plus de déploiement automatique déclenché à chaque envoi de code : ce mécanisme avait démarré tous les services en cascade et provoqué l'incident de la base de données. Il a été retiré.
 
-**Comment ça fonctionne ?** Quand un utilisateur clique sur "Envoyer pour signature" sur un devis, voici ce qui se passe : Kerpta génère le PDF du devis et le transmets à DocuSeal. DocuSeal envoie un email au client avec un lien vers le formulaire de signature. Le client ouvre le lien, lit le document et signe (dessin, tap ou clic selon l'appareil). Dès que la signature est apposée, DocuSeal notifie Kerpta via un webhook. Kerpta récupère le PDF signé avec son audit trail (timestamps, adresse IP, checksum), le stocke dans l'espace de stockage de l'organisation via le StorageAdapter habituel, et passe automatiquement le devis en statut "accepté".
+Les **tests de l'interface** (calculs de montants, statuts, filtres, menu) tournent à chaque construction du frontend : si un test échoue, la nouvelle version n'est pas construite et l'ancienne reste en ligne. Les tests du backend se lancent à la main sur le serveur.
 
-**Statuts de signature** : un devis peut passer par les états suivants — aucune demande en cours, demande envoyée (en attente), document consulté par le client, signé, ou refusé par le client.
-
-**Déploiement** : DocuSeal tourne comme un service Docker supplémentaire, accessible sur `sign.kerpta.fr`. Il peut réutiliser le même serveur PostgreSQL que Kerpta (dans une base séparée nommée `docuseal`). Le service est optionnel — si le module e-signature est désactivé pour une organisation, DocuSeal reste déployé mais le bouton ne s'affiche pas.
-
-**Conformité légale** : DocuSeal produit des preuves d'audit conformes au règlement européen **eIDAS** (signature électronique simple). C'est le niveau légalement suffisant pour des devis et contrats courants. Pour des actes juridiques nécessitant une signature qualifiée (niveau le plus élevé d'eIDAS), il faudrait faire appel à un prestataire agréé — mais c'est une nécessité très rare pour les TPE.
+Pour la phase de production, des automatismes GitHub Actions sont écrits (tests sur chaque demande de fusion, construction et déploiement à chaque fusion sur `main`), mais ils ne fonctionnent pas encore en l'état : ils font référence à un fichier de configuration et à un utilisateur qui n'existent pas sur le serveur. Ils seront réparés avant la mise en service.
 
 ---
 
-## Architecture de déploiement
+## Stockage des fichiers
 
-Tous les accès passent par HTTPS via nginx, qui redirige selon le domaine : kerpta.fr (et www.kerpta.fr) vers le frontend React qui sert à la fois la landing page et l'application selon l'état de connexion, api.kerpta.fr vers FastAPI (port 8000), et auth.kerpta.fr vers Supabase Auth (port 9999).
+L'objectif reste que **Kerpta ne stocke aucun fichier sur ses serveurs** : chaque organisation branche son propre espace (Google Drive, OneDrive, Dropbox, FTP ou S3) et Kerpta n'en conserve que l'adresse.
 
-Le backend FastAPI communique avec PostgreSQL pour les données et Redis pour les files d'attente et le cache. Celery tourne en arrière-plan pour traiter les tâches asynchrones (génération de PDF, envois d'emails), avec un processus Celery Beat pour les tâches planifiées (vérification des factures en retard, rappels TVA). Les fichiers générés (PDFs de factures, bulletins de paie, justificatifs) sont envoyés directement vers le stockage de l'organisation — jamais conservés sur les serveurs Kerpta.
-
----
-
-## Workflow de développement — règle d'or
-
-**L'agent IA écrit le code. GitHub est le sas. Tu valides. GitHub Actions déploie.**
-
-Concrètement : l'agent IA travaille sur une branche dédiée (nommée feature/nom-de-la-fonctionnalité ou fix/nom-du-bug), puis crée une Pull Request vers la branche `develop`. L'agent n'a jamais accès au serveur de production ni aux secrets — seulement à GitHub.
-
-Toi, tu relis la Pull Request, tu la testes si nécessaire, et tu la merges. Quand tu merges une PR sur `main`, GitHub Actions déclenche automatiquement les tests puis le déploiement sur le serveur OVH.
-
-La branche `main` est protégée : personne ne peut pousser directement dessus, ni l'agent ni toi. Tout passe obligatoirement par une PR. La branche `develop` est protégée de la même façon, mais l'agent peut y merger ses branches de feature après que les tests automatiques passent.
+Aujourd'hui, la réalité est plus simple : les fichiers (pièces jointes, RIB, documents importés) partent dans **un espace S3 unique de la plateforme**, configuré par l'administrateur. Les connexions propres à chaque organisation peuvent être enregistrées, mais ne sont pas encore utilisées, et seul le S3 est programmé. Les identifiants de ces connexions sont pour l'instant enregistrés sans chiffrement : c'est à corriger avant la mise en service.
 
 ---
 
-## Tests automatiques (CI)
+## Premier démarrage : assistant de configuration
 
-À chaque Pull Request, GitHub Actions lance automatiquement plusieurs vérifications sur le backend Python : **pytest** pour les tests unitaires et d'intégration, **mypy** pour la vérification des types, et **ruff** pour le style du code. Sur le frontend TypeScript : **vitest** pour les tests et une vérification des types TypeScript. Si l'un de ces contrôles échoue, la PR ne peut pas être mergée.
+À la première installation, un assistant en trois étapes, servi directement par le serveur, guide l'administrateur : connexion à la base de données (les tables sont créées automatiquement), choix des fournisseurs de connexion (Google, Microsoft, Apple, avec leurs identifiants), puis premier login, qui fait de la personne le super-administrateur de la plateforme. Ensuite l'assistant se désactive.
 
----
-
-## Infrastructure et coûts par phase
-
-**Phase 1 — MVP (0 à 500 utilisateurs)** : un seul VPS OVH S à 6€/mois environ (2 processeurs virtuels, 4 Go de RAM, 80 Go de SSD). Tous les services tournent sur ce même serveur via Docker Compose.
-
-**Phase 2 — Croissance (500 à 5 000 utilisateurs)** : séparation sur deux VPS — un pour l'API et Celery (~14€/mois), un pour la base de données et Redis (~6€/mois). Le stockage de fichiers reste entièrement délégué aux organisations — aucun coût additionnel pour Kerpta.
-
-**Phase 3 — Scale (5 000+ utilisateurs)** : migration vers OVH Managed Kubernetes avec mise à l'échelle automatique (autoscaling) des pods d'API selon la charge. Le même code Docker tourne sans modification — pas de réécriture nécessaire.
+N'importe qui peut créer un compte en se connectant avec Google, Microsoft ou Apple, mais on n'accède à une organisation qu'en la créant, en y étant invité ou en voyant sa demande d'adhésion acceptée.
 
 ---
 
 ## Sécurité
 
-Toutes les communications sont chiffrées en HTTPS avec HSTS (les navigateurs refusent les connexions non-sécurisées). L'authentification utilise des tokens JWT avec signature asymétrique RS256 (clé privée/publique). L'isolation des données entre organisations est assurée par deux mécanismes indépendants : le code applicatif et les règles RLS directement dans PostgreSQL.
+Les échanges sont chiffrés en HTTPS. Chaque requête de l'application filtre les données par organisation : c'est ce qui isole aujourd'hui les sociétés les unes des autres. Des règles d'isolation existent aussi dans la base de données, mais l'application s'y connecte avec un compte qui les contourne : elles n'apportent donc pas encore de seconde protection. Aucun secret n'est dans le code.
 
-Aucun secret (mot de passe, clé API, token) n'est jamais dans le code source — tout est dans des variables d'environnement sur le serveur. Le CORS est configuré strictement pour n'accepter que les requêtes venant du domaine de production.
-
-Un rate limiting par IP est configuré dans nginx avec Fail2ban pour bloquer les tentatives d'attaque par force brute. Chaque modification de données est tracée dans un journal d'audit avec l'identifiant utilisateur, l'action, l'horodatage et l'adresse IP. Une sauvegarde PostgreSQL est réalisée automatiquement chaque nuit à 3h et conservée 30 jours.
+Restent à mettre en place avant l'ouverture : les sauvegardes automatiques, le chiffrement des identifiants de stockage, un journal d'audit complet et une configuration de production propre.
 
 ---
 
-## OAuth — configuration à faire une seule fois
+## Signature électronique
 
-Pour activer la connexion "Se connecter avec Google", il faut créer des identifiants OAuth 2.0 dans la Google Cloud Console et renseigner l'URL de callback `https://auth.kerpta.fr/auth/v1/callback`. Même procédure pour Microsoft via le Portail Azure. Apple nécessite une clé privée au format `.p8` générée dans l'interface Apple Developer.
+La signature des devis est prévue avec **DocuSeal**, un outil open source qu'on hébergera nous-mêmes (sur `sign.kerpta.fr`). Il n'est pas encore installé : seules les colonnes qui recevront l'état de la signature existent dans la base.
 
-La priorité de mise en place recommandée : Google en premier (environ 1 heure de configuration), Microsoft ensuite, Apple en option.
+---
+
+## Infrastructure et coûts par phase (objectif)
+
+Au départ (jusqu'à 500 utilisateurs), un seul VPS OVH suffit : c'est la situation actuelle. Ensuite, on séparera l'API et la base de données sur deux serveurs, puis, au-delà de 5 000 utilisateurs, on passera sur Kubernetes chez OVH, avec les mêmes conteneurs, sans réécriture.
+
+---
+
+## OAuth : configuration à faire une seule fois
+
+Pour activer « Se connecter avec Google », il faut créer des identifiants OAuth dans la Google Cloud Console avec l'adresse de retour `https://auth.kerpta.fr/auth/v1/callback`. Même procédure pour Microsoft dans le portail Azure. Apple demande en plus une clé privée générée dans l'espace Apple Developer. Ordre conseillé : Google, puis Microsoft, Apple en option.

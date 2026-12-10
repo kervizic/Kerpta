@@ -1,87 +1,99 @@
-# Contexte — Ce qui a été construit sur Kerpta
+# Contexte - Ce qui a été construit sur Kerpta
 
-Ce document récapitule, en langage accessible, les fonctionnalités et choix techniques déjà en place dans Kerpta. À lire au début d'une nouvelle session pour reprendre là où on s'est arrêté.
+Ce document récapitule, en langage accessible, ce qui existe réellement dans Kerpta au 10 décembre 2026 (vérifié dans le code). À lire au début d'une nouvelle session pour reprendre là où on s'est arrêté. Ce qui est seulement prévu se trouve dans la roadmap.
 
 ---
 
 ## Le projet en bref
 
-Kerpta est un logiciel de comptabilité en ligne (SaaS) destiné aux très petites entreprises et aux indépendants français. Il tourne sur React pour l'interface, FastAPI pour le serveur, PostgreSQL pour la base de données, et tout est hébergé chez OVH via Docker. Le code est sous licence AGPL-3.0.
+Kerpta est un logiciel de comptabilité en ligne (SaaS) destiné aux très petites entreprises et aux indépendants français. Il tourne sur React pour l'interface, FastAPI pour le serveur, PostgreSQL pour la base de données, et tout est hébergé chez OVH via Docker. Le code est sous licence AGPL-3.0. L'application est en beta privée.
 
-La documentation du projet est organisée en trois versions parallèles : une version de référence à la racine du dossier `docs/`, une copie exacte dans `docs/Agent/` destinée aux assistants IA, et une version en prose dans `docs/Humain/` (ce dossier) pour une lecture humaine. Toute modification doit être répercutée dans les trois endroits simultanément.
+La documentation est organisée en deux versions parallèles : `docs/Agent/` contient les spécifications détaillées destinées aux assistants IA, `docs/Humain/` (ce dossier) les mêmes sujets en prose. Une modification de spec est reportée dans la version humaine correspondante.
 
 ---
 
-## Les devis peuvent changer de titre — et la quantité peut disparaître
+## Ce qu'on peut faire aujourd'hui
 
-Il est maintenant possible de choisir l'intitulé d'un document de devis : "Devis", "Attachement", "BPU" (Bordereau de Prix Unitaires), ou tout autre libellé configuré par l'organisation. Ce choix se fait à la création du document et peut évoluer selon les besoins métier.
+La partie **Ventes** est complète côté serveur : clients, catalogue, devis, contrats, suivi d'exécution (bons de commande, bons de livraison, attachements, situations), factures et avoirs avec PDF au format Factur-X, pièces jointes, et import de documents par l'IA. Les réglages (société, mise en page des documents, paramètres de vente, stockage, modules, clés API, IA) ont aussi leurs écrans.
 
-Par ailleurs, une option permet de masquer complètement la colonne "quantité" dans un devis. Quand cette colonne est masquée, tous les totaux disparaissent aussi — ce qui est logique : sans quantité, un montant global n'a aucun sens.
+Les sections **Achats**, **RH / paie**, **notes de frais** et **comptabilité** apparaissent dans le menu, mais n'affichent qu'une page « module en cours de développement » : leurs tables existent dans la base, rien de plus. Le **tableau de bord** est vide pour l'instant.
+
+Chaque organisation choisit les modules qu'elle utilise ; seul le propriétaire peut les activer ou les désactiver.
+
+L'interface est en cours de réécriture complète : la nouvelle coque et l'écran Devis sont terminés, les autres écrans suivent (voir le document Interface Utilisateur).
+
+---
+
+## Quelques défauts connus
+
+Lors de la refonte des documents d'exécution (avril 2026), d'anciennes tables (commandes, situations) ont été supprimées. Trois morceaux de code s'y réfèrent encore et ne fonctionnent donc pas : le bouton « marquer comme payée » d'une facture, la validation d'un import IA en tant que commande, et la génération des factures récurrentes. Ils sont à corriger.
+
+---
+
+## Les devis peuvent changer de titre, et la quantité peut disparaître
+
+On peut choisir l'intitulé d'un devis : "Devis", "Attachement", "BPU" (Bordereau de Prix Unitaires), ou tout autre libellé configuré par l'organisation.
+
+Une option permet aussi de masquer complètement la colonne "quantité". Quand elle est masquée, tous les totaux disparaissent aussi : sans quantité, un montant global n'a pas de sens.
+
+L'intitulé "Attachement" fait doublon avec les attachements devenus documents d'exécution. Le retirer touche la base et les devis existants : la décision est reportée.
 
 ---
 
 ## Un catalogue de produits riche et flexible
 
-Le catalogue est conçu pour s'adapter à des situations variées. Les articles peuvent avoir des prix calculés par coefficient (par exemple, le prix d'achat multiplié par 1,2 pour couvrir la marge). Ces coefficients peuvent être définis globalement ou spécifiquement pour un client.
-
-Un même article du catalogue peut avoir des variantes différentes selon le client : référence personnalisée, nom différent, prix adapté. Le système gère aussi les doublons via un index. Des liens entre articles et achats fournisseurs permettent de calculer automatiquement un prix de vente depuis un prix d'achat.
-
-Les articles composés (assemblages de plusieurs articles) sont prévus dans le modèle de données, sans être encore actifs.
+Les articles peuvent avoir des prix calculés par coefficient (par exemple, le prix d'achat multiplié par 1,2 pour couvrir la marge), définis globalement ou pour un client précis. Un même article peut avoir des variantes selon le client : référence, nom ou prix adaptés. Des liens entre articles et achats fournisseurs permettent de calculer un prix de vente depuis un prix d'achat. On peut aussi définir des remises par quantité et des articles composés de plusieurs autres.
 
 ---
 
-## La facture générée depuis un bon de commande conserve la référence
+## La référence de commande du client figure sur la facture
 
-Quand une facture est créée depuis un Bon de Commande client (BC), elle inclut automatiquement la référence du bon de commande client. Cela facilite le rapprochement comptable côté client.
+Une facture peut porter le numéro de bon de commande du client, affiché sur le PDF, ce qui facilite le rapprochement côté client. Le lien avec la commande elle-même passe désormais par les documents d'exécution.
 
 ---
 
-## Kerpta ne stocke aucun fichier — par principe
+## Où vont les fichiers
 
-Pour respecter le RGPD sans complexité d'infrastructure, Kerpta n'héberge aucun document sur ses propres serveurs. Chaque organisation configure son propre espace de stockage : FTP, SFTP, Google Drive, OneDrive, Dropbox, ou un stockage compatible S3. Les identifiants sont stockés de façon chiffrée, et tous les PDFs générés sont poussés directement vers ce stockage externe. La base de données ne conserve que les URLs d'accès.
+Le principe visé est que Kerpta ne stocke aucun document sur ses serveurs : chaque organisation branche son propre espace de stockage. Pour l'instant, les fichiers vont dans un espace S3 unique configuré par l'administrateur de la plateforme ; les connexions propres à chaque organisation peuvent être enregistrées mais ne servent pas encore.
 
 ---
 
 ## On se connecte uniquement via Google, Microsoft ou Apple
 
-Il n'y a pas de connexion par email et mot de passe dans Kerpta. L'authentification passe exclusivement par OAuth (Google, Microsoft ou Apple), via Supabase Auth auto-hébergé. Les inscriptions libres sont désactivées : on ne peut rejoindre une organisation que sur invitation.
+Il n'y a pas de connexion par email et mot de passe dans Kerpta. L'authentification passe exclusivement par Google, Microsoft ou Apple, via Supabase Auth installé sur notre serveur. Tout le monde peut créer un compte de cette façon, mais on n'accède à une société qu'en la créant, en y étant invité, ou en voyant sa demande d'adhésion acceptée.
 
 ---
 
 ## Un assistant guide la première installation
 
-Lors du premier démarrage de Kerpta, un assistant en 3 étapes guide l'administrateur. La première étape configure la base de données, la deuxième paramètre l'authentification OAuth, et la troisième correspond au premier vrai login — qui crée automatiquement le compte administrateur de la plateforme. Une fois cette séquence terminée, les pages d'assistant se désactivent d'elles-mêmes.
+Au premier démarrage, un assistant en 3 étapes guide l'administrateur : configuration de la base de données, paramétrage des fournisseurs de connexion, puis premier login, qui crée le compte administrateur de la plateforme. Ensuite les pages de l'assistant se désactivent d'elles-mêmes.
 
 ---
 
-## La signature électronique est intégrée via DocuSeal
+## L'intelligence artificielle
 
-Pour signer un devis, Kerpta s'appuie sur DocuSeal, un outil open source (lui aussi sous licence AGPL-3.0) qui tourne dans un conteneur Docker séparé. Le flux est simple : on clique "Envoyer pour signature", le PDF est transmis à DocuSeal, le client reçoit un email, signe en ligne, et le statut du devis est mis à jour automatiquement via un webhook. Le PDF signé est ensuite récupéré et stocké dans l'espace de l'organisation.
+L'administrateur de la plateforme configure les fournisseurs et modèles d'IA, et leur attribue trois rôles : vision (lire un document), rédaction et réflexion. Tout passe par la passerelle LiteLLM. La lecture des documents importés s'appuie sur PaddleOCR-VL et sur le modèle de vision. Sur le serveur, la passerelle LiteLLM n'est pas encore démarrée.
 
-Cette signature est conforme au règlement eIDAS (niveau signature électronique simple), ce qui est suffisant pour les usages courants des TPE.
+---
+
+## La signature électronique est prévue avec DocuSeal
+
+La signature des devis se fera avec DocuSeal, un outil open source qu'on hébergera nous-mêmes. Il n'est pas encore installé : seules les colonnes qui suivront l'état de la signature (en attente, consulté, signé, refusé) existent dans la base.
 
 ---
 
 ## Le logo de l'organisation est stocké à part
 
-Pour ne pas alourdir les requêtes courantes, le logo de chaque organisation est stocké dans une table dédiée (`organization_logos`) plutôt que directement dans la fiche organisation. Quand un owner uploade un logo, il est automatiquement redimensionné à 400×400 pixels maximum, converti en PNG et compressé sous 100 Ko via la bibliothèque Pillow. Une miniature de 64×64 pixels est également générée pour la barre latérale de l'interface. Les images sont stockées en base64 directement en base de données, et la miniature est incluse dans les données de session de l'utilisateur pour alimenter le sélecteur d'organisation sans appel supplémentaire.
+Pour ne pas alourdir les requêtes courantes, le logo de chaque organisation est rangé dans une table dédiée. À l'envoi, il est redimensionné et converti en PNG, et une petite miniature est générée. Cette miniature est fournie avec la liste des sociétés de l'utilisateur, ce qui permet de l'afficher dans le sélecteur d'organisation sans appel supplémentaire.
 
 ---
 
-## La base SIRENE est synchronisée automatiquement chaque nuit
+## Les informations des entreprises viennent des annuaires publics
 
-Pour valider les numéros SIREN et SIRET des organisations, clients et fournisseurs, Kerpta maintient un cache local de la base nationale SIRENE. Chaque nuit à 2h du matin (heure de Paris), un processus automatique collecte tous les SIREN connus dans la plateforme et interroge l'API de l'INSEE pour mettre à jour les informations correspondantes : dénomination sociale, forme juridique, statut (actif ou fermé), et la liste de tous les établissements liés.
+Quand on cherche une société par son nom, son SIREN ou son SIRET, Kerpta interroge les annuaires publics (recherche-entreprises et registre national de l'INPI) et garde une copie locale des fiches entreprises et établissements. Un établissement fermé ne peut pas être choisi comme établissement de facturation, et ce contrôle est aussi fait côté serveur.
 
-Cette synchronisation permet notamment de détecter si une entreprise partenaire a été radiée ou si un établissement a fermé. Un établissement fermé ne peut pas être sélectionné comme établissement de facturation — il est affiché avec un badge rouge "Fermé" et son bouton de sélection est désactivé. Cette règle est également contrôlée côté serveur pour éviter toute manipulation.
+La mise à jour automatique de ces fiches chaque nuit n'est pas encore programmée.
 
-Les clients et fournisseurs peuvent être rattachés à une fiche SIREN. Ce lien est facultatif mais enrichit automatiquement les données disponibles et permet de suivre l'état de santé administrative des partenaires commerciaux.
+## Les clients et fournisseurs étrangers
 
-## Les clients et fournisseurs étrangers sont gérés séparément
-
-Chaque client et fournisseur dispose désormais d'un champ "pays" (code ISO à deux lettres, France par défaut). Ce champ conditionne l'ensemble du comportement de la fiche.
-
-Pour une société française dont le SIREN a été trouvé et renseigné, le fonctionnement reste celui décrit ci-dessus : synchronisation automatique chaque nuit avec la base SIRENE. Pour une société française dont le SIREN n'a pas pu être trouvé — par exemple une très petite structure absente de l'annuaire — la saisie se fait manuellement et les données restent propres à l'organisation qui les a saisies, sans synchronisation ni partage.
-
-Pour une société étrangère (Belgique, Allemagne, Chine, etc.), la saisie est entièrement manuelle. Pour les partenaires situés dans l'Union européenne, un bouton optionnel permet de vérifier le numéro de TVA intracommunautaire via le service VIES de la Commission européenne. Hors UE, aucune vérification automatique n'est disponible.
-
-Dans tous les cas où la synchronisation SIRENE n'est pas active (société étrangère ou française saisie manuellement), les informations sont strictement scoped à l'organisation qui les a créées et ne sont jamais partagées entre organisations.
+Chaque client et fournisseur a un champ "pays" (France par défaut). Pour une société française trouvée dans l'annuaire, les informations viennent de la fiche publique. Pour une société française introuvable, ou une société étrangère, la saisie est manuelle et les données restent propres à l'organisation qui les a saisies, sans partage. Pour les partenaires de l'Union européenne, on peut vérifier le numéro de TVA intracommunautaire via le service VIES de la Commission européenne.
