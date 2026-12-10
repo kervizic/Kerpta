@@ -10,6 +10,7 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { Construction, LayoutDashboard } from 'lucide-react'
 import { EmptyState, Page, Skeleton } from '@/components/blocks'
+import { initialOnboardingStep } from '@/lib/onboarding'
 import { needsOnboarding } from './nav'
 
 const ConfigApiKeysPage = lazy(() => import('@/pages/app/ConfigApiKeysPage'))
@@ -84,9 +85,18 @@ export interface AppRoutesProps {
   isPlatformAdmin: boolean | null
   /** Etape d'onboarding demandee (?action=create|join). */
   onboardingAction: string | null
+  /** Organisation creee depuis l'onboarding. */
+  onOrganizationCreated: (orgId: string) => void
 }
 
-export function AppRoutes({ path, activeOrgId, hasOrgs, isPlatformAdmin, onboardingAction }: AppRoutesProps) {
+export function AppRoutes({
+  path,
+  activeOrgId,
+  hasOrgs,
+  isPlatformAdmin,
+  onboardingAction,
+  onOrganizationCreated,
+}: AppRoutesProps) {
   const key = activeOrgId ?? undefined
   const Exact: LazyPage | undefined = EXACT[path]
   const prefixed = PREFIX.find(([p]) => path.startsWith(p))?.[1]
@@ -95,9 +105,11 @@ export function AppRoutes({ path, activeOrgId, hasOrgs, isPlatformAdmin, onboard
   let content: ReactNode
   if (needsOnboarding(path, hasOrgs, isPlatformAdmin) || path === '/app/onboarding')
     content = (
+      // key : le selecteur change ?action= sans changer de chemin, l'etape doit repartir.
       <OnboardingPage
-        embedded
-        initialStep={onboardingAction === 'create' || onboardingAction === 'join' ? onboardingAction : 'choice'}
+        key={onboardingAction ?? ''}
+        initialStep={initialOnboardingStep(onboardingAction)}
+        onCreated={onOrganizationCreated}
       />
     )
   else if (Exact) content = <Exact key={key} />

@@ -30,6 +30,12 @@ export default function AppShell() {
   const modulesReady = useModuleStore((s) => s.orgId === activeOrgId && !s.loading)
   const { theme, toggle: toggleTheme } = useThemeStore()
 
+  // L'organisation creee devient active (P6), puis arrivee sur le tableau de bord.
+  const onOrganizationCreated = async (orgId: string) => {
+    await fetchOrgs(orgId)
+    navigate('/app')
+  }
+
   // Session : sans jeton, retour a la connexion ; sinon profil et organisations.
   useEffect(() => {
     if (!token) {
@@ -85,6 +91,7 @@ export default function AppShell() {
         hasOrgs={orgs.length > 0}
         isPlatformAdmin={isAdmin}
         onboardingAction={new URLSearchParams(window.location.search).get('action')}
+        onOrganizationCreated={(orgId) => void onOrganizationCreated(orgId)}
       />
     </AppFrame>
   )
