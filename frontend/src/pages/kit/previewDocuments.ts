@@ -103,7 +103,7 @@ function makeExecution(i: number): ExecutionDetail {
         cumulative_amount: String(a.cumulative), line_invoice_amount: String(a.amount),
       }
     })
-    const t = calcProgressTotals(lines)
+    const t = calcProgressTotals(lines.map((l) => ({ total_contract: l.total_contract, current_pct: l.current_pct, previously_invoiced: l.previously_invoiced, vat_rate: l.vat_rate })))
     totals = { subtotal_ht: String(t.subtotalHT), total_vat: String(t.totalVAT), total_ttc: String(t.totalTTC) }
   } else {
     const editor = kitQuoteLines().slice(0, 2 + (i % 2))
