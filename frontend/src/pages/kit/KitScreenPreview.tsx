@@ -13,6 +13,7 @@ import { AppFrame } from '@/components/app/shell/AppFrame'
 import { toast } from '@/components/blocks'
 import CatalogPage from '@/pages/app/CatalogPage'
 import ClientsPage from '@/pages/app/ClientsPage'
+import ImportsPage from '@/pages/app/ImportsPage'
 import ContractsPage from '@/pages/app/ContractsPage'
 import ExecutionsPage from '@/pages/app/ExecutionsPage'
 import InvoicesPage from '@/pages/app/InvoicesPage'
@@ -40,6 +41,7 @@ export const PREVIEW_SCREENS = {
   contrats: { path: '/app/contrats', label: 'Contrats', Page: ContractsPage },
   clients: { path: '/app/clients', label: 'Clients', Page: ClientsPage },
   catalogue: { path: '/app/catalogue', label: 'Catalogue', Page: CatalogPage },
+  imports: { path: '/app/imports', label: 'Import IA', Page: ImportsPage },
 } as const
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS

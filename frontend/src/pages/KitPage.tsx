@@ -94,9 +94,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Apercu d'un ecran complet (coque + page) sur donnees fictives :
-// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue
+// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue|imports
 const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
-const PREVIEW_SCREENS = ['devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue'] as const
+const PREVIEW_SCREENS = ['devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue', 'imports'] as const
 
 export default function KitPage() {
   const screen = PREVIEW_SCREENS.find((s) => s === new URLSearchParams(window.location.search).get('ecran'))
@@ -155,7 +155,7 @@ function KitCatalog() {
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"
-          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
+          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue, imports. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
           actions={<KitNewQuoteButton />}
         >
           <KitQuotesScreen openFirst={openDevis} />

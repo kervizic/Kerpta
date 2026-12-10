@@ -50,3 +50,6 @@ export { useSaveStatus, SaveIndicator, CommitInput, CommitMoneyInput, CommitText
 export { ChoiceList, type Choice, type ChoiceListProps } from './ChoiceList'
 export { SuggestInput, type SuggestInputProps } from './SuggestInput'
 export { TextLink } from './TextLink'
+export { PickList, type PickGroup, type PickListProps, type PickOption } from './PickList'
+export { FilePreview, type FilePreviewProps } from './FilePreview'
+export { CodeBlock, type CodeBlockProps } from './CodeBlock'
