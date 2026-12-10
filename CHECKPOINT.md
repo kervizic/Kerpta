@@ -530,3 +530,51 @@ Validation d'avance d'Emmanuel ("continue d'avancer") : l'arret de fin d'etape 3
 - Exposer `execution_document_id` dans InvoiceOut (une ligne de schema) ?
 - Ajouter previous_pct / previously_invoiced a ExecutionLineIn (ou ne recalculer que current_pct) pour permettre la saisie des % d'une situation existante ?
 - Reparer `mark-paid` (situation_id) ?
+
+---
+
+# Checkpoint - 2026-12-10 (etape 4b refonte UI : Clients, Catalogue, Import IA)
+
+Spec : `docs/Agent/19 - Refonte UI.md` etape 4b (livree, ecarts en section 10). Inventaire : `docs/Agent/19c - Inventaire fonctionnel Clients Catalogue Imports.md` (142 points : 104 `[x]`, 36 `[~]`, 2 `[!]` reproduits tels quels, 0 en suspens). Branche `feature/ui-step4b`, une fusion par ecran dans `beta`, deployee a chaque fois. Le premier run (sous-agent en arriere-plan) a ete coupe apres le commit Clients ; repris et termine en ligne.
+
+## Anomalie de TVA de la situation SA-2026-0008 (apercu Suivi)
+- Vrai defaut, pas une donnee fictive : le backend enregistre une situation avec `total_vat = 0` (`executions.py`, `_calc_document_totals` ignore la TVA pour `progress`) alors que `invoice_execution` cree la facture avec la TVA de chaque ligne. Le front recopiait la regle du backend.
+- Correctif front : `calcProgressTotals` = `calcTotals` sur des lignes (quantite 1, prix = montant a facturer, TVA de la ligne) ; l'overlay recalcule toujours les totaux d'une situation ; donnees de l'apercu recalculees. SA-2026-0008 : HT 6 900, TVA 1 380, TTC 8 280. Tests : 2 (remplacent `test_situation_sans_tva_comme_le_backend`).
+- Reste cote backend : TTC enregistre = HT (liste du Suivi, exports). A corriger dans `_calc_document_totals`.
+
+## Livre
+- Clients : page 734 -> 70 lignes ; `components/app/clients/` (1083 : fiche, creation avec recherche INSEE / VIES / adresse BAN, contacts, adresse ou etablissement, donnees entreprise) ; `lib/clients.ts` 404, `hooks/useClients.ts` 173. ClientPanel (610) supprime.
+- Catalogue : page 1151 -> 92 ; `components/app/catalog/` (677 : colonnes, creation, fiche, variantes / achats / paliers) ; `lib/catalog.ts` 265 ; `hooks/useProducts.ts` etendu ; `UnitCombobox` reecrit (82 -> 37).
+- Import IA : page 1197 -> 71 ; `components/app/imports/` (1062 : colonnes, detail, LineMapper 470, import catalogue) ; `lib/imports.ts` 631 (mapping pur, teste) ; `hooks/useImports.ts` 220. LineMapper 1187 et ImportDocumentModal 202 supprimes.
+- Branchements : fiche client, creation de client et fiche article ouvertes en overlay empile depuis Devis, Factures, Suivi, Contrats (`components/app/documents/LegacyPanels.tsx`), disponibles dans l'apercu. `LegacyLayer` ne sert plus qu'a BillingProfileModal (etape 5).
+- Kit : AutoSave (+ CommitMoneyInput), ChoiceList, SuggestInput, TextLink, PickList, FilePreview, CodeBlock ; ClientField parametrable ; `ApiAdapter.blob` / `external`.
+- Supprimes (grep) : ClientPanel, CreateClientForm, ancienne CatalogPage (NewProductModal, ProductDetailModal), LineMapper, ImportDocumentModal, ProductAutocomplete, ClientCombobox, ColumnFilter, MobileFilterPanel (environ 4 300 lignes). Conserves (reglages, etape 5) : CompanyInfoCard, ModalOverlay, PageLayout, BillingProfileModal, LegacyLayer.
+- Apercus : `/kit?ecran=clients|catalogue|imports` (previewClients, previewCatalog, previewImports).
+
+## Verification
+- Build Docker frontend vert sur le VPS a chaque fusion (clone jetable puis /opt/kerpta) ; vitest 160 tests, 11 fichiers (clients 16, catalog 15, imports 20 nouveaux ; money +1).
+- `curl` 200 sur /, /login, /kit et les 7 apercus ; conteneurs Up, aucun restart.
+- Grep des fichiers nouveaux : 0 gray-, 0 hex, 0 text-[, 0 formStyles, 0 dark:, 0 console.log.
+- Detecteur impeccable (3 apercus + sources) : seul signalement, le « PTA » orange du logo (faux positif connu). Clavier : ligne + Entree ouvre l'overlay, focus dans l'overlay, fleches dans les resultats du mapping, Echap ferme la recherche puis l'overlay (defaut corrige : Echap fermait tout).
+- Captures `.captures/step4b/` : 01-03 Clients (liste, fiche, mobile), 04-06 Catalogue, 07-08 Import (liste, detail avec fichier), 09 mapping desktop, 10 liste mobile, 11 mapping mobile, 12 detail mobile.
+
+## Defauts connus (captures)
+- Dates de l'annee courante sans annee dans le selecteur (« sam. 28 nov. », date-picker @fluid, deja signale).
+- Mapping : une description de devis sur plusieurs lignes est aplatie dans un champ d'une ligne (comme avant).
+- Liste Import mobile : tirets « — — » en meta pour un import sans donnees (extraction en cours, erreur).
+- Fiche article : la description sous « Prix TTC » decale la grille d'une demi-ligne.
+- LineMapper (470 lignes) et ProductSubLists (338) depassent la cible de 300 lignes (composants, pas pages).
+
+## Backend en defaut (signale, non modifie)
+- Situations : `total_vat` enregistre a 0 (voir plus haut).
+- Import IA : validation en commande -> `import_as_order` ecrit dans `orders` (supprimee en 0030).
+- Import IA : la validation cree le document depuis `corrected_json` seul ; sans ligne mappee, document sans lignes (averti a l'ecran).
+- Import catalogue : le front envoyait la position au lieu de l'id (422) et lisait un format de suggestions inexistant ; repare cote front, NON teste connecte.
+
+## Non verifie (a tester connecte)
+- Clients : creation (INSEE, VIES, adresse BAN), sauvegarde automatique, contacts, changement d'etablissement. Catalogue : sauvegardes de la fiche, TTC -> HT, archivage, sous-listes, lien direct /app/catalogue/{id}. Import IA : envoi, rafraichissement pendant l'extraction, fichier source, sauvegarde automatique, mapping depuis devis reels (`/quotes/lines`), validation facture / devis, rejet, suppression, import catalogue. Fiches empilees depuis les documents.
+
+## Questions pour Emmanuel
+- Corriger `_calc_document_totals` (TVA des situations) et `import_as_order` (table orders) cote backend ?
+- Valider sans ligne mappee : garder la creation d'un document vide, ou bloquer « Valider et creer » tant qu'aucune ligne n'est mappee ?
+- Recharger le mapping sauvegarde (`corrected_json`) a la reouverture d'un import ?

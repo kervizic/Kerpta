@@ -117,7 +117,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile. **Faite le 2026-12-09** (voir CHECKPOINT.md) |
 | 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | validation visuelle d'Emmanuel. **Faite** : livrée le 2026-12-09 (inventaire `19a`, aperçu `/kit?ecran=devis`), validée d'avance par Emmanuel le 2026-12-10 (« continue d'avancer ») : l'arrêt pour validation est levé |
 | 4a | Ventes (documents) | **Livrée le 2026-12-10** (inventaire `19b` : 109/110, 1 en suspens côté backend ; détails section 9 et CHECKPOINT.md). Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
-| 4b | Ventes (référentiels) | Clients, Catalogue, Import IA ; fin de `LegacyLayer` (fiche client, création de client, fiche article réécrites) | idem |
+| 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
 | 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
 | 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
 | 7 | Clôture | Suppression de `formStyles.ts` et de tout l'ancien code, retrait de `/kit` du menu public, mise à jour de CLAUDE.md, `.claude/rules/architecture.md` et spec 03, audit final | zéro valeur en dur hors `components/ui`, rapport final |
@@ -239,3 +239,29 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   pour les devis ; « Nouveau profil » / « Modifier le profil » ouvrent l'ancien BillingProfileModal
   dans `LegacyLayer`.
 - Le type `attachement` des devis n'est pas retiré (0 devis de ce type sur le VPS le 2026-12-10).
+
+
+## 10. Écarts décidés pendant l'étape 4b (2026-12-10, sans validation, réversibles)
+
+- **TVA des situations** : une situation enregistre `total_vat = 0` côté backend
+  (`_calc_document_totals`), alors que la facture qui en est issue applique la TVA de chaque ligne
+  (`invoice_execution` : quantité 1, prix = montant à facturer). Le front calcule désormais les
+  totaux d'une situation comme la future facture (`calcProgressTotals` sur `calcTotals`) ; la liste
+  du Suivi affiche toujours le TTC enregistré par le backend (TTC = HT) : correctif backend à valider.
+- **Kit enrichi** : `AutoSave` (`useSaveStatus`, `SaveIndicator`, `CommitInput`, `CommitTextarea`,
+  `CommitMoneyInput` : enregistrement à la sortie du champ), `ChoiceList` (choix en cartes, groupe
+  radio), `SuggestInput` (suggestions d'adresse), `TextLink`, `PickList` (résultats groupés et
+  dépliables posés dans la page, flèches haut / bas), `FilePreview` (aperçu PDF ou image),
+  `CodeBlock` (prompt et JSON). `SettingsList` : libellé du badge par défaut paramétrable.
+  `ClientField` : libellé et caractère obligatoire paramétrables. `ApiAdapter.blob` (fichier binaire
+  authentifié) et `ApiAdapter.external` (Base adresse nationale).
+- **Fiches** : fiche client et fiche article en sauvegarde automatique champ par champ (comme
+  avant), avec indicateur « Sauvegardé / Erreur ». Les sous-listes (contacts, variantes, achats,
+  paliers) passent par `SettingsList` : suppression confirmée (elle ne l'était pas).
+- **Import IA** : « Importer dans le catalogue » réparé côté front (identifiant de ligne et format
+  réel des suggestions : la fonction ne pouvait pas marcher). Recherche de ligne et « Importer un
+  devis » en liste posée sous le champ, et non en menu flottant. Fichier source à côté des données
+  en desktop. Avertissement quand aucune ligne n'est mappée (le document serait créé sans lignes).
+- **Catalogue** : colonne « État » (badge Archivé) seulement avec les archives ; prix TTC hors des
+  cartes mobiles (ambigu sans libellé), visible dans la fiche.
+

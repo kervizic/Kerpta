@@ -52,6 +52,7 @@ import {
   type ImportItem,
   type Mappings,
 } from '@/lib/imports'
+import { formatSiret } from '@/lib/clients'
 import { useAuthStore } from '@/stores/authStore'
 import { CatalogImportSection } from './CatalogImportSection'
 import { LineMapper } from './LineMapper'
@@ -76,7 +77,7 @@ function party(d: ImportItem, who: 'emetteur' | 'destinataire') {
   return (
     <span className="flex flex-col">
       <span>{name || '—'}</span>
-      {id && <span className="text-caption text-muted-foreground tabular-nums">{id}</span>}
+      {id && <span className="text-caption text-muted-foreground tabular-nums">{formatSiret(id)}</span>}
       {tva && <span className="text-caption text-muted-foreground">TVA : {tva}</span>}
       {address && <span className="text-caption text-muted-foreground">{address}</span>}
     </span>
