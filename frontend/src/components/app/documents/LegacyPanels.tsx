@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Panneaux ouverts par-dessus les overlays de documents. Fiche client et
-// creation de client : overlays reecrits (etape 4b), empiles, disponibles dans
-// l'apercu. Fiche article et profil de facturation : anciens panneaux dans
-// LegacyLayer le temps de leur reecriture (Catalogue, Reglages), jamais dans
-// l'apercu /kit car ils appellent l'API directement.
+// Panneaux ouverts par-dessus les overlays de documents. Fiche client,
+// creation de client et fiche article : overlays reecrits (etape 4b), empiles,
+// disponibles dans l'apercu. Profil de facturation : ancien panneau dans
+// LegacyLayer jusqu'a la reecriture des Reglages (etape 5), jamais dans
+// l'apercu /kit car il appelle l'API directement.
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -14,7 +14,7 @@ import { LegacyLayer, toast } from '@/components/blocks'
 import BillingProfileModal, { type BillingProfileData } from '@/components/app/BillingProfileModal'
 import { ClientCreateOverlay } from '@/components/app/clients/ClientCreateOverlay'
 import { ClientOverlay } from '@/components/app/clients/ClientOverlay'
-import { ProductDetailModal } from '@/pages/app/CatalogPage'
+import { ProductOverlay } from '@/components/app/catalog/ProductOverlay'
 import { useApi } from '@/lib/apiContext'
 
 type Panel =
@@ -31,7 +31,7 @@ export function useLegacyPanels() {
   // Overlays reecrits : l'etat d'ouverture est separe pour laisser jouer la fermeture.
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [seq, setSeq] = useState(0)
-  const legacy = (next: Panel) => next?.kind === 'product' || next?.kind === 'profile'
+  const legacy = (next: Panel) => next?.kind === 'profile'
   const open = (next: Panel) => {
     if (legacy(next) && api.preview) {
       toast.info('Indisponible dans l’aperçu', 'Ce panneau sera réécrit avec son écran.')
@@ -58,9 +58,7 @@ export function useLegacyPanels() {
         }}
       />
     ) : panel?.kind === 'product' ? (
-      <LegacyLayer title="Fiche article" onClose={close}>
-        <ProductDetailModal productId={panel.id} onClose={close} />
-      </LegacyLayer>
+      <ProductOverlay key={seq} productId={panel.id} open={overlayOpen} onOpenChange={setOverlayOpen} />
     ) : panel?.kind === 'profile' ? (
       <LegacyLayer title="Profil de facturation" onClose={close}>
         <BillingProfileModal

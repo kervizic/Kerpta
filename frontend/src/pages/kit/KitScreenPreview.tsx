@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppFrame } from '@/components/app/shell/AppFrame'
 import { toast } from '@/components/blocks'
+import CatalogPage from '@/pages/app/CatalogPage'
 import ClientsPage from '@/pages/app/ClientsPage'
 import ContractsPage from '@/pages/app/ContractsPage'
 import ExecutionsPage from '@/pages/app/ExecutionsPage'
@@ -38,6 +39,7 @@ export const PREVIEW_SCREENS = {
   suivi: { path: '/app/suivi', label: 'Suivi', Page: ExecutionsPage },
   contrats: { path: '/app/contrats', label: 'Contrats', Page: ContractsPage },
   clients: { path: '/app/clients', label: 'Clients', Page: ClientsPage },
+  catalogue: { path: '/app/catalogue', label: 'Catalogue', Page: CatalogPage },
 } as const
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS
