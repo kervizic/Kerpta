@@ -66,3 +66,31 @@ l'ancien écran partait vers `/undefined`. Le choix SFTP n'est pas transmis comm
 20. [x] Note « Sécurité » (identifiants chiffrés, PDF sauvegardés à chaque impression). - `StorageSettingsPage.tsx` (`Notice` neutre)
 21. [x] Secret : le mot de passe n'est jamais relu du serveur ni affiché ; le formulaire est vidé à la fermeture. - `FtpOverlay.tsx`
 22. [~] Mobile : cartes empilées. - `SettingsList` (ligne avec actions à droite, détail sur plusieurs lignes)
+
+## C. Clés API (`/app/config/api-keys`, super-admin)
+
+Constats (backend en lecture seule, `config/router.py`) : `GET /config/api-keys` renvoie les
+secrets masqués (`••••` + 4 derniers caractères). L'ancien écran recopiait le secret OAuth masqué
+dans le champ « Client Secret » puis le renvoyait tel quel avec `PUT /config/oauth` : le serveur
+(qui ne conserve le secret existant que si le champ est vide) enregistrait alors la valeur masquée
+à la place du vrai secret. Pour S3, `PUT /config/external-keys` remplace toute la configuration :
+une « Secret Key » laissée vide efface le secret enregistré (le serveur ne le conserve pas).
+
+23. [x] Accès : super-admin de la plateforme ; attente tant que le profil n'est pas chargé ; sinon « Cette page est réservée aux administrateurs de la plateforme. ». - `pages/app/ConfigApiKeysPage.tsx` (`useAccess().isPlatformAdmin`, `SettingsPage`)
+24. [~] Chargement : `GET /config/api-keys` (seulement pour un super-admin). - `hooks/usePlatformConfig.ts` (`useApiKeys`). Écart : l'échec affiche une erreur avec « Réessayer » (l'ancien laissait les formulaires vides sans rien dire)
+25. [x] En-tête « Clés API » (accent rétabli), sous-titre. - `ConfigApiKeysPage.tsx`
+26. [x] INPI : titre, badge « Configuré » si un identifiant existe, texte d'explication. - `components/app/settings/apiKeys/InpiSection.tsx`
+27. [x] Aide dépliable « Comment obtenir un compte API INPI ? » : 5 étapes, liens data.inpi.fr et data.inpi.fr/register (nouvel onglet), quota, données fournies. - `InpiSection.tsx`, blocs `Disclosure` (nouveau), `Notice`, `TextLink`
+28. [x] Champs « Email du compte INPI » (prérempli) et « Mot de passe INPI » (jamais prérempli, masqué), tous deux obligatoires. - `InpiSection.tsx`, `lib/apiKeys.ts` (`inpiErrors`)
+29. [~] « Enregistrer » : `PUT /config/external-keys {inpi: {username, password}}` ; succès « Identifiants INPI enregistrés », échec « Erreur lors de l'enregistrement ». - `hooks/usePlatformConfig.ts` (`saveInpi`). Écart : messages en toast (badge à côté du bouton avant) ; le mot de passe est vidé après succès ; aide « À ressaisir à chaque enregistrement »
+30. [x] S3 : titre, badge « Configuré » si un endpoint existe, texte (compatibilités). - `components/app/settings/apiKeys/S3Section.tsx`
+31. [~] Champs Endpoint (requis, aide), Access Key (requis), Secret Key (masqué, jamais prérempli), Bucket (requis), Région, Chemin de base (aide). - `S3Section.tsx`, `lib/apiKeys.ts` (`s3Form`, `s3Errors`). Écart : exemples de clés AWS retirés des textes d'exemple ; aide « Non affichée. À ressaisir à chaque enregistrement. »
+32. [!] « Enregistrer » S3 : `PUT /config/external-keys {s3: {...}}` ; succès « Configuration S3 enregistrée ». - `hooks/usePlatformConfig.ts` (`saveS3`). Secret vide = secret effacé côté serveur (voir constats), reproduit et signalé
+33. [x] Avertissement « Indisponibilité courte » (redémarrage de GoTrue, 5 à 10 s). - `components/app/settings/apiKeys/OAuthSection.tsx` (`Notice` avertissement)
+34. [x] Bandeau « GoTrue redémarre » pendant 10 s après un enregistrement réussi. - `OAuthSection.tsx`
+35. [x] Adresse de l'instance GoTrue affichée. - `OAuthSection.tsx` (description de la liste)
+36. [x] Neuf fournisseurs (Google, Microsoft, GitHub, Apple, LinkedIn, Facebook, X, Discord, Salesforce), absents = désactivés. - `lib/apiKeys.ts` (`OAUTH_PROVIDERS`, `oauthProviders`), `SettingsList` (badge « Actif »)
+37. [~] Par fournisseur : activation, Client ID, Client Secret (masqué), aide dépliable (procédure avec l'URL de retour `{auth_url}/auth/v1/callback`, lien vers la console). - `OAuthSection.tsx` (overlay « Fournisseur {nom} »), `lib/apiKeys.ts` (`OAUTH_CONSOLES`, `oauthHint`). Écart : édition en overlay depuis la liste au lieu de panneaux dépliés dans la page
+38. [~] Enregistrement : `PUT /config/oauth {providers: {...les 9...}}` ; succès « Providers enregistrés », échec « Erreur lors de l'enregistrement ». - `OAuthSection.tsx`, `lib/apiKeys.ts` (`buildOAuthPayload`). Écarts : « Enregistrer » dans l'overlay d'un fournisseur (l'ancien bouton « Enregistrer les providers » envoyait tout d'un coup ; la charge utile reste complète) ; **le secret masqué n'est plus renvoyé** : les secrets non ressaisis partent vides et le serveur conserve l'existant (corrige l'écrasement décrit dans les constats)
+39. [x] Secrets : aucune valeur de secret, même masquée, n'est placée dans un champ ni affichée ; seule sa présence est indiquée (« Un secret est enregistré (non affiché) »). - `lib/apiKeys.ts` (`oauthForm`, `s3Form`), testé (`lib/apiKeys.test.ts`)
+40. [~] Mobile : formulaires en une colonne. - `FieldGrid`, `SettingsList`

@@ -16,8 +16,22 @@ export function createSettingsPreview(notice: Notice) {
     { id: 'st1', provider: 'dropbox', label: 'Dropbox', connected_at: '2026-10-14 09:12:00+00:00', account_email: 'compta@exemple.fr' },
   ]
 
+  const apiKeys = {
+    auth_url: 'https://auth.exemple.test',
+    oauth_config: {
+      google: { enabled: true, client_id: 'demo-google-client.apps.exemple.test', client_secret: '••••' },
+      microsoft: { enabled: true, client_id: 'demo-microsoft-client', client_secret: '••••' },
+      apple: { enabled: false, client_id: '', client_secret: '' },
+    },
+    api_keys: {
+      inpi: { username: 'compte-demo@exemple.fr', password: '••••' },
+      s3: { endpoint: 'https://s3.exemple.test', access_key: 'DEMO-ACCESS-KEY', secret_key: '••••', bucket: 'kerpta-demo', region: 'gra', base_path: 'kerpta/' },
+    },
+  }
+
   function get(url: string, _params?: Record<string, unknown>): unknown {
     if (url === '/storage/connections') return storage
+    if (url === '/config/api-keys') return apiKeys
     return undefined
   }
 
@@ -37,7 +51,11 @@ export function createSettingsPreview(notice: Notice) {
     return undefined
   }
 
-  function put(_url: string, _body?: unknown): unknown {
+  function put(url: string, _body?: unknown): unknown {
+    if (url === '/config/oauth' || url === '/config/external-keys') {
+      notice('Enregistrement simulé')
+      return { ok: true }
+    }
     return undefined
   }
 
