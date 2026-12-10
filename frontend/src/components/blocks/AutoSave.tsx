@@ -9,7 +9,7 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
 import { AlertTriangle, Check, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { TextInput, TextareaInput } from './controls'
+import { MoneyInput, TextInput, TextareaInput } from './controls'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -109,3 +109,27 @@ export const CommitTextarea = forwardRef<HTMLTextAreaElement, CommitTextareaProp
   return <TextareaInput ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} {...props} />
 })
 CommitTextarea.displayName = 'CommitTextarea'
+
+type CommitMoneyInputProps = Omit<ComponentPropsWithoutRef<typeof MoneyInput>, 'value' | 'onValueChange' | 'onBlur'> & {
+  value: string
+  onCommit: (value: string) => void
+}
+
+/** Montant (ou taux avec `suffix="%"`) enregistre a la sortie du champ ou sur Entree. */
+export const CommitMoneyInput = forwardRef<HTMLInputElement, CommitMoneyInputProps>(({ value, onCommit, onKeyDown, ...props }, ref) => {
+  const { draft, setDraft, commit } = useCommitValue(value, onCommit)
+  return (
+    <MoneyInput
+      ref={ref}
+      value={draft}
+      onValueChange={setDraft}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        onKeyDown?.(e)
+      }}
+      {...props}
+    />
+  )
+})
+CommitMoneyInput.displayName = 'CommitMoneyInput'

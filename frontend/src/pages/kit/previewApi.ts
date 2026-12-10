@@ -12,11 +12,11 @@ import { calcTotals } from '@/lib/money'
 import type { Attachment } from '@/hooks/useAttachments'
 import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
-import type { CatalogProduct } from '@/hooks/useProducts'
 import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
+import { createCatalogPreview } from './previewCatalog'
 import { createClientsPreview } from './previewClients'
 import { createDocumentsPreview } from './previewDocuments'
-import { KIT_CLIENT_OPTIONS, KIT_PRODUCTS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
+import { KIT_CLIENT_OPTIONS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
 
 const PROFILES: BillingProfile[] = [
   { id: 'bp1', name: 'Standard', is_default: true, footer: 'Paiement à 30 jours fin de mois. Pénalités de retard : 3 fois le taux légal.' },
@@ -34,8 +34,6 @@ const CLIENTS: ClientOption[] = KIT_CLIENT_OPTIONS.map((c, i) => ({
   name: c.label,
   billing_profile_id: c.label.startsWith('Mairie') ? 'bp2' : i === 0 ? 'bp1' : null,
 }))
-
-const PRODUCTS: CatalogProduct[] = KIT_PRODUCTS.map((p) => ({ ...p }))
 
 function toDetail(i: number): QuoteDetail {
   const q = KIT_QUOTES[i]
@@ -99,6 +97,7 @@ export function createPreviewApi(): ApiAdapter {
   const delay = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 180))
   const documents = createDocumentsPreview(notice)
   const clients = createClientsPreview(notice)
+  const catalog = createCatalogPreview(notice)
 
   function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
     return withTotals({
@@ -146,12 +145,8 @@ export function createPreviewApi(): ApiAdapter {
     if (url === '/billing/units') return KIT_UNITS.map((label, i) => ({ id: `u${i}`, label }))
     if (url === '/billing/document-columns') return {}
     if (url === '/attachments') return attachments.get(String(params?.parent_id)) ?? []
-    if (url === '/catalog/products') {
-      const q = String(params?.search ?? '').toLowerCase()
-      return { items: PRODUCTS.filter((p) => p.name.toLowerCase().includes(q) || (p.reference ?? '').toLowerCase().includes(q)).slice(0, 8) }
-    }
-    const product = /^\/catalog\/products\/([^/]+)$/.exec(url)
-    if (product) return PRODUCTS.find((p) => p.id === product[1]) ?? Promise.reject(new Error('introuvable'))
+    const product = catalog.get(url, params)
+    if (product !== undefined) return product
     return Promise.reject(new Error(`Apercu : ${url} non simule`))
   }
 
@@ -186,11 +181,8 @@ export function createPreviewApi(): ApiAdapter {
       ids.forEach((id) => (archive ? archived.add(id) : archived.delete(id)))
       return {}
     }
-    if (url === '/catalog/products') {
-      const id = `p${PRODUCTS.length + 1}`
-      PRODUCTS.push({ id, ...(body as Omit<CatalogProduct, 'id'>) })
-      return { id }
-    }
+    const product = catalog.post(url, body)
+    if (product !== undefined) return product
     if (url === '/attachments' && body instanceof FormData) {
       const file = body.get('file') as File
       const parent = String(body.get('parent_id'))
@@ -206,14 +198,14 @@ export function createPreviewApi(): ApiAdapter {
     get: <T,>(url: string, params?: Record<string, unknown>) => get(url, params).then((v) => delay(v as T)),
     post: <T,>(url: string, body?: unknown) => post(url, body).then((v) => delay(v as T)),
     patch: <T,>(url: string, body?: unknown) => {
-      if (documents.patch(url, body) || clients.patch(url, body)) return delay(({} as unknown) as T)
+      if (documents.patch(url, body) || clients.patch(url, body) || catalog.patch(url, body)) return delay(({} as unknown) as T)
       const m = /^\/quotes\/([^/]+)$/.exec(url)
       const q = m && quotes.get(m[1])
       if (q) quotes.set(q.id, applyPayload(q, body as QuotePayload))
       return delay(({} as unknown) as T)
     },
     delete: <T,>(url: string) => {
-      if (documents.remove(url) || clients.remove(url)) return delay((null as unknown) as T)
+      if (documents.remove(url) || clients.remove(url) || catalog.remove(url)) return delay((null as unknown) as T)
       const id = url.split('/').pop()
       attachments.forEach((items, key) => attachments.set(key, items.filter((a) => a.id !== id)))
       return delay((null as unknown) as T)

@@ -5,7 +5,10 @@ d'origine, avant réécriture :
 - Clients : `pages/app/ClientsPage.tsx` (734 lignes, liste + `CreateClientForm`),
   `components/app/ClientPanel.tsx` (610, fiche client), `components/app/CompanyInfoCard.tsx`
   (489, données INSEE), `components/app/ClientCombobox.tsx` (172), `components/app/ModalOverlay.tsx`.
-- Catalogue : partie B (à relever).
+- Catalogue : `pages/app/CatalogPage.tsx` (1151 lignes : liste, `NewProductModal`,
+  `ProductDetailModal` exportée pour les documents, onglets variantes / achats / paliers),
+  `components/app/UnitCombobox.tsx` (82), `components/app/ProductAutocomplete.tsx` (155, utilisé
+  par l'ancienne `ImportsPage` seulement).
 - Import IA : partie C (à relever).
 
 Même format que `19a` et `19b` : c'est la checklist de non-régression. Chaque point est coché avec
@@ -113,7 +116,74 @@ Constats faits pendant le relevé (backend en lecture seule) :
 
 ## B. Catalogue
 
-(à relever)
+Constats (backend en lecture seule) : routes `api/routes/catalog.py`. L'ancien écran n'utilisait ni
+la modification des variantes, liens d'achat et paliers (`PATCH` existants), ni les articles
+composés (`/components`), ni la gestion des coefficients (`POST/PATCH/DELETE /catalog/coefficients`,
+lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes JSON.
+
+### B1. Liste (`/app/catalogue`)
+
+60. [x] En-tête « Catalogue », bouton « Nouvel article ». - `pages/app/CatalogPage.tsx`
+61. [~] Recherche « Rechercher un article... » : `GET /catalog/products {search, page}`, retour en page 1. - `pages/app/CatalogPage.tsx`, `components/app/catalog/productColumns.tsx` (filtre texte de la colonne Désignation, délai 300 ms du kit au lieu de chaque frappe), `hooks/useProducts.ts` (`useProductList`), `lib/catalog.ts` (`buildProductListParams`)
+62. [~] Bouton « Archives » (bascule) : ajoute `include_archived=true` (articles actifs et archivés listés ensemble), retour en page 1. - `pages/app/CatalogPage.tsx`. Écart : interrupteur « Inclure les archives » dans la barre de la liste
+63. [x] Colonnes : Réf., Désignation (badge « Archivé » et nom atténué si archivé), Unité, Prix HT, Prix TTC, TVA, Mode (« {coefficient} ×{valeur} » ou « Fixe »). - `components/app/catalog/productColumns.tsx`. Écart mineur : badge dans une colonne « État », nom non atténué
+64. [~] Prix TTC = arrondi(HT x (1 + TVA)) en flottants. - `lib/catalog.ts` (`productTTC`) : règle du backend (TVA arrondie ROUND_HALF_UP au centime puis ajoutée), calcul en centimes ; identique sauf demi-centimes
+65. [x] Chargement, liste vide « Aucun article trouvé ». - DataList
+66. [x] Pagination par 25 (Précédent / Suivant, « Page x / y ») si plus de 25. - DataList (`pagination`)
+67. [x] Mobile : cartes (nom, réf., prix HT, prix TTC). - DataList : titre = désignation, sous-titre = réf., montant = prix HT, badge Archivé ; prix TTC, unité et TVA en méta
+68. [x] Clic sur une ligne -> fiche article. - `pages/app/CatalogPage.tsx`
+69. [x] Lien direct `/app/catalogue/{id}` : la fiche s'ouvre d'emblée. - `pages/app/CatalogPage.tsx` (`initialTarget`), `lib/catalog.ts` (`productIdFromPath`)
+70. [x] Fermeture de la fiche : liste rechargée. - `hooks/useProducts.ts` : chaque écriture invalide `catalog` (liste, fiche, recherches d'articles des documents)
+
+### B2. Création (`NewProductModal`)
+
+71. [x] Champs : Désignation (obligatoire), Référence, Unité (unités de l'organisation ou saisie libre), Prix unitaire HT, TVA (20, 10, 5,5, 2,1, 0 ; 20 par défaut). - `components/app/catalog/ProductCreateOverlay.tsx`, `components/app/UnitCombobox.tsx` (réécrit sur le combobox du kit). Taux : ceux de l'organisation (`GET /billing/vat-rates`), mêmes valeurs par défaut
+72. [x] `POST /catalog/products {name, reference?, unit?, unit_price?, vat_rate, sale_price_mode: "fixed", is_in_catalog: true}`. - `lib/catalog.ts` (`buildNewProductPayload`), `hooks/useProducts.ts` (`useCreateProduct`). Virgule décimale acceptée
+73. [x] Erreur de l'API affichée en tête du formulaire ; « Annuler », « Créer » (chargement). - `ProductCreateOverlay.tsx` (Notice)
+74. [x] Après création : la fiche du nouvel article s'ouvre, liste rechargée. - `pages/app/CatalogPage.tsx`
+
+### B3. Fiche article (`ProductDetailModal`, liste et documents)
+
+75. [x] Chargement `GET /catalog/products/{id}` ; « Article introuvable ». - `components/app/catalog/ProductOverlay.tsx`. Écart mineur : l'ancien panneau se fermait sur erreur, le nouveau affiche l'erreur avec « Réessayer »
+76. [~] En-tête : désignation modifiable en place (vide refusée), référence modifiable (« + Réf. », vide -> null), badges « Archivé » et coefficient. - `ProductOverlay.tsx` : champs « Désignation » et « Référence » de la section Informations ; titre, référence et mode de prix en en-tête, badge Archivé en statut
+77. [~] Six cartes « éditables au clic » : Prix HT, Prix TTC, Prix achat, TVA (liste), Unité, Compte (propriétaire et comptable seulement), chacune enregistrée à la sortie (`PATCH /catalog/products/{id} {champ}` ; vide -> null), Entrée valide, Échap annule. - `ProductOverlay.tsx` (champs toujours éditables, `CommitInput` / `CommitMoneyInput` ajouté au bloc `AutoSave`, `SelectInput`, `UnitCombobox`), `lib/catalog.ts` (`canSeeAccountCode`, `parseAmountInput`). Écart : Échap ferme l'overlay au lieu d'annuler la saisie ; indicateur « Sauvegardé » ; saisie illisible ignorée
+78. [x] Prix TTC saisi -> prix HT = arrondi(TTC / (1 + TVA)) enregistré. - `lib/catalog.ts` (`htFromTTC`, formule `unitPriceFromTTC` des documents)
+79. [x] Description modifiable (zone de texte, vide -> null, « Aucune description »). - `ProductOverlay.tsx` (section Description, `CommitTextarea`)
+80. [x] Indicateur de sauvegarde pendant l'enregistrement. - `SaveIndicator`
+81. [~] Erreur d'enregistrement ignorée. - Écart : « Erreur de sauvegarde » affichée (bloc `AutoSave`)
+82. [x] « Archiver » (confirmation « L'article ne sera plus visible dans le catalogue mais restera dans l'historique. ») : `DELETE /catalog/products/{id}` puis fermeture. - `ProductOverlay.tsx` (ConfirmDialog destructif, pied de l'overlay)
+83. [x] « Désarchiver » si archivé : `PATCH /catalog/products/{id}/unarchive`. - `ProductOverlay.tsx`
+84. [x] Onglets Variantes / Achats / Paliers. - `components/app/catalog/ProductSubLists.tsx` (bloc `Tabs`)
+85. [~] Ouverte depuis les documents (« Modifier l'article ») dans `LegacyLayer`, indisponible dans l'aperçu. - `components/app/documents/LegacyPanels.tsx` : overlay empilé, disponible dans l'aperçu
+
+### B4. Variantes client
+
+86. [x] `GET /catalog/products/{id}/variants` ; compteur « n variante(s) client » ; « Aucune variante client ». - `ProductSubLists.tsx` (SettingsList, titre « Variantes client (n) »), `hooks/useProducts.ts` (`useVariants`)
+87. [~] Tableau : client, réf. client, désignation client, mode de prix (Hérité, Fixe, coefficient), prix si fixe. - `ProductSubLists.tsx` : client en libellé, le reste en ligne de détail
+88. [~] Suppression sans confirmation (`DELETE .../variants/{vid}`), erreur ignorée. - Écart : confirmation (SettingsList) et message d'échec
+89. [x] Ajout : client (obligatoire, 100 premiers clients), réf. client, désignation client, mode Hériter / Fixe / Coefficient, prix HT si Fixe ; `POST .../variants {client_id, override_reference?, override_name?, price_mode, unit_price?}` ; erreur affichée. - `ProductSubLists.tsx` (`AddDialog`, `Tabs` pour le mode), `lib/catalog.ts` (`buildVariantPayload`), `useClientOptions`
+90. [!] Mode « Coefficient » d'une variante sans choix du coefficient (aucun `price_coefficient_id` envoyé, à l'identique). - Reproduit tel quel ; à compléter (le schéma accepte `price_coefficient_id`)
+
+### B5. Achats liés
+
+91. [x] `GET .../purchase-links` ; « n lien(s) achat » ; « Aucun lien achat fournisseur ». - `ProductSubLists.tsx` (`usePurchaseLinks`)
+92. [~] Tableau : fournisseur (badge « Défaut »), réf., achat HT, mode de vente, vente HT (fixe, ou achat x coefficient). - `ProductSubLists.tsx` : badge « Par défaut » de SettingsList, détail en ligne ; `lib/catalog.ts` (`purchaseSalePrice`, arrondi au centime)
+93. [~] Suppression sans confirmation (`DELETE .../purchase-links/{lid}`). - Écart : confirmation et message d'échec
+94. [x] « Lier un achat » : réf. fournisseur, prix d'achat HT, mode Coefficient (liste `GET /catalog/coefficients`) ou Prix fixe, « Achat par défaut » ; `POST .../purchase-links`. - `ProductSubLists.tsx`, `lib/catalog.ts` (`buildPurchaseLinkPayload`), `useCoefficients` (chargé à l'ouverture du formulaire)
+95. [!] Aucun choix de fournisseur (`supplier_id`) dans le formulaire, à l'identique. - Reproduit tel quel
+
+### B6. Paliers de remise par quantité
+
+96. [x] `GET .../quantity-discounts` ; « n palier(s) » ; « Aucun palier de remise quantité ». - `ProductSubLists.tsx` (`useQuantityDiscounts`)
+97. [~] Tableau : quantité min., remise (« -x % »), client (« Tous »). - `ProductSubLists.tsx` (« À partir de 10 : -5 % », client en détail), `lib/catalog.ts` (`discountLabel`)
+98. [~] Suppression sans confirmation. - Écart : confirmation et message d'échec
+99. [x] Ajout : quantité minimum (> 0, obligatoire), remise en % (0,01 à 100, obligatoire), client ou « Tous les clients » ; `POST .../quantity-discounts {min_quantity, discount_percent, client_id?}`. - `ProductSubLists.tsx`, `lib/catalog.ts` (`isDiscountValid`, `buildDiscountPayload`)
+
+### B7. Composants et aperçu
+
+100. [x] `UnitCombobox` (unités `GET /billing/units`, saisie libre). - `components/app/UnitCombobox.tsx` réécrit sur `ComboboxInput` (même nom de fichier)
+101. [~] `ProductAutocomplete`. - Utilisé seulement par l'ancienne `ImportsPage` : traité avec l'Import IA (partie C). Les documents utilisent la recherche de `LineEditor` (`useProductSearch`)
+102. [x] Nouveau : aperçu public `/kit?ecran=catalogue` (14 articles dont un archivé et un sans prix, variantes, achats, paliers et coefficients simulés). - `pages/kit/previewCatalog.ts`, `pages/kit/previewApi.ts`, `pages/kit/KitScreenPreview.tsx`, `pages/KitPage.tsx`
 
 ---
 
@@ -126,6 +196,11 @@ Constats faits pendant le relevé (backend en lecture seule) :
 ## D. Bilan et points en suspens
 
 Partie A (Clients) : 59 points, 47 à l'identique `[x]`, 12 avec un écart assumé `[~]`, 0 en suspens.
+
+Partie B (Catalogue) : 43 points (60 à 102), 27 `[x]`, 14 `[~]`, 2 `[!]` reproduits tels quels
+(variante en mode coefficient sans coefficient, lien d'achat sans fournisseur), 0 en suspens.
+Supprimé : ancienne `CatalogPage` (`NewProductModal`, `ProductDetailModal`), ancien
+`UnitCombobox` (remplacé en place).
 
 Supprimé : `components/app/ClientPanel.tsx`, export `CreateClientForm` (ancienne `ClientsPage`).
 Conservés : `CompanyInfoCard.tsx` (OrgSettingsPage, étape 5), `ModalOverlay.tsx` (réglages,

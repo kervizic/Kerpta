@@ -6,9 +6,27 @@
 // minimum, 300 ms, 8 resultats, prix du client) et relecture d'un article.
 
 import { useCallback, useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ProductOption } from '@/components/blocks'
 import { useApi, type ApiAdapter } from '@/lib/apiContext'
+import {
+  buildDiscountPayload,
+  buildNewProductPayload,
+  buildProductListParams,
+  buildPurchaseLinkPayload,
+  buildVariantPayload,
+  type Coefficient,
+  type DiscountForm,
+  type NewProductForm,
+  type Product,
+  type ProductListQuery,
+  type ProductListResponse,
+  type PurchaseLink,
+  type PurchaseLinkForm,
+  type QuantityDiscount,
+  type Variant,
+  type VariantForm,
+} from '@/lib/catalog'
 import { newProductPayload, type EditorLine } from '@/lib/documentLines'
 import { useOrgScope } from './useOrgScope'
 
@@ -78,4 +96,92 @@ export async function createMissingProducts(api: ApiAdapter, lines: readonly Edi
     }
   }
   return result
+}
+
+// ── Ecran Catalogue (memes routes et charges que l'ancienne CatalogPage) ──────
+
+const CATALOG = 'catalog'
+
+export function useProductList(query: ProductListQuery) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [CATALOG, org, 'list', query],
+    queryFn: () => api.get<ProductListResponse>('/catalog/products', buildProductListParams(query)),
+    placeholderData: keepPreviousData,
+  })
+  return { ...result, rows: result.data?.items ?? [], total: result.data?.total ?? 0 }
+}
+
+export function useProduct(id: string | null) {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: [CATALOG, org, 'detail', id],
+    queryFn: () => api.get<Product>(`/catalog/products/${id}`),
+    enabled: Boolean(id),
+    staleTime: 0,
+  })
+}
+
+/** Toute ecriture relit la liste, la fiche et les recherches d'articles. */
+function useInvalidateCatalog() {
+  const qc = useQueryClient()
+  const org = useOrgScope()
+  return () => qc.invalidateQueries({ queryKey: [CATALOG, org] })
+}
+
+export function useCreateProduct() {
+  const api = useApi()
+  const invalidate = useInvalidateCatalog()
+  return useMutation({
+    mutationFn: (form: NewProductForm) => api.post<{ id: string }>('/catalog/products', buildNewProductPayload(form)),
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** Fiche article : sauvegarde d'un champ, archivage (DELETE) et desarchivage. */
+export function useProductMutations(id: string) {
+  const api = useApi()
+  const invalidate = useInvalidateCatalog()
+  const onSuccess = () => invalidate()
+  return {
+    update: useMutation({ mutationFn: (patch: Record<string, unknown>) => api.patch(`/catalog/products/${id}`, patch), onSuccess }),
+    archive: useMutation({ mutationFn: () => api.delete(`/catalog/products/${id}`), onSuccess }),
+    unarchive: useMutation({ mutationFn: () => api.patch(`/catalog/products/${id}/unarchive`, {}), onSuccess }),
+  }
+}
+
+/** Sous-liste CRUD d'un article : variantes, liens d'achat ou paliers. */
+function useProductSubList<T, F>(productId: string, path: string, toPayload: (form: F) => unknown) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const org = useOrgScope()
+  const key = [CATALOG, org, path, productId]
+  const base = `/catalog/products/${productId}/${path}`
+  const onSuccess = () => qc.invalidateQueries({ queryKey: key })
+  return {
+    list: useQuery({ queryKey: key, queryFn: () => api.get<T[]>(base) }),
+    create: useMutation({ mutationFn: (form: F) => api.post(base, toPayload(form)), onSuccess }),
+    remove: useMutation({ mutationFn: (itemId: string) => api.delete(`${base}/${itemId}`), onSuccess }),
+  }
+}
+
+export const useVariants = (productId: string) =>
+  useProductSubList<Variant, VariantForm>(productId, 'variants', buildVariantPayload)
+
+export const usePurchaseLinks = (productId: string) =>
+  useProductSubList<PurchaseLink, PurchaseLinkForm>(productId, 'purchase-links', buildPurchaseLinkPayload)
+
+export const useQuantityDiscounts = (productId: string) =>
+  useProductSubList<QuantityDiscount, DiscountForm>(productId, 'quantity-discounts', buildDiscountPayload)
+
+export function useCoefficients(enabled = true) {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: [CATALOG, org, 'coefficients'],
+    queryFn: () => api.get<Coefficient[]>('/catalog/coefficients'),
+    enabled,
+  })
 }

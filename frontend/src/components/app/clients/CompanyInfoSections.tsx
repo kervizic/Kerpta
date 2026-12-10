@@ -138,7 +138,7 @@ export function CompanyInfoSections({ siren }: { siren: string }) {
               { label: 'TVA intracommunautaire', value: c.tva_intracom },
               { label: 'Date de création', value: c.date_creation ? <DateText value={c.date_creation} format="long" /> : null },
               c.categorie_entreprise ? { label: 'Catégorie', value: c.categorie_entreprise } : null,
-              { label: 'État', value: c.etat },
+              { label: 'État', value: c.etat === 'A' ? 'Active' : c.etat === 'C' ? 'Cessée' : c.etat },
             ]}
           />
           <Badges c={c} />
