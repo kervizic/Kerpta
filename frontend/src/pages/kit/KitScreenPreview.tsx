@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Apercu public /kit?ecran=devis : la VRAIE coque (AppFrame) et la VRAIE
-// page Devis, alimentees par l'adaptateur factice (pages/kit/previewApi.ts)
+// Apercus publics /kit?ecran=devis|factures|suivi|contrats : la VRAIE coque
+// (AppFrame) et la VRAIE page, alimentees par l'adaptateur factice (pages/kit/previewApi.ts)
 // et un cache TanStack Query isole. Aucun appel reseau, aucune donnee reelle.
 // Refuse de s'afficher ailleurs que sur /kit.
 
@@ -11,6 +11,9 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppFrame } from '@/components/app/shell/AppFrame'
 import { toast } from '@/components/blocks'
+import ContractsPage from '@/pages/app/ContractsPage'
+import ExecutionsPage from '@/pages/app/ExecutionsPage'
+import InvoicesPage from '@/pages/app/InvoicesPage'
 import QuotesPage from '@/pages/app/QuotesPage'
 import { ApiProvider } from '@/lib/apiContext'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
@@ -27,7 +30,18 @@ const ORGS: OrgMembership[] = [
 /** Seul chemin autorise : l'apercu ne peut pas s'activer dans /app. */
 export const PREVIEW_PATH = '/kit'
 
-export default function KitScreenPreview() {
+/** Ecrans simules : valeur de ?ecran= -> chemin affiche dans la coque et page. */
+export const PREVIEW_SCREENS = {
+  devis: { path: '/app/devis', label: 'Devis', Page: QuotesPage },
+  factures: { path: '/app/factures', label: 'Factures', Page: InvoicesPage },
+  suivi: { path: '/app/suivi', label: 'Suivi', Page: ExecutionsPage },
+  contrats: { path: '/app/contrats', label: 'Contrats', Page: ContractsPage },
+} as const
+
+export type PreviewScreen = keyof typeof PREVIEW_SCREENS
+
+export default function KitScreenPreview({ screen }: { screen: PreviewScreen }) {
+  const { path, label, Page } = PREVIEW_SCREENS[screen]
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: Infinity } } }),
   )
@@ -36,13 +50,13 @@ export default function KitScreenPreview() {
 
   if (window.location.pathname !== PREVIEW_PATH) return null
 
-  const preview = (what: string) => toast.info(`${what} : indisponible dans l’aperçu`, 'Seul l’écran Devis est simulé.')
+  const preview = (what: string) => toast.info(`${what} : indisponible dans l’aperçu`, `Seul l’écran ${label} est simulé.`)
 
   return (
     <QueryClientProvider client={client}>
       <ApiProvider api={api}>
         <AppFrame
-          path="/app/devis"
+          path={path}
           onNavigate={(href) => preview(`Navigation vers ${href}`)}
           user={USER}
           orgs={ORGS}
@@ -53,7 +67,7 @@ export default function KitScreenPreview() {
           onToggleTheme={toggle}
           onLogout={() => preview('Déconnexion')}
         >
-          <QuotesPage />
+          <Page />
         </AppFrame>
       </ApiProvider>
     </QueryClientProvider>

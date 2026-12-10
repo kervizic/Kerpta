@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Adaptateur d'API FACTICE de l'apercu /kit?ecran=devis : donnees fictives
+// Adaptateur d'API FACTICE des apercus /kit?ecran=... : donnees fictives
 // en memoire, aucun appel reseau, aucune donnee reelle. Monte uniquement par
 // pages/kit/KitScreenPreview.tsx ; aucune route /app ne l'importe.
 
@@ -14,6 +14,7 @@ import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { CatalogProduct } from '@/hooks/useProducts'
 import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
+import { createDocumentsPreview } from './previewDocuments'
 import { KIT_CLIENT_OPTIONS, KIT_PRODUCTS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
 
 const PROFILES: BillingProfile[] = [
@@ -95,6 +96,7 @@ export function createPreviewApi(): ApiAdapter {
 
   const notice = (title: string) => toast.info(title, 'Aperçu avec des données fictives : rien n’est envoyé.')
   const delay = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 180))
+  const documents = createDocumentsPreview(notice)
 
   function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
     return withTotals({
@@ -129,6 +131,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function get(url: string, params?: Record<string, unknown>): Promise<unknown> {
+    const doc = documents.get(url, params)
+    if (doc !== undefined) return doc
     if (url === '/quotes') return list(params)
     const quote = /^\/quotes\/([^/]+)$/.exec(url)
     if (quote) return quotes.get(quote[1]) ?? Promise.reject(new Error('introuvable'))
@@ -149,6 +153,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function post(url: string, body?: unknown): Promise<unknown> {
+    const doc = documents.post(url, body)
+    if (doc !== undefined) return doc
     if (url === '/quotes') {
       seq += 1
       const id = `q${seq}`
@@ -195,12 +201,14 @@ export function createPreviewApi(): ApiAdapter {
     get: <T,>(url: string, params?: Record<string, unknown>) => get(url, params).then((v) => delay(v as T)),
     post: <T,>(url: string, body?: unknown) => post(url, body).then((v) => delay(v as T)),
     patch: <T,>(url: string, body?: unknown) => {
+      if (documents.patch(url, body)) return delay(({} as unknown) as T)
       const m = /^\/quotes\/([^/]+)$/.exec(url)
       const q = m && quotes.get(m[1])
       if (q) quotes.set(q.id, applyPayload(q, body as QuotePayload))
       return delay(({} as unknown) as T)
     },
     delete: <T,>(url: string) => {
+      if (documents.remove(url)) return delay((null as unknown) as T)
       const id = url.split('/').pop()
       attachments.forEach((items, key) => attachments.set(key, items.filter((a) => a.id !== id)))
       return delay((null as unknown) as T)
