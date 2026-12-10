@@ -7,6 +7,7 @@
 // Routes : backend/app/api/routes/clients.py, backend/app/companies/router.py.
 
 import { getCountryMode } from '@/data/countries'
+import { paymentTermsLabel } from './billing'
 
 // ── Types de l'API ───────────────────────────────────────────────────────────
 
@@ -166,16 +167,8 @@ export function profileLabel(p: {
   payment_term_type?: string | null
   payment_term_day?: number | null
 }): string {
-  let terms = ''
-  if (p.payment_terms != null) {
-    const kind =
-      p.payment_term_type === 'end_of_month'
-        ? 'fin de mois'
-        : p.payment_term_type === 'end_of_month_the'
-          ? `fin de mois${p.payment_term_day ? ` le ${p.payment_term_day}` : ''}`
-          : 'net'
-    terms = ` - ${p.payment_terms} j ${kind}`
-  }
+  const label = paymentTermsLabel(p)
+  const terms = label ? ` - ${label}` : ''
   return `${p.name}${terms}${p.is_default ? ' (par défaut)' : ''}`
 }
 

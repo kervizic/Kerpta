@@ -22,7 +22,6 @@ import {
   toast,
 } from '@/components/blocks'
 import { AttachmentsSection } from '@/components/app/AttachmentsSection'
-import type { BillingProfileData } from '@/components/app/BillingProfileModal'
 import {
   DocumentFooter,
   DocumentLinesSection,
@@ -75,7 +74,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   const close = () => onOpenChange(false)
   const editProfile = (id: string) => {
     const p = profiles.data?.find((x) => x.id === id)
-    if (p) legacy.editProfile(p as unknown as BillingProfileData)
+    if (p) legacy.editProfile(p)
   }
 
   async function submit(validate: boolean) {

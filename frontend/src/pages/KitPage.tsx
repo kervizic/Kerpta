@@ -98,7 +98,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
 const PREVIEW_SCREENS = [
   'devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue', 'imports',
-  'reglages-modules', 'reglages-stockage', 'reglages-cles-api', 'reglages-ia',
+  'reglages-modules', 'reglages-stockage', 'reglages-cles-api', 'reglages-ia', 'reglages-vente',
 ] as const
 
 export default function KitPage() {
