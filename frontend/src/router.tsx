@@ -4,6 +4,8 @@
 
 import { createRouter, createRoute, createRootRoute, Outlet } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
+// Applique le theme enregistre des le premier rendu, y compris hors coque
+import '@/stores/themeStore'
 
 // ── Lazy imports ──────────────────────────────────────────────────────────────
 
@@ -16,8 +18,8 @@ const AppShell = lazy(() => import('@/components/app/AppShell'))
 
 function LoadingScreen() {
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-kerpta border-t-transparent rounded-full animate-spin" />
+    <div role="status" aria-label="Chargement" className="flex min-h-svh items-center justify-center bg-background">
+      <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent motion-reduce:animate-none" />
     </div>
   )
 }

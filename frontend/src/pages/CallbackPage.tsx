@@ -1,97 +1,30 @@
-// Kerpta — Page de callback OAuth
+// Kerpta - Application comptable web francaise
 // Copyright (C) 2026 Emmanuel Kervizic
-// Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// GoTrue redirige ici avec le token dans le hash :
-//   /callback#access_token=xxx&token_type=bearer&...
-// On extrait le token, décode le JWT payload pour récupérer email/nom,
-// stocke dans authStore, puis redirige vers /app.
+// Conteneur du retour OAuth : GoTrue revient sur /callback#access_token=...
+// On ouvre la session, on efface le fragment et l'invitation mise de cote,
+// puis on part sur l'invitation (jeton conforme) ou sur /app. Rendu : CallbackView.
 
 import { useEffect, useState } from 'react'
+import { CallbackView } from '@/components/app/entry/CallbackView'
 import { navigate } from '@/hooks/useRoute'
+import { PENDING_INVITE_KEY, parseCallbackHash, postLoginDestination } from '@/lib/session'
 import { useAuthStore } from '@/stores/authStore'
-import type { AuthUser } from '@/stores/authStore'
-import { BTN } from '@/lib/formStyles'
-
-function decodeJwtPayload(token: string): Record<string, unknown> {
-  try {
-    const parts = token.split('.')
-    if (parts.length !== 3) return {}
-    // Base64url → Base64 standard → decode
-    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const json = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '='))
-    return JSON.parse(json) as Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
 
 export default function CallbackPage() {
   const login = useAuthStore((s) => s.login)
-  const [error, setError] = useState<string | null>(null)
+  // Lus une seule fois : le fragment et la cle sont effaces ensuite.
+  const [result] = useState(() => parseCallbackHash(window.location.hash.slice(1)))
+  const [destination] = useState(() => postLoginDestination(sessionStorage.getItem(PENDING_INVITE_KEY)))
 
   useEffect(() => {
-    const hash = window.location.hash.slice(1) // retire le #
-    const params = new URLSearchParams(hash)
-
-    // Gestion d'erreur OAuth (ex: access_denied)
-    const oauthError = params.get('error')
-    if (oauthError) {
-      const desc = params.get('error_description') ?? oauthError
-      setError(decodeURIComponent(desc))
-      return
-    }
-
-    const accessToken = params.get('access_token')
-    if (!accessToken) {
-      setError('Token manquant dans le callback')
-      return
-    }
-
-    // Décode le payload JWT pour extraire les infos utilisateur
-    const payload = decodeJwtPayload(accessToken)
-    const meta = (payload.user_metadata as Record<string, string> | undefined) ?? {}
-
-    const user: AuthUser = {
-      id: (payload.sub as string) ?? '',
-      email: (payload.email as string) ?? (meta.email ?? ''),
-      name: (meta.full_name as string) ?? (meta.name as string) ?? (payload.email as string) ?? '',
-      avatar: (meta.avatar_url as string) ?? (meta.picture as string) ?? undefined,
-    }
-
-    login(accessToken, user)
-
-    // Nettoie le hash avant la navigation
+    if (result.kind !== 'session') return
+    login(result.token, result.user)
     window.history.replaceState(null, '', '/callback')
-    navigate('/app')
-  }, [login])
+    sessionStorage.removeItem(PENDING_INVITE_KEY)
+    navigate(destination)
+  }, [login, result, destination])
 
-  if (error) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
-            <span className="text-red-500 text-xl">✕</span>
-          </div>
-          <h2 className="text-gray-900 font-semibold mb-2">Erreur de connexion</h2>
-          <p className="text-gray-500 text-sm mb-6">{error}</p>
-          <button
-            onClick={() => navigate('/login')}
-            className={`${BTN} rounded-xl`}
-          >
-            Réessayer
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="text-center">
-        <div className="w-10 h-10 border-2 border-kerpta border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-gray-500 text-sm">Connexion en cours…</p>
-      </div>
-    </div>
-  )
+  return <CallbackView error={result.kind === 'error' ? result.message : null} onRetry={() => navigate('/login')} />
 }

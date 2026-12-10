@@ -27,33 +27,33 @@ Les renvois `Pn` et `Qn` pointent vers la spec (changements proposés et questio
 
 ## A. Commun aux écrans d'entrée
 
-1. [ ] Écran d'attente du chargement d'une page publique (`Suspense` racine) : rond tournant orange sur fond blanc ou `slate-950`. **Cible : conservé**, en tokens, suit le thème.
-2. [ ] Logo : trois variantes (connexion et vitrine : Sarpanch, « KER » en `#888888` ; invitation et onboarding autonome : texte gras, « KER » en `gray-900`). **Cible : changé (P1)**, un seul logo, celui de la coque (`components/app/shell/Logo.tsx`).
-3. [ ] Thème : connexion et vitrine suivent clair / sombre ; retour de connexion, invitation et onboarding autonome restent clairs en mode sombre. **Cible : changé (P1)**, tous les écrans suivent le thème enregistré.
+1. [x] Écran d'attente du chargement d'une page publique (`Suspense` racine) : rond tournant orange sur fond blanc ou `slate-950`. **Cible : conservé**, en tokens, suit le thème. - `router.tsx` (`LoadingScreen` : `bg-background`, rond `border-primary` ; thème enregistré appliqué dès le premier rendu par l'import de `stores/themeStore` dans `router.tsx`)
+2. [ ] Logo : trois variantes (connexion et vitrine : Sarpanch, « KER » en `#888888` ; invitation et onboarding autonome : texte gras, « KER » en `gray-900`). **Cible : changé (P1)**, un seul logo, celui de la coque (`components/app/shell/Logo.tsx`). En cours : connexion et retour de connexion sur le `Logo` de la coque via `components/app/entry/EntryFrame.tsx` (T2) ; invitation en T3, vitrine en T12.
+3. [ ] Thème : connexion et vitrine suivent clair / sombre ; retour de connexion, invitation et onboarding autonome restent clairs en mode sombre. **Cible : changé (P1)**, tous les écrans suivent le thème enregistré. En cours : connexion, retour de connexion et écran d'attente en tokens, thème appliqué hors coque par `router.tsx` (T2) ; invitation en T3, vitrine en T12.
 
 ## B. Connexion (`/login`)
 
-4. [ ] Session présente (`supabase_access_token` en localStorage) : redirection immédiate vers `/app`. **Cible : conservé.**
-5. [ ] Chargement de `GET /api/v1/config/providers` (public, sans jeton), indicateur pendant le chargement. **Cible : conservé.**
-6. [ ] `setup_completed` faux : redirection pleine page vers `/setup/` (assistant du backend). **Cible : conservé.**
-7. [ ] Échec du chargement : « Impossible de charger la configuration ». **Cible : changé (P2)**, même message avec « Réessayer ».
-8. [ ] Aucun fournisseur actif : « Aucun provider OAuth configuré. » et « Configurez les providers dans le panneau d'administration. ». **Cible : conservé**, texte en français (« fournisseur de connexion »).
-9. [ ] En-tête : logo et « Connectez-vous à votre espace ». **Cible : conservé.**
-10. [ ] Consigne « Choisissez votre méthode de connexion » en capitales forcées et interlettrage. **Cible : changé (P1)**, sans capitales forcées (spec 19, section 2).
-11. [ ] Un bouton par fournisseur actif, dans l'ordre renvoyé : « Continuer avec {libellé} » ; libellés Google, Microsoft, Apple, GitHub, LinkedIn, Facebook, X (Twitter), Discord, Salesforce ; clé brute pour un fournisseur inconnu. **Cible : conservé.**
-12. [ ] Icônes : logos de marque Google (4 couleurs), GitHub et Microsoft dessinés en SVG dans la page ; icône générique `LogIn` pour les autres. **Cible : changé (P3)**, une icône lucide-react, la même pour tous ; plus de logo de marque.
-13. [ ] Clic : redirection pleine page vers `{auth_url}/auth/v1/authorize?provider={p}&redirect_to={origine}/callback` ; rien si `auth_url` est vide. **Cible : conservé.**
-14. [ ] Lien « Retour au site » vers `/`. **Cible : conservé.**
-15. [ ] Halo orange flou en fond. **Cible : abandonné (P1)**, décor en valeurs en dur.
+4. [x] Session présente (`supabase_access_token` en localStorage) : redirection immédiate vers `/app`. **Cible : conservé.** - `pages/LoginPage.tsx` (ne rend rien, requête désactivée)
+5. [x] Chargement de `GET /api/v1/config/providers` (public, sans jeton), indicateur pendant le chargement. **Cible : conservé.** - `hooks/useAuth.ts` (`useAuthProviders`), `components/app/entry/LoginView.tsx` (`Skeleton`)
+6. [x] `setup_completed` faux : redirection pleine page vers `/setup/` (assistant du backend). **Cible : conservé.** - `pages/LoginPage.tsx` (indicateur affiché jusqu'au départ)
+7. [x] Échec du chargement : « Impossible de charger la configuration ». **Cible : changé (P2)**, même message avec « Réessayer ». - `LoginView.tsx` (`ErrorState` « Impossible de charger la configuration » et « Réessayer » = `refetch` dans `LoginPage.tsx`)
+8. [x] Aucun fournisseur actif : « Aucun provider OAuth configuré. » et « Configurez les providers dans le panneau d'administration. ». **Cible : conservé**, texte en français (« fournisseur de connexion »). - `LoginView.tsx` (`EmptyState` « Aucun fournisseur de connexion configuré. », « Configurez les fournisseurs dans le panneau d'administration. »)
+9. [x] En-tête : logo et « Connectez-vous à votre espace ». **Cible : conservé.** - `LoginView.tsx` + `EntryFrame.tsx` (logo, titre h1)
+10. [x] Consigne « Choisissez votre méthode de connexion » en capitales forcées et interlettrage. **Cible : changé (P1)**, sans capitales forcées (spec 19, section 2). - `LoginView.tsx`
+11. [x] Un bouton par fournisseur actif, dans l'ordre renvoyé : « Continuer avec {libellé} » ; libellés Google, Microsoft, Apple, GitHub, LinkedIn, Facebook, X (Twitter), Discord, Salesforce ; clé brute pour un fournisseur inconnu. **Cible : conservé.** - `LoginView.tsx` (`providerLabel` de `lib/session.ts`)
+12. [x] Icônes : logos de marque Google (4 couleurs), GitHub et Microsoft dessinés en SVG dans la page ; icône générique `LogIn` pour les autres. **Cible : changé (P3)**, une icône lucide-react, la même pour tous ; plus de logo de marque. - `LoginView.tsx` (lucide `LogIn` pour tous)
+13. [x] Clic : redirection pleine page vers `{auth_url}/auth/v1/authorize?provider={p}&redirect_to={origine}/callback` ; rien si `auth_url` est vide. **Cible : conservé.** - `LoginPage.tsx` (`authorizeUrl` de `lib/session.ts`, rien si null)
+14. [x] Lien « Retour au site » vers `/`. **Cible : conservé.** - `LoginView.tsx` (bouton `ghost` sous la carte, `navigate('/')` dans `LoginPage.tsx`)
+15. [x] Halo orange flou en fond. **Cible : abandonné (P1)**, décor en valeurs en dur. - `LoginPage.tsx` (plus de halo)
 
 ## C. Retour de connexion (`/callback`)
 
-16. [ ] Lecture du fragment de l'adresse : si `error`, message = `error_description` décodé, sinon le code d'erreur. **Cible : conservé.**
-17. [ ] Sans `access_token` : « Token manquant dans le callback ». **Cible : conservé**, texte en français (« Jeton de connexion absent. »).
-18. [ ] Lecture du jeton (sans vérification, affichage seulement) : identifiant (`sub`), email (`email`, sinon `user_metadata.email`), nom (`full_name`, `name`, sinon l'email), avatar (`avatar_url` ou `picture`) ; ouverture de la session (`login` : jeton et utilisateur en localStorage, organisations et droits remis à zéro). **Cible : conservé.** En cours : lecture déplacée sans changement dans `lib/session.ts` (`parseCallbackHash`, tests `lib/session.test.ts`, T1) ; branchée dans `pages/CallbackPage.tsx` en T2.
-19. [ ] Fragment effacé de l'adresse (`/callback`), puis navigation vers `/app`. **Cible : changé (P4)** : si une invitation attend (`sessionStorage.pending_invite_token`), navigation vers `/invite/{jeton}` et la clé est effacée ; sinon `/app`.
-20. [ ] Pendant le traitement : indicateur et « Connexion en cours… ». **Cible : conservé.**
-21. [ ] Erreur : pastille rouge avec le caractère « ✕ », « Erreur de connexion », le message, bouton « Réessayer » vers `/login`. **Cible : conservé**, icône lucide-react au lieu du caractère.
+16. [x] Lecture du fragment de l'adresse : si `error`, message = `error_description` décodé, sinon le code d'erreur. **Cible : conservé.** - `pages/CallbackPage.tsx` (`parseCallbackHash`), `components/app/entry/CallbackView.tsx`
+17. [x] Sans `access_token` : « Token manquant dans le callback ». **Cible : conservé**, texte en français (« Jeton de connexion absent. »). - `lib/session.ts` (« Jeton de connexion absent. »), affiché par `CallbackView.tsx`
+18. [x] Lecture du jeton (sans vérification, affichage seulement) : identifiant (`sub`), email (`email`, sinon `user_metadata.email`), nom (`full_name`, `name`, sinon l'email), avatar (`avatar_url` ou `picture`) ; ouverture de la session (`login` : jeton et utilisateur en localStorage, organisations et droits remis à zéro). **Cible : conservé.** - `lib/session.ts` (`parseCallbackHash`), branché dans `pages/CallbackPage.tsx` ; doublon `decodeJwtPayload` retiré de la page
+19. [x] Fragment effacé de l'adresse (`/callback`), puis navigation vers `/app`. **Cible : changé (P4)** : si une invitation attend (`sessionStorage.pending_invite_token`), navigation vers `/invite/{jeton}` et la clé est effacée ; sinon `/app`. - `pages/CallbackPage.tsx` : clé lue une fois, effacée dans les deux cas (jeton conforme ou non) après ouverture de la session, destination par `postLoginDestination` (`/invite/{jeton conforme}` ou `/app`) ; conservée si le retour est en erreur, pour la reprise après « Réessayer »
+20. [x] Pendant le traitement : indicateur et « Connexion en cours… ». **Cible : conservé.** - `CallbackView.tsx` (`Loader2`, `role="status"`)
+21. [x] Erreur : pastille rouge avec le caractère « ✕ », « Erreur de connexion », le message, bouton « Réessayer » vers `/login`. **Cible : conservé**, icône lucide-react au lieu du caractère. - `CallbackView.tsx` (`ErrorState` : icône lucide `CircleAlert`, « Erreur de connexion », message, « Réessayer » vers `/login`)
 
 ## D. Invitation (`/invite/$token`)
 
