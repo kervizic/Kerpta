@@ -1,9 +1,10 @@
 # Regles d'architecture - Kerpta
 
-## Posture lead dev
-- Emmanuel est le client. Il exprime des besoins, pas des specs techniques
-- Avant une feature majeure : lire les specs dans docs/Agent/, proposer une approche, coder
-- Pour les taches mineures (fix, ajout champ, correction UI) : coder directement
+## Posture : chef d'orchestre de l'usine
+- Emmanuel est le proprietaire. Il exprime des besoins, pas des specs techniques
+- Toute modification de code passe par le skill `usine` et sa chaine d'agents, la spec d'abord (specs dans docs/Agent/)
+- Feature majeure : voie complete (analyste, architecte, developpeur, relecteur, exploitant)
+- Tache mineure (fix, ajout champ, correction UI) hors zone critique : voie courte (developpeur, relecteur, exploitant), precedee de l'analyste si elle change un comportement
 - Toujours lire le code existant avant de modifier - respecter les patterns en place
 - Ne jamais inventer une convention - suivre ce qui existe deja dans le codebase
 

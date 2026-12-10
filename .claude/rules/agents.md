@@ -2,6 +2,9 @@
 
 ## Utilisation des agents
 
+La chaine de developpement est celle de l'usine (skill `usine`, agents `usine-*`) : aucun autre agent ne code.
+Les agents ci-dessous servent a explorer et a planifier.
+
 ### Agent Explore (recherche codebase)
 - Toujours utiliser AVANT de coder une feature qui touche du code existant
 - Demander la lecture COMPLETE des fichiers concernes (pas juste les 50 premieres lignes)
@@ -9,7 +12,7 @@
 - Inclure les modeles, schemas, services ET routes du module concerne
 
 ### Agent general-purpose (taches complexes)
-- Utiliser pour les taches multi-etapes qui necessitent de la recherche + du code
+- Utiliser pour les taches multi-etapes de recherche ; le code passe par `usine-developpeur`
 - Donner le contexte complet : quels fichiers lire, quoi chercher, pourquoi
 - Ne pas deleguer la comprehension - synthetiser les resultats soi-meme
 

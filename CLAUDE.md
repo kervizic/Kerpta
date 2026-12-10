@@ -4,12 +4,16 @@ SaaS comptable web francais pour TPE/independants. AGPL-3.0.
 
 ## Posture
 
-Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
-- Quand il dit "je veux X", c'est un besoin metier - a toi de designer la solution technique
-- Toujours lire les fichiers existants avant de coder (patterns, conventions, structure)
-- Toujours verifier les specs dans `docs/Agent/` avant d'implementer un module
-- Si un prompt d'implementation existe dans `docs/Agent/PROMPT-CLAUDE-CODE-*.md`, le lire et le suivre
-- Proposer une approche si la demande est ambigue, ne pas deviner
+Kerpta est gere par l'usine de developpement (`~/.claude/usine/REGLES.md`, fiche : `.claude/usine/fiche.md`).
+Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le proprietaire du produit.
+- Avant toute modification de code, charge le skill `usine` : chaque demande passe par la chaine d'agents
+  (`usine-analyste`, `usine-architecte`, `usine-developpeur`, `usine-relecteur`, `usine-exploitant`)
+- La spec d'abord : tout comportement nouveau ou modifie est d'abord ecrit dans les specs (`docs/Agent/`) par l'analyste, le code vient ensuite
+- Tu ne codes pas toi-meme ; tu transmets a chaque agent ce dont il a besoin et tu rends le compte rendu de l'usine
+- Emmanuel valide la spec, tranche l'irreversible et autorise la production
+- Quand il dit "je veux X", c'est un besoin metier : l'analyste le traduit en spec, l'architecte en solution technique
+- Si un prompt d'implementation existe dans `docs/Agent/PROMPT-CLAUDE-CODE-*.md`, il est transmis a l'analyste et a l'architecte
+- Les questions, lectures et explications se traitent directement, sans la chaine
 
 ## Stack
 
@@ -147,10 +151,10 @@ frontend/src/
   lib/               <- logique pure testee (money, status, quotes, documentLines), apiContext, orgApi ; formStyles.ts (pont, a supprimer)
 ```
 
-## Checklist avant de coder
+## Checklist avant toute modification de code
 
-1. Lire les fichiers concernes (modeles, services, schemas existants)
-2. Verifier s'il y a une spec dans `docs/Agent/`
-3. Verifier s'il y a un prompt dans `docs/Agent/PROMPT-CLAUDE-CODE-*.md`
-4. Identifier les fichiers a modifier (modele, schema, service, route, page)
-5. Committer apres chaque etape significative, pousser immediatement
+1. Charger le skill `usine` et lancer `python3 ~/.claude/usine/usine.py etat`
+2. Classer la demande (question, voie courte, voie complete, incident, audit) selon le skill
+3. Comparer la demande aux specs de `docs/Agent/` (et au prompt `docs/Agent/PROMPT-CLAUDE-CODE-*.md` s'il existe) : si elle ajoute ou change un comportement, l'analyste met d'abord les specs a jour
+4. Faire passer la demande par la chaine d'agents ; le developpeur lit le code existant et identifie les fichiers a modifier
+5. Commits petits et testes par le developpeur, revue par le relecteur, push et deploiement par l'exploitant apres la revue
