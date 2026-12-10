@@ -124,3 +124,38 @@ modification effaçait la clé API du fournisseur.
 60. [x] Usage : appels, jetons en entrée / sortie (en milliers, une décimale), appels par rôle, histogramme quotidien (info-bulle « date : N appels »), organisations les plus consommatrices. - `AiUsageSection.tsx`, blocs `DescriptionList`, `Bars` (nouveau), `lib/ai.ts` (`formatThousands`)
 61. [~] Notifications : bandeau maison en haut à droite (4 s) remplacé par les toasts du kit. - `toast`
 62. [~] Mobile : sections et formulaires en une colonne. - `FieldGrid`, `SettingsList`
+
+## E. Vente (`/app/config/facturation`) et profil de facturation
+
+Constats : le lien « Ma structure » du profil de facturation pointait vers `/app/config/structure`,
+route inexistante (la page est `/app/org/settings`). Les comptes bancaires, profils, unités et modes
+de règlement n'avaient aucun message d'erreur (échecs silencieux).
+
+### E1. Page
+
+63. [x] En-tête « Paramètres de vente » ; six sections dans l'ordre : comptes bancaires, profils de facturation, modes de règlement, taux de TVA, unités, arrondis. - `pages/app/InvoiceSettingsPage.tsx` (sous-titre ajouté)
+64. [x] Comptes bancaires : `GET /billing/bank-accounts` ; libellé, banque, IBAN, BIC, compte par défaut (étoile), « Aucun compte bancaire ». - `components/app/settings/billing/BankAccountsSection.tsx` (`SettingsList`, IBAN groupé par 4 : `lib/billing.ts` `formatIban`)
+65. [x] Ajouter / modifier un compte : libellé (requis), nom de la banque, IBAN (requis), BIC, « Compte par défaut » ; `POST /billing/bank-accounts` ou `PATCH /billing/bank-accounts/{id}` `{label, bank_name, iban, bic, is_default}`. - `BankAccountsSection.tsx` (`SettingsFormOverlay`), `hooks/useBilling.ts` (`useBankAccountMutations`), `lib/billing.ts` (`bankAccountPayload`, `bankAccountErrors`). Nouveau : la liste des profils est rafraîchie (elle affiche le libellé du compte)
+66. [x] Supprimer un compte (confirmation) : `DELETE /billing/bank-accounts/{id}`. - `BankAccountsSection.tsx`
+67. [x] RIB : joindre un fichier PDF ou image (`POST /billing/bank-accounts/{id}/rib`, FormData `file`), voir (nouvel onglet), retirer avec confirmation (`DELETE /billing/bank-accounts/{id}/rib`). - `BankAccountsSection.tsx` (`FileButton`, `TextLink`, `ConfirmDialog`), badge « RIB joint »
+68. [x] Profils : `GET /billing/profiles` ; nom, compte, délai (« 30 j fin de mois le 15 »), mode de règlement, profil par défaut ; « Aucun profil de facturation ». - `components/app/settings/billing/BillingProfilesSection.tsx`, `lib/billing.ts` (`paymentTermsLabel`, partagé avec `lib/clients.ts` `profileLabel`)
+69. [x] Supprimer un profil (confirmation) : `DELETE /billing/profiles/{id}`. - `BillingProfilesSection.tsx`
+70. [~] Modes de règlement : `GET /billing/payment-methods` ; ajout `POST {label}`, renommage `PATCH /billing/payment-methods/{id} {label}`, suppression `DELETE`. - `components/app/settings/billing/LabelListsSections.tsx` (`SettingsList` en ligne), `hooks/useBilling.ts` (`useLabelListMutations`). Écart : chaque ajout ou renommage est enregistré aussitôt (Entrée ou coche) au lieu d'un bouton « Enregistrer » pour toute la liste ; suppression confirmée (elle ne l'était pas)
+71. [~] Unités : idem, `POST /billing/units {label, position: nombre d'éléments}`. - `LabelListsSections.tsx`. Même écart
+72. [~] Taux de TVA : `GET /billing/vat-rates` ; taux (%) et libellé ; enregistrement de la liste entière `PATCH /billing/vat-rates` (taux vides retirés) ; le dernier taux ne peut pas être retiré. - `components/app/settings/billing/VatRoundingSections.tsx`, `hooks/useBilling.ts` (`useSaveVatRates`), `lib/billing.ts` (`upsertVatRate`, `removeVatRate`, `cleanVatRates`). Écart : ajout et modification en overlay, chaque changement enregistré aussitôt (liste complète) ; suppression confirmée
+73. [x] Arrondis : `GET /billing/rounding` ; quantité et prix unitaire, affichage et calcul, de 0 à 6 décimales ; enregistrement au choix `PATCH /billing/rounding` (configuration complète), indicateur pendant l'enregistrement. - `VatRoundingSections.tsx` (`RoundingSection`, `SaveIndicator`), `hooks/useBilling.ts` (`useSaveRounding`, optimiste), `lib/billing.ts` (`ROUNDING_FIELDS`, `DECIMAL_OPTIONS`)
+74. [~] Erreurs : toasts « ... n'a pas pu être enregistré / supprimé » et états d'erreur de liste avec « Réessayer ». - Nouveau (l'ancien écran ignorait les erreurs)
+75. [~] Mobile : listes empilées (l'ancien écran avait des tableaux de 7 colonnes qui débordaient). - `SettingsList`
+
+### E2. Profil de facturation (`BillingProfileModal` -> `BillingProfileOverlay`)
+
+76. [x] Ouvert depuis Réglages > Vente et depuis les factures (« Nouveau profil », « Modifier le profil »), empilé au-dessus du document. - `components/app/settings/billing/BillingProfileOverlay.tsx`, `components/app/documents/LegacyPanels.tsx` (`LegacyLayer` retiré)
+77. [~] Chargement : comptes bancaires, modes de règlement, régime de TVA de l'organisation (`GET /organizations/{org}`). - `hooks/useBilling.ts` (`useBankAccounts`, `usePaymentMethods`, `useOrgVatRegime`). Écart : disponible dans l'aperçu `/kit` (il ne l'était pas)
+78. [x] Nom (requis : « Enregistrer » désactivé sinon), compte bancaire (« libellé (4 derniers chiffres de l'IBAN) » ou aucun), « Profil par défaut ». - `BillingProfileOverlay.tsx`
+79. [x] Conditions : délai en jours (défaut 30), type (net, fin de mois, fin de mois le...), jour du mois si « fin de mois le », mode de règlement (libellé). - `BillingProfileOverlay.tsx`, `lib/billing.ts` (`PAYMENT_TERM_TYPES`)
+80. [x] Mentions légales, mode automatique : indemnité de recouvrement (défaut 40 €), pénalités (% annuel, vide = 3 fois le taux légal), escompte (taux actif seulement si coché) ; « Aperçu / Masquer » du texte généré. - `BillingProfileOverlay.tsx`, `lib/billing.ts` (`buildLegalMentions`, testé)
+81. [~] Régime de TVA affiché (franchise en base, TVA sur les débits ou sur les encaissements) avec un lien « Ma structure ». - `lib/billing.ts` (`vatRegimeLabel`, `effectiveVatRegime`). Écart : le lien mène à `/app/org/settings` (l'ancien menait à une page inexistante)
+82. [x] Mode manuel : le texte généré est recopié pour être retouché ; retour en automatique = texte régénéré. - `lib/billing.ts` (`toggleLegalAuto`), testé
+83. [x] Note de règlement (affacturage...). - `BillingProfileOverlay.tsx`
+84. [x] Enregistrement : `POST /billing/profiles` ou `PATCH /billing/profiles/{id}` avec la même charge utile (mentions générées en automatique, texte libre sinon, `payment_term_day` seulement pour « fin de mois le », valeurs par défaut 30 et 40). - `lib/billing.ts` (`billingProfilePayload`, testé), `hooks/useBilling.ts` (`useBillingProfileMutations`, liste et documents rafraîchis)
+85. [~] Erreur d'enregistrement : message en tête du formulaire (l'ancien ne disait rien). - `SettingsFormOverlay`

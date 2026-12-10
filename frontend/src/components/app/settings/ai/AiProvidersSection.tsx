@@ -35,7 +35,7 @@ export function AiProvidersSection({ providers, models }: { providers: readonly 
         items={providers}
         itemKey={(p) => p.id}
         itemLabel={(p) => p.name}
-        itemMeta={(p) => `${providerTypeLabel(p.type)} - ${p.model_count} modèles - ${p.base_url || 'API cloud'}`}
+        itemMeta={(p) => `${providerTypeLabel(p.type)} - ${p.model_count} modèle${p.model_count > 1 ? "s" : ""} - ${p.base_url || 'API cloud'}`}
         itemBadges={(p) => {
           const check = p.last_check_ok === null ? null : CHECK[String(p.last_check_ok)]
           return check ? [check] : []

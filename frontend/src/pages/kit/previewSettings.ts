@@ -7,6 +7,7 @@
 // (les champs secrets sont renvoyes masques, comme le ferait le serveur).
 
 import type { AiConfig, AiModel, AiProvider, AiUsage } from '@/lib/ai'
+import type { BankAccount, BillingProfileData, RoundingConfig, VatRateItem } from '@/lib/billing'
 import type { StorageConnection } from '@/lib/storage'
 
 type Body = Record<string, unknown>
@@ -30,15 +31,67 @@ export function createSettingsPreview(notice: Notice) {
     },
   }
 
+  const bankAccounts: BankAccount[] = [
+    { id: 'ba1', label: 'Compte principal', bank_name: 'Banque Exemple', iban: 'FR7600000000000000000000001', bic: 'EXEMFRPP', is_default: true, rib_attachment_id: 'rib1', rib_url: '#rib-fictif', rib_reference: null },
+    { id: 'ba2', label: 'Compte travaux', bank_name: null, iban: 'FR7600000000000000000000002', bic: null, is_default: false, rib_attachment_id: null, rib_url: null, rib_reference: null },
+  ]
+  const profileBase = {
+    bank_account_id: 'ba1', bank_account_label: 'Compte principal', bank_account_iban: 'FR7600000000000000000000001',
+    late_penalty_rate: null, discount_rate: null, recovery_fee: 40, early_payment_discount: false, payment_note: null,
+    legal_mentions_auto: true, legal_mentions: null,
+  }
+  const profiles: BillingProfileData[] = [
+    { ...profileBase, id: 'bp1', name: 'Standard', payment_terms: 30, payment_term_type: 'end_of_month', payment_term_day: null, payment_method: 'Virement', footer: 'Paiement à 30 jours fin de mois. Pénalités de retard : 3 fois le taux légal.', is_default: true },
+    { ...profileBase, id: 'bp2', name: 'Collectivités', payment_terms: 30, payment_term_type: 'net', payment_term_day: null, payment_method: 'Mandat administratif', footer: 'Paiement par mandat administratif à 30 jours.', is_default: false },
+  ]
+  const units = ['u', 'm²', 'ml', 'h', 'forfait', 'jour'].map((label, position) => ({ id: `un${position}`, label, position }))
+  const paymentMethods = ['Virement', 'Chèque', 'Carte bancaire', 'Mandat administratif'].map((label, position) => ({ id: `pm${position}`, label, position }))
+  let vatRates: VatRateItem[] = [
+    { rate: '20', label: 'Normal' }, { rate: '10', label: 'Intermédiaire' }, { rate: '5.5', label: 'Réduit' }, { rate: '2.1', label: 'Particulier' }, { rate: '0', label: 'Exonéré' },
+  ]
+  let rounding: RoundingConfig = { quantity_display: 2, quantity_calc: 3, unit_price_display: 2, unit_price_calc: 4 }
+  const organization: Record<string, unknown> = { id: 'o-demo', name: 'Atelier Martin Rénovation', vat_regime: 'normal', vat_exigibility: 'encaissements' }
+  const labelList = (kind: string) => (kind === 'units' ? units : paymentMethods)
+
   function get(url: string, _params?: Record<string, unknown>): unknown {
+    if (url === '/billing/bank-accounts') return bankAccounts
+    if (url === '/billing/profiles') return profiles
+    if (url === '/billing/units') return units
+    if (url === '/billing/payment-methods') return paymentMethods
+    if (url === '/billing/vat-rates') return vatRates
+    if (url === '/billing/rounding') return rounding
+    if (/^\/organizations\/[^/]+$/.test(url)) return organization
+
     if (url === '/storage/connections') return storage
     if (url === '/config/api-keys') return apiKeys
     return undefined
   }
 
   function post(url: string, body?: unknown): unknown {
+    const b = (body ?? {}) as Body
+    if (url === '/billing/bank-accounts') {
+      if (b.is_default) bankAccounts.forEach((a) => (a.is_default = false))
+      bankAccounts.push({ id: `ba${Date.now()}`, label: String(b.label), bank_name: (b.bank_name as string) ?? null, iban: String(b.iban), bic: (b.bic as string) ?? null, is_default: Boolean(b.is_default), rib_attachment_id: null, rib_url: null, rib_reference: null })
+      return { ok: true }
+    }
+    const rib = /^\/billing\/bank-accounts\/([^/]+)\/rib$/.exec(url)
+    if (rib) {
+      const a = bankAccounts.find((x) => x.id === rib[1])
+      if (a) a.rib_url = '#rib-fictif'
+      return { ok: true }
+    }
+    if (url === '/billing/profiles') {
+      if (b.is_default) profiles.forEach((p) => (p.is_default = false))
+      profiles.push({ ...profileBase, ...(b as Partial<BillingProfileData>), id: `bp${Date.now()}`, bank_account_label: bankAccounts.find((a) => a.id === b.bank_account_id)?.label ?? null, footer: null } as BillingProfileData)
+      return { ok: true }
+    }
+    const list = /^\/billing\/(units|payment-methods)$/.exec(url)
+    if (list) {
+      const items = labelList(list[1])
+      items.push({ id: `${list[1]}-${Date.now()}`, label: String(b.label), position: items.length })
+      return { ok: true }
+    }
     if (url === '/storage/connect') {
-      const b = (body ?? {}) as Body
       if (b.provider !== 'ftp') throw new Error('OAuth indisponible dans l’aperçu')
       storage.push({ id: `st${Date.now()}`, provider: 'ftp', label: `FTP (${String(b.host)})`, connected_at: new Date().toISOString() })
       notice('Connexion FTP simulée')
@@ -47,8 +100,35 @@ export function createSettingsPreview(notice: Notice) {
     return undefined
   }
 
-  function patch(url: string, _body?: unknown): unknown {
+  function patch(url: string, body?: unknown): unknown {
+    const b = (body ?? {}) as Body
     if (/^\/organizations\/[^/]+\/modules$/.test(url)) return {}
+    const account = /^\/billing\/bank-accounts\/([^/]+)$/.exec(url)
+    if (account) {
+      if (b.is_default) bankAccounts.forEach((a) => (a.is_default = false))
+      Object.assign(bankAccounts.find((a) => a.id === account[1]) ?? {}, b)
+      return { ok: true }
+    }
+    const profile = /^\/billing\/profiles\/([^/]+)$/.exec(url)
+    if (profile) {
+      if (b.is_default) profiles.forEach((p) => (p.is_default = false))
+      const p = profiles.find((x) => x.id === profile[1])
+      if (p) Object.assign(p, b, { bank_account_label: bankAccounts.find((a) => a.id === b.bank_account_id)?.label ?? null })
+      return { ok: true }
+    }
+    const item = /^\/billing\/(units|payment-methods)\/([^/]+)$/.exec(url)
+    if (item) {
+      Object.assign(labelList(item[1]).find((i) => i.id === item[2]) ?? {}, { label: String(b.label) })
+      return { ok: true }
+    }
+    if (url === '/billing/vat-rates') {
+      vatRates = body as VatRateItem[]
+      return vatRates
+    }
+    if (url === '/billing/rounding') {
+      rounding = body as RoundingConfig
+      return rounding
+    }
     return undefined
   }
 
@@ -58,6 +138,23 @@ export function createSettingsPreview(notice: Notice) {
   }
 
   function remove(url: string): unknown {
+    const del = <T extends { id: string }>(items: T[], id: string) => {
+      const i = items.findIndex((x) => x.id === id)
+      if (i >= 0) items.splice(i, 1)
+      return { ok: true }
+    }
+    const rib = /^\/billing\/bank-accounts\/([^/]+)\/rib$/.exec(url)
+    if (rib) {
+      const a = bankAccounts.find((x) => x.id === rib[1])
+      if (a) a.rib_url = null
+      return { ok: true }
+    }
+    const account = /^\/billing\/bank-accounts\/([^/]+)$/.exec(url)
+    if (account) return del(bankAccounts, account[1])
+    const profile = /^\/billing\/profiles\/([^/]+)$/.exec(url)
+    if (profile) return del(profiles, profile[1])
+    const item = /^\/billing\/(units|payment-methods)\/([^/]+)$/.exec(url)
+    if (item) return del(labelList(item[1]), item[2])
     const conn = /^\/storage\/connections\/([^/]+)$/.exec(url)
     if (conn) {
       const i = storage.findIndex((c) => c.id === conn[1])
