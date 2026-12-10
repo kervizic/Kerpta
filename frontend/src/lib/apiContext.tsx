@@ -21,6 +21,8 @@ export interface ApiAdapter {
   postDownload: (url: string, body: unknown, pickFilename: (contentType: string) => string) => Promise<void>
   /** Ouverture d'une autre page de l'application (rechargement complet). */
   openPage: (url: string) => void
+  /** Lecture JSON d'un service public externe (Base adresse nationale), sans en-tetes Kerpta. */
+  external: <T>(url: string) => Promise<T>
   /**
    * Apercu sans donnees reelles (/kit) : les anciens panneaux qui appellent
    * l'API directement (fiche client, fiche article) ne s'ouvrent pas.
@@ -45,6 +47,11 @@ export const orgApi: ApiAdapter = {
   postDownload: orgPostDownload,
   openPage: (url) => {
     window.location.href = url
+  },
+  external: async <T,>(url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`External error ${response.status}`)
+    return (await response.json()) as T
   },
 }
 
