@@ -25,20 +25,18 @@ export default function OnboardingPage({ initialStep, onCreated }: OnboardingPag
 
   return (
     <Page title="Bienvenue sur Kerpta">
-      <div className="w-full max-w-xl">
-        {step === 'choice' && <ChoiceStep onSelect={setStep} />}
-        {step === 'create' && <CreateStep onBack={toChoice} onCreated={onCreated} />}
-        {step === 'join' && (
-          <JoinStep
-            onBack={toChoice}
-            onSent={(orgName) => {
-              setSentOrgName(orgName)
-              setStep('join-sent')
-            }}
-          />
-        )}
-        {step === 'join-sent' && <JoinSentStep orgName={sentOrgName} onCreateInstead={toChoice} />}
-      </div>
+      {step === 'choice' && <ChoiceStep onSelect={setStep} />}
+      {step === 'create' && <CreateStep onBack={toChoice} onCreated={onCreated} />}
+      {step === 'join' && (
+        <JoinStep
+          onBack={toChoice}
+          onSent={(orgName) => {
+            setSentOrgName(orgName)
+            setStep('join-sent')
+          }}
+        />
+      )}
+      {step === 'join-sent' && <JoinSentStep orgName={sentOrgName} onCreateInstead={toChoice} />}
     </Page>
   )
 }
