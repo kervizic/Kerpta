@@ -30,16 +30,23 @@
 - Erreurs : HTTPException avec status codes semantiques (404, 409, 422)
 
 ## Patterns techniques frontend
-- Styles centralises dans `formStyles.ts` - ne JAMAIS coder en dur des classes repetitives
-- Si un pattern UI n'existe pas dans formStyles.ts, le creer d'abord puis l'importer
-- Couleur kerpta (#ff9900) - jamais orange-* Tailwind
-- Responsive : table desktop (`hidden md:block`) + cards mobile (`md:hidden`)
+Reference : `docs/Agent/19 - Refonte UI.md` (prime en cas d'ecart).
+- Une page = un assemblage de blocs de `src/components/blocks` : la page declare des donnees (colonnes, champs, actions), les blocs gerent le rendu
+- Zero valeur en dur dans les pages et les blocs : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]` - tokens du theme uniquement (`bg-card`, `text-muted-foreground`, `bg-success-bg`...)
+- Ce qui manque s'ajoute au kit de blocs, jamais dans la page
+- `src/components/ui/` (@fluid, shadcn) : jamais modifie - on enveloppe ou on compose
+- Donnees : hooks TanStack Query par domaine dans `src/hooks/`, construits sur `orgGet/orgPost/orgPatch/orgDelete` via `lib/apiContext.tsx` ; pas de fetch direct ni de chargement `useState` + `useEffect`
+- Logique pure (calculs, filtres, formulaire <-> charge utile) dans `src/lib/`, testee par vitest ; calculs de montants dans `lib/money.ts` (alignes sur le backend)
+- Statuts : registre unique `lib/status.ts` + bloc `StatusBadge`
+- `formStyles.ts` : pont en voie de suppression, INTERDIT dans le code nouveau
+- Icones : `lucide-react` uniquement
+- Couleur kerpta = token `primary` (#ff9900), accent seulement - jamais orange-* Tailwind
+- Dark mode : par les tokens (classe `.dark` sur `<html>`), rien a ecrire dans les pages
+- Responsive et accessibilite portes par les blocs (DataList table/cartes, Overlay focus/Echap, IconButton aria-label)
 - Overlays pour toute navigation intra-page - jamais une nouvelle page
-- Dark mode obligatoire (classes `dark:`)
-- Appels API via `orgGet/orgPost/orgPatch/orgDelete` de `lib/orgApi.ts`
 - State : Zustand pour le global, useState pour le local
-- Routing : path matching dans AppShell.tsx, pas de routes TanStack separees
-- Formatage montants : `toLocaleString('fr-FR', { minimumFractionDigits: 2 })`
+- Routing : path matching dans la coque (`components/app/shell/routes.tsx`), pas de routes TanStack separees
+- Formatage montants et dates : blocs `Money` / `DateText` (fr-FR)
 
 ## Architecture documentaire (post-refonte avril 2026)
 - Engagement : Devis (DV) / BPU / Contrats (CT) / Avenants
