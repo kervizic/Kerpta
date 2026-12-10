@@ -101,8 +101,21 @@ const PREVIEW_SCREENS = [
   'reglages-structure', 'reglages-modules', 'reglages-stockage', 'reglages-cles-api', 'reglages-ia', 'reglages-vente', 'reglages-documents',
 ] as const
 
+// Apercu d'un ecran d'entree (vue seule) : /kit?ecran=connexion|retour-connexion|invitation&etat=...
+const KitEntryPreview = lazy(() => import('./kit/KitEntryPreview'))
+const ENTRY_SCREENS = ['connexion', 'retour-connexion', 'invitation'] as const
+
 export default function KitPage() {
-  const screen = PREVIEW_SCREENS.find((s) => s === new URLSearchParams(window.location.search).get('ecran'))
+  const ecran = new URLSearchParams(window.location.search).get('ecran')
+  const entry = ENTRY_SCREENS.find((s) => s === ecran)
+  if (entry) {
+    return (
+      <Suspense fallback={null}>
+        <KitEntryPreview screen={entry} />
+      </Suspense>
+    )
+  }
+  const screen = PREVIEW_SCREENS.find((s) => s === ecran)
   if (screen) {
     return (
       <Suspense fallback={null}>
@@ -158,7 +171,7 @@ function KitCatalog() {
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"
-          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue, imports. Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
+          description="Démonstration du kit. Écrans réels (coque + page sur données fictives) : /kit?ecran=devis, factures, suivi, contrats, clients, catalogue, imports. Écrans d'entrée (vue seule, état choisi par &etat=) : /kit?ecran=connexion (chargement, fournisseurs, aucun, erreur), retour-connexion (en-cours, erreur), invitation (chargement, apercu, nominative, invalide, acceptee). Cliquez une ligne pour ouvrir le devis, puis « Modifier l'article » pour empiler un second overlay."
           actions={<KitNewQuoteButton />}
         >
           <KitQuotesScreen openFirst={openDevis} />
