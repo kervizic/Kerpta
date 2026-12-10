@@ -19,7 +19,7 @@ export {
   type MobileSlot,
   type SortState,
 } from './DataList'
-export { Overlay, ConfirmDialog, LegacyLayer, type OverlayProps, type OverlaySize, type ConfirmDialogProps } from './Overlay'
+export { Overlay, ConfirmDialog, type OverlayProps, type OverlaySize, type ConfirmDialogProps } from './Overlay'
 export { Field, FieldGrid, type FieldProps } from './Field'
 export {
   TextInput,

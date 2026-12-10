@@ -8,7 +8,6 @@
 // se pose au-dessus et Echap ne ferme que le plus haut.
 
 import { createContext, useContext, useRef, type ReactNode } from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import {
   Dialog,
@@ -148,28 +147,5 @@ export function ConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * Hote TEMPORAIRE d'un ancien panneau (fiche client, fiche article...) ouvert
- * par-dessus un Overlay : il le place dans une couche de dialogue au-dessus
- * (focus, Echap et clics restent a l'ancien panneau). A supprimer quand ces
- * panneaux seront reecrits avec le kit (etape 4 de la spec 19).
- */
-export function LegacyLayer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <DialogPrimitive.Root open onOpenChange={(next) => !next && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          onPointerDownOutside={(e) => e.preventDefault()}
-          className="fixed inset-0 z-(--z-modal) outline-none"
-        >
-          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-          {children}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
   )
 }
