@@ -25,7 +25,8 @@ const CHOICES = [
 
 export function ChoiceStep({ onSelect }: { onSelect: (step: 'create' | 'join') => void }) {
   return (
-    <Section description="Avant de commencer, configurez votre espace de travail.">
+    <Section>
+      <p className="mb-4 text-body text-muted-foreground">Avant de commencer, configurez votre espace de travail.</p>
       <ChoiceList
         label="Que souhaitez-vous faire ?"
         choices={CHOICES}

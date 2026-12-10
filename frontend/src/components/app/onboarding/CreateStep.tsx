@@ -21,6 +21,9 @@ import {
   type CreateOrgForm,
 } from '@/lib/onboarding'
 
+// Option vide du regime de TVA : Radix refuse la valeur "", vat_regime part a null.
+const NONE = '__none__'
+
 const EMPTY_FORM: CreateOrgForm = { name: '', legalForm: '', vatRegime: '', email: '', phone: '' }
 
 export interface CreateStepProps {
@@ -140,10 +143,9 @@ export function CreateStep({ onBack, onCreated }: CreateStepProps) {
               </Field>
               <Field label="Régime TVA">
                 <SelectInput
-                  options={ONBOARDING_VAT_REGIMES}
-                  value={form.vatRegime}
-                  onValueChange={set('vatRegime')}
-                  placeholder="Sélectionner"
+                  options={[{ value: NONE, label: 'Sélectionner' }, ...ONBOARDING_VAT_REGIMES]}
+                  value={form.vatRegime || NONE}
+                  onValueChange={(v) => set('vatRegime')(v === NONE ? '' : v)}
                 />
               </Field>
               <FieldGrid>
