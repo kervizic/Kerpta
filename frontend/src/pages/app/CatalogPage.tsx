@@ -11,7 +11,7 @@ import { Plus } from 'lucide-react'
 import { Button, DataList, Page, Section, SwitchInput, type FilterValues } from '@/components/blocks'
 import { ProductCreateOverlay } from '@/components/app/catalog/ProductCreateOverlay'
 import { ProductOverlay } from '@/components/app/catalog/ProductOverlay'
-import { PRODUCT_COLUMNS, productSearch } from '@/components/app/catalog/productColumns'
+import { productColumns, productSearch } from '@/components/app/catalog/productColumns'
 import { useProductList } from '@/hooks/useProducts'
 import { CATALOG_PAGE_SIZE, productIdFromPath, type Product } from '@/lib/catalog'
 
@@ -50,7 +50,7 @@ export default function CatalogPage() {
       <Section>
         <DataList
           label="Liste des articles"
-          columns={PRODUCT_COLUMNS}
+          columns={productColumns(archived)}
           rows={list.rows}
           rowKey={(p: Product) => p.id}
           rowLabel={(p) => p.name}

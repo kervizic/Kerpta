@@ -43,7 +43,7 @@ export interface ProductOverlayProps {
   onOpenChange: (open: boolean) => void
 }
 
-const amountText = (v: number | string | null | undefined) => (v == null || v === '' ? '' : String(toAmount(v)))
+const amountText = (v: number | string | null | undefined) => (v == null || v === '' ? '' : toAmount(v).toFixed(2))
 
 export function ProductOverlay({ productId, open, onOpenChange }: ProductOverlayProps) {
   const product = useProduct(productId)

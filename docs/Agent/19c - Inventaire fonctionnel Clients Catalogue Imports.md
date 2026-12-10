@@ -130,7 +130,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 64. [~] Prix TTC = arrondi(HT x (1 + TVA)) en flottants. - `lib/catalog.ts` (`productTTC`) : règle du backend (TVA arrondie ROUND_HALF_UP au centime puis ajoutée), calcul en centimes ; identique sauf demi-centimes
 65. [x] Chargement, liste vide « Aucun article trouvé ». - DataList
 66. [x] Pagination par 25 (Précédent / Suivant, « Page x / y ») si plus de 25. - DataList (`pagination`)
-67. [x] Mobile : cartes (nom, réf., prix HT, prix TTC). - DataList : titre = désignation, sous-titre = réf., montant = prix HT, badge Archivé ; prix TTC, unité et TVA en méta
+67. [~] Mobile : cartes (nom, réf., prix HT, prix TTC). - DataList : titre = désignation, sous-titre = réf., montant = prix HT, badge Archivé, unité et TVA en méta. Écart : prix TTC dans la fiche seulement (sans libellé, un second montant était ambigu sur la carte)
 68. [x] Clic sur une ligne -> fiche article. - `pages/app/CatalogPage.tsx`
 69. [x] Lien direct `/app/catalogue/{id}` : la fiche s'ouvre d'emblée. - `pages/app/CatalogPage.tsx` (`initialTarget`), `lib/catalog.ts` (`productIdFromPath`)
 70. [x] Fermeture de la fiche : liste rechargée. - `hooks/useProducts.ts` : chaque écriture invalide `catalog` (liste, fiche, recherches d'articles des documents)
@@ -197,7 +197,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 
 Partie A (Clients) : 59 points, 47 à l'identique `[x]`, 12 avec un écart assumé `[~]`, 0 en suspens.
 
-Partie B (Catalogue) : 43 points (60 à 102), 27 `[x]`, 14 `[~]`, 2 `[!]` reproduits tels quels
+Partie B (Catalogue) : 43 points (60 à 102), 26 `[x]`, 15 `[~]`, 2 `[!]` reproduits tels quels
 (variante en mode coefficient sans coefficient, lien d'achat sans fournisseur), 0 en suspens.
 Supprimé : ancienne `CatalogPage` (`NewProductModal`, `ProductDetailModal`), ancien
 `UnitCombobox` (remplacé en place).
