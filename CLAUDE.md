@@ -21,8 +21,8 @@ Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
 | Auth | Supabase Auth self-hosted - OAuth uniquement (Google/Microsoft/Apple) |
 | BDD | PostgreSQL 18 + RLS isolation par organization_id |
 | Queue | Redis + Celery + Celery Beat |
-| PDF | Playwright + lib factur-x (Factur-X EN 16931) |
-| OCR | PaddleOCR-VL via LiteLLM (lib python paddleocr) |
+| PDF | WeasyPrint + Jinja2 + lib factur-x (Factur-X EN 16931) |
+| OCR | PaddleOCR-VL (PaddleX Serving distant) + modele VL via LiteLLM |
 | Stockage | StorageAdapter par org (FTP/SFTP/GDrive/OneDrive/Dropbox/S3) - PAS de MinIO |
 | Hebergement | VPS OVH - Docker Compose |
 
@@ -60,27 +60,29 @@ Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
 
 ## Architecture frontend
 
-**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.**
+**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 3 faites (coque + Devis), etape 4 en cours.
 
-- Pages dans `src/pages/`, composants dans `src/components/`
-- `src/components/ui/` : composants shadcn et @fluid installes, jamais modifies (on les enveloppe ou on les compose)
-- API via TanStack Query uniquement - pas de fetch direct
-- Appels API via `orgGet/orgPost/orgPatch/orgDelete` de `src/lib/orgApi.ts`
-- State global via Zustand - pas de prop drilling profond
-- Routing : AppShell fait du path matching dans `/app/$` - pas de routes separees
+- **Une page = un assemblage de blocs** de `src/components/blocks/` (import unique `@/components/blocks`) : Page, Section, DataList, Overlay, ConfirmDialog, Field, controles, LineEditor, Totals, StatusBadge, Money, DateText, SettingsList, EmptyState... Une page declare des donnees (colonnes, champs, actions) et les passe aux blocs. Cible : moins de 300 lignes par fichier
+- **Zero valeur en dur** dans les pages et les blocs : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]`. Tokens du theme uniquement. Si un besoin n'existe pas dans le kit, on l'ajoute au kit, jamais dans la page
+- `src/components/ui/` : composants @fluid (et shadcn) installes par URL de registre, **jamais modifies** (on les enveloppe ou on les compose)
+- `src/components/app/` : blocs metier (coque `shell/`, `quotes/`, et a l'etape 4 `documents/` pour les composants communs aux documents a lignes) ; pages dans `src/pages/`
+- **Donnees** : un fichier de hooks TanStack Query par domaine dans `src/hooks/` (`useQuotes.ts`, `useClients.ts`...), construits sur `orgGet/orgPost/orgPatch/orgDelete` via `src/lib/apiContext.tsx` (adaptateur factice seulement dans les apercus `/kit?ecran=...`). Organisation active dans chaque cle de cache (`useOrgScope`). Pas de fetch direct, pas de chargement `useState` + `useEffect`
+- **Logique pure** (calculs, parametres de liste, formulaire <-> charge utile) dans `src/lib/`, testee par vitest : `money.ts` (formule de TVA unique alignee sur le backend, calcul en centimes : decision du 2026-12-10, implementee a l'etape 4), `status.ts` (registre statut -> libelle + ton), `quotes.ts`, `documentLines.ts`
+- **`src/lib/formStyles.ts` : en voie de suppression (etape 7), INTERDIT dans le code nouveau.** Seules les anciennes pages l'importent encore
+- **Icones : `lucide-react` uniquement**
 - **Theme** : Tailwind v4, pas de `tailwind.config.js`. Tout est dans `src/index.css` :
-  - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter) et `font-sarpanch` (logo uniquement)
-  - variables shadcn en clair (`:root`) et sombre (`.dark`) : `background`, `foreground`, `card`, `muted`, `muted-foreground`, `primary` (#ff9900), `border`, `input`, `ring`...
+  - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter variable auto-hebergee) et `font-sarpanch` (logo uniquement)
+  - variables shadcn gris neutres en clair (`:root`) et sombre (`.dark`) : `background`, `foreground`, `card`, `muted`, `muted-foreground`, `primary` (#ff9900, accent seulement), `border`, `input`, `ring`...
   - tons semantiques `neutral`, `info`, `success`, `warning`, `danger` + `brand`, chacun en `-bg`, `-fg`, `-border` (ex. `bg-success-bg text-success-fg`)
-  - utiliser les tokens (`bg-card`, `text-muted-foreground`...), jamais de hex ni de `gray-xxx` dans du nouveau code
+  - dark mode : classe `.dark` sur `<html>` (themeStore), les tokens basculent seuls
 - `cn()` de `src/lib/utils.ts` pour composer des classes ; `components.json` configure shadcn (style radix-nova) et le registre `@fluid`
 - Animations : `motion` (`motion/react`), racine sous `MotionConfig reducedMotion="user"`, ressorts @fluid, uniquement `transform`/`opacity`
-- **Pont temporaire `src/lib/formStyles.ts`** (supprime a l'etape 7 de la refonte) : les anciennes pages importent encore BTN, BTN_SM, BTN_SECONDARY, BTN_DANGER, BTN_DANGER_SM, BTN_CLOSE, BTN_LINK, INPUT, SELECT, LINE_INPUT, LINE_SELECT, TEXTAREA, OVERLAY_*, CARD, SECTION, LABEL, BADGE_COUNT. Ces constantes reposent sur les tokens. Le nouveau code utilise le kit de blocs de la spec 19
-- Couleur principale : token `primary` / palette `kerpta` - JAMAIS `orange-*` Tailwind
-- Responsive : cards mobile (`md:hidden`), table desktop (`hidden md:block`)
-- Dark mode : variante `dark:` pilotee par la classe `.dark` sur `<html>` (themeStore) ; les tokens basculent seuls
-- Overlays : toute navigation intra-page ouvre un overlay, jamais une nouvelle page
-- Formatage montants : `toLocaleString('fr-FR', { minimumFractionDigits: 2 })`
+- Routing : AppShell fait du path matching dans `/app/$` (`components/app/shell/routes.tsx`) - pas de routes separees
+- Overlays : toute navigation intra-page ouvre un `Overlay`, jamais une nouvelle page
+- Responsive : gere par les blocs (DataList : table desktop, cartes mobile ; barre laterale en tiroir sous 1024 px)
+- Montants et dates : blocs `Money` / `DateText` et `formatEuro` de `lib/money.ts` (fr-FR)
+- State global via Zustand (authStore, moduleStore, themeStore) - pas de prop drilling profond
+- Demonstration du kit : page publique `/kit`, apercus d'ecran `/kit?ecran=devis`
 
 ## Domaine metier
 
@@ -118,7 +120,7 @@ Tu es le lead dev de Kerpta. Emmanuel est le client/product owner.
 
 ## Docs
 
-- Specs techniques : `docs/Agent/` (01-18 + 00 contexte + PCG-2026)
+- Specs techniques : `docs/Agent/` (01-19 + 19a + 00 contexte + PCG-2026)
 - **18 - Documents d'Execution.md** : architecture unifiee commandes/BL/attachements/situations
 - Prompts implementation : `docs/Agent/PROMPT-CLAUDE-CODE-*.md` - LES LIRE avant d'implementer
 - Ne mettre a jour docs/ que si une decision devie des specs existantes
@@ -135,11 +137,14 @@ backend/app/
   storage/        <- StorageAdapter
   tasks/          <- taches Celery
 frontend/src/
-  components/app/ <- composants metier (AppShell, AppSidebar, PageLayout, ClientCombobox...)
-  components/ui/  <- shadcn (NE PAS TOUCHER)
-  pages/app/      <- pages applicatives (QuotesPage, ExecutionsPage, InvoicesPage...)
-  stores/         <- state Zustand (authStore, moduleStore, themeStore)
-  lib/            <- utilitaires (api.ts, orgApi.ts, formStyles.ts)
+  components/blocks/ <- kit de blocs Kerpta (Page, Section, DataList, Overlay, LineEditor...)
+  components/app/    <- blocs metier (AppShell + shell/, quotes/, documents/ a venir, anciens composants)
+  components/ui/     <- @fluid + shadcn (NE PAS TOUCHER)
+  hooks/             <- hooks TanStack Query par domaine (useQuotes, useClients...)
+  pages/app/         <- pages applicatives (QuotesPage, ExecutionsPage, InvoicesPage...)
+  pages/kit/         <- apercus /kit?ecran=... (adaptateur factice previewApi.ts)
+  stores/            <- state Zustand (authStore, moduleStore, themeStore)
+  lib/               <- logique pure testee (money, status, quotes, documentLines), apiContext, orgApi ; formStyles.ts (pont, a supprimer)
 ```
 
 ## Checklist avant de coder

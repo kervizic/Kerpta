@@ -2,86 +2,87 @@
 
 ## Principe de priorisation
 
-Une fonctionnalité n'entre dans un sprint que si elle peut être utilisée de bout en bout sans dépendre d'un module qui n't pas encore construit. On construit des verticales complètes, pas des couches horizontales incomplètes.
+Une fonctionnalité n'entre dans un sprint que si elle peut être utilisée de bout en bout sans dépendre d'un module qui n'est pas encore construit. On construit des verticales complètes, pas des couches horizontales incomplètes.
+
+Ce document a été remis à jour le 10 décembre 2026 en vérifiant le code : ce qui est indiqué comme fait existe réellement. Kerpta est en beta privée et n'est pas encore en service.
+
+Quelques choix ont été arrêtés depuis la première version de cette roadmap : la connexion se fait **uniquement par Google, Microsoft ou Apple** (pas de mot de passe), la lecture automatique des documents utilise **PaddleOCR-VL** et des modèles d'IA passant par **LiteLLM** (pas Mindee), les PDF sont produits par **WeasyPrint**, la signature électronique se fera avec **DocuSeal** (pas YouSign), et aucun service d'envoi d'emails n'est encore branché (pas de Resend).
 
 ---
 
-## Phase 1 — MVP (mois 1 à 3)
+## En cours : la refonte de l'interface
 
-**Objectif : un freelance peut remplacer son générateur de factures Word/Excel.**
+Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les quatre premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, puis la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre). L'étape 4 est en cours : d'abord Factures, Suivi et Contrats (avec une règle de calcul de TVA unique, identique à celle du serveur), puis Clients, Catalogue et Import IA. Viendront ensuite les réglages (étape 5), l'entrée dans l'application et le site vitrine (étape 6), et le grand ménage final (étape 7).
 
-### Mois 1 — Les fondations
-
-Le premier mois pose les bases techniques et les premiers écrans utilisables. On commence par l'authentification complète (inscription, connexion, récupération de mot de passe) via Supabase Auth. Vient ensuite l'onboarding qui permet à un nouveau client de créer sa société en saisissant son SIRET — l'application récupère automatiquement les informations depuis l'INSEE — puis de choisir son régime de TVA. La gestion des clients est ensuite construite : créer, modifier, archiver des fiches clients avec auto-complétion SIRET. Enfin, le catalogue de produits et services pour éviter de ressaisir les mêmes prestations à chaque facture. Tout cela repose sur l'API REST de base et les premières migrations de base de données.
-
-### Mois 2 — La facturation
-
-C'est le cœur du produit. La création de factures avec le formulaire complet (splitscreen formulaire + aperçu PDF en temps réel). La numérotation automatique : PF-2026-0001 (proforma à la création) puis FA-2026-0001 (définitif à la validation), séquentielle et sans trou. La génération du fichier Factur-X EN 16931 (PDF/A-3 + XML). L'envoi par email avec le fichier en pièce jointe via Resend. L'enregistrement des paiements reçus. La mise à jour automatique des statuts (facture passée en retard si la date d'échéance est dépassée, gérée par une tâche Celery planifiée). La liste des factures avec filtres et recherche. Et la préparation des colonnes pour la connexion future à une PDP (nullables pour l'instant).
-
-### Mois 3 — Devis et tableau de bord
-
-La création de devis avec conversion en facture en un clic. La gestion des avoirs. Le tableau de bord avec les 4 KPIs, le graphique de trésorerie sur 12 mois et les alertes. L'export CSV de la liste des factures.
-
-**Livrable de la Phase 1 :** mise en production. Cible : 50 à 100 utilisateurs bêta gratuits.
+Une question reste ouverte : retirer ou non l'intitulé « Attachement » des devis, maintenant que les attachements sont des documents d'exécution. Cela touche la base de données et les documents existants, donc la décision est reportée.
 
 ---
 
-## Phase 2 — Notes de frais + Comptabilité (mois 4 et 5)
+## Ce qui fonctionne déjà
 
-**Objectif : couvrir le quotidien d'une TPE de 1 à 5 personnes.**
+**Les fondations** : connexion OAuth, assistant d'installation, gestion de plusieurs sociétés par utilisateur avec invitations, demandes d'adhésion, rôles et modules activables. La création d'une société se fait en cherchant son SIREN : les informations sont récupérées automatiquement depuis les annuaires publics (recherche-entreprises et registre INPI). Les fiches clients (avec contacts et vérification de TVA européenne) et le catalogue d'articles (variantes par client, coefficients de prix, remises par quantité) sont en place.
 
-### Mois 4
+**La vente** : les devis (avec intitulé au choix : Devis, Attachement, BPU), leur envoi, acceptation, refus, duplication et transformation en facture ou en contrat ; les contrats avec leur budget ; le suivi d'exécution unifié (bons de commande, bons de livraison, attachements, situations d'avancement) et la facturation à partir de ces documents ; les factures avec leur numérotation (proforma puis définitive), les avoirs, et les PDF au format Factur-X ; les pièces jointes ; l'import de documents par l'IA.
 
-Le module de notes de frais en saisie manuelle, puis avec capture photo et OCR automatique via Mindee. La catégorisation automatique vers les bons comptes PCG. Le workflow de validation et remboursement. La génération automatique des écritures comptables pour chaque facture et dépense saisie.
-
-### Mois 5
-
-Le grand livre simplifié, la balance comptable, le rapprochement bancaire basique par import CSV depuis sa banque, l'export FEC en format légal, et la déclaration TVA pré-remplie (CA3 mensuelle ou CA12 annuelle).
-
-**Cible :** 300 utilisateurs dont 10% payants, 500€ de MRR.
+**L'IA** : l'administrateur de la plateforme configure les fournisseurs de modèles, les modèles et leurs trois rôles (vision, rédaction, réflexion), et suit la consommation.
 
 ---
 
-## Phase 3 — Paie (mois 6 à 8)
+## Ce qui est commencé mais incomplet
 
-**Objectif : éliminer le besoin d'un logiciel de paie séparé pour les TPE de moins de 10 salariés.**
+Plusieurs fonctions existent à moitié et doivent être terminées avant l'ouverture :
 
-### Mois 6 et 7
-
-Les fiches employés avec leurs contrats. La configuration des conventions collectives (fichier de configuration versionné mis à jour annuellement). Le moteur de calcul automatique des cotisations sociales. La génération des bulletins de salaire en PDF.
-
-### Mois 8
-
-L'export DSN v3 pour Net-Entreprises dans les délais légaux. La gestion des absences et congés. Les heures supplémentaires et leurs majorations. L'archivage légal des bulletins (5 ans côté employeur, toute la vie côté salarié).
-
-**Cible :** 1 000 utilisateurs dont 20% payants, 3 000€ de MRR.
+- **L'envoi des factures** change seulement leur statut : aucun email n'est envoyé.
+- **Le marquage d'une facture comme payée** s'appuie encore sur une ancienne colonne supprimée lors de la refonte des documents d'exécution : il provoque une erreur et doit être corrigé.
+- **Le passage automatique en retard** des factures impayées et les **factures récurrentes** ne tournent pas (pas de planificateur, et la tâche récurrente lit encore d'anciennes tables).
+- **L'import IA** ne peut pas extraire les documents tant que la passerelle LiteLLM n'est pas démarrée sur le serveur, et la validation d'un import en commande écrit encore dans une ancienne table.
+- **Le stockage par organisation** : les fichiers vont pour l'instant dans un espace unique de la plateforme.
+- **La mise à jour automatique des informations SIRENE** des entreprises n'est pas programmée.
 
 ---
 
-## Phase 4 — Bilan et déclarations fiscales (mois 9 et 10)
+## Ce qui reste à construire
 
-**Objectif : permettre la clôture d'exercice sans expert-comptable pour les cas simples.**
+**Le tableau de bord** : chiffre d'affaires, encaissements, impayés, dépenses, courbe de trésorerie sur 12 mois et alertes (impayés, devis qui expirent). Aujourd'hui la page est vide. L'export CSV des factures est aussi à faire.
 
-Bilan simplifié automatique (formulaire 2033-A), compte de résultat automatique, procédure guidée de clôture d'exercice, liasse fiscale 2033 (BIC simplifié) et 2035 (BNC), export PDF du bilan et du compte de résultat, et un mode d'accès dédié pour les experts-comptables.
+**Les achats** : fournisseurs, devis, commandes et factures fournisseurs. Les tables sont prêtes, les écrans non.
 
-**Cible :** 2 500 utilisateurs dont 25% payants, 10 000€ de MRR.
+**Les notes de frais** : saisie, photo du justificatif lue par l'IA, classement automatique dans le bon compte comptable, validation et remboursement.
+
+**Les RH et la paie** : fiches salariés, conventions collectives, calcul des cotisations, bulletins de paie en PDF, déclaration DSN, absences, congés, heures supplémentaires et archivage légal.
+
+**La comptabilité** : écritures générées automatiquement à partir des factures et des dépenses, grand livre, balance, export FEC, déclaration de TVA pré-remplie. Puis le bilan simplifié, le compte de résultat, la clôture guidée, les liasses fiscales 2033 et 2035, et un accès en lecture pour l'expert-comptable.
+
+**La signature électronique** des devis avec DocuSeal.
+
+**Le rapprochement bancaire** : d'abord par import d'un fichier de la banque, puis par connexion automatique (Powens ou Bridge).
+
+**La facturation électronique obligatoire** : connexion à une plateforme agréée (PDP), suivi des statuts, e-reporting, et Chorus Pro pour les marchés publics. La réception est obligatoire depuis septembre 2026 et l'émission le sera pour les TPE en septembre 2027 : c'est le chantier réglementaire prioritaire après la refonte.
+
+**Plus tard** : application mobile, multi-devises, API publique, catégorisation automatique des dépenses et détection d'anomalies par l'IA.
 
 ---
 
-## Phase 5 — Polish et croissance (mois 11 et au-delà)
+## Avant l'ouverture au public
 
-Application mobile React Native. Intégrations bancaires pour l'import automatique des transactions (via Powens ou Bridge). Support multi-devises (dollar, livre sterling, franc suisse). API publique pour les intégrations tierces. Signature électronique des devis via YouSign.
+Au-delà des fonctionnalités, l'exploitation doit être solidifiée : sauvegardes automatiques de la base (et test de restauration), planificateur de tâches, configuration de production propre, automatismes de déploiement GitHub réparés, chiffrement des identifiants de stockage, et une couverture de tests backend suffisante (deux fichiers de tests seulement aujourd'hui).
 
-Sur le volet réglementaire, la connexion à une PDP agréée DGFIP avant septembre 2026 (pour respecter l'obligation de réception), la gestion des statuts de retour PDP, le e-reporting B2C et international vers la DGFIP, et le support du format UBL pour les marchés publics via Chorus Pro.
+---
 
-En intelligence artificielle : catégorisation automatique des dépenses et détection d'anomalies comptables.
+## Objectifs de croissance
 
-**Cible :** 10 000 utilisateurs, 50 000€ de MRR.
+| Étape | Utilisateurs | Revenu mensuel visé |
+|---|---|---|
+| MVP | 100 bêta gratuits | 0 |
+| Notes de frais + comptabilité | 300, dont 10 % payants | 500 € |
+| Paie | 1 000, dont 20 % payants | 3 000 € |
+| Bilan | 2 500, dont 25 % payants | 10 000 € |
+| Au-delà | 10 000 | 50 000 € |
 
 ---
 
 ## Points d'attention importants
 
-**Facturation électronique** : l'intégration de Factur-X EN 16931 dès le Mois 2 est un argument commercial différenciant avant l'obligation légale de septembre 2026. Il faut absolument que la connexion PDP soit opérationnelle avant cette date pour la réception, et avant septembre 2027 pour l'émission.
+**Facturation électronique** : le format Factur-X est déjà produit pour chaque facture, ce qui est un vrai atout. Mais la connexion à une plateforme agréée n'est pas commencée, alors que la réception est obligatoire depuis septembre 2026.
 
-**Sécurité des données** : l'hébergement est en France chez OVH (conformité RGPD). Les données sont chiffrées en transit (TLS 1.3) et au repos (AES-256). Les sauvegardes quotidiennes sont conservées 30 jours. Un journal d'audit complet trace toutes les modifications importantes.
+**Sécurité des données** : l'hébergement est en France chez OVH et les échanges sont chiffrés. Les sauvegardes automatiques, le journal d'audit et le chiffrement des identifiants de stockage restent à mettre en place.
