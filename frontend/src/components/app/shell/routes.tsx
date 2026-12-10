@@ -8,11 +8,12 @@
 // Chaque page est remontee au changement d'organisation (key = organisation).
 
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
-import { Construction, LayoutDashboard } from 'lucide-react'
+import { Construction } from 'lucide-react'
 import { EmptyState, Page, Skeleton } from '@/components/blocks'
 import { initialOnboardingStep } from '@/lib/onboarding'
 import { needsOnboarding } from './nav'
 
+const DashboardPage = lazy(() => import('@/pages/app/DashboardPage'))
 const ConfigApiKeysPage = lazy(() => import('@/pages/app/ConfigApiKeysPage'))
 const OnboardingPage = lazy(() => import('@/pages/app/OnboardingPage'))
 const OrgSettingsPage = lazy(() => import('@/pages/app/OrgSettingsPage'))
@@ -117,17 +118,9 @@ export function AppRoutes({
     const Prefixed = prefixed
     content = <Prefixed key={key} />
   } else if (placeholder) content = <ModulePlaceholder title={placeholder} />
-  else content = <DashboardPlaceholder />
+  else content = <DashboardPage key={key} />
 
   return <Suspense fallback={<PageFallback />}>{content}</Suspense>
-}
-
-function DashboardPlaceholder() {
-  return (
-    <Page title="Tableau de bord">
-      <EmptyState icon={LayoutDashboard} title="Tableau de bord" description="Les modules comptables arrivent bientôt." />
-    </Page>
-  )
 }
 
 function ModulePlaceholder({ title }: { title: string }) {

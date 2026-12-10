@@ -94,7 +94,7 @@ Les renvois `Pn` et `Qn` pointent vers la spec (changements proposés et questio
 
 ## F. Tableau de bord (`/app`)
 
-53. [ ] `/app` avec une organisation : page « Tableau de bord », état vide « Les modules comptables arrivent bientôt. ». **Cible : changé (P12)**, remplacé par le tableau de bord de la spec (question Q1).
+53. [x] `/app` avec une organisation : page « Tableau de bord », état vide « Les modules comptables arrivent bientôt. ». **Cible : changé (P12)**, remplacé par le tableau de bord de la spec (question Q1). - `pages/app/DashboardPage.tsx` (sections factures à encaisser, devis en attente, à finaliser ; fenêtres de création et de document), `components/app/dashboard/columns.tsx` (marques « Échéance dépassée » / « Validité dépassée »), `components/app/shell/routes.tsx` (état vide retiré)
 54. [x] Entrée « Tableau de bord » en tête de la barre latérale, active sur `/app` exactement, visible dès qu'une organisation existe. **Cible : conservé.** - `components/app/shell/Sidebar.tsx` (`hasActiveOrg`, inchangé), `nav.ts` (`isActivePath`)
 
 ## G. Vitrine (`/`)
