@@ -28,6 +28,7 @@ import {
   DocumentLinesSection,
   DocumentOptionsFields,
   DocumentSummarySection,
+  ReadOnlyScope,
   useLegacyPanels,
 } from '@/components/app/documents'
 import { useBillingProfiles, useDocumentColumns } from '@/hooks/useBilling'
@@ -191,6 +192,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
             </Notice>
           )}
 
+          <ReadOnlyScope active={readOnly}>
           <Section title="En-tête">
             <InvoiceHeaderFields
               form={form}
@@ -238,6 +240,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
             />
           </DocumentSummarySection>
 
+          </ReadOnlyScope>
           {readOnly && invoiceId && <AttachmentsSection parentType="invoice" parentId={invoiceId} />}
         </>
       )}

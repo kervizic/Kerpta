@@ -16,6 +16,7 @@ import {
   DocumentLinesSection,
   DocumentOptionsFields,
   DocumentSummarySection,
+  ReadOnlyScope,
   useLegacyPanels,
 } from '@/components/app/documents'
 import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
@@ -177,6 +178,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
         )
       ) : (
         <>
+          <ReadOnlyScope active={readOnly}>
           <Section title="En-tête">
             <QuoteHeaderFields
               form={form}
@@ -212,6 +214,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             />
           </DocumentSummarySection>
 
+          </ReadOnlyScope>
           {readOnly && quoteId && <AttachmentsSection parentType="quote" parentId={quoteId} />}
         </>
       )}
