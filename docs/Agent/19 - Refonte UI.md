@@ -40,12 +40,18 @@ Le moins de styles différents possible, d'une page à l'autre et d'un titre à 
   composant installé : on l'enveloppe ou on le compose.
 - Police d'interface : Inter variable (axe `opsz`), auto-hébergée dans `public/fonts/`. Sarpanch
   reste réservée au logo.
+- Icônes : `lucide-react` est la seule source d'icônes (aucune autre bibliothèque, aucun SVG
+  d'icône dessiné à la main). Le favicon et les icônes d'application (générés depuis Sarpanch au
+  build) ne changent pas.
 
 ### Tokens (thème shadcn standard, pas de jeu de tokens parallèle)
 - `--primary` = orange Kerpta `#ff9900` (la palette `kerpta-50..950` existante est conservée comme
   échelle de marque), `--primary-foreground` choisi pour un contraste AA.
-- Neutres, surfaces, bordures : variables shadcn (`background`, `foreground`, `card`, `muted`,
-  `muted-foreground`, `border`, `ring`...), en clair et en sombre.
+- Neutres, surfaces, bordures : variables shadcn, gris neutres standard (base `neutral`)
+  (`background`, `foreground`, `card`, `muted`, `muted-foreground`, `border`, `ring`...), en clair
+  et en sombre.
+- `--muted-foreground` en clair : `#6b6b6b` (un cran plus foncé que le `#737373` standard, voir
+  section 8). En sombre : `#a3a3a3`, inchangé.
 - **Cinq tons sémantiques, pas un de plus** : `neutral`, `info`, `success`, `warning`, `danger`
   (plus `brand`). Chaque ton a un fond, un texte, une bordure, en clair et en sombre.
 - Texte : deux couleurs (`foreground`, `muted-foreground`). Pas de paliers d'opacité.
@@ -93,8 +99,10 @@ contrastes AA en clair et en sombre.
   `useInvoices.ts`...), construits sur `orgGet/orgPost/orgPatch/orgDelete`. Plus de chargement
   manuel `useState` + `useEffect` dans les pages.
 - Calculs de lignes (HT, TVA, TTC, prix unitaire depuis TTC) regroupés dans `src/lib/money.ts`,
-  **comportement identique à l'existant**, couverts par des tests vitest (obligatoires pour tout
-  calcul financier).
+  couverts par des tests vitest (obligatoires pour tout calcul financier). Une seule formule, alignée
+  sur le backend (section 8) : elle remplace les deux formules divergentes héritées de Devis et Factures.
+- Logique pure (paramètres de liste, formulaire <-> charge utile, colonnes) dans `src/lib/`, testée
+  par vitest ; les composants ne font qu'afficher.
 - Les contrats d'API ne changent pas. Le backend n'est pas touché par ce chantier.
 
 ## 4. Étapes
@@ -107,8 +115,9 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 0 | Assainir | Dépôt propre, code mort supprimé (`OrdersPage.tsx`, section "types de commande" qui appelle une route disparue), doublons de docs, `package-lock.json`, état du VPS | `git status` propre, VPS debout |
 | 1 | Stack | Tailwind v4, shadcn init (Radix), motion, Inter, tokens. Les anciennes pages continuent de compiler (pont temporaire dans `formStyles.ts`) | build VPS OK, l'application s'affiche comme avant |
 | 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile. **Faite le 2026-12-09** (voir CHECKPOINT.md) |
-| 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | **arrêt : validation visuelle d'Emmanuel**. **Livrée le 2026-12-09, en attente de validation** (inventaire `19a`, aperçu `/kit?ecran=devis`, voir CHECKPOINT.md) |
-| 4 | Ventes | Factures, Suivi, Contrats, Clients, Catalogue, Import IA. Raccordement Suivi dans Contrats et Factures, retrait du type `attachement` des devis | chaque écran passe l'audit |
+| 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | validation visuelle d'Emmanuel. **Faite** : livrée le 2026-12-09 (inventaire `19a`, aperçu `/kit?ecran=devis`), validée d'avance par Emmanuel le 2026-12-10 (« continue d'avancer ») : l'arrêt pour validation est levé |
+| 4a | Ventes (documents) | **En cours.** Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
+| 4b | Ventes (référentiels) | Clients, Catalogue, Import IA ; fin de `LegacyLayer` (fiche client, création de client, fiche article réécrites) | idem |
 | 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
 | 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
 | 7 | Clôture | Suppression de `formStyles.ts` et de tout l'ancien code, retrait de `/kit` du menu public, mise à jour de CLAUDE.md, `.claude/rules/architecture.md` et spec 03, audit final | zéro valeur en dur hors `components/ui`, rapport final |
@@ -125,7 +134,8 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   l'écran réécrit : avant de supprimer un ancien fichier, dresser la liste de ses fonctions et la
   cocher.
 - Aucune dépendance hors de cette liste sans demander : `tailwindcss@4`, `@tailwindcss/vite`,
-  `motion`, paquets Radix requis par les composants installés, `tw-animate-css` si shadcn l'exige.
+  `motion`, paquets Radix requis par les composants installés, `tw-animate-css` si shadcn l'exige
+  (liste étendue pendant l'étape 2, voir section 6).
 - Si une étape demande une décision (changement cassant, choix d'architecture non couvert ici),
   s'arrêter et poser la question dans le rendu.
 
@@ -136,18 +146,22 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   @fluid ou décidées par Emmanuel : `@base-ui/react` (input-group @fluid, même en saveur Radix),
   `@daypicker/react` 10 (calendar et date-picker @fluid), `@tanstack/react-table` (data-table @fluid),
   `sonner` (Toast), `tailwind-merge` 3, `vitest` 5, `zod` 4 et `@hookform/resolvers` 7.
-- `lucide-react` est la seule source d'icônes. Les composants @fluid sont écrits dans
+- `lucide-react` est la seule source d'icônes (confirmé le 2026-12-10, section 8). Les composants @fluid sont écrits dans
   `src/components/ui/` par URL de registre (pas de CLI) ; le bloc `sidebar-app` est installé dans
   `src/components/sidebar-app/` pour l'étape 3.
+- Dépendances montées (versions majeures) : `tailwind-merge` 2 -> 3, `vitest` 2 -> 5, `zod` 3 -> 4,
+  `@hookform/resolvers` 3 -> 7 (et `react-hook-form` plancher 7.55).
 - `DataList` est construit sur la `Table` @fluid (et non sur `DataTable`, trop riche pour le besoin) ;
   il n'a pas de cadre propre et se pose dans une `Section`.
 - L'accent @fluid (`--fluid-accent`) et l'anneau de focus (`--focus-ring`) suivent les tokens
   Kerpta (`--primary`, `--ring`) : un seul accent orange.
-- `lib/money.ts` conserve l'écart de calcul de TVA entre Devis et Factures derrière
-  `vatFormula: 'quote' | 'invoice'` ; arbitrage à faire par Emmanuel avant l'étape 4.
+- ~~`lib/money.ts` conserve l'écart de calcul de TVA entre Devis et Factures derrière
+  `vatFormula: 'quote' | 'invoice'`~~ : remplacé par la formule unique décidée le 2026-12-10
+  (section 8). L'option `vatFormula` est supprimée à l'étape 4 (elle existe encore dans le code
+  à la fin de l'étape 3 : `LineEditor`, `QuoteOverlay`, `KitPage`).
 
 
-## 7. Écarts décidés pendant l'étape 3 (2026-12-09, sans validation, réversibles)
+## 7. Écarts décidés pendant l'étape 3 (2026-12-09, validés avec l'étape le 2026-12-10)
 
 - Accès API des hooks par contexte (`lib/apiContext.tsx`) : `orgGet/orgPost/...` par défaut, adaptateur
   factice uniquement dans l'aperçu `/kit?ecran=devis` (`pages/kit/`). Les clés de cache incluent l'organisation active.
@@ -161,3 +175,36 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   `LegacyLayer` (hôte temporaire des anciens panneaux, à supprimer à l'étape 4).
 - Fiche client, création de client et fiche article restent les anciens composants (réécrits avec
   Clients et Catalogue à l'étape 4), ouverts par-dessus l'overlay via `LegacyLayer` ; indisponibles dans l'aperçu.
+
+## 8. Décisions du 2026-12-10 (Emmanuel)
+
+- **Icônes** : `lucide-react` seule source d'icônes, dans les blocs comme dans les pages. Favicon et
+  icônes d'application inchangés.
+- **Gris** : gris neutres shadcn confirmés. `--muted-foreground` en clair passe de `#737373` à
+  `#6b6b6b` pour tenir l'AA partout : 5.11 sur `background` `#fafafa`, 5.33 sur `card` `#ffffff`,
+  4.89 sur `muted` `#f5f5f5` (au lieu de 4.54 / 4.74 / 4.35). Sombre inchangé (`#a3a3a3`).
+  Changement de code fait à l'étape 4 (`src/index.css`, `:root`).
+- **Formule de TVA unique côté front, alignée sur le backend** (`backend/app/services/quotes.py`) :
+  - HT ligne = ROUND_HALF_UP(quantité x prix unitaire x (1 - remise / 100)) à 2 décimales ;
+  - TVA ligne = ROUND_HALF_UP(HT ligne x taux / 100) à 2 décimales ;
+  - totaux (HT, TVA par taux, TTC) = sommes des lignes ;
+  - calcul en entiers (centimes), sans flottants intermédiaires ;
+  - l'option `vatFormula` est supprimée. Implémentation et tests vitest (cas des demi-centimes :
+    89,00 HT à 5,5 % -> 4,90 ; 0,35 HT à 10 % -> 0,04) à l'étape 4.
+- **Dépendances** : `tailwind-merge` 3, `vitest` 5, `zod` 4, `@hookform/resolvers` 7 (faites à
+  l'étape 2, voir `frontend/package.json`).
+- **Étape 3 validée d'avance** (« continue d'avancer ») : arrêt pour validation levé, étape cochée.
+  Les points « non vérifiés connecté » de CHECKPOINT.md restent à tester par Emmanuel.
+- **Aperçus publics** `/kit?ecran=<écran>` : vraie coque + vraie page sur l'adaptateur factice
+  `src/pages/kit/previewApi.ts` (données en mémoire, aucun appel réseau, QueryClient isolé, refusé
+  hors de `/kit`). Existant : `devis`. Prévus à l'étape 4 : `factures`, `suivi`, `contrats`.
+- **Découpage de l'étape 4** :
+  - 4a : Factures, Suivi, Contrats. Inventaire de non-régression `19b` (même forme que `19a`).
+    Composants communs aux documents à lignes (en-tête, options, pied, colonnes...) dans
+    `src/components/app/documents/`. Raccordement du Suivi dans Contrats (onglet des documents
+    d'exécution du contrat, route `GET /api/v1/contracts/{id}/executions`) et affichage du type et
+    du numéro du document d'exécution source dans Factures (`invoices.execution_document_id`).
+  - 4b : Clients, Catalogue, Import IA.
+- **Retrait du type `attachement` des devis : reporté, à décider.** Il touche le schéma backend
+  (`organizations.quote_document_types`, `quotes.document_type`) et les données existantes, alors
+  que ce chantier ne touche pas le backend (section 3).

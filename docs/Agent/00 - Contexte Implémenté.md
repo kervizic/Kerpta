@@ -1,35 +1,160 @@
-# Contexte — Ce qui a été implémenté
+# Contexte - Ce qui a été implémenté
 
-Fichier de référence pour les sessions de développement. Résume les décisions d'architecture et les fonctionnalités déjà en base de code.
+Fichier de référence pour les sessions de développement. Liste tirée du code (branche `beta`,
+2026-12-10, Alembic `0030`) et de la base du VPS. Les intentions non codées sont dans la
+roadmap (`08 - Roadmap.md`), pas ici.
 
 ---
 
 ## Projet Kerpta
 
-SaaS de comptabilité français pour TPE/indépendants.
-Stack : **React 19 + FastAPI + PostgreSQL 18 + Docker + OVH** — Licence AGPL-3.0.
+SaaS de comptabilité français pour TPE/indépendants. Licence AGPL-3.0.
+Stack : React 19 + Vite 6 + Tailwind v4 / FastAPI + SQLAlchemy 2 async (`text()`) / PostgreSQL 18.7
+/ Redis 8.12 + Celery 5.4 / Supabase Auth (GoTrue) / Docker Compose sur VPS OVH.
 
 ### Structure de la documentation (`docs/`)
 
 | Dossier | Usage |
 |---|---|
-| `docs/` (racine) | Version maître |
-| `docs/Agent/` | Copie exacte — pour les agents IA |
-| `docs/Humain/` | Version prose narrative, sans tableaux techniques |
+| `docs/Agent/` | Specs de référence pour les agents IA (00 à 19, PCG-2026, prompts `PROMPT-CLAUDE-CODE-*.md`) |
+| `docs/Humain/` | Versions en prose des mêmes sujets, ton plus simple |
+| `docs/00 - AGENT.md` | Ancien résumé de contexte (historique) |
 
-Fichiers : `01 - Vision & Modules.md`, `02 - Base de Données.md`, `03 - Interface Utilisateur.md`, `04 - Comptabilité Française.md`, `05 - Utilisateurs & Droits.md`, `06 - Facturation Électronique.md`, `07 - Infrastructure & DevOps.md`, `08 - Roadmap.md`
-
-> **Règle de sync** : toute modification doit être répercutée en parallèle dans racine + `Agent/` + `Humain/`. `Agent/` = copie exacte. `Humain/` = prose narrative sans tableaux de colonnes.
+> **Règle de sync** : toute modification d'une spec `Agent/` est reportée dans la version
+> `Humain/` correspondante quand elle existe.
 
 ---
 
-## Module Devis — Titre configurable + BPU
+## Modules
+
+Activation par organisation : `organizations.module_config` (JSONB clé -> booléen, routes
+`GET/PATCH /api/v1/organizations/{id}/modules`, owner seulement), clés de `MODULE_DEFINITIONS`
+(`frontend/src/stores/moduleStore.ts`) : `ventes.*`, `achats.*`, `rh.*`, `compta.*`. Les colonnes
+`module_*_enabled` de `organizations` existent encore mais ne pilotent pas le menu.
+Types d'exécution activables : `organizations.enabled_exec_types`.
+
+| Module | Backend | Écran |
+|---|---|---|
+| Clients (+ contacts, recherche SIREN, VIES) | oui | `ClientsPage` (ancien style) |
+| Catalogue (articles, variantes client, coefficients, liens achats, composants, remises quantitatives) | oui | `CatalogPage` (ancien style) |
+| Devis | oui | `QuotesPage` (**réécrit**, refonte étape 3) |
+| Suivi (documents d'exécution BC / BL / AT / SA) | oui | `ExecutionsPage` (ancien style) |
+| Contrats | oui | `ContractsPage` (ancien style) |
+| Factures et avoirs (PDF + Factur-X) | oui | `InvoicesPage` (ancien style) |
+| Import IA (OCR, extraction, mapping) | oui | `ImportsPage` (ancien style) |
+| Réglages (structure, documents, vente, stockage, modules, clés API, IA) | oui | 7 pages (ancien style) |
+| Achats, RH / paie, notes de frais, comptabilité | modèles seulement | page « module en cours de développement » |
+| Tableau de bord | non | état vide |
+| Signature électronique (DocuSeal) | colonnes sur `quotes` seulement | non |
+| Messagerie entrante | modèles + `services/mail_service.py`, sans route ni table en base | non |
+
+---
+
+## Tables (57 en base, schéma `public`)
+
+Modèles SQLAlchemy (`backend/app/models/`) :
+
+| Fichier | Tables |
+|---|---|
+| `organization.py` | `organizations`, `organization_logos`, `shareholders`, `shareholder_representatives` |
+| `user.py` | `users`, `organization_memberships`, `invitations`, `organization_join_requests` |
+| `platform.py` | `platform_config` (singleton : setup, IA, clés API dont le S3 de plateforme), `platform_admin_log`, `organization_storage_configs` |
+| `platform_content.py` | `platform_content` (vitrine) |
+| `sirene.py` | `companies`, `establishments` |
+| `client.py` | `clients`, `suppliers` |
+| `contact.py` | `contacts` |
+| `product.py` | `price_coefficients`, `products`, `client_product_variants`, `product_purchase_links`, `product_components`, `product_quantity_discounts` |
+| `billing.py` | `bank_accounts`, `billing_profiles`, `payment_methods`, `custom_units` |
+| `quote.py` | `quotes`, `quote_lines` |
+| `contract.py` | `contracts` |
+| `execution.py` | `execution_documents`, `execution_lines`, `execution_links` |
+| `invoice.py` | `invoices`, `invoice_lines`, `payments` |
+| `attachment.py` | `attachments`, `document_attachments` |
+| `purchase.py` | `supplier_quotes`, `supplier_quote_lines`, `supplier_orders`, `supplier_order_lines`, `supplier_invoices`, `supplier_invoice_lines` |
+| `expense.py` | `expenses` |
+| `payroll.py` | `employees`, `payslips` |
+| `accounting.py` | `journal_entries`, `journal_entry_lines`, `tax_declarations` |
+| `ai_provider.py`, `ai_model.py`, `ai_usage_log.py`, `ai_categorization.py` | `ai_providers`, `ai_models`, `ai_usage_logs`, `ai_categorization_history` |
+
+- Tables en base sans modèle (créées par migrations 0021 à 0029, manipulées en SQL) :
+  `document_imports`, `document_import_lines`, `import_file_attachments`.
+- Modèles sans table en base (aucune migration) : `mail_configs`, `mail_queue`,
+  `mail_quarantine`, `mail_sender_list`, `employee_mail_addresses`.
+- Supprimées par la migration `0030` : `orders`, `order_lines`, `order_types`, `order_quotes`,
+  `order_invoices`, `situations`, `situation_lines`, et la colonne `invoices.situation_id`
+  (remplacée par `invoices.execution_document_id`).
+
+### Références restantes à des tables supprimées (bugs connus)
+
+- `services/invoices.py` `mark_paid` lit `invoices.situation_id` puis met à jour `situations` :
+  la route `POST /invoices/{id}/mark-paid` échoue.
+- `services/document_import.py` : la validation d'un import en commande écrit dans `orders` et
+  `order_quotes`.
+- `tasks/recurring_invoices.py` lit `orders` et écrit `order_invoices` (tâche de toute façon non
+  planifiée : pas de Celery Beat).
+
+---
+
+## Routes API (`backend/app/main.py`)
+
+| Préfixe | Fichier | Endpoints |
+|---|---|---|
+| `/health` | `main.py` | santé |
+| `/setup` | `app/setup/router.py` | assistant de premier démarrage (`/dbb`, `/oauth`, `/admin`, `/api/*`) |
+| `/api/v1/platform` | `app/platform/router.py` | contenu de la vitrine |
+| `/api/v1/config` | `app/config/router.py` | `me`, providers OAuth, clés API, OAuth, clés externes |
+| `/api/v1/companies` | `app/companies/router.py` | recherche SIREN / SIRET, fiche |
+| `/api/v1/organizations` | `app/organizations/router.py` | `me`, création, recherche, fiche, enrichissement, logo, demandes d'adhésion, modules, associés |
+| `/api/v1/invitations` | `app/invitations/router.py` | lecture et acceptation par jeton |
+| `/api/v1/billing` | `api/routes/billing.py` | style d'impression, colonnes, en-tête et pied de document, taux de TVA, arrondis, intitulés de devis, comptes bancaires (+ RIB), profils de facturation, moyens de paiement, unités |
+| `/api/v1/clients` | `api/routes/clients.py` | CRUD, devis / factures / contrats du client, contacts |
+| `/api/v1/catalog` | `api/routes/catalog.py` | articles (+ désarchivage), variantes, coefficients, liens achats, composants, remises quantitatives |
+| `/api/v1/quotes` | `api/routes/quotes.py` | liste, lignes, CRUD, envoi, acceptation, facturation, refus, duplication, conversion en contrat, archivage et PDF groupés, PDF, données d'import |
+| `/api/v1/executions` | `api/routes/executions.py` | CRUD, validation, facturation, duplication, archivage groupé, liens, chaîne, création depuis devis / exécution / contrat |
+| `/api/v1/contracts` | `api/routes/contracts.py` | CRUD, devis liés, budget, exécutions du contrat |
+| `/api/v1/invoices` | `api/routes/invoices.py` | CRUD, validation, envoi (statut seulement), paiement, avoir, archivage et PDF groupés, PDF, données d'import |
+| `/api/v1/storage` | `api/routes/storage.py` | connexions de stockage (liste, connexion, test, suppression) |
+| `/api/v1/attachments` | `api/routes/attachments.py` + `document_file_attachments.py` | pièces jointes (upload, liaison, par document / client) et fichiers de documents |
+| `/api/v1/imports` | `api/routes/document_imports.py` | imports IA (liste, fiche, lignes, validation, rejet, fichier, catalogue et suggestions) |
+| `/api/v1/ai` | `api/routes/ai.py` | `ocr` (PaddleX), `ocr-vlm` (LiteLLM), `extract-document`, `categorize`, `chat`, `generate`, `status` |
+| `/api/admin/ai` | `api/routes/admin_ai.py` | super-admin : providers, modèles, rôles, configuration, test PaddleX, usage |
+
+Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import par le modèle VL),
+`generate_recurring_invoices` (voir bugs connus).
+
+---
+
+## Frontend (`frontend/src`)
+
+- Routes TanStack (`router.tsx`) : `/` (vitrine), `/login`, `/callback`, `/invite/$token`, `/kit`
+  (kit de blocs et aperçus `?ecran=devis`), `/app/$` (coque).
+- Routage interne de la coque (`components/app/shell/routes.tsx`) :
+  - `/app` : tableau de bord (état vide), `/app/onboarding` : `OnboardingPage` ;
+  - Ventes : `/app/clients`, `/app/catalogue/*`, `/app/devis`, `/app/suivi`, `/app/contrats/*`,
+    `/app/factures`, `/app/imports` ;
+  - Configuration : `/app/org/settings`, `/app/org/modules`, `/app/config/documents`,
+    `/app/config/facturation`, `/app/config/stockage`, `/app/config/api-keys`, `/app/config/ai` ;
+  - En attente (page « module en cours de développement ») : `/app/fournisseurs`,
+    `/app/devis-fournisseur`, `/app/bons-commande`, `/app/achats`, `/app/frais`, `/app/salaries`,
+    `/app/paie`, `/app/journal`, `/app/grand-livre`, `/app/balance`, `/app/tva`.
+- Refonte UI (spec 19) : coque et Devis réécrits sur le kit `components/blocks/` ; hooks TanStack
+  Query `hooks/useQuotes.ts`, `useBilling.ts`, `useClients.ts`, `useProducts.ts`,
+  `useAttachments.ts`, `useImports.ts`, `useOrgScope.ts` ; accès API par `lib/apiContext.tsx` ;
+  logique pure testée `lib/money.ts`, `lib/status.ts`, `lib/quotes.ts`, `lib/documentLines.ts`.
+  Les autres pages importent encore `lib/formStyles.ts`.
+- Stores Zustand : `authStore`, `moduleStore`, `themeStore`.
+
+---
+
+## Module Devis : titre configurable + BPU
 
 | Table / Colonne | Type | Détail |
 |---|---|---|
-| `organizations.quote_document_types` | JSONB | Liste des intitulés disponibles. Défaut : `["Devis","Attachement","BPU"]` |
+| `organizations.quote_document_types` | JSONB | Intitulés disponibles. Défaut : `["Devis","Attachement","BPU"]` |
 | `quotes.document_type` | VARCHAR | Intitulé choisi à la création |
-| `quotes.show_quantity` | BOOLEAN | Si `false` : masque la colonne quantité **et** tous les totaux (redondants sans quantité) |
+| `quotes.show_quantity` | BOOLEAN | Si `false` : masque la colonne quantité **et** tous les totaux |
+
+Le retrait de l'intitulé `Attachement` (devenu un document d'exécution AT) est reporté : à décider.
 
 ---
 
@@ -37,96 +162,74 @@ Fichiers : `01 - Vision & Modules.md`, `02 - Base de Données.md`, `03 - Interfa
 
 | Table | Rôle |
 |---|---|
-| `price_coefficients` | Multiplicateurs nommés (ex. "Matière ×1.2") — généraux ou client-spécifiques |
-| `products` (enrichi) | `is_in_catalog`, `client_id` (article dédié client), `sale_price_mode` ENUM, `sale_price_coefficient_id`, `is_composite` |
-| `client_product_variants` | Adaptation d'un article catalogue pour un client (ref, nom, prix). `price_mode` : `inherit/fixed/coefficient`. `variant_index` pour les doublons. UNIQUE(product_id, client_id, variant_index) |
-| `product_purchase_links` | Lien article ↔ achat fournisseur — calcul du prix de vente depuis le prix d'achat |
-| `product_components` | (futur) Articles composés |
+| `price_coefficients` | Multiplicateurs nommés (ex. "Matière ×1.2"), généraux ou client-spécifiques |
+| `products` | `is_in_catalog`, `client_id` (article dédié client), `sale_price_mode`, `sale_price_coefficient_id`, `is_composite` |
+| `client_product_variants` | Adaptation d'un article pour un client (ref, nom, prix), `price_mode` `inherit/fixed/coefficient`, `variant_index`, UNIQUE(product_id, client_id, variant_index) |
+| `product_purchase_links` | Lien article <-> achat fournisseur, prix de vente depuis le prix d'achat |
+| `product_components` | Articles composés (routes CRUD présentes) |
+| `product_quantity_discounts` | Remises par quantité |
 
-- `quote_lines.client_product_variant_id` → FK vers `client_product_variants`
-
----
-
-## BC → Facture
-
-- `invoices.purchase_order_id` → FK `client_purchase_orders`
-- La facture générée depuis un BC inclut automatiquement la référence du bon de commande client.
+- `quote_lines.client_product_variant_id` -> FK `client_product_variants`.
 
 ---
 
-## Stockage Fichiers (sans MinIO)
+## Référence de commande client sur facture
 
-**Principe RGPD : Kerpta ne stocke aucun fichier sur ses serveurs.**
-
-| Table | Rôle |
-|---|---|
-| `organization_storage_configs` | `provider` ENUM (`ftp/sftp/google_drive/onedrive/dropbox/s3`), `credentials` JSONB chiffrés AES-256, `base_path` |
-
-- `StorageAdapter` : abstraction Python (`upload` / `delete` / `exists`) — chaque fichier est poussé vers le storage de l'organisation.
-- Tous les champs `pdf_url` en base pointent vers le storage externe.
-
-> ⚠️ MinIO mentionné dans `00 - AGENT.md` (stack résumé) est **remplacé** par ce système de stockage externe configurable.
+`invoices.purchase_order_id` a été supprimé (migration 0017). Le champ texte
+`invoices.purchase_order_number` est conservé pour l'affichage PDF ; le lien vers une commande
+passe par les documents d'exécution (`invoices.execution_document_id`).
 
 ---
 
-## Authentification — OAuth uniquement (pas d'email/mot de passe)
+## Stockage de fichiers
 
-- **Supabase Auth self-hosted** avec `GOTRUE_EXTERNAL_EMAIL_ENABLED=false` et `GOTRUE_DISABLE_SIGNUP=true`
-- Providers : Google, Microsoft, Apple
-- Inscription uniquement par invitation → redirection OAuth
+- Cible : stockage par organisation (`organization_storage_configs`, providers
+  `s3/ftp/sftp/google_drive/onedrive/dropbox`), aucun fichier sur les serveurs Kerpta, pas de MinIO.
+- Réel : l'envoi passe par **un S3 de plateforme** (`platform_config.api_keys->'s3'`,
+  `services/storage.py`, `app/storage/s3.py`), seul adaptateur implémenté. Les identifiants sont en
+  JSONB non chiffré. Détail : spec 07.
 
 ---
 
-## Assistant de Configuration (premier démarrage)
+## Authentification : OAuth uniquement
 
-| Table | Colonnes clés |
-|---|---|
-| `platform_config` (singleton) | `setup_completed`, `setup_step` (1–4), `instance_name` |
+- Supabase Auth (GoTrue v2.158.1) auto-hébergé, `GOTRUE_EXTERNAL_EMAIL_ENABLED=false`.
+- Providers : Google, Microsoft (Azure), Apple, configurés par l'assistant `/setup`.
+- `GOTRUE_DISABLE_SIGNUP=false` : la création de compte OAuth est ouverte ; l'accès à une
+  organisation passe par création, invitation ou demande d'adhésion validée.
+- JWT vérifiés côté API en HS256.
 
-### Flow d'initialisation
+---
+
+## Assistant de configuration (premier démarrage)
+
+`platform_config` : `setup_completed`, `setup_step` (1 à 3), `instance_name`.
 
 ```
-Étape 1 : Config DB
-  → DATABASE_URL absent → page setup même sans BDD
-  → Écriture DATABASE_URL dans .env → alembic upgrade head → platform_config {setup_step: 2}
-
-Étape 2 : Config OAuth
-  → Écriture des variables GOTRUE_* → {setup_step: 3}
-
-Étape 3 : Premier login OAuth
-  → Premier utilisateur → is_platform_admin = true
-  → {setup_completed: true} → redirect admin.kerpta.fr
-
-Pages FastAPI Jinja2 sur /setup/* — auto-désactivées après setup_completed.
+Étape 1 (/setup/dbb)   : DATABASE_URL écrit dans .env -> alembic upgrade head -> setup_step 2
+Étape 2 (/setup/oauth) : variables GOTRUE_* -> redémarrage GoTrue -> setup_step 3
+Étape 3 (/setup/admin) : premier login OAuth -> is_platform_admin = true -> setup_completed
 ```
+
+Pages Jinja2 servies par FastAPI, désactivées après `setup_completed`.
 
 ---
 
-## Signature Électronique — DocuSeal
+## IA
 
-- **DocuSeal** — open source AGPL-3.0, Docker, REST API + webhooks + composant React
-- `organizations.module_esignature_enabled` BOOLEAN
+- Configuration super-admin (`/api/admin/ai`, page `/app/config/ai`) : providers, modèles, trois
+  rôles (VL, Instruct, Thinking), URL LiteLLM, URL PaddleX, prompt d'extraction, suivi d'usage.
+- Appels via LiteLLM (API compatible OpenAI). OCR brut : PaddleX Serving distant (PaddleOCR-VL).
+  Extraction des imports : modèle VL via LiteLLM (`ocr_vlm`, tâche Celery).
+- Le conteneur `litellm` n'est pas démarré sur le VPS (voir spec 07).
 
-| Colonne | Type | Détail |
-|---|---|---|
-| `quotes.signature_status` | ENUM | `none / awaiting / viewed / signed / refused` |
-| `quotes.signature_request_id` | VARCHAR | ID retourné par DocuSeal |
-| `quotes.signed_at` | TIMESTAMP | Horodatage de signature |
-| `quotes.signed_pdf_url` | TEXT | URL du PDF signé (via StorageAdapter) |
+---
 
-### Flow
+## Signature électronique : DocuSeal (prévu)
 
-```
-1. Bouton "Envoyer pour signature"
-2. PDF envoyé à DocuSeal
-3. Email automatique au client
-4. Webhook DocuSeal → statut mis à jour
-5. PDF signé rapatrié via StorageAdapter
-6. Devis passe en accepted
-```
-
-- DocuSeal → container Docker supplémentaire (`sign.kerpta.fr`), peut réutiliser le même PostgreSQL.
-- Conforme **eIDAS** (signature électronique simple) — suffisant pour les TPE.
+Colonnes présentes sur `quotes` : `signature_status` (`none / awaiting / viewed / signed /
+refused`), `signature_request_id`, `signed_at`, `signed_pdf_url`. Aucun service, route ni
+conteneur DocuSeal. Spécification : `11 - Signature Électronique.md`.
 
 ---
 
@@ -134,35 +237,33 @@ Pages FastAPI Jinja2 sur /setup/* — auto-désactivées après setup_completed.
 
 | Table | Rôle |
 |---|---|
-| `organization_logos` | Logo 1-to-1 avec organizations — PK = organization_id, séparé pour ne pas alourdir les SELECT |
+| `organization_logos` | Logo 1-to-1 avec organizations, PK = organization_id, base64 en base (`logo_b64`, `logo_thumb_b64`) |
 
-- Processing Pillow : resize 400×400 LANCZOS, conversion PNG, < 100 KB
-- `logo_thumb_b64` : miniature 64×64 px incluse dans `get_user_memberships` via LEFT JOIN (sidebar OrgSelector)
-- Upload via `POST /organizations/{id}/logo` (multipart/form-data, UploadFile FastAPI)
-- Routes : `GET /organizations/{id}/logo`, `DELETE /organizations/{id}/logo`
+- Traitement Pillow (redimensionnement, PNG) ; miniature incluse dans `GET /organizations/me`
+  (sélecteur d'organisation de la coque).
+- Routes : `POST/GET/DELETE /api/v1/organizations/{id}/logo`.
 
 ---
 
-## Base SIRENE Centralisée
+## Base SIRENE centralisée
 
 | Table | Rôle |
 |---|---|
-| `companies` | Cache SIREN national — PK = siren CHAR(9), status active/closed |
-| `establishments` | Cache SIRET national — PK = siret CHAR(14), FK → companies.siren |
+| `companies` | Cache SIREN national, PK = siren CHAR(9), status active/closed |
+| `establishments` | Cache SIRET national, PK = siret CHAR(14), FK -> companies.siren |
 
-- `clients.company_siren` + `suppliers.company_siren` + `organizations.siren` → FK nullable vers `companies.siren`
-- Celery Beat : tâche `sirene.sync_all` toutes les 86400s (2h Europe/Paris)
-- Règle métier : `establishments.status = 'closed'` → non sélectionnable comme `billing_siret`
-  - Validé backend (`update_organization` : HTTP 422 si établissement fermé)
-  - Désactivé frontend : badge "Fermé" rouge + bouton disabled dans OrgSettingsPage
+- Sources : recherche-entreprises.api.gouv.fr et RNE INPI (`app/companies/`), VIES pour la TVA UE.
+- `clients.company_siren`, `suppliers.company_siren`, `organizations.siren` -> FK nullable vers `companies.siren`.
+- Règle métier : un établissement `closed` n'est pas sélectionnable comme `billing_siret`
+  (contrôle backend dans `update_organization`).
+- **Pas de synchronisation planifiée** : aucune tâche `sirene.sync_all` dans le code.
 
-### Gestion des sociétés étrangères et françaises manuelles
+### Sociétés étrangères et françaises manuelles
 
 | `country_code` | `company_siren` | Mode |
 |---|---|---|
-| `FR` | renseigné | Sync SIRENE automatique |
-| `FR` | NULL | FR manuel (SIREN non trouvé) — org-scoped, pas de sync |
-| autre | NULL | Étranger — org-scoped, VIES optionnel (EU) |
+| `FR` | renseigné | Données SIRENE |
+| `FR` | NULL | FR manuel, propre à l'organisation |
+| autre | NULL | Étranger, propre à l'organisation, VIES optionnel (UE) |
 
-- Migration 0009 : `country_code CHAR(2) DEFAULT 'FR'` sur `clients` et `suppliers`
-- Les données étrangères/manuelles restent **scoped à l'organisation** (pas de base partagée)
+- Migration 0009 : `country_code CHAR(2) DEFAULT 'FR'` sur `clients` et `suppliers`.

@@ -1,645 +1,302 @@
 # Infrastructure & DevOps
 
-VPS OVH + Docker Compose → OVH Managed Kubernetes. GitHub Actions CI/CD.
+VPS OVH + Docker Compose (un seul fichier `docker-compose.yml`). État vérifié le 2026-12-10 dans
+le dépôt et sur le VPS (`/opt/kerpta`, branche `beta`).
 
 ---
 
 ## Architecture
 
 ```
-Navigateur/Mobile
+Navigateur / mobile
     ↓ HTTPS
-nginx (reverse proxy + SSL/TLS Let's Encrypt)
-    ├── kerpta.fr / www.kerpta.fr  → React SPA (landing + app — port 3000)
-    ├── api.kerpta.fr              → FastAPI (port 8000)
-    └── auth.kerpta.fr             → Supabase Auth (port 9999)
+nginx de l'hôte (reverse proxy + Let's Encrypt, /etc/nginx/sites-enabled/kerpta.fr)
+    ├── kerpta.fr / www.kerpta.fr  → conteneur frontend (nginx, port 3000)
+    │                                  ├── /             SPA React (vitrine + application)
+    │                                  └── /api, /setup, /health → api:8000 (réseau Docker)
+    ├── api.kerpta.fr              → api (FastAPI, port 8000)
+    └── auth.kerpta.fr /auth/v1/   → supabase-auth (GoTrue, port 9999)
                              ↓
-                    Worker Celery (jobs async)
+                    worker Celery (tâches asynchrones)
                              ↓
-              ┌──────────────────────────────┐
-              │  PostgreSQL 18               │
-              │  Redis (queue + cache)       │
-              └──────────────────────────────┘
-                             ↓ APIs externes
-              INSEE Sirene | Resend | Mindee | OAuth | DocuSeal (e-signature)
-
-              ↓ Stockage fichiers — ZÉRO fichier sur les serveurs Kerpta
-              StorageAdapter (par organisation, configuré dans Paramètres → Stockage)
-              ├── FTP / SFTP  (serveur propre)
-              ├── Google Drive (OAuth)
-              ├── Microsoft OneDrive (OAuth)
-              ├── Dropbox (OAuth)
-              └── S3-compatible (clé API — OVH Object Storage, AWS, Scaleway…)
+              ┌──────────────────────────────────┐
+              │  postgres (PostgreSQL 18.7)      │
+              │  redis (Redis 8.12, broker)      │
+              └──────────────────────────────────┘
+                             ↓ services externes
+   recherche-entreprises.api.gouv.fr | RNE INPI | VIES | OAuth (Google/Microsoft/Apple)
+   LiteLLM (modèles IA) | PaddleX Serving distant (PaddleOCR-VL) | S3 (fichiers)
 ```
 
-> **Principe RGPD fondateur :** Kerpta ne stocke aucun fichier sur ses serveurs — ni PDF de factures, ni justificatifs de dépenses, ni bulletins de paie. Chaque organisation configure son propre espace de stockage. Les fichiers partent directement vers le stockage du client. Kerpta n'en voit jamais le contenu.
-
-## Stockage fichiers
-
-### Philosophie
-
-Kerpta est une application de **données** (métadonnées, montants, statuts), pas une application de **stockage**. Déléguer le stockage à un service tiers choisi par l'organisation apporte trois avantages :
-
-- **RGPD** : aucun fichier client ne transite ou ne réside sur les serveurs Kerpta — obligation de conformité réduite au minimum.
-- **Coût** : pas de stockage objet à provisionner ni à facturer côté Kerpta — l'organisation utilise l'espace qu'elle possède déjà (Google Drive, OneDrive, Dropbox...).
-- **Souveraineté** : les fichiers restent dans un environnement déjà contrôlé et sauvegardé par l'organisation.
-
-### Fonctionnement
-
-1. L'organisation configure son stockage une seule fois dans **Paramètres → Stockage** (provider + credentials + dossier racine).
-2. Kerpta teste la connexion et stocke la config chiffrée dans `organization_storage_configs`.
-3. À chaque génération de fichier (PDF facture, bulletin de paie, justificatif...), Kerpta :
-   - génère le fichier en mémoire (jamais écrit sur disque)
-   - le pousse vers le storage de l'organisation via `StorageAdapter`
-   - stocke uniquement l'URL/chemin résultant dans le champ `*_url` de la BDD
-
-### Providers supportés
-
-| Provider | Authentification | Notes |
-|---|---|---|
-| FTP / SFTP | user/password + host | pour serveurs propres |
-| Google Drive | OAuth2 | dossier Kerpta/ créé automatiquement |
-| Microsoft OneDrive | OAuth2 (MSAL) | dossier Kerpta/ créé automatiquement |
-| Dropbox | OAuth2 | dossier Apps/Kerpta/ |
-| S3-compatible | Access Key + Secret | OVH Object Storage, AWS S3, Scaleway, Backblaze… |
-
-### Impact sur l'architecture technique
-
-- **Pas de MinIO** dans la stack — le `docker-compose.prod.yml` ne contient aucun service de stockage objet.
-- Le `StorageAdapter` est une abstraction Python (`app/storage/adapter.py`) avec une interface commune : `upload(file_bytes, path) → url`, `delete(path)`, `exists(path)`.
-- Les credentials sont chiffrés au repos dans la colonne `organization_storage_configs.credentials` (AES-256 avec la `SECRET_KEY` du serveur).
-- Si aucun stockage n'est configuré, la génération de PDF reste possible mais le fichier n'est pas persisté (URL = null) — l'utilisateur peut le télécharger directement.
-
-### Variables d'environnement
-
-Aucune variable de stockage centralisée — la config est par organisation en base. Seule la clé de chiffrement est une variable serveur :
-
-```bash
-STORAGE_ENCRYPTION_KEY=   # openssl rand -hex 32 — chiffrement des credentials organisations
-```
+Le frontend appelle l'API en relatif (`/api/v1`, `VITE_API_URL` sinon) : en pratique le trafic
+applicatif passe par le nginx du conteneur frontend.
 
 ---
 
-## Workflow CI/CD — règle d'or
+## Services Docker Compose
 
-**Agent Zero écrit le code. GitHub est le sas. Tu merges. GitHub Actions déploie.**
+`docker-compose.yml` sert au développement comme à la production. Tous les services Kerpta sont
+construits localement (`pull_policy: build`, images `kerpta/*`).
 
-```
-Agent Zero
-  accès : GitHub PAT (Contents + Pull Requests = R/W)
-  PAS d'accès : SSH OVH, secrets prod, IP serveur
-    ↓ git push feature/xxx
-    ↓ gh pr create
+| Service | Conteneur | Image de base | Rôle | État VPS (2026-12-10) |
+|---|---|---|---|---|
+| `postgres` | kerpta-postgres | `postgres:18.7-alpine` (`docker/postgres/Dockerfile`) | base `kerpta` (+ bases `litellm`, `postgres`) | Up (healthy) |
+| `redis` | kerpta-redis | `redis:8.12-alpine` (`docker/redis/Dockerfile`), `--appendonly yes` | broker et résultats Celery | Up (healthy) |
+| `supabase-auth` | kerpta-auth | `supabase/gotrue:v2.158.1` | authentification OAuth | Up |
+| `api` | kerpta-api | `python:3.12-slim` (`backend/Dockerfile`) | FastAPI | Up |
+| `worker` | kerpta-worker | même image que l'api | `celery -A app.tasks.celery_app worker --concurrency=2` | Up |
+| `frontend` | kerpta-frontend | `node:22-alpine` (build) puis `nginx:alpine` | SPA statique + proxy `/api` | Up |
+| `litellm` | kerpta-litellm | `ghcr.io/berriai/litellm:main-latest` (tag flottant) | proxy IA | **non démarré** |
 
-GitHub (repo public, AGPL-3.0)
-  branches : main (protégée) ← develop ← feature/xxx
-    ↓ tu review + tu merges sur main
+- Pas de service Celery Beat : la planification déclarée dans `app/tasks/celery_app.py`
+  (`generate-recurring-invoices`, tous les jours à 6 h) **ne tourne pas**.
+- `litellm` n'a pas de profil Compose : un `docker compose up -d` sans nom de service le
+  démarrerait. Il ne tourne pas parce que les déploiements nomment explicitement les services.
+  La plateforme est configurée (en base) pour joindre `litellm:4000` : tant que le conteneur est
+  arrêté, l'extraction IA des imports échoue (503 « LiteLLM non joignable »).
+- vLLM, Ollama et DocuSeal sont présents en commentaire dans le compose, non déployés.
+- Les migrations Alembic s'appliquent au démarrage de l'api et du worker (`backend/entrypoint.sh`
+  : `alembic upgrade head`). Tête actuelle : `0030` (30 migrations).
+- Configuration de développement encore active sur le VPS : `uvicorn --reload`, montage
+  `./backend:/app`, `DEBUG=true` par défaut, `KERPTA_DEV_RESET_CONTENT=true` (réinitialise le
+  contenu de la vitrine à chaque démarrage). À retirer avant une mise en service.
 
-GitHub Actions
-  1. Tests (pytest + mypy + ruff + vitest)
-  2. Build Docker → push ghcr.io
-  3. SSH → OVH VPS
-  4. docker compose pull + up -d
-    ↓
+### Versions épinglées (incidents du 2026-12-09)
 
-VPS OVH — Production
-```
-
----
-
-## Stratégie de branches
-
-```
-main          ← production. Protégée. Push direct interdit.
-  └── develop ← intégration. Agent Zero merge features ici.
-        └── feature/invoice-pdf
-        └── feature/facturx-export
-        └── fix/vat-calculation-bug
-```
-
-**Protections GitHub à configurer :**
-- `main` : require PR review (1 reviewer = toi) + status checks passent
-- `develop` : status checks passent (Agent Zero peut merger feature → develop)
-- Jamais de push direct sur `main` ou `develop`
-
----
-
-## GitHub Actions
-
-### `.github/workflows/ci.yml` — sur toute PR
-```yaml
-name: CI
-on:
-  pull_request:
-    branches: [main, develop]
-jobs:
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -r backend/requirements.txt
-      - run: pytest backend/tests/
-      - run: mypy backend/app/
-      - run: ruff check backend/app/
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: npm ci
-        working-directory: frontend
-      - run: npm run type-check
-        working-directory: frontend
-      - run: npm run test
-        working-directory: frontend
-```
-
-### `.github/workflows/deploy.yml` — sur merge main
-```yaml
-name: Deploy
-on:
-  push:
-    branches: [main]
-jobs:
-  test:
-    # identique au ci.yml ci-dessus
-  build-and-push:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v5
-        with:
-          context: ./backend
-          push: true
-          tags: ghcr.io/kervizic/kerpta-api:latest
-      - uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          push: true
-          tags: ghcr.io/kervizic/kerpta-frontend:latest
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.OVH_SERVER_IP }}
-          username: deploy
-          key: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
-          script: |
-            cd /opt/kerpta
-            docker compose pull
-            docker compose up -d --remove-orphans
-            docker image prune -f
-```
-
-### GitHub Secrets requis (Settings → Secrets → Actions)
-| Secret | Valeur |
-|---|---|
-| `OVH_SERVER_IP` | IP du VPS OVH |
-| `OVH_SSH_PRIVATE_KEY` | Clé SSH privée ed25519 |
-
-`GITHUB_TOKEN` est automatique — pas besoin de le créer.
+- **PostgreSQL** : `FROM postgres:18.7-alpine`. Jamais de tag flottant (`postgres:alpine` est
+  passé en 19 et a refusé les données 18). Changement de majeure = `pg_upgrade` planifié, jamais un
+  simple rebuild.
+- **Redis** : `FROM redis:8.12-alpine` (8.12.2 en service), même règle.
+- **Celery** (`backend/requirements.txt`) : `celery==5.4.0`, `redis==5.2.0`, et les dépendances
+  transitives épinglées `kombu==5.6.2`, `amqp==5.4.2`, `billiard==4.3.2`, `vine==5.1.0`
+  (kombu 5.7 non épinglé exigeait redis-py >= 6.1 et bloquait le worker). Monter celery, redis et
+  kombu ensemble, jamais séparément. Repli possible : `kombu==5.5.4`.
+- Reste flottant : `ghcr.io/berriai/litellm:main-latest`, `nginx:alpine`, `node:22-alpine`,
+  `python:3.12-slim`.
 
 ---
 
-## Template PR — `.github/PULL_REQUEST_TEMPLATE.md`
+## Données PostgreSQL : volume, sauvegarde, restauration
 
-```markdown
-## Ce que fait cette PR
-<!-- 2-3 phrases -->
+### Volume
 
-## Changements
-- [ ] Backend (Python)
-- [ ] Frontend (React)
-- [ ] Migration Alembic
-- [ ] Tests ajoutés/mis à jour
-- [ ] Docs /docs mise à jour
+- Volume nommé `postgres_data` (nom Docker `kerpta_postgres_data`) monté sur
+  **`/var/lib/postgresql`** (disposition officielle des images 18+ ; les données sont dans
+  `18/docker`, le `PGDATA` de l'image). Ne jamais revenir à un montage sur `/var/lib/postgresql/data`.
+- `redis_data` monté sur `/data`.
+- Ancien volume anonyme `f002720f7bdec2de21689c05188195e65b0e9e84f89586ce89ca34909cd01847`
+  (vraies données de mars à décembre 2026) : conservé comme seconde copie, **ne pas supprimer**
+  tant que la nouvelle disposition n'est pas validée (suppression = action soumise à validation).
+- **Ne jamais lancer `docker volume prune`.**
 
-## Checklist
-- [ ] Tests passent
-- [ ] Pas de secrets dans le code
-- [ ] Pas de .env commité
-- [ ] Migrations Alembic incluses si changement de schéma
+### Sauvegarde
+
+Aucune sauvegarde automatique en place (crontab de l'utilisateur `claude` vide ; crontab root non
+vérifiée). Sauvegardes manuelles existantes dans `/opt/kerpta/backups/` (ignoré par git, droits
+600) : `pgdata-anon-20261209-162207.tar.gz` (copie complète du volume, 22,98 Mo) et
+`pgdata-named-20261209-162207.tar.gz` (volume nommé avant copie, vide).
+
+Sauvegarde du volume (archive de fichiers, à faire base arrêtée pour une copie cohérente) :
+
+```bash
+cd /opt/kerpta
+docker compose stop api worker supabase-auth postgres
+docker run --rm -v kerpta_postgres_data:/v:ro -v /opt/kerpta/backups:/b alpine \
+  tar czpf /b/pgdata-$(date +%Y%m%d-%H%M%S).tar.gz -C /v .
+chmod 600 /opt/kerpta/backups/*.tar.gz
+docker compose up -d --no-deps postgres && docker compose up -d supabase-auth api worker
 ```
+
+Sauvegarde logique à chaud (alternative) :
+
+```bash
+docker exec kerpta-postgres pg_dump -U postgres -d kerpta | gzip > /opt/kerpta/backups/kerpta-$(date +%Y%m%d).sql.gz
+```
+
+### Restauration (procédure du 2026-12-09)
+
+1. Arrêter : `cd /opt/kerpta && docker compose stop api worker frontend supabase-auth postgres`.
+2. Si le code est en cause : `git revert` de la fusion fautive sur `beta` (machine locale), push,
+   puis `git pull origin beta` sur le VPS. Garder au minimum `FROM postgres:18.7-alpine`.
+3. Données, au choix :
+   - remonter l'ancien volume anonyme : dans le service postgres,
+     `- pgdata_orig:/var/lib/postgresql`, et dans `volumes:`
+     `pgdata_orig: { external: true, name: f002720f7bdec2de21689c05188195e65b0e9e84f89586ce89ca34909cd01847 }` ;
+   - ou restaurer une archive dans un **nouveau** volume :
+     `docker volume create kerpta_pg_restore && docker run --rm -v kerpta_pg_restore:/v -v /opt/kerpta/backups:/b alpine tar xzpf /b/<archive>.tar.gz -C /v`,
+     puis le monter sur `/var/lib/postgresql`.
+4. `docker compose up -d --no-deps postgres`, vérifier
+   `docker exec kerpta-postgres psql -U postgres -d kerpta -c "SELECT version_num FROM alembic_version;"`,
+   puis démarrer le reste.
 
 ---
 
-## Infrastructure OVH — progression
+## Déploiement
 
-### Phase 1 — MVP (0–500 utilisateurs)
-```
-VPS OVH S (2 vCPU / 4 GB RAM / 80 GB SSD) ~6€/mois
-└── docker-compose.prod.yml
-    ├── nginx
-    ├── api (FastAPI, 2 workers uvicorn)
-    ├── celery-worker
-    ├── celery-beat
-    ├── postgres + supabase-auth
-    └── redis
-    (pas de MinIO — stockage délégué aux providers des organisations)
-    └── docuseal (optionnel — signature électronique)
+### Phase beta (actuelle) : déploiement explicite
+
+Plus aucun hook d'auto-déploiement : le hook local PostToolUse « git push -> docker compose up -d
+--build » a été retiré le 2026-12-09 (il avait démarré la stack en cascade et provoqué l'incident
+postgres). Chaque étape est déployée à la main, explicitement, après fusion sur `beta` :
+
+```bash
+ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr \
+  "cd /opt/kerpta && git pull origin beta && docker compose up -d --build <services>"
 ```
 
-### Phase 2 — Croissance (500–5 000 utilisateurs)
-```
-VPS M (4 vCPU / 8 GB) — api + celery        ~14€/mois
-VPS S (2 vCPU / 4 GB) — postgres + redis    ~6€/mois
-(stockage toujours délégué — pas de coût additionnel Kerpta)
-```
+- Rebuild sélectif : `backend/` -> `api worker` ; `frontend/` -> `frontend` ;
+  `docker-compose.yml` ou `.env` -> services concernés. Ne pas lancer `up -d` sans nom de service
+  (démarrerait `litellm`).
+- Attention : `depends_on` démarre en cascade postgres / redis / auth / api.
+- Accès : utilisateur `claude` (Docker uniquement, pas root), clé `~/.ssh/kerpta_deploy` ; secours
+  Tailscale `claude@100.118.236.48` si fail2ban bloque `kerpta.fr`.
+- Vérification : `docker ps --format 'table {{.Names}}\t{{.Status}}' | grep kerpta`,
+  `curl -s https://kerpta.fr/health`, version Alembic, `docker logs kerpta-api --tail 30` en cas
+  de redémarrage en boucle. Si le cache Docker sert une ancienne version du frontend :
+  `docker compose build --no-cache frontend`.
 
-### Phase 3 — Scale (5 000+ utilisateurs)
-```
-OVH Managed Kubernetes
-├── Deployment: fastapi-api    (2–10 pods, HPA)
-├── Deployment: celery-worker  (1–5 pods)
-├── Deployment: celery-beat    (1 pod singleton)
-├── StatefulSet: postgres      (ou OVH Cloud Databases)
-├── StatefulSet: redis         (ou OVH Cloud Databases)
-└── Ingress: nginx-ingress-controller
-```
+### Tests dans le build
 
-Même images Docker, même code — pas de réécriture.
+- **Frontend** : `frontend/Dockerfile` exécute `npm run test` (vitest) **avant** `npm run build`
+  (`tsc -b && vite build`) : un test rouge ou une erreur TypeScript bloque l'image. 76 tests au
+  2026-12-09 (`lib/money`, `lib/status`, `lib/quotes`, `lib/documentLines`, `shell/nav`).
+- **Backend** : pytest n'est pas lancé au build. À la main :
+  `docker compose exec api pytest tests/ -v`. Tests présents : `tests/test_executions.py`,
+  `tests/services/test_auth_service.py`.
+
+### Phase prod (cible) : GitHub Actions
+
+Fichiers `.github/workflows/ci.yml` (sur PR vers `main` / `develop` : ruff, mypy `--strict`,
+pytest avec couverture >= 80 %, `npm ci`, `type-check`, vitest) et `deploy.yml` (sur push `main` :
+build et push des images API et frontend sur GHCR, puis SSH et `docker compose pull/up`).
+**Non opérationnel en l'état** (constaté, non modifié : on ne touche pas aux workflows sans
+instruction) :
+- `deploy.yml` appelle `ci.yml` comme workflow réutilisable, mais `ci.yml` ne déclare pas
+  `workflow_call` ;
+- `deploy.yml` utilise `docker-compose.prod.yml`, qui n'existe pas, et l'utilisateur SSH `deploy`,
+  alors que le VPS utilise `claude` ;
+- le compose construit les images localement (`pull_policy: build`) : un `pull` GHCR n'aurait pas
+  d'effet.
+
+Stratégie de branches cible : `main` (protégée, production) <- `develop` <- `feature/xxx` /
+`fix/xxx`. En beta, tout passe par `beta` (une branche ou un worktree par sujet, fusionné sur
+`beta`).
 
 ---
 
-## Installation initiale (une seule fois)
+## Stockage des fichiers
 
-### 1. Prérequis
-- VPS Debian 12 ou Ubuntu 22.04+ (2 vCPU / 4 GB min)
-- Domaines DNS configurés :
-  - `kerpta.fr` → IP VPS
-  - `www.kerpta.fr` → IP VPS
-  - `api.kerpta.fr` → IP VPS
-  - `auth.kerpta.fr` → IP VPS
+### Principe (cible)
 
-### 2. Docker
-```bash
-apt update && apt upgrade -y
-apt install -y ca-certificates curl gnupg
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/debian/gpg \
-  | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
-  https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-  | tee /etc/apt/sources.list.d/docker.list > /dev/null
-apt update && apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-```
+Kerpta est une application de **données**, pas de stockage : chaque organisation configure son
+propre espace (FTP / SFTP, Google Drive, OneDrive, Dropbox, S3-compatible) dans Paramètres ->
+Stockage, et seuls les chemins / URLs sont en base. Avantages : RGPD, coût, souveraineté. Pas de
+MinIO.
 
-### 3. Utilisateur deploy
-```bash
-useradd -m -s /bin/bash deploy
-usermod -aG docker deploy
-mkdir -p /opt/kerpta && chown deploy:deploy /opt/kerpta
-```
+### État réel du code
 
-### 4. Clé SSH pour GitHub Actions
-```bash
-ssh-keygen -t ed25519 -C "github-actions-kerpta" -f /root/deploy_key -N ""
-su - deploy
-mkdir -p ~/.ssh
-cat /root/deploy_key.pub >> ~/.ssh/authorized_keys
-chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
-exit
-# Coller le contenu de /root/deploy_key dans GitHub Secret OVH_SSH_PRIVATE_KEY
-# Coller l'IP du VPS dans GitHub Secret OVH_SERVER_IP
-rm /root/deploy_key /root/deploy_key.pub
-```
-
-### 5. nginx + SSL
-```bash
-apt install -y nginx certbot python3-certbot-nginx
-certbot --nginx -d kerpta.fr -d www.kerpta.fr -d api.kerpta.fr -d auth.kerpta.fr
-```
-
-Configuration nginx (`/etc/nginx/sites-available/kerpta`) :
-```nginx
-server {
-    server_name api.kerpta.fr;
-    location / {
-        proxy_pass http://localhost:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        client_max_body_size 20M;
-    }
-    listen 443 ssl;
-    # certbot complète les lignes ssl_certificate
-}
-server {
-    server_name kerpta.fr www.kerpta.fr;
-    location / { proxy_pass http://localhost:3000; }
-    listen 443 ssl;
-}
-server {
-    server_name auth.kerpta.fr;
-    location / { proxy_pass http://localhost:9999; }
-    listen 443 ssl;
-}
-server {
-    listen 80;
-    server_name kerpta.fr www.kerpta.fr api.kerpta.fr auth.kerpta.fr;
-    return 301 https://$host$request_uri;
-}
-```
-```bash
-ln -s /etc/nginx/sites-available/kerpta /etc/nginx/sites-enabled/
-nginx -t && systemctl reload nginx
-```
-
-### 6. Installation automatique (recommandée)
-
-Le script `install.sh` génère automatiquement le `.env`, les secrets aléatoires (JWT, clés de chiffrement…) et valide la configuration :
-
-```bash
-su - deploy && cd /opt/kerpta
-git clone https://github.com/kervizic/kerpta.git .
-bash install.sh
-```
-
-Le script demande interactivement le nom de domaine, génère tous les secrets via `openssl rand -hex 32` et produit un `.env` complet.
-
-> **Installation manuelle (avancé)** — si vous préférez gérer le `.env` vous-même :
-> ```bash
-> cp .env.example .env
-> nano .env  # remplir SECRET_KEY, SUPABASE_JWT_SECRET, STORAGE_ENCRYPTION_KEY
-> ```
-> `DATABASE_URL` et les variables OAuth sont configurées via l'assistant de premier démarrage (`/setup`).
-
-### 7. Premier lancement
-```bash
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml exec api alembic upgrade head
-curl https://api.kerpta.fr/health   # doit retourner {"status":"ok"}
-```
-
----
-
-## Commandes courantes
-
-```bash
-# État des services
-docker compose -f docker-compose.prod.yml ps
-
-# Logs
-docker compose -f docker-compose.prod.yml logs -f api
-docker compose -f docker-compose.prod.yml logs -f worker
-
-# Redémarrer un service
-docker compose -f docker-compose.prod.yml restart api
-
-# Migrations Alembic
-docker compose -f docker-compose.prod.yml exec api alembic upgrade head
-docker compose -f docker-compose.prod.yml exec api alembic current
-
-# Accès DB
-docker compose -f docker-compose.prod.yml exec postgres psql -U kerpta -d kerpta
-
-# Backup manuel
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U kerpta kerpta > backup_$(date +%Y%m%d).sql
-```
-
----
-
-## Sauvegarde automatique (cron deploy)
-
-```bash
-su - deploy && crontab -e
-```
-```cron
-0 3 * * * docker compose -f /opt/kerpta/docker-compose.prod.yml exec -T postgres \
-  pg_dump -U kerpta kerpta | gzip > /opt/kerpta/backups/backup_$(date +\%Y\%m\%d).sql.gz \
-  && find /opt/kerpta/backups -name "*.sql.gz" -mtime +30 -delete
-```
+- Les connexions par organisation sont enregistrées (`organization_storage_configs`, routes
+  `/api/v1/storage/connections`, `/connect`, `/test`), providers acceptés : `s3`, `ftp`, `sftp`,
+  `google_drive`, `onedrive`, `dropbox`.
+- **Mais l'envoi de fichiers passe par un S3 unique de plateforme** (`platform_config.api_keys->'s3'`,
+  configuré par le super-admin) : `services/storage.py` (`upload_document`, `require_active_storage`)
+  et `app/storage/s3.py` (`S3Adapter`, seul adaptateur implémenté). Pièces jointes, RIB et fichiers
+  d'import y sont stockés ; les PDF sont compressés (pikepdf) avant envoi.
+- Les identifiants de stockage sont écrits en JSONB **en clair** : `STORAGE_ENCRYPTION_KEY` existe
+  dans la configuration mais n'est utilisée nulle part.
+- Les adaptateurs FTP / SFTP / Drive / OneDrive / Dropbox restent à écrire.
 
 ---
 
 ## Sécurité
 
-- HTTPS forcé (HSTS + preload)
-- JWT RS256 (clé asymétrique)
-- RLS PostgreSQL (isolation par `organization_id`)
-- Jamais de secret dans le code — `.env` sur serveur uniquement
-- CORS strict : domaine de production uniquement
-- Rate limiting nginx par IP (Fail2ban)
-- Audit log : toute mutation tracée (user_id, action, timestamp, IP)
-- Backup PostgreSQL quotidien + rétention 30 jours
+En place :
+- HTTPS par le nginx de l'hôte (Let's Encrypt), fail2ban sur le SSH.
+- JWT Supabase vérifiés côté API en **HS256** (secret partagé `SUPABASE_JWT_SECRET`), pas RS256.
+- Filtre `organization_id` dans chaque requête SQL du code (isolation effective).
+- CORS limité à `settings.CORS_ORIGINS`.
+- Aucun secret dans le dépôt (`.env` sur le serveur uniquement, `.env.example` versionné).
+
+Limites constatées :
+- RLS : activée par la migration `0001` sur une partie des tables (politique `org_isolation`
+  basée sur `auth.uid()`), mais l'API se connecte avec le superutilisateur `postgres`, qui
+  contourne la RLS. La RLS n'apporte donc pas de seconde barrière aujourd'hui.
+- Pas de journal d'audit général (seulement `platform_admin_log`), pas de rate limiting
+  applicatif, pas de sauvegarde automatique.
+- Fichier non suivi `/opt/kerpta/provider_token` sur le VPS (préexistant, à examiner : secret
+  possible).
 
 ---
 
-## Premier démarrage — Assistant de configuration
+## Premier démarrage : assistant de configuration
 
-Kerpta inclut un assistant de configuration accessible uniquement au premier lancement. Cet assistant est servi par FastAPI sur les routes `/setup/*` sous forme de pages HTML minimalistes (Jinja2), indépendantes du frontend React. Il est désactivé automatiquement une fois la configuration terminée (`platform_config.setup_completed = true`).
+Pages Jinja2 servies par FastAPI sur `/setup/*` (`app/setup/`), indépendantes du frontend React,
+désactivées quand `platform_config.setup_completed = true`.
 
-### Logique de détection
+1. **Base de données** (`/setup/dbb`) : test de connexion, écriture de `DATABASE_URL` dans
+   `.env` (monté en écriture dans l'api), migrations, `platform_config.setup_step = 2`.
+2. **OAuth** (`/setup/oauth`) : providers Google / Microsoft (Azure) / Apple, identifiants écrits
+   dans `.env`, redémarrage de GoTrue via le socket Docker (monté en lecture seule), `setup_step = 3`.
+3. **Super-admin** (`/setup/admin`) : premier login OAuth, l'utilisateur devient
+   `is_platform_admin = true`, `setup_completed = true`.
 
-```
-App démarre
-  ↓
-DATABASE_URL configuré dans .env ?
-  Non → afficher Étape 1 (config DB)
-  Oui → DB accessible ?
-    Non → erreur de connexion
-    Oui → platform_config.setup_completed ?
-      false → afficher étape platform_config.setup_step
-      true  → mode normal, /setup/* redirige vers /
-```
+Authentification : OAuth uniquement (Google, Microsoft, Apple), `GOTRUE_EXTERNAL_EMAIL_ENABLED=false`.
+`GOTRUE_DISABLE_SIGNUP` vaut `false` dans le compose : tout compte OAuth peut se créer, l'accès aux
+organisations est contrôlé par Kerpta (invitations, demandes d'adhésion, rôles).
 
-### Étape 1 — Connexion base de données
+Variables OAuth (écrites par l'assistant) : `GOTRUE_EXTERNAL_GOOGLE_*`, `GOTRUE_EXTERNAL_AZURE_*`,
+`GOTRUE_EXTERNAL_APPLE_*`, callback `https://auth.kerpta.fr/auth/v1/callback`.
 
-Interface HTML : formulaire avec host, port, nom de base, utilisateur, mot de passe.
+### OAuth : prérequis par provider
 
-1. Test de connexion PostgreSQL
-2. Si OK → écrit `DATABASE_URL` dans `/opt/kerpta/.env`
-3. Lance `alembic upgrade head` (migrations)
-4. Crée la ligne `platform_config {setup_step: 2, setup_completed: false}`
-5. Redirige vers étape 2
+- **Google** : Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 (~1 h).
+- **Microsoft** : Azure Portal -> App registrations (~1 h).
+- **Apple** : Apple Developer -> Service ID + clé privée `.p8` (~2 h, optionnel).
 
-### Étape 2 — Configuration OAuth
+---
 
-Interface HTML : sélection des providers à activer (Google / Microsoft / Apple) avec formulaire par provider.
+## Installation initiale
 
-Pour chaque provider activé :
-- Saisie du `client_id` et `client_secret`
-- Test de validité (vérification format)
-
-1. Écrit les variables OAuth dans `.env` (`GOTRUE_EXTERNAL_GOOGLE_ENABLED`, `GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID`, etc.)
-2. Ajoute `GOTRUE_EXTERNAL_EMAIL_ENABLED=false` et `GOTRUE_DISABLE_SIGNUP=true`
-3. Met à jour `platform_config {setup_step: 3}`
-4. Redirige vers étape 3
-
-> Au moins un provider doit être activé pour continuer.
-
-### Étape 3 — Création du super-admin
-
-Interface HTML : boutons "Se connecter avec Google / Microsoft / Apple" (selon les providers activés à l'étape 2).
-
-1. Déclenche le flow OAuth standard via Supabase Auth
-2. Callback OAuth → premier utilisateur détecté (table `users` vide)
-3. Crée la ligne `users` avec `is_platform_admin = true`
-4. Met à jour `platform_config {setup_completed: true, setup_step: 4}`
-5. Redirige vers `https://admin.kerpta.fr` pour accéder au back-office
-
-### Variables d'environnement OAuth
-
-Les variables OAuth sont écrites dans `.env` par l'assistant. Format :
+Prérequis : VPS Debian 12 / Ubuntu 22.04+ (2 vCPU / 4 Go min), Docker + plugin compose, DNS
+`kerpta.fr`, `www`, `api`, `auth` vers le VPS, nginx + certbot sur l'hôte.
 
 ```bash
-# Supabase Auth — pas de login email/password
-GOTRUE_EXTERNAL_EMAIL_ENABLED=false
-GOTRUE_DISABLE_SIGNUP=true
-
-# Google OAuth
-GOTRUE_EXTERNAL_GOOGLE_ENABLED=true
-GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=
-GOTRUE_EXTERNAL_GOOGLE_SECRET=
-GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI=https://auth.kerpta.fr/auth/v1/callback
-
-# Microsoft OAuth (optionnel)
-GOTRUE_EXTERNAL_AZURE_ENABLED=false
-GOTRUE_EXTERNAL_AZURE_CLIENT_ID=
-GOTRUE_EXTERNAL_AZURE_SECRET=
-GOTRUE_EXTERNAL_AZURE_REDIRECT_URI=https://auth.kerpta.fr/auth/v1/callback
-
-# Apple OAuth (optionnel)
-GOTRUE_EXTERNAL_APPLE_ENABLED=false
-GOTRUE_EXTERNAL_APPLE_CLIENT_ID=
-GOTRUE_EXTERNAL_APPLE_SECRET=
+cd /opt/kerpta
+git clone https://github.com/kervizic/kerpta.git .
+bash install.sh          # génère .env et les secrets, puis docker compose build && up -d
 ```
+
+Puis l'assistant `/setup`. Vérification : `curl https://kerpta.fr/health` -> `{"status":"ok"}`.
 
 ---
 
-## OAuth — prérequis par provider
+## Infrastructure : progression (cible)
 
-**Google** : Google Cloud Console → APIs & Services → Credentials → OAuth 2.0
-- Redirect URI : `https://auth.kerpta.fr/auth/v1/callback`
-- Durée de création : ~1h
-
-**Microsoft** : Azure Portal → App registrations → New registration
-- Redirect URI : `https://auth.kerpta.fr/auth/v1/callback`
-- Durée de création : ~1h
-
-**Apple** : Apple Developer → Certificates, Identifiers & Profiles → Service ID
-- Générer clé privée `.p8`
-- Durée de création : ~2h — optionnel au lancement
-
-Ces informations sont saisies dans l'assistant de configuration au premier démarrage.
+- **Phase 1** (0-500 utilisateurs) : un VPS OVH, tout en Docker Compose (situation actuelle).
+- **Phase 2** (500-5 000) : séparer api + Celery et postgres + redis sur deux VPS.
+- **Phase 3** (5 000+) : OVH Managed Kubernetes (api et workers en autoscaling, Celery Beat en
+  singleton, base managée). Mêmes images.
 
 ---
 
-## Signature électronique — DocuSeal
+## Signature électronique : DocuSeal (prévu, non déployé)
 
-### Choix technique
-
-**[DocuSeal](https://www.docuseal.com/)** — open source (AGPL-3.0, compatible avec la licence de Kerpta), auto-hébergeable en un container Docker, REST API complète, webhooks, et composant React/JS d'intégration nativement disponible.
-
-Alternatives évaluées et non retenues :
-- **Documenso** : design soigné mais stack Next.js lourde, setup plus complexe.
-- **Solutions SaaS** (DocuSign, HelloSign…) : coût par enveloppe, données hébergées à l'étranger — incompatible avec la philosophie RGPD de Kerpta.
-
-### Architecture d'intégration
-
-```
-Kerpta (FastAPI)
-  ↓ POST /api/v1/submissions    (créer une demande de signature)
-DocuSeal (port 3000 — sign.kerpta.fr)
-  ↓ email au signataire
-Signataire (navigateur)
-  ↓ signe via l'interface DocuSeal (ou composant React embarqué dans Kerpta)
-DocuSeal → webhook POST vers api.kerpta.fr/webhooks/docuseal
-Kerpta
-  ↓ met à jour quotes.signature_status → 'signed'
-  ↓ récupère le PDF signé → StorageAdapter → quotes.signed_pdf_url
-```
-
-### Flux pour un devis
-
-1. L'utilisateur clique **"Envoyer pour signature"** sur un devis au statut `sent` (ou `draft`).
-2. Kerpta génère le PDF du devis → le pousse dans DocuSeal via `POST /api/v1/templates` (upload du PDF).
-3. Kerpta crée une soumission `POST /api/v1/submissions` avec l'email du signataire.
-4. DocuSeal envoie l'email au client avec un lien de signature.
-5. DocuSeal webhook → `api.kerpta.fr/webhooks/docuseal` à chaque événement :
-   - `submission.viewed` → `signature_status: 'viewed'`
-   - `submission.completed` → `signature_status: 'signed'`, `signed_at`, récupération du PDF signé
-   - `submission.declined` → `signature_status: 'refused'`
-6. Le PDF signé est récupéré depuis DocuSeal et poussé vers le storage de l'organisation via `StorageAdapter` → URL stockée dans `quotes.signed_pdf_url`.
-7. Le devis passe en statut `accepted`.
-
-### Docker Compose — ajout DocuSeal
-
-Ajout dans `docker-compose.prod.yml` (optionnel, activé si `module_esignature_enabled = true`) :
-
-```yaml
-docuseal:
-  image: docuseal/docuseal:latest
-  restart: unless-stopped
-  volumes:
-    - docuseal_data:/data
-  environment:
-    - DATABASE_URL=${DATABASE_URL}    # réutilise le PostgreSQL Kerpta
-    - SECRET_KEY_BASE=${DOCUSEAL_SECRET_KEY}
-    - HOST=sign.kerpta.fr
-  ports:
-    - "3001:3000"  # nginx proxifie sign.kerpta.fr → 3001
-
-volumes:
-  docuseal_data:
-```
-
-> DocuSeal peut utiliser la même instance PostgreSQL que Kerpta (base séparée `docuseal` dans le même serveur) — pas de base supplémentaire à gérer.
-
-nginx ajout :
-```nginx
-server {
-    server_name sign.kerpta.fr;
-    location / { proxy_pass http://localhost:3001; }
-    listen 443 ssl;
-}
-```
-
-### Variables d'environnement
-
-```bash
-# DocuSeal (ajouté dans .env si module e-signature activé)
-DOCUSEAL_API_KEY=          # généré dans l'interface DocuSeal après premier démarrage
-DOCUSEAL_API_URL=http://docuseal:3000  # URL interne Docker
-DOCUSEAL_SECRET_KEY=       # openssl rand -hex 32
-DOCUSEAL_WEBHOOK_SECRET=   # pour valider l'authenticité des webhooks entrants
-```
-
-### Sécurité des webhooks
-
-Chaque événement DocuSeal entrant sur `/webhooks/docuseal` est validé par signature HMAC-SHA256 avec `DOCUSEAL_WEBHOOK_SECRET`. Toute requête sans signature valide est rejetée (HTTP 401).
-
-### Considérations légales
-
-DocuSeal produit des preuves d'audit (timestamps, adresse IP du signataire, checksum du document) conformes au règlement **eIDAS** (signature électronique simple). Suffisant pour les devis et contrats courants des TPE. Pour des actes nécessitant une signature électronique qualifiée (niveau eIDAS 3), un prestataire QTSP agréé serait requis — hors scope Kerpta MVP.
+Choix : DocuSeal (AGPL-3.0, un conteneur, API REST, webhooks), sur `sign.kerpta.fr`, base
+séparée dans le même PostgreSQL. État : service commenté dans le compose, aucune route ni service
+backend ; seules les colonnes `quotes.signature_status`, `signature_request_id`, `signed_at`,
+`signed_pdf_url` existent. Spécification : `docs/Agent/11 - Signature Électronique.md`.
 
 ---
 
 ## Licence AGPL-3.0
 
-Utilisée par Grafana, MongoDB, Nextcloud, Odoo.
+Quiconque utilise le code modifié pour fournir un service réseau doit publier ses modifications.
 
-**Règle clé :** quiconque utilise le code modifié pour fournir un service réseau doit publier ses modifications sous AGPL. Protection contre l'appropriation SaaS par des concurrents.
-
-**En-tête obligatoire dans chaque fichier source :**
+En-tête obligatoire dans chaque fichier source :
 ```python
-# Kerpta — Application comptable web française
+# Kerpta - Application comptable web française
 # Copyright (C) 2026 Emmanuel Kervizic
-# Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+# Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 ```
 
-Fichiers à la racine du repo : `LICENSE`, `README.md`, `CONTRIBUTING.md`.
+Fichiers à la racine : `LICENSE`, `README.md` (absent au 2026-12-10), `CONTRIBUTING.md` (absent).
