@@ -3,7 +3,8 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 import { describe, expect, it } from 'vitest'
-import { authorizeUrl, parseCallbackHash, pickActiveOrg, postLoginDestination, providerLabel } from './session'
+import { ApiError } from './api'
+import { authorizeUrl, inviteErrorMessage, parseCallbackHash, pickActiveOrg, postLoginDestination, providerLabel } from './session'
 
 function fakeJwt(payload: Record<string, unknown>): string {
   const b64url = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -136,5 +137,20 @@ describe('pickActiveOrg', () => {
 
   it('test_liste_vide_aucune_organisation', () => {
     expect(pickActiveOrg([], 'o1', 'o2')).toBeNull()
+  })
+})
+
+describe('inviteErrorMessage', () => {
+  it('test_message_du_serveur_affiche', () => {
+    expect(inviteErrorMessage(new ApiError(410, { detail: 'Cette invitation a expiré' }), 'Repli')).toBe('Cette invitation a expiré')
+    expect(inviteErrorMessage(new ApiError(403, { detail: 'Autre adresse' }), 'Repli')).toBe('Autre adresse')
+  })
+
+  it('test_reponse_sans_detail_donne_le_repli', () => {
+    expect(inviteErrorMessage(new ApiError(500, null), "Erreur lors de l'acceptation")).toBe("Erreur lors de l'acceptation")
+  })
+
+  it('test_erreur_reseau_donne_erreur_de_connexion', () => {
+    expect(inviteErrorMessage(new TypeError('Failed to fetch'), 'Repli')).toBe('Erreur de connexion')
   })
 })

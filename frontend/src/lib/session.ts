@@ -5,6 +5,7 @@
 // Regles pures de l'entree dans l'application : connexion OAuth, retour de
 // connexion, invitation mise de cote, organisation active.
 
+import { ApiError, httpError } from '@/lib/api'
 import type { AuthUser } from '@/stores/authStore'
 
 export const PENDING_INVITE_KEY = 'pending_invite_token'
@@ -102,6 +103,11 @@ export function parseCallbackHash(hash: string): CallbackResult {
 /** Jeton d'invitation acceptable (format de secrets.token_urlsafe). */
 export function isInviteToken(value: string): boolean {
   return /^[A-Za-z0-9_-]{16,128}$/.test(value)
+}
+
+/** Erreur d'invitation : message du serveur, sinon le repli ; sans reponse du serveur, « Erreur de connexion ». */
+export function inviteErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? httpError(err, fallback) : 'Erreur de connexion'
 }
 
 /** Seule destination possible apres connexion : l'invitation mise de cote si son jeton est conforme, sinon /app. */
