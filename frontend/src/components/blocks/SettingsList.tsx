@@ -28,6 +28,8 @@ export interface SettingsListProps<T> {
   /** Detail secondaire (IBAN, delai...). */
   itemMeta?: (item: T) => ReactNode
   isDefault?: (item: T) => boolean
+  /** Libelle du badge de l'element mis en avant (defaut : « Par défaut »). */
+  defaultLabel?: string
   /** Message de liste vide ("Aucune unité pour l'instant"). */
   emptyTitle?: string
   loading?: boolean
@@ -53,6 +55,7 @@ export function SettingsList<T>({
   itemLabel,
   itemMeta,
   isDefault,
+  defaultLabel = 'Par défaut',
   emptyTitle = "Aucun élément pour l'instant",
   loading,
   error,
@@ -133,7 +136,7 @@ export function SettingsList<T>({
                   {isDefault?.(item) && (
                     <ToneBadge tone="brand">
                       <Star className="mr-1 size-3" strokeWidth={2} aria-hidden />
-                      Par défaut
+                      {defaultLabel}
                     </ToneBadge>
                   )}
                 </div>

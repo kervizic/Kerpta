@@ -1,0 +1,139 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Fiche client en overlay, sauvegarde automatique champ par champ
+// (PATCH /clients/{id} puis relecture) : contacts, profil de facturation,
+// informations, etablissement ou adresse, notes, statistiques, donnees INSEE.
+// Ouverte depuis la liste des clients et depuis les documents (empilee).
+
+import {
+  Button,
+  CommitInput,
+  CommitTextarea,
+  DescriptionList,
+  ErrorState,
+  Field,
+  FieldGrid,
+  Money,
+  Overlay,
+  SaveIndicator,
+  Section,
+  SelectInput,
+  Skeleton,
+  useSaveStatus,
+} from '@/components/blocks'
+import { useBillingProfiles } from '@/hooks/useBilling'
+import { useClient, useUpdateClient } from '@/hooks/useClients'
+import { clientTypeLabel, formatSiret, profileLabel } from '@/lib/clients'
+import { toAmount } from '@/lib/money'
+import { ClientAddressSection } from './ClientAddressSection'
+import { ClientContactsSection } from './ClientContactsSection'
+import { CompanyInfoSections } from './CompanyInfoSections'
+
+const NO_PROFILE = '__none__'
+
+export interface ClientOverlayProps {
+  clientId: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayProps) {
+  const client = useClient(clientId)
+  const profiles = useBillingProfiles()
+  const update = useUpdateClient(clientId)
+  const save = useSaveStatus()
+  const c = client.data
+
+  const saveField = (patch: Record<string, unknown>) => void save.track(update.mutateAsync(patch))
+  const profileOptions = [
+    { value: NO_PROFILE, label: 'Aucun profil' },
+    ...(profiles.data ?? []).map((p) => ({ value: p.id, label: profileLabel(p) })),
+  ]
+
+  return (
+    <Overlay
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      title={c?.name ?? 'Client'}
+      description={c ? [clientTypeLabel(c.type), formatSiret(c.siret)].filter(Boolean).join(' · ') : undefined}
+      actions={<SaveIndicator status={save.status} />}
+      footer={
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          Fermer
+        </Button>
+      }
+    >
+      {!c ? (
+        client.isError ? (
+          <ErrorState title="Client introuvable" onRetry={() => void client.refetch()} />
+        ) : (
+          <Skeleton rows={8} />
+        )
+      ) : (
+        <>
+          <ClientContactsSection clientId={c.id} />
+
+          <Section title="Informations">
+              <FieldGrid>
+                <Field label={c.type === 'company' ? 'Raison sociale' : 'Nom'} required>
+                  {/* Un nom vide n'est pas enregistre (le backend le refuse). */}
+                  <CommitInput value={c.name} onCommit={(v) => v.trim() && saveField({ name: v.trim() })} />
+                </Field>
+                <Field label="Profil de facturation">
+                  <SelectInput
+                    options={profileOptions}
+                    value={c.billing_profile_id || NO_PROFILE}
+                    onValueChange={(id) => saveField({ billing_profile_id: id === NO_PROFILE ? null : id })}
+                  />
+                </Field>
+                <Field label="Email">
+                  <CommitInput type="email" value={c.email || ''} onCommit={(v) => saveField({ email: v || null })} />
+                </Field>
+                <Field label="Téléphone">
+                  <CommitInput type="tel" value={c.phone || ''} onCommit={(v) => saveField({ phone: v || null })} />
+                </Field>
+                {c.type === 'company' && (
+                  <Field
+                    label="TVA intracommunautaire"
+                    description={c.company_siren && c.vat_number ? 'Issue du registre INSEE.' : undefined}
+                  >
+                    <CommitInput
+                      value={c.vat_number || ''}
+                      readOnly={Boolean(c.company_siren && c.vat_number)}
+                      onCommit={(v) => saveField({ vat_number: v || null })}
+                    />
+                  </Field>
+                )}
+              </FieldGrid>
+          </Section>
+
+          <ClientAddressSection client={c} onSave={saveField} />
+
+          <Section title="Notes internes">
+            <Field label="Notes" hideLabel>
+              <CommitTextarea rows={3} placeholder="Notes…" value={c.notes || ''} onCommit={(v) => saveField({ notes: v || null })} />
+            </Field>
+          </Section>
+
+          <Section title="Statistiques">
+            <DescriptionList
+              items={[
+                { label: 'Devis', value: c.quote_count },
+                { label: 'Factures', value: c.invoice_count ?? 0 },
+                { label: 'Contrats', value: c.contract_count ?? 0 },
+                { label: 'Facturé', value: <Money value={toAmount(c.total_invoiced)} /> },
+                { label: 'Payé', value: <Money value={toAmount(c.total_paid)} /> },
+                { label: 'Solde', value: <Money value={toAmount(c.balance)} /> },
+              ]}
+            />
+          </Section>
+
+          {c.company_siren && <CompanyInfoSections siren={c.company_siren} />}
+        </>
+      )}
+    </Overlay>
+  )
+}

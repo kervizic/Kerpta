@@ -18,6 +18,8 @@ export interface BillingProfile {
   footer: string | null
   /** Champs utilises par les factures (reglement, coordonnees bancaires). */
   payment_terms?: number | null
+  payment_term_type?: string | null
+  payment_term_day?: number | null
   payment_method?: string | null
   bank_account_iban?: string | null
   bank_account_bic?: string | null

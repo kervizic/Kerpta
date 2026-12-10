@@ -2,12 +2,31 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Clients proposes dans les formulaires de documents (100 premiers, comme
-// l'ancien ClientCombobox ; la recherche se fait dans la liste chargee).
+// Clients : liste, fiche, contacts, creation, donnees entreprise (INSEE) et
+// suggestions d'adresse, en TanStack Query. Memes routes et charges utiles
+// que l'ancienne ClientsPage / ClientPanel / CompanyInfoCard.
 
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
+import {
+  ADDRESS_MIN_QUERY,
+  addressSearchUrl,
+  buildClientListParams,
+  buildCreateClientPayload,
+  buildPrimaryContactPayload,
+  parseAddressFeatures,
+  type ClientDetail,
+  type ClientListQuery,
+  type ClientListResponse,
+  type CompanyDetails,
+  type CompanySearchResult,
+  type Contact,
+  type CreateClientForm,
+} from '@/lib/clients'
 import { useOrgScope } from './useOrgScope'
+
+const CLIENTS = 'clients'
 
 export interface ClientOption {
   id: string
@@ -15,11 +34,140 @@ export interface ClientOption {
   billing_profile_id?: string | null
 }
 
+/** Clients proposes dans les documents (100 premiers, comme l'ancien combobox). */
 export function useClientOptions() {
   const api = useApi()
   const org = useOrgScope()
   return useQuery({
-    queryKey: ['clients', org, 'options'],
+    queryKey: [CLIENTS, org, 'options'],
     queryFn: async () => (await api.get<{ items: ClientOption[] }>('/clients', { page_size: 100 })).items,
   })
+}
+
+export function useClientList(query: ClientListQuery) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [CLIENTS, org, 'list', query],
+    queryFn: () => api.get<ClientListResponse>('/clients', buildClientListParams(query)),
+    placeholderData: keepPreviousData,
+  })
+  return { ...result, rows: result.data?.items ?? [], total: result.data?.total ?? 0 }
+}
+
+export function useClient(id: string | null) {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: [CLIENTS, org, 'detail', id],
+    queryFn: () => api.get<ClientDetail>(`/clients/${id}`),
+    enabled: Boolean(id),
+    staleTime: 0,
+  })
+}
+
+/** PATCH /clients/{id} (sauvegarde automatique d'un champ), puis relecture de la fiche. */
+export function useUpdateClient(id: string) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const org = useOrgScope()
+  return useMutation({
+    mutationFn: (patch: Record<string, unknown>) => api.patch(`/clients/${id}`, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [CLIENTS, org] }),
+  })
+}
+
+export function useCreateClient() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (form: CreateClientForm) => {
+      const created = await api.post<{ id: string }>('/clients', buildCreateClientPayload(form))
+      const contact = buildPrimaryContactPayload(form)
+      if (contact) await api.post(`/clients/${created.id}/contacts`, contact)
+      return created
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [CLIENTS] }),
+  })
+}
+
+// ── Contacts ─────────────────────────────────────────────────────────────────
+
+export function useClientContacts(clientId: string) {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: [CLIENTS, org, 'contacts', clientId],
+    queryFn: () => api.get<Contact[]>(`/clients/${clientId}/contacts`),
+  })
+}
+
+export function useContactMutations(clientId: string) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const org = useOrgScope()
+  const refresh = () => qc.invalidateQueries({ queryKey: [CLIENTS, org, 'contacts', clientId] })
+  const base = `/clients/${clientId}/contacts`
+  return {
+    /** Contact vide cree aussitot (principal s'il est le premier), puis complete champ par champ. */
+    add: useMutation({
+      mutationFn: (isPrimary: boolean) => api.post<Contact>(base, { first_name: '', last_name: '', is_primary: isPrimary }),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) => api.patch(`${base}/${id}`, patch),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api.delete(`${base}/${id}`),
+      onSuccess: refresh,
+    }),
+  }
+}
+
+// ── Entreprises (SIRENE / VIES) ──────────────────────────────────────────────
+
+/** Fiche INSEE enrichie d'un SIREN (etablissements, dirigeants, finances...). */
+export function useCompany(siren: string | null | undefined) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['companies', siren],
+    queryFn: () => api.get<CompanyDetails>(`/companies/${siren}`),
+    enabled: Boolean(siren),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** Recherche SIRENE / VIES (SIREN, SIRET ou TVA) puis, pour un SIREN francais, ses etablissements. */
+export function useCompanyLookup() {
+  const api = useApi()
+  return useCallback(
+    async (query: string): Promise<{ results: CompanySearchResult[]; details: CompanyDetails | null }> => {
+      const results = await api.get<CompanySearchResult[]>('/companies/search', { q: query.replace(/\s/g, '') })
+      const first = results[0]
+      const details = first?.siren?.length === 9 ? await api.get<CompanyDetails>(`/companies/${first.siren}`) : null
+      return { results, details }
+    },
+    [api],
+  )
+}
+
+const ADDRESS_DEBOUNCE_MS = 300
+
+/** Suggestions de la Base adresse nationale (3 caracteres au moins, 300 ms apres la frappe). */
+export function useAddressSuggestions(query: string, enabled: boolean) {
+  const api = useApi()
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), ADDRESS_DEBOUNCE_MS)
+    return () => clearTimeout(t)
+  }, [query])
+  const active = enabled && debounced.length >= ADDRESS_MIN_QUERY
+  const result = useQuery({
+    queryKey: ['address-search', debounced],
+    queryFn: async () => parseAddressFeatures(await api.external<unknown>(addressSearchUrl(debounced))),
+    enabled: active,
+    staleTime: 5 * 60_000,
+  })
+  return active ? (result.data ?? []) : []
 }
