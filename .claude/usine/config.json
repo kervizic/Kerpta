@@ -1,0 +1,24 @@
+{
+  "confirme": false,
+  "taille_max": 800,
+  "zones_critiques": [
+    "backend/app/services/billing.py",
+    "backend/app/services/invoices.py",
+    "backend/app/services/quotes.py",
+    "backend/app/services/executions.py",
+    "backend/app/services/contracts.py",
+    "backend/app/services/numbering.py",
+    "backend/app/services/pdf.py",
+    "backend/app/core/security.py",
+    "backend/app/core/permissions.py",
+    "backend/app/core/dependencies.py",
+    "backend/app/core/database.py",
+    "frontend/src/lib/money.ts",
+    "frontend/src/lib/documentLines.ts"
+  ],
+  "motifs_tests": ["backend/tests/*", "*.test.ts", "*.test.tsx"],
+  "ignorer_taille": ["*.md", "*.lock", "*lock.json", "*.snap", "*.svg", "frontend/src/components/ui/*"],
+  "verification_cmd": "",
+  "deploiement_regex": "docker[ -]compose\\s+up",
+  "dossier_travail": "docs/usine"
+}
