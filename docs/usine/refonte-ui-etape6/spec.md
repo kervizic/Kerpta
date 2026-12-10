@@ -1,7 +1,7 @@
 # Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine
 Statut : livrée (environnement de test `beta`, commits `ba07063` à `e555cc9`, 2026-12-10 ; rien sur
 `main`). Écarts entre prévu et livré : section « Écarts » en fin de spec. Restent à vérifier
-connecté les critères laissés `[ ]` (voir leur mention).
+les critères laissés `[ ]`, connecté ou non (voir leur mention).
 
 Validée le 2026-12-10 (décision déléguée par Emmanuel à l'orchestrateur, qui a retenu les
 réponses par défaut) : Q1 = A, Q2 = défaut, hypothèses N1 à N9 retenues. Livraison autorisée sur
@@ -158,91 +158,95 @@ au lieu de naviguer ; les liens externes s'ouvrent dans un nouvel onglet.
 
 ## Critères d'acceptation
 
-Clôture du 2026-12-10 : `[x]` = vérifié (code relu, tests vitest du build Docker, aperçus et
-captures de l'orchestrateur en T14, déploiement sur le serveur de test). `[ ]` = code conforme à la
-lecture mais **non vérifié connecté** (demande une vraie session, de vraies données ou un compte de
-test particulier) : à faire par Emmanuel ou au prochain contrôle connecté.
+Clôture du 2026-12-10, corrigée le même jour : `[x]` = vérifié par la preuve citée entre
+parenthèses, et seulement par elle : tests vitest du build Docker, mesures et captures Playwright
+de l'orchestrateur en T14 sur https://kerpta.fr sans session (`.captures/step6/rapport.json`,
+hors git), recherche par motif dans le code pour les critères qui portent sur le code lui-même,
+déploiement par l'exploitant. La lecture du code n'est jamais une preuve d'un comportement.
+`[ ]` = **non vérifié** : la mention dit ce qui a été vu et ce qui manque (vraie session, vraies
+données, compte de test particulier, ou essai non fait). À faire par Emmanuel ou au prochain
+contrôle.
 
 ### Commun
-- [x] Les 63 points de `19e` sont cochés `[x]`, `[~]` ou `[!]` avec le fichier qui les porte ; aucun `[ ]`.
-- [x] Dans les fichiers créés ou modifiés par l'étape (hors `components/ui/` et données fictives des aperçus) : 0 couleur hexadécimale ou `rgba`, 0 classe `gray-`, `slate-`, `amber-`, `green-`, `red-`, `emerald-` ou `kerpta-`, 0 `text-[`, 0 `dark:`, 0 import de `formStyles`.
-- [x] Après l'étape, `grep -rl formStyles frontend/src` ne renvoie que `lib/formStyles.ts`. (Plus aucun fichier ne l'importe.)
-- [x] Le logo est le même composant sur la connexion, le retour de connexion, l'invitation, la coque et la vitrine.
-- [x] En mode sombre, aucun des écrans de l'étape n'a de fond clair ; en mode clair, aucun n'a de fond sombre.
-- [x] Au clavier seul, sur chaque écran et chaque aperçu : toutes les actions sont atteignables par Tab dans l'ordre de lecture, le focus est visible, Entrée ou Espace les déclenche, Échap ferme la fenêtre ouverte la plus haute. (Constat annexe : voir Écarts, barre latérale rétrécie après Échap dans l'aperçu.)
-- [x] À 390 px de large, aucun écran de l'étape ne défile horizontalement (sauf l'intérieur d'un bloc de commandes) et toutes les actions restent accessibles.
-- [x] Le détecteur `impeccable` ne signale rien d'autre que le « PTA » orange du logo (faux positif connu).
-- [x] Aucune icône hors lucide-react ; favicon et `index.html` inchangés.
-- [x] Les règles pures (lecture du retour de connexion, destination après connexion, libellé de rôle, échéance ou validité dépassée, charge utile de création d'organisation) sont couvertes par des tests vitest qui passent dans le build Docker.
+- [x] Les 63 points de `19e` sont cochés `[x]`, `[~]` ou `[!]` avec le fichier qui les porte ; aucun `[ ]`. (Document `19e` relu à la clôture.)
+- [x] Dans les fichiers créés ou modifiés par l'étape (hors `components/ui/` et données fictives des aperçus) : 0 couleur hexadécimale ou `rgba`, 0 classe `gray-`, `slate-`, `amber-`, `green-`, `red-`, `emerald-` ou `kerpta-`, 0 `text-[`, 0 `dark:`, 0 import de `formStyles`. (Recherche par motif du 2026-12-10 sur `components/app/entry`, `components/app/onboarding`, `components/app/dashboard`, `components/landing`, les pages de l'étape et `lib/session.ts`, `onboarding.ts`, `dashboard.ts`, `roles.ts` : 0 résultat.)
+- [x] Après l'étape, plus aucun fichier de `frontend/src` n'importe `formStyles`. (Recherche du 2026-12-10 : `grep -rl formStyles frontend/src` ne renvoie rien ; `lib/formStyles.ts` existe toujours mais ne contient pas son propre nom.)
+- [x] Le logo est le même composant sur la connexion, le retour de connexion, l'invitation, la coque et la vitrine. (Recherche : `EntryFrame`, `AppFrame`, `Sidebar`, `SiteHeader` et `SiteFooter` importent tous `components/app/shell/Logo`.)
+- [x] En mode sombre, aucun des écrans de l'étape n'a de fond clair ; en mode clair, aucun n'a de fond sombre. (Mesure T14 : classe `.dark` présente sur les 12 captures sombres, absente sur les 12 claires ; captures des 5 aperçus et de la vitrine.)
+- [ ] Au clavier seul, sur chaque écran et chaque aperçu : toutes les actions sont atteignables par Tab dans l'ordre de lecture, le focus est visible, Entrée ou Espace les déclenche, Échap ferme la fenêtre ouverte la plus haute. (Mesure T14, 12 pas de Tab en desktop clair : ordre logique et focus visible sur la vitrine, la connexion, l'invitation et le retour de connexion. Non satisfait ou non vérifié : dans la coque (onboarding, tableau de bord), « Switch workspace » et les entrées de la barre latérale n'ont pas de contour de focus détecté, cause non analysée ; contenu de l'onboarding et du tableau de bord non atteint en 12 pas ; Entrée et Espace non testés. Échap vérifié une fois : il ferme la fenêtre ouverte depuis le tableau de bord, puis la barre latérale apparaît rétrécie, voir Écarts.)
+- [x] À 390 px de large, aucun écran de l'étape ne défile horizontalement (sauf l'intérieur d'un bloc de commandes) et toutes les actions restent accessibles. (Mesure T14 : 0 px de défilement horizontal sur les 12 captures à 390 px des 5 aperçus et de la vitrine, clair et sombre.)
+- [ ] Le détecteur `impeccable` ne signale rien d'autre que le « PTA » orange du logo (faux positif connu). (Détecteur jamais lancé.)
+- [x] Aucune icône hors lucide-react ; favicon et `index.html` inchangés. (Recherche du 2026-12-10 : aucun `<svg>` ni autre bibliothèque d'icônes dans les fichiers de l'étape et la coque ; `index.html` et favicon absents du diff de clôture `309c43c..e555cc9`.)
+- [x] Les règles pures (lecture du retour de connexion, destination après connexion, libellé de rôle, échéance ou validité dépassée, charge utile de création d'organisation) sont couvertes par des tests vitest qui passent dans le build Docker. (`lib/session.test.ts`, `roles.test.ts`, `dashboard.test.ts`, `onboarding.test.ts`.)
 
 ### Connexion et retour de connexion
 - [ ] Avec un jeton en localStorage, ouvrir `/login` mène à `/app` sans afficher la page. (Non vérifié connecté.)
 - [ ] Avec `setup_completed` faux, `/login` mène à `/setup/`. (Non vérifié : demande une instance non configurée.)
-- [x] Avec 0 fournisseur actif, `/login` affiche le message « aucun fournisseur de connexion configuré » et aucun bouton. (Aperçu `aucun`.)
-- [x] Si `GET /config/providers` échoue, un message d'erreur et « Réessayer » s'affichent ; « Réessayer » relance l'appel. (Aperçu `erreur` ; relance par lecture du code.)
-- [x] Avec Google et Microsoft actifs, deux boutons « Continuer avec Google » et « Continuer avec Microsoft », même icône ; le clic part vers `{auth_url}/auth/v1/authorize?provider=google&redirect_to=<origine>/callback`. (Aperçu ; adresse par test de `authorizeUrl`.)
-- [x] `/callback#error=access_denied&error_description=...` affiche « Erreur de connexion », la description décodée et « Réessayer » qui mène à `/login` ; aucune session n'est ouverte. Le `pending_invite_token` éventuel est conservé.
-- [x] `/callback` sans `access_token` affiche l'erreur de jeton absent.
+- [x] Avec 0 fournisseur actif, `/login` affiche le message « aucun fournisseur de connexion configuré » et aucun bouton. (Capture T14 de l'aperçu `aucun`.)
+- [ ] Si `GET /config/providers` échoue, un message d'erreur et « Réessayer » s'affichent ; « Réessayer » relance l'appel. (Message et bouton vus sur la capture T14 de l'aperçu `erreur` ; relance de l'appel non vérifiée.)
+- [x] Avec Google et Microsoft actifs, deux boutons « Continuer avec Google » et « Continuer avec Microsoft », même icône ; le clic part vers `{auth_url}/auth/v1/authorize?provider=google&redirect_to=<origine>/callback`. (Captures T14 de l'aperçu `fournisseurs`, boutons Google, Microsoft et Apple atteints au clavier ; adresse par le test vitest de `authorizeUrl`.)
+- [ ] `/callback#error=access_denied&error_description=...` affiche « Erreur de connexion », la description décodée et « Réessayer » qui mène à `/login` ; aucune session n'est ouverte. Le `pending_invite_token` éventuel est conservé. (Écran d'erreur vu sur la capture T14 de l'aperçu `erreur` ; décodage testé par `parseCallbackHash` ; `/callback` réel non ouvert, clic sur « Réessayer », absence de session et conservation de la clé non vérifiés.)
+- [ ] `/callback` sans `access_token` affiche l'erreur de jeton absent. (Règle testée par `parseCallbackHash`, cas jeton absent ; `/callback` réel non ouvert.)
 - [ ] `/callback#access_token=<jeton>` ouvre la session (jeton et utilisateur en localStorage), efface le fragment de l'adresse et mène à `/app`. (Non vérifié connecté.)
 - [ ] Même cas avec `pending_invite_token=jeton-fictif_0123456789AB` en sessionStorage : mène à `/invite/jeton-fictif_0123456789AB` et la clé est effacée. (Règle testée ; parcours non vérifié connecté.)
 - [ ] Même cas avec un `pending_invite_token` non conforme (`abc`, trop court ; `../app`, `https://exemple.fr`, caractères interdits ; plus de 128 caractères) : mène à `/app`, jamais ailleurs, et la clé est effacée. (Règle testée ; parcours non vérifié connecté.)
 
 ### Invitation
 - [ ] Sans session, `/invite/jeton-fictif_0123456789AB` enregistre `jeton-fictif_0123456789AB` en sessionStorage et mène à `/login` ; après connexion, l'utilisateur revient sur `/invite/jeton-fictif_0123456789AB`. (Non vérifié connecté.)
-- [ ] Sans session, `/invite/abc` (non conforme) mène à `/login` sans rien enregistrer ; avec session, il affiche « Invitation invalide » et « Invitation introuvable ou lien invalide » sans aucun appel. (Code relu, non vérifié connecté.)
-- [x] Une invitation valide affiche l'organisation, le rôle (owner = « Propriétaire », accountant = « Comptable », commercial = « Commercial », employee = « Employé », custom = « Personnalisé »), la date d'expiration et, si nominative, l'adresse attendue. (Aperçus `apercu` et `nominative`, libellés testés.)
-- [x] Le rôle owner porte le même libellé sur l'invitation et dans le sélecteur d'organisation.
+- [ ] Sans session, `/invite/abc` (non conforme) mène à `/login` sans rien enregistrer ; avec session, il affiche « Invitation invalide » et « Invitation introuvable ou lien invalide » sans aucun appel. (Non vérifié, ni sans session ni connecté.)
+- [x] Une invitation valide affiche l'organisation, le rôle (owner = « Propriétaire », accountant = « Comptable », commercial = « Commercial », employee = « Employé », custom = « Personnalisé »), la date d'expiration et, si nominative, l'adresse attendue. (Captures T14 des aperçus `apercu` et `nominative` ; libellés testés par `roles.test.ts`.)
+- [x] Le rôle owner porte le même libellé sur l'invitation et dans le sélecteur d'organisation. (Libellés testés par `roles.test.ts` ; recherche : `InviteView` et `OrgSwitcher` appellent tous deux `roleLabel` de `lib/roles.ts`. Affichage dans le sélecteur non vu sur capture.)
 - [ ] « Accepter l'invitation » désactive le bouton pendant l'envoi ; en cas de succès, « Vous avez rejoint {organisation} » puis, sous 3 s, le tableau de bord de cette organisation, qui est l'organisation active du sélecteur. (Non vérifié connecté : aucune route ne crée d'invitation, constat H3 de `19e`. Le délai de 2 s ne part qu'après le rechargement des organisations : voir Écarts.)
 - [ ] Réponses 404, 410, 403 et 409 du serveur : « Invitation invalide » avec le message du serveur et « Retour à l'application ». (Aperçu `invalide` et test de `inviteErrorMessage` ; réponses réelles non vérifiées.)
-- [x] « Plus tard » mène à `/app` sans aucun appel à l'API.
+- [ ] « Plus tard » mène à `/app` sans aucun appel à l'API. (Bouton vu et atteint au clavier dans l'aperçu, mesure T14 ; clic non testé.)
 
 ### Onboarding
 - [ ] Un utilisateur sans organisation qui ouvre `/app`, `/app/devis` ou `/app/factures` voit l'onboarding et aucun appel aux routes de devis ou de factures n'est fait. (Règle `needsOnboarding` testée ; non vérifié avec un compte neuf.)
 - [ ] Un super-admin sans organisation qui ouvre `/app/config/api-keys` ou `/app/config/ai` voit la page demandée ; sur `/app/devis`, il voit l'onboarding. (Règle testée ; non vérifié connecté.)
-- [x] `/app/onboarding?action=create` et `?action=join` ouvrent directement l'étape correspondante.
-- [x] Recherche « 12345678 » (8 chiffres) : message « au moins 9 chiffres », aucun appel.
-- [x] Recherche d'un SIREN connu : encadré de l'entreprise, champ Nom prérempli avec la dénomination ; vider le Nom puis « Créer ma structure » affiche « Le nom est obligatoire » sous le champ, sans appel. (Aperçu ; recherche réelle non vérifiée.)
+- [ ] `/app/onboarding?action=create` et `?action=join` ouvrent directement l'étape correspondante. (Règle testée par `initialOnboardingStep` ; adresses réelles non ouvertes, elles demandent une session.)
+- [ ] Recherche « 12345678 » (8 chiffres) : message « au moins 9 chiffres », aucun appel. (Message testé par `sirenInputError` ; affichage et absence d'appel non vérifiés.)
+- [ ] Recherche d'un SIREN connu : encadré de l'entreprise, champ Nom prérempli avec la dénomination ; vider le Nom puis « Créer ma structure » affiche « Le nom est obligatoire » sous le champ, sans appel. (Interaction T14 dans l'aperçu `creation`, sur l'adaptateur factice : SIREN puis « Rechercher » affiche l'entreprise fictive et le Nom prérempli. Message testé par `createOrgErrors` ; Nom vidé puis « Créer ma structure » non essayé ; recherche réelle non vérifiée.)
 - [ ] Création réussie avec un SIRET de 14 chiffres : la requête `POST /organizations` contient `siret` (14 chiffres), `siren` (9 premiers), `address.pays = "France"`, puis l'utilisateur arrive sur le tableau de bord de la nouvelle organisation, active dans le sélecteur, même s'il avait déjà une autre organisation. (Charge utile testée ; parcours non vérifié connecté.)
-- [x] Email « abc » : « Email invalide », aucun appel.
-- [x] Rejoindre : recherche d'un caractère, bouton désactivé ; le message refuse un 501e caractère ; « Envoyer ma demande » puis « Demande envoyée » ; aucun texte de l'écran ne parle de notification ou d'email.
+- [ ] Email « abc » : « Email invalide », aucun appel. (Message testé par `createOrgErrors` ; affichage et absence d'appel non vérifiés.)
+- [ ] Rejoindre : recherche d'un caractère, bouton désactivé ; le message refuse un 501e caractère ; « Envoyer ma demande » puis « Demande envoyée » ; aucun texte de l'écran ne parle de notification ou d'email. (Interaction T14 dans l'aperçu `rejoindre`, sur l'adaptateur factice : rejoindre puis envoyer affiche « Demande envoyée ». Bouton désactivé à un caractère, refus du 501e caractère et absence de mention de notification non vérifiés.)
 - [ ] Erreur 429 du serveur à l'envoi : son message (« Vous devez attendre jusqu'au … ») s'affiche. (Non vérifié connecté.)
 
 ### Tableau de bord (option A)
 - [ ] Avec 3 factures envoyées dont une échue hier, 1 avoir envoyé et 1 facture brouillon : « Factures à encaisser » indique 3, liste ces 3 factures, et seule l'échue porte « Échéance dépassée ». (Règles testées ; non vérifié sur données réelles.)
 - [ ] Avec 7 factures à encaisser, la section indique 7 et en liste 5. (Règle testée ; non vérifié sur données réelles.)
-- [x] Avec 2 devis envoyés dont un à validité dépassée : la section les liste, un seul porte « Validité dépassée ». (Aperçu `documents`.)
-- [x] « À finaliser » affiche les nombres de devis en brouillon, factures en brouillon et factures validées ; chaque nombre mène à la page correspondante.
-- [ ] Avec 1 facture et 1 avoir en brouillon, « À finaliser » indique 2 factures en brouillon (avoirs compris, comme la page Factures). (Code relu ; non vérifié sur données réelles.)
-- [x] Aucun montant total, somme ou chiffre d'affaires n'est affiché ; chaque montant affiché est le total TTC enregistré d'un document.
-- [x] Une ligne cliquée (ou Entrée sur une ligne focalisée) ouvre la fenêtre du document par-dessus le tableau de bord ; après une modification et la fermeture, la section est à jour sans recharger la page. (Ouverture vérifiée dans l'aperçu ; mise à jour par les clés de cache, non vérifiée connecté.)
+- [x] Avec 2 devis envoyés dont un à validité dépassée : la section les liste, un seul porte « Validité dépassée ». (Captures T14 de l'aperçu `documents`.)
+- [ ] « À finaliser » affiche les nombres de devis en brouillon, factures en brouillon et factures validées ; chaque nombre mène à la page correspondante. (Nombres vus sur les captures T14 de l'aperçu `documents` ; liens non cliqués, et neutralisés dans l'aperçu : navigation à vérifier connecté.)
+- [ ] Avec 1 facture et 1 avoir en brouillon, « À finaliser » indique 2 factures en brouillon (avoirs compris, comme la page Factures). (Non vérifié sur données réelles.)
+- [x] Aucun montant total, somme ou chiffre d'affaires n'est affiché ; chaque montant affiché est le total TTC enregistré d'un document. (Captures T14 des aperçus `documents`, `vide` et `erreur`.)
+- [ ] Une ligne cliquée (ou Entrée sur une ligne focalisée) ouvre la fenêtre du document par-dessus le tableau de bord ; après une modification et la fermeture, la section est à jour sans recharger la page. (Ouverture au clic vérifiée dans l'aperçu, interaction T14 ; Entrée sur une ligne non testée ; mise à jour après modification non vérifiée connecté.)
 - [ ] Une facture de « Factures à encaisser » ouverte depuis le tableau de bord puis « Marquer payée » : à la fermeture de la fenêtre, elle n'est plus dans la section et le nombre a baissé de 1. (Non vérifié connecté.)
 - [ ] « Nouveau devis » ouvre la fenêtre de création de devis sans quitter le tableau de bord ; un devis enregistré puis envoyé apparaît dans « Devis en attente de réponse ». (Ouverture vérifiée dans l'aperçu ; enregistrement et envoi non vérifiés connecté.)
-- [x] Organisation sans aucun document : chaque section affiche son état vide. (Aperçu `vide`.)
+- [x] Organisation sans aucun document : chaque section affiche son état vide. (Capture T14 de l'aperçu `vide`.)
 - [ ] Module Factures désactivé (ou rôle sans `invoices:read`) : ni la section factures, ni les nombres de factures, ni « Nouvelle facture » ; aucun appel à `/invoices`. (Règle `isNavItemVisible` testée ; non vérifié connecté.)
 - [ ] Rôle employee (aucune permission de vente) : un état vide explicatif, aucun appel aux routes de devis ou de factures. (Règle testée ; aucun compte de test employee.)
-- [x] Erreur de `/invoices` : la section factures affiche l'erreur et « Réessayer », la section devis s'affiche normalement ; « À finaliser » est aussi en erreur, avec « Réessayer » (ses nombres de factures viennent de `/invoices`). (Aperçu `erreur`.)
+- [x] Erreur de `/invoices` : la section factures affiche l'erreur et « Réessayer », la section devis s'affiche normalement ; « À finaliser » est aussi en erreur, avec « Réessayer » (ses nombres de factures viennent de `/invoices`). (Capture T14 de l'aperçu `erreur` ; clic sur « Réessayer » non testé.)
 - [ ] Changer d'organisation dans le sélecteur affiche les documents de la nouvelle organisation. (Non vérifié connecté.)
 
 ### Vitrine
-- [x] Le chargement de `/` ne fait aucun appel à `/api/v1/platform/content`.
-- [x] La page ne contient ni « Tarifs », ni prix, ni « € », ni « Premium », ni « Commencer gratuitement », ni statistique.
-- [x] Le bandeau de bêta privée et le texte « L'inscription sera bientôt disponible » sont visibles, avec leurs accents.
-- [x] Chaque fonctionnalité citée correspond à un écran existant de l'application. (Le titre de la page parle de comptabilité : voir Écarts.)
-- [x] « Se connecter » mène à `/login` sans session, à `/app` avec un jeton.
-- [x] Le bouton « Copier » de chaque commande est visible sans survol et atteignable au clavier ; il copie la commande.
-- [x] La bascule clair / sombre est dans la barre du haut, avec un nom accessible ; il n'y a plus de bouton flottant.
+- [x] Le chargement de `/` ne fait aucun appel à `/api/v1/platform/content`. (Mesure T14 : 0 requête vers `/api/` sur les 4 chargements de `/`.)
+- [x] La page ne contient ni « Tarifs », ni prix, ni « € », ni « Premium », ni « Commencer gratuitement », ni statistique. (Recherche du 2026-12-10 dans `components/landing/` et `pages/LandingPage.tsx`, d'où vient tout le texte : aucun de ces termes ; captures T14.)
+- [x] Le bandeau de bêta privée et le texte « L'inscription sera bientôt disponible » sont visibles, avec leurs accents. (Captures T14 de la vitrine ; texte dans `components/landing/content.ts`.)
+- [x] Chaque fonctionnalité citée correspond à un écran existant de l'application. (Liste de la vitrine comparée aux entrées de la barre latérale à la clôture. Le titre de la page parle de comptabilité : voir Écarts.)
+- [ ] « Se connecter » mène à `/login` sans session, à `/app` avec un jeton. (Bouton atteint au clavier, mesure T14 ; clic non testé, ni sans session ni avec jeton.)
+- [ ] Le bouton « Copier » de chaque commande est visible sans survol et atteignable au clavier ; il copie la commande. (Premier bouton « Copier » atteint au clavier avec focus visible, mesure T14 ; bouton non cliqué, copie non vérifiée ; boutons suivants non atteints en 12 pas.)
+- [x] La bascule clair / sombre est dans la barre du haut, avec un nom accessible ; il n'y a plus de bouton flottant. (Mesure T14 : bouton « Passer en mode sombre » atteint au clavier dans la barre, entre GitHub et « Se connecter » ; aucun bouton flottant sur les captures.)
 
 ### Aperçus
-- [x] `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` s'affichent sans session, en clair et en sombre, en desktop et à 390 px.
-- [x] Chaque état listé est consultable dans l'aperçu par `&etat=` : connexion `chargement`, `fournisseurs` (défaut), `aucun`, `erreur` ; retour de connexion `en-cours`, `erreur` ; invitation `chargement`, `apercu` (défaut), `nominative`, `invalide`, `acceptee` ; onboarding `choix`, `creation`, `rejoindre` (l'entreprise trouvée s'atteint en saisissant un SIREN de 9 chiffres puis « Rechercher », « Demande envoyée » en envoyant une demande) ; tableau de bord `documents`, `vide`, `erreur` (sections factures et « À finaliser » en erreur, devis normale).
-- [x] Dans les 5 aperçus, un clic sur un lien interne (dont le logo) affiche un message et l'adresse reste sur `/kit`.
-- [x] Dans un aperçu, aucune action ne fait d'appel réseau, n'écrit `supabase_access_token`, `kerpta_user`, `kerpta_active_org` ni `pending_invite_token`, et ne quitte `/kit` (vérifiable dans l'onglet Réseau et le stockage des outils de développement).
-- [x] Les données fictives ne contiennent aucun nom, email, SIREN ou jeton réel.
+- [x] `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` s'affichent sans session, en clair et en sombre, en desktop et à 390 px. (20 captures T14 sans session, 0 erreur JavaScript.)
+- [x] Chaque état listé est consultable dans l'aperçu par `&etat=` : connexion `chargement`, `fournisseurs` (défaut), `aucun`, `erreur` ; retour de connexion `en-cours`, `erreur` ; invitation `chargement`, `apercu` (défaut), `nominative`, `invalide`, `acceptee` ; onboarding `choix`, `creation`, `rejoindre` (l'entreprise trouvée s'atteint en saisissant un SIREN de 9 chiffres puis « Rechercher », « Demande envoyée » en envoyant une demande) ; tableau de bord `documents`, `vide`, `erreur` (sections factures et « À finaliser » en erreur, devis normale). (T14 : états par défaut dans les 24 captures, 10 captures d'états, et `creation`, `rejoindre`, entreprise trouvée et « Demande envoyée » par les interactions.)
+- [ ] Dans les 5 aperçus, un clic sur un lien interne (dont le logo) affiche un message et l'adresse reste sur `/kit`. (Interaction T14 : clic sur le logo de l'aperçu `connexion`, message affiché, adresse restée sur `/kit`. Les 4 autres aperçus et les autres liens internes non testés.)
+- [ ] Dans un aperçu, aucune action ne fait d'appel réseau, n'écrit `supabase_access_token`, `kerpta_user`, `kerpta_active_org` ni `pending_invite_token`, et ne quitte `/kit` (vérifiable dans l'onglet Réseau et le stockage des outils de développement). (Mesure T14 : 0 requête vers `/api/` sur tous les aperçus, états et interactions, adresse restée sur `/kit` après les 5 interactions. Stockage local et de session non inspecté ; seules 5 actions essayées.)
+- [x] Les données fictives ne contiennent aucun nom, email, SIREN ou jeton réel. (Données fictives des aperçus relues à la clôture : ce sont des contenus, pas un comportement.)
 
 ### Livraison
-- [x] Build Docker du frontend vert sur le serveur de test, déploiement sur `beta` uniquement ; rien sur `main`.
-- [x] `curl` 200 sur `/`, `/login`, `/callback`, `/kit` et les 5 aperçus ; aucun conteneur en redémarrage.
-- [x] Captures desktop et 390 px, clair et sombre, de chaque aperçu et de la vitrine.
+- [x] Build Docker du frontend vert sur le serveur de test, déploiement sur `beta` uniquement ; rien sur `main`. (Compte rendu de l'exploitant.)
+- [ ] `curl` 200 sur `/`, `/login`, `/callback`, `/kit` et les 5 aperçus ; aucun conteneur en redémarrage. (L'exploitant a fait `curl` sur `/`, `/login`, `/kit` et les aperçus ; `/callback` non fait.)
+- [x] Captures desktop et 390 px, clair et sombre, de chaque aperçu et de la vitrine. (24 captures T14 dans `.captures/step6/`, hors git.)
 
 ## Hors périmètre
 - Tout changement backend, conformément à la spec 19 (section 3). La réparation de « Marquer
@@ -382,7 +386,9 @@ pendant le développement sont déjà reportées dans le comportement attendu ci
    (texte à relire par Emmanuel).
 9. Constats des captures, cause non analysée : après Échap sur une fenêtre ouverte depuis le
    tableau de bord dans l'aperçu, la barre latérale apparaît rétrécie ; libellé anglais
-   « Switch workspace » (nom accessible) dans `components/sidebar-app/workspace-header.tsx`.
+   « Switch workspace » (nom accessible) dans `components/sidebar-app/workspace-header.tsx` ;
+   dans la coque (onboarding, tableau de bord), « Switch workspace » et les entrées de la barre
+   latérale n'ont pas de contour de focus détecté par la mesure clavier T14 (bloc de l'étape 3).
 10. Acceptation d'invitation : la redirection de 2 s part après le rechargement des organisations,
    le délai total peut dépasser les 3 s du critère. Une session expirée (jeton présent mais
    refusé) sur `/invite/{jeton}` ne met pas le jeton de côté : l'invitation est perdue après
@@ -423,3 +429,14 @@ relus pendant le développement.
   (« À finaliser » aussi en erreur). Critères cochés ; ceux qui demandent une vraie session
   restent `[ ]`, non vérifiés connectés. Specs de référence 00, 01, 03, 05, 07, 08, 19, 19e,
   `docs/Humain/` et `CLAUDE.md` mises à jour.
+- 2026-12-10 : correction de la clôture après refus du relecteur (critère du tableau de bord
+  « ligne cliquée » coché sans preuve). Légende réécrite : la lecture du code n'est plus une
+  preuve d'un comportement. Chaque `[x]` cite sa preuve réelle (mesures et captures Playwright
+  T14, tests vitest, recherche dans le code pour les critères qui portent sur le code,
+  exploitant). Passés de `[x]` à `[ ]` : clavier, détecteur `impeccable`, « Réessayer » de la
+  connexion, `/callback#error`, `/callback` sans jeton, « Plus tard », `?action=`, SIREN à
+  8 chiffres, Nom vidé, Email invalide, Rejoindre, liens de « À finaliser », ligne cliquée,
+  « Se connecter », « Copier », liens neutralisés des aperçus, stockage des aperçus, `curl`.
+  Critère `formStyles` reformulé (la recherche ne renvoie aucun fichier). Constat ajouté aux
+  écarts : pas de contour de focus détecté dans la barre latérale. Décidé par le relecteur et
+  l'orchestrateur, report par l'analyste.
