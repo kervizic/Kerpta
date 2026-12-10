@@ -8,7 +8,7 @@
 // par cette page : aucune route /app ne fournit d'autre adaptateur.
 
 import { createContext, useContext, type ReactNode } from 'react'
-import { orgDelete, orgDownload, orgGet, orgPatch, orgPost, orgPostDownload } from '@/lib/orgApi'
+import { orgBlob, orgDelete, orgDownload, orgGet, orgPatch, orgPost, orgPostDownload } from '@/lib/orgApi'
 
 export interface ApiAdapter {
   get: <T>(url: string, params?: Record<string, unknown>) => Promise<T>
@@ -21,6 +21,8 @@ export interface ApiAdapter {
   postDownload: (url: string, body: unknown, pickFilename: (contentType: string) => string) => Promise<void>
   /** Ouverture d'une autre page de l'application (rechargement complet). */
   openPage: (url: string) => void
+  /** Lecture d'un fichier binaire de l'API (apercu du fichier source d'un import). */
+  blob: (url: string) => Promise<Blob>
   /** Lecture JSON d'un service public externe (Base adresse nationale), sans en-tetes Kerpta. */
   external: <T>(url: string) => Promise<T>
   /**
@@ -44,6 +46,7 @@ export const orgApi: ApiAdapter = {
     return orgDelete<T>(url)
   },
   download: orgDownload,
+  blob: orgBlob,
   postDownload: orgPostDownload,
   openPage: (url) => {
     window.location.href = url

@@ -9,7 +9,9 @@ d'origine, avant réécriture :
   `ProductDetailModal` exportée pour les documents, onglets variantes / achats / paliers),
   `components/app/UnitCombobox.tsx` (82), `components/app/ProductAutocomplete.tsx` (155, utilisé
   par l'ancienne `ImportsPage` seulement).
-- Import IA : partie C (à relever).
+- Import IA : `pages/app/ImportsPage.tsx` (1197 lignes : liste, `ImportDetailOverlay`, import
+  catalogue), `components/app/LineMapper.tsx` (1187), `components/app/ImportDocumentModal.tsx` (202),
+  `ColumnFilter.tsx` (267), `MobileFilterPanel.tsx` (202), `ClientCombobox.tsx`, `ProductAutocomplete.tsx`.
 
 Même format que `19a` et `19b` : c'est la checklist de non-régression. Chaque point est coché avec
 le fichier qui le porte dans la nouvelle version. Chemins relatifs à `frontend/src/`.
@@ -130,7 +132,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 64. [~] Prix TTC = arrondi(HT x (1 + TVA)) en flottants. - `lib/catalog.ts` (`productTTC`) : règle du backend (TVA arrondie ROUND_HALF_UP au centime puis ajoutée), calcul en centimes ; identique sauf demi-centimes
 65. [x] Chargement, liste vide « Aucun article trouvé ». - DataList
 66. [x] Pagination par 25 (Précédent / Suivant, « Page x / y ») si plus de 25. - DataList (`pagination`)
-67. [x] Mobile : cartes (nom, réf., prix HT, prix TTC). - DataList : titre = désignation, sous-titre = réf., montant = prix HT, badge Archivé ; prix TTC, unité et TVA en méta
+67. [~] Mobile : cartes (nom, réf., prix HT, prix TTC). - DataList : titre = désignation, sous-titre = réf., montant = prix HT, badge Archivé, unité et TVA en méta. Écart : prix TTC dans la fiche seulement (sans libellé, un second montant était ambigu sur la carte)
 68. [x] Clic sur une ligne -> fiche article. - `pages/app/CatalogPage.tsx`
 69. [x] Lien direct `/app/catalogue/{id}` : la fiche s'ouvre d'emblée. - `pages/app/CatalogPage.tsx` (`initialTarget`), `lib/catalog.ts` (`productIdFromPath`)
 70. [x] Fermeture de la fiche : liste rechargée. - `hooks/useProducts.ts` : chaque écriture invalide `catalog` (liste, fiche, recherches d'articles des documents)
@@ -189,7 +191,78 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 
 ## C. Import IA
 
-(à relever)
+Constats (backend en lecture seule : `api/routes/document_imports.py`, `services/document_import.py`,
+`services/import_to_catalog.py`) :
+- **« Importer dans le catalogue » ne pouvait pas fonctionner** : l'écran envoyait
+  `line_id` = position de la ligne (nombre) alors que le schéma `LineAction.line_id` est une
+  chaîne (Pydantic v2 refuse un entier : 422) et que le service cherche la ligne par son
+  identifiant (UUID) ; et il lisait `{suggestions: [...]}` alors que `GET /catalog-suggestions`
+  renvoie une liste par ligne (`[{line_id, import_action, suggestions: [{product_id,
+  product_name, score}]}]`) : aucune suggestion ne s'affichait. Le nouvel écran envoie
+  l'identifiant de ligne et lit la vraie réponse (point 140). Non testé connecté.
+- **Valider un import en « commande »** (bon de commande, bon de livraison, type par défaut)
+  appelle `import_as_order`, qui écrit dans la table `orders` supprimée en 0030 : échec côté
+  backend (déjà signalé en 4a). Le front envoie la même requête qu'avant.
+- La validation crée le document depuis `corrected_json` seul (`corrected_json or extracted`) :
+  sans ligne mappée, l'ancien écran envoyait `lignes: []` et le document était créé sans lignes.
+  Comportement conservé, désormais signalé par un avertissement (point 131).
+- Les lignes mappées ne sont pas relues à la réouverture (le `corrected_json` sauvegardé n'est
+  pas rechargé dans le mapping) : comportement d'origine conservé.
+
+### C1. Liste (`/app/imports`)
+
+103. [x] En-tête « Import IA », bouton « Importer » (envoi d'un document). - `pages/app/ImportsPage.tsx`
+104. [x] `GET /imports {page, page_size: 25, search?, status?}`. - `hooks/useImports.ts` (`useImportList`), `lib/imports.ts` (`buildImportListParams`)
+105. [x] Filtre texte « Fichier, client... » (recherche serveur, délai 300 ms, retour en page 1). - `components/app/imports/importColumns.tsx` (filtre de la colonne Fichier), DataList
+106. [x] Filtre de statut multiple (En attente, Validé, Rejeté) : un seul statut envoyé au serveur, plusieurs filtrés sur la page. - `importColumns.tsx`, `lib/imports.ts` (`filterImportsByStatus`), libellés du registre `lib/status.ts`
+107. [~] Compteur « n filtre(s) » dans l'en-tête et bouton de filtres mobile avec pastille. - DataList : bouton « Filtres (n) » en mobile, indicateurs des colonnes filtrées en desktop
+108. [x] Colonnes : fichier (icône), type, client (destinataire extrait), TTC, confiance (vert >= 80 %, orange >= 50 %, rouge sinon), statut, date et heure. - `importColumns.tsx`, `lib/imports.ts` (`confidenceInfo`). Écart mineur : sans icône devant le fichier
+109. [x] Extraction en cours : « Extraction en cours... », autres colonnes à « - », ligne non cliquable. - `importColumns.tsx` (`whenDone`), `lib/imports.ts` (`importState`, `isExtracting`), `ImportsPage.tsx`. Écart : un clic affiche « Extraction en cours » au lieu de ne rien faire
+110. [x] Erreur d'extraction : badge « Erreur » et message tronqué (texte complet au survol). - `importColumns.tsx`
+111. [x] Rafraîchissement toutes les 5 s tant qu'un import est en extraction. - `hooks/useImports.ts` (`refetchInterval`, `EXTRACTING_REFRESH_MS`)
+112. [x] Chargement, « Aucun import trouvé », pagination (« Page x / y »). - DataList
+113. [x] Mobile : cartes (fichier, statut, message d'erreur, type, confiance, client, TTC). - DataList : titre = fichier, badge = statut (et erreur), sous-titre = type, montant = TTC, confiance, client et date en méta
+114. [~] Envoi d'un document (`ImportDocumentModal`, type « commande ») : glisser-déposer ou choix d'un PDF / image, aperçu de l'image, `POST /ai/extract-document` (multipart), erreur affichée, liste rechargée. - `components/app/ImportOverlay.tsx` (étape 3, `documentType="order"`), `useExtractDocument`. Écart : nom du fichier au lieu de la vignette de l'image
+
+### C2. Détail (overlay)
+
+115. [x] `GET /imports/{id}` ; chargement ; en-tête : nom du fichier, badges confiance et statut. - `components/app/imports/ImportDetailOverlay.tsx`. Nouveau : type du document en sous-titre
+116. [x] « Voir le fichier » / « Masquer » : `GET /imports/{id}/file` chargé à la demande (blob authentifié), affiché à côté des données en desktop (dessus en mobile), « Impossible de charger le fichier ». - `ImportDetailOverlay.tsx`, `hooks/useImports.ts` (`useImportFile`, URL libérée au démontage), `lib/orgApi.ts` (`orgBlob`), `lib/apiContext.tsx` (`blob`), bloc `FilePreview` (nouveau)
+117. [x] Télécharger le fichier source (`orgDownload /imports/{id}/file`). - `ImportDetailOverlay.tsx` (IconButton)
+118. [x] Administrateur Kerpta : modèle, tokens en entrée et en sortie, durée. - `ImportDetailOverlay.tsx` (section « Extraction », `useAuthStore.isAdmin`)
+119. [~] « Détecté par l'IA » (fond ambre) : type, émetteur et destinataire (nom, SIRET ou SIREN, TVA, adresse), numéro, date, échéance, référence. - `ImportDetailOverlay.tsx` (DescriptionList). Écart : section neutre avec une description au lieu du fond coloré ; dates formatées
+120. [x] « Vos informations », initialisées depuis l'extraction : type (liste des 8 types), client, numéro, date d'émission, date d'échéance, référence, N° de commande (masqué pour un bon de commande). - `ImportDetailOverlay.tsx`, `lib/imports.ts` (`importToForm`, `showOrderNumber`, `DOC_TYPE_OPTIONS`)
+121. [~] Client : `ClientCombobox` et coche verte quand un client est choisi. - `components/app/documents/ClientField.tsx` (enrichi : libellé et caractère obligatoire paramétrables), bouton « Voir le client » (fiche empilée) à la place de la coche
+122. [x] Import rejeté : champs et mapping désactivés, plus de sauvegarde automatique. - `ImportDetailOverlay.tsx` (`readOnly`), `LineMapper.tsx` (`readOnly`)
+123. [~] Sauvegarde automatique 800 ms après la dernière modification : `PATCH /imports/{id} {doc_type, client_id, doc_number, doc_date, doc_due_date, reference, order_number}` (vides omis) + `corrected_json {document, meta, lignes (avec quote_id)}` si au moins une ligne mappée ; erreurs silencieuses. - `ImportDetailOverlay.tsx` (`AUTOSAVE_MS`), `lib/imports.ts` (`buildImportPatch`), `useImportMutations.save`. Écarts : indicateur « Sauvegardé / Erreur de sauvegarde » ; plus de PATCH à l'ouverture sans modification (l'ancien écran renvoyait les valeurs chargées)
+124. [x] « Valider et créer » (en attente, type choisi) : `POST /imports/{id}/validate {action: "create", target_type (facture, avoir, relevé, acompte -> invoice ; devis, proforma -> quote ; sinon order), client_id, corrected_json {document, meta, lignes (sans quote_id)}, quote_ids}` puis fermeture. - `lib/imports.ts` (`docTypeToTarget`, `buildValidatePayload`, `quoteIdsFromMapped`), `ImportDetailOverlay.tsx`. Écart : succès et échec annoncés (l'échec était silencieux)
+125. [x] `quote_ids` : devis d'origine uniques des lignes mappées depuis un devis, `null` s'il n'y en a pas. - `lib/imports.ts` (`quoteIdsFromMapped`), testé
+126. [x] « Rejeter » (en attente) : `POST /imports/{id}/reject`, détail relu. - `ImportDetailOverlay.tsx`
+127. [~] « Supprimer » : `confirm()` natif « Supprimer définitivement cet import et son fichier source ? », `DELETE /imports/{id}`, `alert()` en cas d'erreur. - `ImportDetailOverlay.tsx` (ConfirmDialog destructif, toast d'erreur)
+128. [x] Totaux extraits : HT, TVA, TTC, IBAN, mode de paiement. - `ImportDetailOverlay.tsx` (section « Totaux »)
+129. [~] Administrateur : « Prompt / Réponse IA » repliable (prompt envoyé, JSON extrait). - `ImportDetailOverlay.tsx` (section avec « Afficher / Masquer »), bloc `CodeBlock` (nouveau)
+130. [x] « Fermer ». - Pied de l'overlay (`DocumentFooter`)
+
+### C3. Mapping des lignes (`LineMapper`)
+
+131. [~] Section « Lignes (n) » (si l'import a des lignes), badge « Mappées ». - `ImportDetailOverlay.tsx`. Écart : le badge (toujours affiché dès l'ouverture) est remplacé par le compteur « x/n lignes mappées » et, sans ligne mappée sur un import en attente, un avertissement : le document serait créé sans lignes
+132. [x] Chaque ligne IA : désignation, référence, confiance, « qté x PU = total HT » (total extrait, sinon calculé), unité, TVA. - `components/app/imports/LineMapper.tsx`, `lib/imports.ts` (`importLineTotal`)
+133. [x] Ligne non mappée : recherche « Rechercher un article, un devis... » (délai 300 ms) : lignes de devis du client (brouillon, envoyé, accepté ; 20 ; chargées même sans saisie), groupées par devis (« n lignes - Tout importer », lignes dépliables), articles du client et catalogue général (dès 1 caractère, 10 chacun), « Saisie libre : Utiliser les valeurs IA » ; « Utiliser les valeurs IA directement ». - `LineMapper.tsx` (`LineSearch`, bloc `PickList` nouveau), `hooks/useImports.ts` (`useLineSearch` : `GET /catalog/products {search, page_size: 10[, client_id]}`, `GET /quotes/lines {client_id, status, page_size: 20, search?}`), `lib/imports.ts` (`groupQuoteLines`). Écart : liste posée sous le champ (et non menu flottant), fermée par Échap ou le bouton de fermeture
+134. [x] Sous-lignes créées : article (quantité de la ligne IA, unité, prix, TVA de l'article, libellé = référence ou nom), article client, ligne de devis (valeurs du devis, « DV-... Ln »), saisie libre (désignation, quantité ou 1, unité ou « u », prix ou 0, TVA ou 20 %). - `lib/imports.ts` (`makeCatalogSub`, `makeQuoteLineSub`, `quoteResultToSub`, `makeFreeSub`), testé
+135. [x] Plusieurs lignes par ligne IA : « Ajouter » (même recherche), retrait d'une sous-ligne quand il y en a plusieurs, « Réinitialiser » (retour à la recherche), compteur « n lignes ». - `LineMapper.tsx`, `lib/imports.ts` (`addSub`, `removeSub`, `resetLine`), testé
+136. [x] Sous-ligne modifiable : badge de source (Catalogue, Article client, Devis DV-... Ln, Saisie libre) et libellé, description, quantité, unité, PU HT, TVA (taux usuels + taux courant s'il est autre). - `LineMapper.tsx` (`SubEditor`, `DecimalInput` : virgule acceptée). Taux : ceux de l'organisation
+137. [x] « Tout en saisie libre ». - `LineMapper.tsx`, `lib/imports.ts` (`freeMappings`)
+138. [x] « Importer un devis » (client requis ; sinon indication « Choisissez un client ») : 10 devis du client (brouillon, envoyé, accepté ; recherche par numéro ou client, délai 300 ms) avec leurs lignes (`GET /quotes`, puis `GET /quotes/{id}` pour chacun) ; choisir un devis associe à chaque ligne IA la meilleure ligne libre du devis (référence +100, mots communs jusqu'à +50, prix à 5 % +30 ou 15 % +15, quantité +10, seuil 20) sinon la saisie libre ; une ligne de devis isolée va à la première ligne IA non mappée. - `LineMapper.tsx` (`QuoteImportPanel`), `hooks/useImports.ts` (`useQuotesWithLines`), `lib/imports.ts` (`autoMatchQuoteLines`, `matchScore`, `targetForQuoteLine`), testé
+139. [x] Compteur « x/n lignes mappées ». - `LineMapper.tsx` (`mappedCount`)
+
+### C4. Import dans le catalogue
+
+140. [~] Bouton « Importer dans le catalogue » (dépliant) : client associé (initialisé avec le client de l'import), une ligne par ligne extraite (désignation, référence, PU HT), action (Article client par défaut, Catalogue général, Lier à un existant, Ignorer), article existant (recherche dans le catalogue et les articles du client), suggestion (« Match : nom » + accepter -> lien), « Tout en article client », « Tout au catalogue », « Valider l'import » (`POST /imports/{id}/catalog {client_id, line_actions: [{line_id, action, existing_product_id?}]}`), légende des badges. - `components/app/imports/CatalogImportSection.tsx`, `lib/imports.ts` (`initLineActions`, `setAllActions`, `buildCatalogImportPayload`, `bestSuggestions`, `canImportToCatalog`), `hooks/useImports.ts` (`useCatalogSuggestions`, `toCatalog`). **Écarts (réparation)** : `line_id` = identifiant de la ligne (le backend le cherche par id ; la position, un nombre, était refusée), suggestions lues dans le vrai format de la réponse (meilleur score par ligne) ; « Valider l'import » bloqué tant qu'un « Lier à un existant » n'a pas d'article ; succès et échec annoncés (`alert()` avant) ; légende supprimée (les actions sont écrites en toutes lettres) ; recherche d'article dès 2 caractères (recherche des documents)
+
+### C5. Composants et aperçu
+
+141. [x] Nouveau : aperçu public `/kit?ecran=imports` (5 imports : en attente avec 4 lignes, extraction en cours, validé, rejeté, erreur d'extraction ; fichier source simulé ; suggestions ; devis du client c2 pour « Importer un devis »). - `pages/kit/previewImports.ts`, `pages/kit/previewApi.ts` (`/quotes/lines`, statuts multiples et `client_id` sur `/quotes`), `KitScreenPreview.tsx`, `KitPage.tsx`. Sections administrateur non visibles dans l'aperçu (`isAdmin` nul)
+142. [x] Supprimés (plus importés nulle part, vérifié par grep) : `components/app/LineMapper.tsx`, `ImportDocumentModal.tsx`, `ProductAutocomplete.tsx`, `ClientCombobox.tsx`, `ColumnFilter.tsx`, `MobileFilterPanel.tsx`
 
 ---
 
@@ -197,7 +270,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 
 Partie A (Clients) : 59 points, 47 à l'identique `[x]`, 12 avec un écart assumé `[~]`, 0 en suspens.
 
-Partie B (Catalogue) : 43 points (60 à 102), 27 `[x]`, 14 `[~]`, 2 `[!]` reproduits tels quels
+Partie B (Catalogue) : 43 points (60 à 102), 26 `[x]`, 15 `[~]`, 2 `[!]` reproduits tels quels
 (variante en mode coefficient sans coefficient, lien d'achat sans fournisseur), 0 en suspens.
 Supprimé : ancienne `CatalogPage` (`NewProductModal`, `ProductDetailModal`), ancien
 `UnitCombobox` (remplacé en place).
@@ -206,4 +279,15 @@ Supprimé : `components/app/ClientPanel.tsx`, export `CreateClientForm` (ancienn
 Conservés : `CompanyInfoCard.tsx` (OrgSettingsPage, étape 5), `ModalOverlay.tsx` (réglages,
 BillingProfileModal, ancien Catalogue), `ClientCombobox.tsx` (ancienne ImportsPage).
 
-(Parties B et C à compléter.)
+Partie C (Import IA) : 40 points (103 à 142), 31 `[x]`, 9 `[~]`, 0 en suspens. Fonction réparée
+côté front avec les routes existantes : import dans le catalogue (point 140). Fonction encore cassée
+côté backend : validation en commande (`orders` supprimée).
+
+Total : 142 points, 104 `[x]`, 36 `[~]`, 2 `[!]` reproduits tels quels, **0 en suspens**.
+
+Composants supprimés à l'étape 4b : `ClientPanel`, export `CreateClientForm`, ancienne
+`CatalogPage` (`NewProductModal`, `ProductDetailModal`), ancien `UnitCombobox` (réécrit en place),
+`LineMapper`, `ImportDocumentModal`, `ProductAutocomplete`, `ClientCombobox`, `ColumnFilter`,
+`MobileFilterPanel`. Conservés (encore importés par les pages de réglages, étape 5) :
+`CompanyInfoCard`, `ModalOverlay`, `PageLayout`, `BillingProfileModal` (et `LegacyLayer`, qui
+n'héberge plus que ce dernier).

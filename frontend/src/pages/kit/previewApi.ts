@@ -15,6 +15,7 @@ import type { ClientOption } from '@/hooks/useClients'
 import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
 import { createCatalogPreview } from './previewCatalog'
 import { createClientsPreview } from './previewClients'
+import { createImportsPreview } from './previewImports'
 import { createDocumentsPreview } from './previewDocuments'
 import { KIT_CLIENT_OPTIONS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
 
@@ -98,6 +99,7 @@ export function createPreviewApi(): ApiAdapter {
   const documents = createDocumentsPreview(notice)
   const clients = createClientsPreview(notice)
   const catalog = createCatalogPreview(notice)
+  const imports = createImportsPreview(notice)
 
   function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
     return withTotals({
@@ -123,7 +125,8 @@ export function createPreviewApi(): ApiAdapter {
       .filter((q) => !s('search') || q.number.toLowerCase().includes(s('search')))
       .filter((q) => !s('document_type') || q.document_type === s('document_type'))
       .filter((q) => !s('client_search') || (q.client_name ?? '').toLowerCase().includes(s('client_search')))
-      .filter((q) => !s('status') || q.status === s('status'))
+      .filter((q) => !s('status') || s('status').split(',').includes(q.status))
+      .filter((q) => !s('client_id') || q.client_id === s('client_id'))
       .filter((q) => !s('date_from') || q.issue_date >= s('date_from'))
       .filter((q) => !s('date_to') || q.issue_date <= s('date_to'))
       .sort((a, b) => b.number.localeCompare(a.number))
@@ -137,6 +140,19 @@ export function createPreviewApi(): ApiAdapter {
     const client = clients.get(url, params)
     if (client !== undefined) return client
     if (url === '/quotes') return list(params)
+    if (url === '/quotes/lines') {
+      const q = String(params?.search ?? '').toLowerCase()
+      const items = list({ ...params, search: '' }).items.flatMap((quote) =>
+        quote.lines
+          .filter((l) => !q || (l.description ?? '').toLowerCase().includes(q) || quote.number.toLowerCase().includes(q))
+          .map((l, position) => ({
+            line_id: l.id, position, reference: l.reference, description: l.description, quantity: l.quantity, unit: l.unit,
+            unit_price: l.unit_price, vat_rate: l.vat_rate, discount_percent: l.discount_percent, total_ht: l.total_ht,
+            product_id: l.product_id, quote_id: quote.id, quote_number: quote.number, quote_status: quote.status,
+          })),
+      )
+      return { items: items.slice(0, Number(params?.page_size ?? 20)) }
+    }
     const quote = /^\/quotes\/([^/]+)$/.exec(url)
     if (quote) return quotes.get(quote[1]) ?? Promise.reject(new Error('introuvable'))
     if (url === '/billing/profiles') return PROFILES
@@ -147,6 +163,8 @@ export function createPreviewApi(): ApiAdapter {
     if (url === '/attachments') return attachments.get(String(params?.parent_id)) ?? []
     const product = catalog.get(url, params)
     if (product !== undefined) return product
+    const imported = imports.get(url, params)
+    if (imported !== undefined) return imported
     return Promise.reject(new Error(`Apercu : ${url} non simule`))
   }
 
@@ -183,6 +201,8 @@ export function createPreviewApi(): ApiAdapter {
     }
     const product = catalog.post(url, body)
     if (product !== undefined) return product
+    const imported = imports.post(url)
+    if (imported !== undefined) return imported
     if (url === '/attachments' && body instanceof FormData) {
       const file = body.get('file') as File
       const parent = String(body.get('parent_id'))
@@ -198,17 +218,21 @@ export function createPreviewApi(): ApiAdapter {
     get: <T,>(url: string, params?: Record<string, unknown>) => get(url, params).then((v) => delay(v as T)),
     post: <T,>(url: string, body?: unknown) => post(url, body).then((v) => delay(v as T)),
     patch: <T,>(url: string, body?: unknown) => {
-      if (documents.patch(url, body) || clients.patch(url, body) || catalog.patch(url, body)) return delay(({} as unknown) as T)
+      if (documents.patch(url, body) || clients.patch(url, body) || catalog.patch(url, body) || imports.patch(url)) return delay(({} as unknown) as T)
       const m = /^\/quotes\/([^/]+)$/.exec(url)
       const q = m && quotes.get(m[1])
       if (q) quotes.set(q.id, applyPayload(q, body as QuotePayload))
       return delay(({} as unknown) as T)
     },
     delete: <T,>(url: string) => {
-      if (documents.remove(url) || clients.remove(url) || catalog.remove(url)) return delay((null as unknown) as T)
+      if (documents.remove(url) || clients.remove(url) || catalog.remove(url) || imports.remove(url)) return delay((null as unknown) as T)
       const id = url.split('/').pop()
       attachments.forEach((items, key) => attachments.set(key, items.filter((a) => a.id !== id)))
       return delay((null as unknown) as T)
+    },
+    blob: (url) => {
+      const file = imports.blob(url)
+      return file ? delay(file) : Promise.reject(new Error(`Apercu : ${url} non simule`))
     },
     download: async (_url, filename) => {
       notice(`Téléchargement simulé : ${filename}`)

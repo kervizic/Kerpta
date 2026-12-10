@@ -9,7 +9,7 @@ import { Money, ToneBadge, type DataColumn, type FilterValues } from '@/componen
 import { priceModeLabel, productTTC, type Product } from '@/lib/catalog'
 import { formatRate, toAmount } from '@/lib/money'
 
-export const PRODUCT_COLUMNS: DataColumn<Product>[] = [
+const COLUMNS: DataColumn<Product>[] = [
   { key: 'reference', header: 'Réf.', cell: (p) => p.reference || '—', className: 'w-28', mobile: 'subtitle' },
   {
     key: 'name',
@@ -41,6 +41,8 @@ export const PRODUCT_COLUMNS: DataColumn<Product>[] = [
       return ttc == null ? '—' : <Money value={ttc} />
     },
     align: 'right',
+    // Sans en-tete, un second montant serait ambigu sur la carte mobile (TTC dans la fiche).
+    mobile: 'hidden',
   },
   { key: 'vat', header: 'TVA', cell: (p) => formatRate(toAmount(p.vat_rate)), align: 'right', className: 'w-20' },
   {
@@ -54,6 +56,11 @@ export const PRODUCT_COLUMNS: DataColumn<Product>[] = [
     mobile: 'hidden',
   },
 ]
+
+/** Colonne « État » (badge Archivé) seulement quand les archives sont listees. */
+export function productColumns(withArchived: boolean): DataColumn<Product>[] {
+  return withArchived ? COLUMNS : COLUMNS.filter((c) => c.key !== 'archived')
+}
 
 /** Valeur du filtre de la colonne Designation -> parametre `search`. */
 export function productSearch(values: FilterValues): string {

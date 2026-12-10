@@ -49,6 +49,13 @@ async function saveResponse(response: Response, defaultFilename: string): Promis
   URL.revokeObjectURL(objectUrl);
 }
 
+/** Lit un fichier binaire (apercu d'un PDF ou d'une image) avec authentification + org header. */
+export async function orgBlob(url: string): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${url}`, { headers: orgAuthHeaders() });
+  if (!response.ok) throw new Error(`File error ${response.status}`);
+  return response.blob();
+}
+
 /** Telecharge un fichier binaire (PDF, ZIP...) avec authentification + org header. */
 export async function orgDownload(url: string, defaultFilename: string): Promise<void> {
   const response = await fetch(`${API_BASE}${url}`, { headers: orgAuthHeaders() });

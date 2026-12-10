@@ -15,13 +15,16 @@ export interface ClientFieldProps {
   onSelect: (clientId: string, client: ClientOption | undefined) => void
   onView: (clientId: string) => void
   onCreate?: () => void
+  /** Libelle (defaut « Client ») et caractere obligatoire (defaut oui). */
+  label?: string
+  required?: boolean
 }
 
-export function ClientField({ value, readOnly, onSelect, onView, onCreate }: ClientFieldProps) {
+export function ClientField({ value, readOnly, onSelect, onView, onCreate, label = 'Client', required = true }: ClientFieldProps) {
   const clients = useClientOptions()
   const list = clients.data ?? []
   return (
-    <Field label="Client" required>
+    <Field label={label} required={required}>
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
           <ComboboxInput
