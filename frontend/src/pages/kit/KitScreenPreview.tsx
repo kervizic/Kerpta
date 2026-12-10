@@ -20,6 +20,7 @@ import InvoicesPage from '@/pages/app/InvoicesPage'
 import QuotesPage from '@/pages/app/QuotesPage'
 import ModulesPage from '@/pages/app/ModulesPage'
 import StorageSettingsPage from '@/pages/app/StorageSettingsPage'
+import ConfigApiKeysPage from '@/pages/app/ConfigApiKeysPage'
 import { ApiProvider } from '@/lib/apiContext'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -46,6 +47,7 @@ export const PREVIEW_SCREENS = {
   imports: { path: '/app/imports', label: 'Import IA', Page: ImportsPage },
   'reglages-modules': { path: '/app/org/modules', label: 'Modules', Page: ModulesPage },
   'reglages-stockage': { path: '/app/config/stockage', label: 'Stockage', Page: StorageSettingsPage },
+  'reglages-cles-api': { path: '/app/config/api-keys', label: 'Clés API', Page: ConfigApiKeysPage },
 } as const
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS

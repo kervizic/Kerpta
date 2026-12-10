@@ -54,3 +54,4 @@ export { PickList, type PickGroup, type PickListProps, type PickOption } from '.
 export { FilePreview, type FilePreviewProps } from './FilePreview'
 export { CodeBlock, type CodeBlockProps } from './CodeBlock'
 export { SwitchList, type SwitchListProps, type SwitchOption } from './SwitchList'
+export { Disclosure, type DisclosureProps } from './Disclosure'
