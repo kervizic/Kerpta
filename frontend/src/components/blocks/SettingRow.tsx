@@ -26,7 +26,7 @@ export function SettingRow({ label, description, onReset, modified = false, acti
     <div role="group" aria-label={label} className="flex flex-col gap-2 py-2 md:flex-row md:items-center md:gap-4">
       <div className="min-w-0 md:w-64 md:shrink-0">
         <p className="text-body text-foreground">{label}</p>
-        {description && <p className="text-caption text-muted-foreground">{description}</p>}
+        {description && <p className="text-caption text-pretty text-muted-foreground">{description}</p>}
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2 md:max-w-md">
         <div className="flex min-w-0 flex-1 gap-2 *:min-w-0 *:flex-1">{children}</div>
