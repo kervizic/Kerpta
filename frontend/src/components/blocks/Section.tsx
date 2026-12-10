@@ -4,11 +4,14 @@
 
 // Carte de contenu avec titre de section : un seul style de section.
 
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
 import { useInOverlay } from './Overlay'
 import { WEIGHT } from './tokens'
+
+/** Vrai dans une Section : une Section imbriquee se rend a plat (pas de carte dans la carte). */
+const InSectionContext = createContext(false)
 
 export interface SectionProps {
   title?: ReactNode
@@ -22,7 +25,8 @@ export interface SectionProps {
 
 export function Section({ title, description, actions, flush = false, className, children }: SectionProps) {
   const shape = useShape()
-  const flat = useInOverlay()
+  const nested = useContext(InSectionContext)
+  const flat = useInOverlay() || nested
   const hasHeader = Boolean(title || actions)
   if (flat) {
     // Dans un Overlay : meme titre de section, sans carte ; un filet separe les sections.
@@ -41,7 +45,7 @@ export function Section({ title, description, actions, flush = false, className,
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>
         )}
-        {children}
+        <InSectionContext.Provider value>{children}</InSectionContext.Provider>
       </section>
     )
   }
@@ -61,7 +65,7 @@ export function Section({ title, description, actions, flush = false, className,
         </div>
       )}
       <div className={cn(!flush && 'px-4 pb-4 md:px-5', !flush && (hasHeader ? 'pt-3' : 'pt-4'), flush && hasHeader && 'pt-3')}>
-        {children}
+        <InSectionContext.Provider value>{children}</InSectionContext.Provider>
       </div>
     </section>
   )

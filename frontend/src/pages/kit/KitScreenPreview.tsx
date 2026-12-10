@@ -23,6 +23,7 @@ import StorageSettingsPage from '@/pages/app/StorageSettingsPage'
 import ConfigApiKeysPage from '@/pages/app/ConfigApiKeysPage'
 import ConfigAiPage from '@/pages/app/ConfigAiPage'
 import InvoiceSettingsPage from '@/pages/app/InvoiceSettingsPage'
+import DocumentSettingsPage from '@/pages/app/DocumentSettingsPage'
 import { ApiProvider } from '@/lib/apiContext'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -51,6 +52,7 @@ export const PREVIEW_SCREENS = {
   'reglages-stockage': { path: '/app/config/stockage', label: 'Stockage', Page: StorageSettingsPage },
   'reglages-cles-api': { path: '/app/config/api-keys', label: 'Clés API', Page: ConfigApiKeysPage },
   'reglages-vente': { path: '/app/config/facturation', label: 'Vente', Page: InvoiceSettingsPage },
+  'reglages-documents': { path: '/app/config/documents', label: 'Documents', Page: DocumentSettingsPage },
   'reglages-ia': { path: '/app/config/ai', label: 'Intelligence artificielle', Page: ConfigAiPage },
 } as const
 
