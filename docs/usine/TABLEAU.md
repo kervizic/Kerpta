@@ -9,8 +9,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-1. **Correction de défaut : « Marquer payée »** (voie courte, à faire en premier) - `POST /invoices/{id}/mark-paid` lit la colonne supprimée `invoices.situation_id` et échoue. Comportement attendu : `docs/Agent/01 - Vision & Modules.md`, section Factures. Zone critique (`services/invoices.py`) : test obligatoire. Livraison sur `beta` uniquement
-2. **Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine** (`docs/usine/refonte-ui-etape6/`) - spec prête (validée le 2026-12-10 par décision déléguée à l'orchestrateur : Q1 = A, Q2 = défaut), démarre après la livraison de la correction ci-dessus. Livraison sur `beta` uniquement
+1. **Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine** (`docs/usine/refonte-ui-etape6/`) - spec prête (validée le 2026-12-10 par décision déléguée à l'orchestrateur : Q1 = A, Q2 = défaut), démarre après la livraison de la correction ci-dessus. Livraison sur `beta` uniquement
 
 ## En attente du propriétaire
 
@@ -19,3 +18,4 @@ Une seule fonctionnalité en cours à la fois.
 
 ## Fait
 
+- **Correction de défaut « Marquer payée »** - commit 7bbf560, relu (accepté), déployé sur le serveur de test le 2026-12-10, test `test_marquer_payee_ne_touche_que_la_facture` passé sur le VPS (suite : 36 passés, 14 désactivés). Non vérifié : marquage de bout en bout sur une vraie facture
