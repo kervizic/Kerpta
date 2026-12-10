@@ -333,3 +333,6 @@ export function borderState(field: (typeof BORDER_FIELDS)[number], theme: string
 }
 
 export const BORDER_WIDTH_OPTIONS = [0, 0.5, 1, 1.5, 2, 3, 4, 5].map((w) => ({ value: String(w), label: w === 0 ? 'Aucun' : `${String(w).replace('.', ',')} px` }))
+
+/** Couleurs montrees par le selecteur quand la valeur est vide (donnees PDF d'origine). */
+export const COLOR_PICKER_FALLBACK = { text: '#555555', border: '#ffffff' } as const

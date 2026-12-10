@@ -12,6 +12,7 @@ import { ColorInput, CommitInput, Disclosure, Section, SelectInput, SettingRow, 
 import { useDocumentStyling, useSaveDocumentStyling } from '@/hooks/useDocumentSettings'
 import {
   BORDER_FIELDS,
+  COLOR_PICKER_FALLBACK,
   BORDER_WIDTH_OPTIONS,
   COLOR_FIELDS,
   COLUMN_LABEL_FIELDS,
@@ -79,7 +80,7 @@ export function StylingSection({ theme, track }: { theme: string; track: Track }
                 const value = visuals.colors?.[c.key] || ''
                 return (
                   <SettingRow key={c.key} label={c.label} modified={Boolean(value)} onReset={() => setTheme('colors', c.key, '')}>
-                    <ColorInput label={c.label} value={value} fallback="#555555" placeholder="Défaut du thème" onCommit={(v) => setTheme('colors', c.key, v)} />
+                    <ColorInput label={c.label} value={value} fallback={COLOR_PICKER_FALLBACK.text} placeholder="Défaut du thème" onCommit={(v) => setTheme('colors', c.key, v)} />
                   </SettingRow>
                 )
               })}
@@ -93,7 +94,7 @@ export function StylingSection({ theme, track }: { theme: string; track: Track }
                 return (
                   <SettingRow key={f.key} label={f.label} modified={modified} onReset={reset}>
                     {f.type === 'color' && (
-                      <ColorInput label={f.label} value={String(value)} fallback="#ffffff" placeholder="Aucun" onCommit={(v) => setTheme('borders', f.key, v)} />
+                      <ColorInput label={f.label} value={String(value)} fallback={COLOR_PICKER_FALLBACK.border} placeholder="Aucun" onCommit={(v) => setTheme('borders', f.key, v)} />
                     )}
                     {f.type === 'width' && (
                       <SelectInput aria-label={f.label} options={BORDER_WIDTH_OPTIONS} value={String(value)} onValueChange={(v) => setTheme('borders', f.key, parseFloat(v))} />

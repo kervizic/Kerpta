@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, Skeleton } from './States'
 import { TextInput } from './controls'
 import { ToneBadge } from './StatusBadge'
 import type { Tone } from '@/lib/status'
+import { cn } from '@/lib/utils'
 import { WEIGHT } from './tokens'
 
 export interface SettingsListProps<T> {
@@ -137,8 +138,8 @@ export function SettingsList<T>({
           const label = itemLabel(item)
           if (editing === key) return <li key={key}>{inlineRow(item, label)}</li>
           return (
-            <li key={key} className="flex min-h-12 items-center gap-3 px-3 py-2">
-              <div className="min-w-0 flex-1">
+            <li key={key} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+              <div className="min-w-0 flex-1 basis-56">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="truncate text-body text-foreground" style={WEIGHT.semibold}>
                     {label}
@@ -157,9 +158,9 @@ export function SettingsList<T>({
                 </div>
                 {itemMeta && <MetaLines meta={itemMeta(item)} />}
               </div>
-              {itemActions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">{itemActions(item)}</div>}
+              {itemActions && <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">{itemActions(item)}</div>}
               {!readOnly && (onInlineSave || onEdit || onDelete) && (
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className={cn('flex shrink-0 items-center gap-0.5', !itemActions && 'ml-auto')}>
                   {(onInlineSave || onEdit) && (
                     <IconButton
                       label={`Modifier : ${label}`}
