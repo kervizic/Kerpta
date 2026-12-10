@@ -16,18 +16,21 @@ export interface SettingRowProps {
   /** Remet la valeur par defaut ; absent = pas de bouton. */
   onReset?: () => void
   modified?: boolean
+  /** Bouton icone propre a la ligne (bascule auto / manuel...), pose apres les controles. */
+  action?: ReactNode
   children: ReactNode
 }
 
-export function SettingRow({ label, description, onReset, modified = false, children }: SettingRowProps) {
+export function SettingRow({ label, description, onReset, modified = false, action, children }: SettingRowProps) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-2 py-2 md:flex-row md:items-center md:gap-4">
       <div className="min-w-0 md:w-64 md:shrink-0">
         <p className="text-body text-foreground">{label}</p>
         {description && <p className="text-caption text-muted-foreground">{description}</p>}
       </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {children}
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:max-w-md">
+        <div className="flex min-w-0 flex-1 gap-2 *:min-w-0 *:flex-1">{children}</div>
+        {action}
         {onReset && <IconButton label={`Réinitialiser : ${label}`} icon={RotateCcw} disabled={!modified} onClick={onReset} />}
       </div>
     </div>

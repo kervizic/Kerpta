@@ -5,7 +5,9 @@
 // Donnees entreprise (registre INSEE enrichi, GET /companies/{siren}) dans la
 // fiche client : identite, siege, activite, effectifs et etablissements,
 // dirigeants, finances, conventions collectives, lien Pappers.
-// Reecriture de CompanyInfoCard (encore utilise par les reglages, etape 5).
+// Reecriture de CompanyInfoCard ; `hideIdentity` (Reglages > Ma structure) remplace
+// identite, siege et liste des etablissements, deja affiches par la page, par les
+// informations complementaires INSEE.
 
 import { BadgeCheck } from 'lucide-react'
 import {
@@ -85,7 +87,7 @@ function Badges({ c }: { c: CompanyDetails }) {
   )
 }
 
-export function CompanyInfoSections({ siren }: { siren: string }) {
+export function CompanyInfoSections({ siren, hideIdentity = false }: { siren: string; hideIdentity?: boolean }) {
   const company = useCompany(siren)
   const c = company.data
 
@@ -111,51 +113,69 @@ export function CompanyInfoSections({ siren }: { siren: string }) {
 
   return (
     <>
-      <Section
-        title="Identité de l’entreprise"
-        actions={<TextLink href={pappersUrl(c.siren)}>Plus de détails sur Pappers</TextLink>}
-        description={
-          <>
-            Source : registre INSEE
-            {c.date_mise_a_jour && (
-              <>
-                {', mise à jour le '}
-                <DateText value={c.date_mise_a_jour} format="long" />
-              </>
-            )}
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <DescriptionList
-            items={[
-              { label: 'Dénomination', value: c.denomination },
-              c.nom_complet && c.nom_complet !== c.denomination ? { label: 'Nom complet', value: c.nom_complet } : null,
-              c.sigle ? { label: 'Sigle', value: c.sigle } : null,
-              { label: 'SIREN', value: c.siren },
-              { label: 'Forme juridique', value: c.categorie_juridique_libelle },
-              c.categorie_juridique ? { label: 'Code juridique', value: c.categorie_juridique } : null,
-              { label: 'TVA intracommunautaire', value: c.tva_intracom },
-              { label: 'Date de création', value: c.date_creation ? <DateText value={c.date_creation} format="long" /> : null },
-              c.categorie_entreprise ? { label: 'Catégorie', value: c.categorie_entreprise } : null,
-              { label: 'État', value: c.etat === 'A' ? 'Active' : c.etat === 'C' ? 'Cessée' : c.etat },
-            ]}
-          />
-          <Badges c={c} />
-        </div>
-      </Section>
-
-      {c.siege && (
-        <Section title="Siège social">
-          <DescriptionList
-            items={[
-              { label: 'Adresse', value: formatAddress(c.siege.adresse, false), wide: true },
-              { label: 'SIRET', value: formatSiret(c.siege.siret) },
-              c.siege.activite_principale ? { label: 'Code APE', value: c.siege.activite_principale } : null,
-              c.siege.date_creation ? { label: 'Début d’activité', value: <DateText value={c.siege.date_creation} format="long" /> } : null,
-            ]}
-          />
+      {hideIdentity ? (
+        <Section title="Informations complémentaires INSEE" actions={<TextLink href={pappersUrl(c.siren)}>Plus de détails sur Pappers</TextLink>}>
+          <div className="flex flex-col gap-4">
+            <DescriptionList
+              items={[
+                c.nom_complet && c.nom_complet !== c.denomination ? { label: 'Nom complet', value: c.nom_complet } : null,
+                c.categorie_entreprise ? { label: 'Catégorie entreprise', value: c.categorie_entreprise } : null,
+                c.caractere_employeur ? { label: 'Employeur', value: c.caractere_employeur === 'O' ? 'Oui' : 'Non' } : null,
+                c.date_mise_a_jour ? { label: 'Dernière mise à jour INSEE', value: <DateText value={c.date_mise_a_jour} format="long" /> } : null,
+              ]}
+            />
+            <Badges c={c} />
+          </div>
         </Section>
+      ) : (
+        <>
+          <Section
+          title="Identité de l’entreprise"
+          actions={<TextLink href={pappersUrl(c.siren)}>Plus de détails sur Pappers</TextLink>}
+          description={
+            <>
+              Source : registre INSEE
+              {c.date_mise_a_jour && (
+                <>
+                  {', mise à jour le '}
+                  <DateText value={c.date_mise_a_jour} format="long" />
+                </>
+              )}
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <DescriptionList
+              items={[
+                { label: 'Dénomination', value: c.denomination },
+                c.nom_complet && c.nom_complet !== c.denomination ? { label: 'Nom complet', value: c.nom_complet } : null,
+                c.sigle ? { label: 'Sigle', value: c.sigle } : null,
+                { label: 'SIREN', value: c.siren },
+                { label: 'Forme juridique', value: c.categorie_juridique_libelle },
+                c.categorie_juridique ? { label: 'Code juridique', value: c.categorie_juridique } : null,
+                { label: 'TVA intracommunautaire', value: c.tva_intracom },
+                { label: 'Date de création', value: c.date_creation ? <DateText value={c.date_creation} format="long" /> : null },
+                c.categorie_entreprise ? { label: 'Catégorie', value: c.categorie_entreprise } : null,
+                { label: 'État', value: c.etat === 'A' ? 'Active' : c.etat === 'C' ? 'Cessée' : c.etat },
+              ]}
+            />
+            <Badges c={c} />
+          </div>
+        </Section>
+  
+        {c.siege && (
+          <Section title="Siège social">
+            <DescriptionList
+              items={[
+                { label: 'Adresse', value: formatAddress(c.siege.adresse, false), wide: true },
+                { label: 'SIRET', value: formatSiret(c.siege.siret) },
+                c.siege.activite_principale ? { label: 'Code APE', value: c.siege.activite_principale } : null,
+                c.siege.date_creation ? { label: 'Début d’activité', value: <DateText value={c.siege.date_creation} format="long" /> } : null,
+              ]}
+            />
+          </Section>
+        )}
+        </>
       )}
 
       {(c.activite_principale || c.section_activite_principale) && (
@@ -184,7 +204,7 @@ export function CompanyInfoSections({ siren }: { siren: string }) {
               c.nombre_etablissements != null ? { label: 'Établissements ouverts', value: c.nombre_etablissements } : null,
             ]}
           />
-          {etabs.length > 0 && (
+          {!hideIdentity && etabs.length > 0 && (
             <DataList label="Établissements actifs" columns={ETAB_COLUMNS} rows={etabs} rowKey={(e) => e.siret} />
           )}
         </div>

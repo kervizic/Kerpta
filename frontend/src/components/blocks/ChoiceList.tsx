@@ -23,6 +23,9 @@ export interface Choice {
   badges?: readonly { label: string; tone: Tone }[]
   /** Option secondaire (ex. « Saisie libre ») : bordure en pointilles. */
   secondary?: boolean
+  /** Choix impossible (etablissement ferme...) ; `disabledReason` explique pourquoi. */
+  disabled?: boolean
+  disabledReason?: string
 }
 
 export interface ChoiceListProps {
@@ -67,7 +70,8 @@ export function ChoiceList({ label, showLabel = false, choices, value, onValueCh
             role="radio"
             aria-checked={selected}
             tabIndex={i === current ? 0 : -1}
-            disabled={disabled}
+            disabled={disabled || c.disabled}
+            title={c.disabled ? c.disabledReason : undefined}
             onClick={() => onValueChange(c.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(

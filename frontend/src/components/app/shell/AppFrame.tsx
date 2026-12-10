@@ -3,8 +3,7 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Cadre de l'application : barre laterale (repliable en desktop, tiroir sous
-// 1024 px), zone principale et notifications. Les pages encore anciennes
-// (PageLayout) s'y affichent telles quelles.
+// 1024 px), zone principale et notifications.
 
 import { useEffect, type ReactNode } from 'react'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'

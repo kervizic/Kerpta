@@ -7,7 +7,7 @@
 // redemarre GoTrue (connexion indisponible quelques secondes).
 
 import { useEffect, useState } from 'react'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, HelpCircle, RefreshCw } from 'lucide-react'
 import { Disclosure, Field, FieldGrid, Notice, SettingsList, SwitchInput, TextInput, TextLink, toast } from '@/components/blocks'
 import { SettingsFormOverlay } from '@/components/app/settings'
 import { useApiKeysMutations } from '@/hooks/usePlatformConfig'
@@ -91,7 +91,7 @@ export function OAuthSection({ data }: { data: ApiKeysData | undefined }) {
         onSubmit={save}
       >
         {editing && (
-          <Disclosure label="Procédure de configuration">
+          <Disclosure label="Procédure de configuration" icon={HelpCircle}>
             <Notice title={`Procédure ${label}`}>
               <p>{oauthHint(editing, authUrl)}</p>
               <TextLink href={OAUTH_CONSOLES[editing].url}>{OAUTH_CONSOLES[editing].label}</TextLink>

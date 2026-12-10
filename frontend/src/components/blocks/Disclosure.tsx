@@ -6,7 +6,7 @@
 // d'action qui ouvre ou ferme un contenu pose juste dessous.
 
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown, HelpCircle, type LucideIcon } from 'lucide-react'
+import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { WEIGHT } from './tokens'
 
@@ -17,7 +17,7 @@ export interface DisclosureProps {
   children: ReactNode
 }
 
-export function Disclosure({ label, icon: Icon = HelpCircle, defaultOpen = false, children }: DisclosureProps) {
+export function Disclosure({ label, icon: Icon, defaultOpen = false, children }: DisclosureProps) {
   const [open, setOpen] = useState(defaultOpen)
   const id = useId()
   return (
@@ -30,7 +30,7 @@ export function Disclosure({ label, icon: Icon = HelpCircle, defaultOpen = false
         className="inline-flex w-fit items-center gap-1.5 rounded-sm text-body text-brand-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         style={WEIGHT.semibold}
       >
-        <Icon className="size-4" strokeWidth={1.5} aria-hidden />
+        {Icon && <Icon className="size-4" strokeWidth={1.5} aria-hidden />}
         {label}
         <ChevronDown className={cn('size-4 transition-transform motion-reduce:transition-none', open && 'rotate-180')} strokeWidth={1.5} aria-hidden />
       </button>

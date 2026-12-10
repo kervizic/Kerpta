@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button, Disclosure, Field, FieldGrid, Notice, Section, TextInput, TextLink, ToneBadge, toast } from '@/components/blocks'
+import { HelpCircle } from 'lucide-react'
 import { useApiKeysMutations } from '@/hooks/usePlatformConfig'
 import { inpiErrors, type ApiKeysData, type InpiForm } from '@/lib/apiKeys'
 
@@ -39,7 +40,7 @@ export function InpiSection({ data }: { data: ApiKeysData | undefined }) {
       actions={username ? <ToneBadge tone="success">Configuré</ToneBadge> : undefined}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Disclosure label="Comment obtenir un compte API INPI ?">
+        <Disclosure label="Comment obtenir un compte API INPI ?" icon={HelpCircle}>
           <Notice title="Créer un compte API INPI (gratuit)">
             <ol className="list-decimal pl-5">
               <li>
