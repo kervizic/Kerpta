@@ -1,0 +1,54 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Etat du formulaire de facture : chargement, profil par defaut, profil du
+// client, echeance recalculee, actualisation d'une ligne depuis le catalogue.
+
+import { useEffect, useState } from 'react'
+import { toISODate } from '@/components/blocks'
+import type { BillingProfile } from '@/hooks/useBilling'
+import type { ClientOption } from '@/hooks/useClients'
+import type { CatalogProduct } from '@/hooks/useProducts'
+import { applyCatalogProduct } from '@/lib/documentLines'
+import {
+  applyInvoiceProfile,
+  changeIssueDate,
+  emptyInvoiceForm,
+  invoiceToForm,
+  type InvoiceDetail,
+  type InvoiceForm,
+} from '@/lib/invoices'
+
+export function useInvoiceForm(invoiceId: string | null, detail: InvoiceDetail | undefined, profiles: readonly BillingProfile[] | undefined) {
+  const [form, setForm] = useState<InvoiceForm | null>(() => (invoiceId ? null : emptyInvoiceForm(toISODate(new Date()))))
+
+  // Modification : le formulaire part de la facture chargee (une seule fois).
+  if (invoiceId && detail && !form) setForm(invoiceToForm(detail))
+
+  // Creation : profil par defaut applique (pied, reglement, echeance, RIB).
+  const [seeded, setSeeded] = useState(Boolean(invoiceId))
+  useEffect(() => {
+    if (seeded || !profiles) return
+    setSeeded(true)
+    const def = profiles.find((p) => p.is_default)
+    if (def) setForm((f) => (f ? applyInvoiceProfile(f, def.id, profiles) : f))
+  }, [seeded, profiles])
+
+  const update = (fn: (f: InvoiceForm) => InvoiceForm) => setForm((f) => (f ? fn(f) : f))
+
+  return {
+    form,
+    patch: (changes: Partial<InvoiceForm>) => update((f) => ({ ...f, ...changes })),
+    /** Choix d'un client : son profil de facturation s'applique s'il en a un. */
+    selectClient: (clientId: string, client: ClientOption | undefined) =>
+      update((f) => {
+        const next = { ...f, clientId }
+        return client?.billing_profile_id && profiles ? applyInvoiceProfile(next, client.billing_profile_id, profiles) : next
+      }),
+    selectProfile: (profileId: string) => update((f) => applyInvoiceProfile(f, profileId, profiles ?? [])),
+    setIssueDate: (issueDate: string) => update((f) => changeIssueDate(f, issueDate)),
+    refreshLine: (lineKey: string, product: CatalogProduct) =>
+      update((f) => ({ ...f, lines: f.lines.map((l) => (l.key === lineKey ? applyCatalogProduct(l, product) : l)) })),
+  }
+}
