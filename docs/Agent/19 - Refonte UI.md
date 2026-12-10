@@ -116,7 +116,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 1 | Stack | Tailwind v4, shadcn init (Radix), motion, Inter, tokens. Les anciennes pages continuent de compiler (pont temporaire dans `formStyles.ts`) | build VPS OK, l'application s'affiche comme avant |
 | 2 | Kit | Tous les blocs du tableau ci-dessus + `lib/status.ts` + `lib/money.ts` et ses tests + page publique `/kit` qui montre chaque bloc dans tous ses états, clair et sombre | `/kit` visible sur le VPS, captures desktop et mobile. **Faite le 2026-12-09** (voir CHECKPOINT.md) |
 | 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | validation visuelle d'Emmanuel. **Faite** : livrée le 2026-12-09 (inventaire `19a`, aperçu `/kit?ecran=devis`), validée d'avance par Emmanuel le 2026-12-10 (« continue d'avancer ») : l'arrêt pour validation est levé |
-| 4a | Ventes (documents) | **En cours.** Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
+| 4a | Ventes (documents) | **Livrée le 2026-12-10** (inventaire `19b` : 109/110, 1 en suspens côté backend ; détails section 9 et CHECKPOINT.md). Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
 | 4b | Ventes (référentiels) | Clients, Catalogue, Import IA ; fin de `LegacyLayer` (fiche client, création de client, fiche article réécrites) | idem |
 | 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
 | 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
@@ -157,7 +157,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   Kerpta (`--primary`, `--ring`) : un seul accent orange.
 - ~~`lib/money.ts` conserve l'écart de calcul de TVA entre Devis et Factures derrière
   `vatFormula: 'quote' | 'invoice'`~~ : remplacé par la formule unique décidée le 2026-12-10
-  (section 8). L'option `vatFormula` est supprimée à l'étape 4 (elle existe encore dans le code
+  (section 8). L'option `vatFormula` a été supprimée à l'étape 4a (elle existait encore dans le code
   à la fin de l'étape 3 : `LineEditor`, `QuoteOverlay`, `KitPage`).
 
 
@@ -208,3 +208,34 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - **Retrait du type `attachement` des devis : reporté, à décider.** Il touche le schéma backend
   (`organizations.quote_document_types`, `quotes.document_type`) et les données existantes, alors
   que ce chantier ne touche pas le backend (section 3).
+
+
+## 9. Écarts décidés pendant l'étape 4a (2026-12-10, sans validation, réversibles)
+
+- **Composants communs** (`src/components/app/documents/`) : `ClientField`, `ProfileField`,
+  `DocumentLinesSection`, `DocumentOptionsFields`, `DocumentSummarySection`, `DocumentFooter`,
+  `ReadOnlyScope`, `useLegacyPanels`. Devis, factures, documents d'exécution et contrats ont la
+  même disposition : `Overlay` plein écran, sections « En-tête », « Lignes », « Options (ou Notes)
+  et récapitulatif », pièces jointes, pied « Annuler / Fermer » à gauche puis actions, l'action
+  principale en dernier.
+- **Kit enrichi** : `Notice` (message à ton), `DescriptionList` (informations en lecture),
+  `Meter` (jauge du budget), `ProgressLineEditor` (lignes de situation, même présentation que
+  `LineEditor`), `LineEditor.zeroVatAction`, onglets `Tabs` défilants quand ils débordent.
+- **Consultation lisible** : en lecture seule, les champs restent désactivés mais à pleine
+  opacité (`ReadOnlyScope`) ; à 50 % le texte tombait sous AA.
+- **Logique pure partagée** : `lib/documentLines.ts` (lignes API <-> formulaire, actualisation
+  depuis le catalogue, article hors catalogue), `hooks/useProducts.ts` (`createMissingProducts`),
+  `lib/invoices.ts`, `lib/executions.ts`, `lib/contracts.ts`, testés.
+- **TVA** : `lib/money.ts` calcule en centimes entiers (BigInt) la règle du backend. La remise
+  globale reste déduite à l'affichage alors que le backend ne l'applique pas aux totaux
+  enregistrés : à arbitrer (CHECKPOINT).
+- **Suivi** : les chemins sont ceux du routeur (`/executions`), l'ancienne page doublait le
+  préfixe `/api/v1`. Un brouillon se modifie (`PATCH`, route existante). Les lignes d'une
+  situation existante restent en lecture (PATCH perdrait « % précédent » et « déjà facturé »).
+- **Contrats** : section « Suivi » (`GET /contracts/{id}/executions`) et « Nouvelle situation »
+  par `POST /executions/from-contract/{id}` à la place des routes `/situations` supprimées.
+  Devis et documents de suivi s'ouvrent en overlay empilé.
+- **Factures** : « Créer un avoir » demande confirmation ; champ « Pied de page » ajouté comme
+  pour les devis ; « Nouveau profil » / « Modifier le profil » ouvrent l'ancien BillingProfileModal
+  dans `LegacyLayer`.
+- Le type `attachement` des devis n'est pas retiré (0 devis de ce type sur le VPS le 2026-12-10).
