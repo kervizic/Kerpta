@@ -5,6 +5,7 @@ Une seule fonctionnalité en cours à la fois.
 ## À faire
 
 - Défauts backend relevés par l'analyste (inventaire 19e) : statuts expiré/en retard/partiel jamais posés, aucune route de création d'invitation, demandes de rattachement non traitables, liste des organisations visible par tout compte connecté, inscription ouverte (`GOTRUE_DISABLE_SIGNUP=false`), `total_pages` absent des listes, remise globale non déduite des totaux
+- Étape 7 : retirer react-hook-form, @hookform/resolvers et zod s'ils ne sont plus utilisés après l'onboarding (relevé par l'architecte)
 - Faire tourner l'intégration continue sur `beta` et régler `verification_cmd` (fiche, point 1) - demande une instruction explicite d'Emmanuel
 
 ## En cours

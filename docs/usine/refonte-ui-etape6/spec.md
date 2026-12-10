@@ -57,6 +57,9 @@ que l'utilisateur voit ; les changements proposés sont numérotés `Pn` (tablea
 
 ### Onboarding (`/app` sans organisation, `/app/onboarding`)
 1. Sans organisation, l'utilisateur ne voit que l'onboarding, quel que soit le chemin (P8).
+   Exception : un super-admin sans organisation garde l'accès aux deux pages Config Kerpta
+   (`/app/config/api-keys`, `/app/config/ai`), qui ne dépendent d'aucune organisation ; la garde
+   vise les pages dont les appels échouent sans organisation.
 2. Choix : « Créer mon entreprise » ou « Rejoindre une structure » (au clavier comme à la souris).
 3. Créer : SIREN ou SIRET, « Rechercher », encadré de l'entreprise trouvée, puis Nom (prérempli,
    modifiable, P9), Régime TVA, Email, Téléphone, « Créer ma structure ». L'organisation créée
@@ -82,7 +85,8 @@ documents et leur nombre, sans aucun montant agrégé (P12).
    récents : numéro, client, date de validité, total TTC enregistré. Une validité passée est
    signalée « Validité dépassée ». Lien « Voir les devis ».
 4. Section « À finaliser » : trois nombres, chacun menant à sa page : devis en brouillon,
-   factures en brouillon, factures validées non envoyées.
+   factures en brouillon, factures validées non envoyées. Les deux nombres de factures comptent
+   aussi les avoirs, que la page Factures, cible du nombre, liste également.
 5. Une ligne de liste s'ouvre dans la fenêtre du document (même fenêtre que dans Devis ou
    Factures), par-dessus le tableau de bord ; à sa fermeture, les sections sont à jour.
 6. Chaque section, et l'action de création qui va avec, n'apparaît que si l'entrée Devis ou
@@ -111,6 +115,9 @@ documents et leur nombre, sans aucun montant agrégé (P12).
 Comme pour les étapes 3 à 5 : vraie page, adaptateur factice, aucune donnée réelle, aucun appel
 réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, `onboarding`,
 `tableau-de-bord`. La vitrine n'a pas d'aperçu : `/` est déjà publique et n'appelle plus l'API.
+L'état affiché se choisit par le paramètre `&etat=` de l'adresse (pas de sélecteur à l'écran).
+Dans les aperçus, les liens internes, logo compris, sont neutralisés : un clic donne un message
+au lieu de naviguer ; les liens externes s'ouvrent dans un nouvel onglet.
 
 ### Changements proposés par rapport à l'existant
 
@@ -166,6 +173,7 @@ réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, 
 
 ### Onboarding
 - [ ] Un utilisateur sans organisation qui ouvre `/app`, `/app/devis` ou `/app/factures` voit l'onboarding et aucun appel aux routes de devis ou de factures n'est fait.
+- [ ] Un super-admin sans organisation qui ouvre `/app/config/api-keys` ou `/app/config/ai` voit la page demandée ; sur `/app/devis`, il voit l'onboarding.
 - [ ] `/app/onboarding?action=create` et `?action=join` ouvrent directement l'étape correspondante.
 - [ ] Recherche « 12345678 » (8 chiffres) : message « au moins 9 chiffres », aucun appel.
 - [ ] Recherche d'un SIREN connu : encadré de l'entreprise, champ Nom prérempli avec la dénomination ; vider le Nom puis « Créer ma structure » affiche « Le nom est obligatoire » sous le champ, sans appel.
@@ -179,6 +187,7 @@ réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, 
 - [ ] Avec 7 factures à encaisser, la section indique 7 et en liste 5.
 - [ ] Avec 2 devis envoyés dont un à validité dépassée : la section les liste, un seul porte « Validité dépassée ».
 - [ ] « À finaliser » affiche les nombres de devis en brouillon, factures en brouillon et factures validées ; chaque nombre mène à la page correspondante.
+- [ ] Avec 1 facture et 1 avoir en brouillon, « À finaliser » indique 2 factures en brouillon (avoirs compris, comme la page Factures).
 - [ ] Aucun montant total, somme ou chiffre d'affaires n'est affiché ; chaque montant affiché est le total TTC enregistré d'un document.
 - [ ] Une ligne cliquée (ou Entrée sur une ligne focalisée) ouvre la fenêtre du document par-dessus le tableau de bord ; après une modification et la fermeture, la section est à jour sans recharger la page.
 - [ ] Une facture de « Factures à encaisser » ouverte depuis le tableau de bord puis « Marquer payée » : à la fermeture de la fenêtre, elle n'est plus dans la section et le nombre a baissé de 1 (suppose la correction de « Marquer payée » livrée).
@@ -200,7 +209,8 @@ réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, 
 
 ### Aperçus
 - [ ] `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` s'affichent sans session, en clair et en sombre, en desktop et à 390 px.
-- [ ] Chaque état listé est consultable dans l'aperçu : connexion (chargement, fournisseurs, aucun fournisseur, erreur) ; retour de connexion (en cours, erreur) ; invitation (chargement, aperçu, nominative, invalide, acceptée) ; onboarding (choix, création avant et après recherche, rejoindre, demande envoyée) ; tableau de bord (avec documents, vide, section en erreur).
+- [ ] Chaque état listé est consultable dans l'aperçu par `&etat=` : connexion `chargement`, `fournisseurs` (défaut), `aucun`, `erreur` ; retour de connexion `en-cours`, `erreur` ; invitation `chargement`, `apercu` (défaut), `nominative`, `invalide`, `acceptee` ; onboarding `choix`, `creation`, `rejoindre` (l'entreprise trouvée s'atteint en saisissant un SIREN de 9 chiffres puis « Rechercher », « Demande envoyée » en envoyant une demande) ; tableau de bord `documents`, `vide`, `erreur` (section factures en erreur, devis normale).
+- [ ] Dans les 5 aperçus, un clic sur un lien interne (dont le logo) affiche un message et l'adresse reste sur `/kit`.
 - [ ] Dans un aperçu, aucune action ne fait d'appel réseau, n'écrit `supabase_access_token`, `kerpta_user`, `kerpta_active_org` ni `pending_invite_token`, et ne quitte `/kit` (vérifiable dans l'onglet Réseau et le stockage des outils de développement).
 - [ ] Les données fictives ne contiennent aucun nom, email, SIREN ou jeton réel.
 
@@ -318,3 +328,9 @@ lecture de l'API et corriger `seed.py`.
   `beta` uniquement. Critère ajouté (tableau de bord) : une facture marquée payée sort de
   « Factures à encaisser ». Critère vitrine rendu inconditionnel (plus d'appel à
   `/api/v1/platform/content`). Report par l'analyste.
+- 2026-12-10 : report de trois décisions réversibles de l'architecte (plan.md). Exception P8 :
+  un super-admin sans organisation garde les deux pages Config Kerpta. Aperçus : état choisi par
+  `&etat=`, liens internes (logo compris) neutralisés. « À finaliser » : les nombres de factures
+  comptent les avoirs. Critères ajoutés : super-admin sans organisation (Onboarding), avoirs dans
+  « À finaliser » (Tableau de bord), liens neutralisés (Aperçus) ; critère « Chaque état listé »
+  précisé. Report par l'analyste.
