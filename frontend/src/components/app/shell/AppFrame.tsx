@@ -18,16 +18,18 @@ export const SHELL_MOBILE_BREAKPOINT = 1024
 
 export interface AppFrameProps extends SidebarProps {
   children: ReactNode
+  /** Modules de l'organisation active charges (vrai par defaut, comme l'apercu). */
+  modulesReady?: boolean
 }
 
-export function AppFrame({ children, ...sidebar }: AppFrameProps) {
+export function AppFrame({ children, modulesReady = true, ...sidebar }: AppFrameProps) {
   return (
     <SidebarProvider mobileBreakpoint={SHELL_MOBILE_BREAKPOINT} persist={false}>
       <Sidebar {...sidebar} />
       <SidebarInset>
         <CloseDrawerOnNavigate path={sidebar.path} />
         <Topbar />
-        <AccessProvider value={{ ...sidebar.rules, orgId: sidebar.activeOrgId }}>
+        <AccessProvider value={{ ...sidebar.rules, orgId: sidebar.activeOrgId, navigate: sidebar.onNavigate, modulesReady }}>
           <div className="flex min-w-0 flex-1 overflow-hidden">{children}</div>
         </AccessProvider>
       </SidebarInset>

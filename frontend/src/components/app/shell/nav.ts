@@ -155,6 +155,17 @@ export function visibleSections({ isEnabled, hasPermission }: NavRules): NavSect
   })
 }
 
+/** Entree metier visible avec ces regles (module, permission). */
+export function isNavItemVisible(rules: NavRules, href: string): boolean {
+  return visibleSections(rules).some((s) => s.items.some((i) => i.href === href))
+}
+
+/** Sans organisation, seul l'onboarding s'affiche ; le super-admin garde les pages Config Kerpta, qui n'en dependent pas. */
+export function needsOnboarding(path: string, hasOrgs: boolean, isPlatformAdmin: boolean | null): boolean {
+  if (hasOrgs) return false
+  return !(isPlatformAdmin && KERPTA_CONFIG_ITEMS.some((i) => i.href === path))
+}
+
 /** Sections de configuration : organisation (proprietaire ou admin ; Modules au proprietaire seul) et Kerpta (super-admin). */
 export function configSections({ role, isPlatformAdmin }: NavRules): NavSection[] {
   const sections: NavSection[] = []

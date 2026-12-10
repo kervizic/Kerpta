@@ -3,7 +3,7 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 import { describe, expect, it } from 'vitest'
-import { configSections, isActivePath, visibleSections, type NavRules } from './nav'
+import { configSections, isActivePath, isNavItemVisible, needsOnboarding, visibleSections, type NavRules } from './nav'
 
 const ALL: NavRules = { isEnabled: () => true, hasPermission: () => true, role: 'member', isPlatformAdmin: false }
 
@@ -51,5 +51,55 @@ describe('navigation - visibilite', () => {
     const sections = configSections({ ...ALL, isPlatformAdmin: true })
     expect(sections.map((s) => s.label)).toEqual(['Config Kerpta'])
     expect(sections[0].items.map((i) => i.label)).toEqual(['Clés API', 'Intelligence Artificielle'])
+  })
+})
+
+describe('navigation - entree visible', () => {
+  it('test_entree_visible_par_defaut', () => {
+    expect(isNavItemVisible(ALL, '/app/factures')).toBe(true)
+    expect(isNavItemVisible(ALL, '/app/devis')).toBe(true)
+  })
+
+  it('test_module_factures_coupe', () => {
+    const rules = { ...ALL, isEnabled: (k: string) => k !== 'ventes.factures' }
+    expect(isNavItemVisible(rules, '/app/factures')).toBe(false)
+    expect(isNavItemVisible(rules, '/app/devis')).toBe(true)
+  })
+
+  it('test_permission_factures_absente', () => {
+    const rules = { ...ALL, hasPermission: (p: string) => p !== 'invoices:read' }
+    expect(isNavItemVisible(rules, '/app/factures')).toBe(false)
+  })
+
+  it('test_role_employee_sans_ventes', () => {
+    const employee = ['payroll:self', 'expenses:submit', 'documents:read']
+    const rules = { ...ALL, role: 'employee', hasPermission: (p: string) => employee.includes(p) }
+    expect(isNavItemVisible(rules, '/app/factures')).toBe(false)
+    expect(isNavItemVisible(rules, '/app/devis')).toBe(false)
+  })
+})
+
+describe('navigation - garde sans organisation', () => {
+  it('test_sans_organisation_seul_onboarding', () => {
+    for (const path of ['/app', '/app/devis', '/app/factures', '/app/clients', '/app/catalogue/p1', '/app/onboarding']) {
+      expect(needsOnboarding(path, false, false)).toBe(true)
+    }
+  })
+
+  it('test_avec_organisation_aucune_garde', () => {
+    expect(needsOnboarding('/app/onboarding', true, false)).toBe(false)
+    expect(needsOnboarding('/app/devis', true, false)).toBe(false)
+  })
+
+  it('test_super_admin_sans_organisation_garde_config_kerpta', () => {
+    expect(needsOnboarding('/app/config/api-keys', false, true)).toBe(false)
+    expect(needsOnboarding('/app/config/ai', false, true)).toBe(false)
+    expect(needsOnboarding('/app/devis', false, true)).toBe(true)
+    expect(needsOnboarding('/app/config/stockage', false, true)).toBe(true)
+  })
+
+  it('test_config_kerpta_refusee_sans_super_admin', () => {
+    expect(needsOnboarding('/app/config/ai', false, false)).toBe(true)
+    expect(needsOnboarding('/app/config/ai', false, null)).toBe(true)
   })
 })

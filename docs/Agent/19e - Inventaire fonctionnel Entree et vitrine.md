@@ -69,7 +69,7 @@ Les renvois `Pn` et `Qn` pointent vers la spec (changements proposés et questio
 
 ## E. Onboarding (`/app/onboarding`, et `/app` sans organisation)
 
-31. [ ] Affiché dans la coque quand l'utilisateur n'a aucune organisation, ou sur `/app/onboarding` ; étape initiale lue dans `?action=create|join`, sinon le choix. Sans organisation, un chemin de page exacte (par exemple `/app/devis` tapé dans la barre d'adresse) affiche quand même la page, dont les appels échouent. **Cible : changé (P8)**, sans organisation seul l'onboarding s'affiche, quel que soit le chemin.
+31. [~] Affiché dans la coque quand l'utilisateur n'a aucune organisation, ou sur `/app/onboarding` ; étape initiale lue dans `?action=create|join`, sinon le choix. Sans organisation, un chemin de page exacte (par exemple `/app/devis` tapé dans la barre d'adresse) affiche quand même la page, dont les appels échouent. **Cible : changé (P8)**, sans organisation seul l'onboarding s'affiche, quel que soit le chemin. - `components/app/shell/nav.ts` (`needsOnboarding`), `routes.tsx` (garde évaluée avant toute correspondance de chemin). Écart assumé : un super-admin sans organisation garde `/app/config/api-keys` et `/app/config/ai` (spec, Onboarding 1).
 32. [ ] Accès depuis le sélecteur d'organisation : « Créer une structure » (`?action=create`), « Rejoindre une structure » (`?action=join`). **Cible : conservé** (coque inchangée).
 33. [ ] Deux modes : intégré à la coque (logo masqué) et autonome (logo, fond gris), le second jamais utilisé. **Cible : abandonné (P1)** pour le mode autonome (code mort).
 34. [ ] Choix : « Bienvenue sur Kerpta », « Avant de commencer, configurez votre espace de travail. », deux choix « Créer mon entreprise » (« Je crée un nouvel espace et j'en deviens l'administrateur. ») et « Rejoindre une structure » (« Mon entreprise est déjà sur Kerpta - je demande à la rejoindre. »). **Cible : conservé**, « administrateur » devient « propriétaire » (P5).
@@ -95,7 +95,7 @@ Les renvois `Pn` et `Qn` pointent vers la spec (changements proposés et questio
 ## F. Tableau de bord (`/app`)
 
 53. [ ] `/app` avec une organisation : page « Tableau de bord », état vide « Les modules comptables arrivent bientôt. ». **Cible : changé (P12)**, remplacé par le tableau de bord de la spec (question Q1).
-54. [ ] Entrée « Tableau de bord » en tête de la barre latérale, active sur `/app` exactement, visible dès qu'une organisation existe. **Cible : conservé.**
+54. [x] Entrée « Tableau de bord » en tête de la barre latérale, active sur `/app` exactement, visible dès qu'une organisation existe. **Cible : conservé.** - `components/app/shell/Sidebar.tsx` (`hasActiveOrg`, inchangé), `nav.ts` (`isActivePath`)
 
 ## G. Vitrine (`/`)
 

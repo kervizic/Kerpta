@@ -3,11 +3,14 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Routage interne de /app/$ par correspondance de chemin (regles d'origine).
+// Sans organisation, la garde affiche l'onboarding avant toute correspondance :
+// aucune page metier n'est montee, donc aucun de ses appels n'est fait.
 // Chaque page est remontee au changement d'organisation (key = organisation).
 
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { Construction, LayoutDashboard } from 'lucide-react'
 import { EmptyState, Page, Skeleton } from '@/components/blocks'
+import { needsOnboarding } from './nav'
 
 const ConfigApiKeysPage = lazy(() => import('@/pages/app/ConfigApiKeysPage'))
 const OnboardingPage = lazy(() => import('@/pages/app/OnboardingPage'))
@@ -78,29 +81,30 @@ export interface AppRoutesProps {
   path: string
   activeOrgId: string | null
   hasOrgs: boolean
+  isPlatformAdmin: boolean | null
   /** Etape d'onboarding demandee (?action=create|join). */
   onboardingAction: string | null
 }
 
-export function AppRoutes({ path, activeOrgId, hasOrgs, onboardingAction }: AppRoutesProps) {
+export function AppRoutes({ path, activeOrgId, hasOrgs, isPlatformAdmin, onboardingAction }: AppRoutesProps) {
   const key = activeOrgId ?? undefined
   const Exact: LazyPage | undefined = EXACT[path]
   const prefixed = PREFIX.find(([p]) => path.startsWith(p))?.[1]
   const placeholder = PLACEHOLDERS.find(([p]) => matches(path, p))?.[1]
 
   let content: ReactNode
-  if (Exact) content = <Exact key={key} />
-  else if (prefixed) {
-    const Prefixed = prefixed
-    content = <Prefixed key={key} />
-  } else if (placeholder) content = <ModulePlaceholder title={placeholder} />
-  else if (!hasOrgs || path === '/app/onboarding')
+  if (needsOnboarding(path, hasOrgs, isPlatformAdmin) || path === '/app/onboarding')
     content = (
       <OnboardingPage
         embedded
         initialStep={onboardingAction === 'create' || onboardingAction === 'join' ? onboardingAction : 'choice'}
       />
     )
+  else if (Exact) content = <Exact key={key} />
+  else if (prefixed) {
+    const Prefixed = prefixed
+    content = <Prefixed key={key} />
+  } else if (placeholder) content = <ModulePlaceholder title={placeholder} />
   else content = <DashboardPlaceholder />
 
   return <Suspense fallback={<PageFallback />}>{content}</Suspense>

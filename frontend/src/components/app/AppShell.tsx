@@ -27,6 +27,7 @@ export default function AppShell() {
   const { fetchMe, fetchOrgs, setActiveOrg, logout } = useAuthStore.getState()
   const modules = useModuleStore((s) => s.config)
   const loadModules = useModuleStore((s) => s.loadModules)
+  const modulesReady = useModuleStore((s) => s.orgId === activeOrgId && !s.loading)
   const { theme, toggle: toggleTheme } = useThemeStore()
 
   // Session : sans jeton, retour a la connexion ; sinon profil et organisations.
@@ -76,11 +77,13 @@ export default function AppShell() {
       theme={theme}
       onToggleTheme={toggleTheme}
       onLogout={logout}
+      modulesReady={modulesReady}
     >
       <AppRoutes
         path={path}
         activeOrgId={activeOrgId}
         hasOrgs={orgs.length > 0}
+        isPlatformAdmin={isAdmin}
         onboardingAction={new URLSearchParams(window.location.search).get('action')}
       />
     </AppFrame>
