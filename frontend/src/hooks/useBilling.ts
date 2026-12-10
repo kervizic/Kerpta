@@ -16,6 +16,18 @@ export interface BillingProfile {
   name: string
   is_default: boolean
   footer: string | null
+  /** Champs utilises par les factures (reglement, coordonnees bancaires). */
+  payment_terms?: number | null
+  payment_method?: string | null
+  bank_account_iban?: string | null
+  bank_account_bic?: string | null
+  bank_account_bank_name?: string | null
+}
+
+export interface PaymentMethod {
+  id: string
+  label: string
+  position: number
 }
 
 export interface QuoteDocumentType {
@@ -84,5 +96,15 @@ export function useDocumentColumns() {
   return useQuery({
     queryKey: ['document-columns', org],
     queryFn: () => api.get<Record<string, boolean>>('/billing/document-columns'),
+  })
+}
+
+/** Modes de reglement de l'organisation (factures). */
+export function usePaymentMethods() {
+  const api = useApi()
+  const org = useOrgScope()
+  return useQuery({
+    queryKey: ['payment-methods', org],
+    queryFn: () => api.get<PaymentMethod[]>('/billing/payment-methods'),
   })
 }

@@ -8,28 +8,18 @@
 // dupliquer.
 
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { FileDown } from 'lucide-react'
-import {
-  ErrorState,
-  IconButton,
-  LegacyLayer,
-  LineEditor,
-  Overlay,
-  Section,
-  Skeleton,
-  StatusBadge,
-  ToneBadge,
-  Totals,
-  toast,
-} from '@/components/blocks'
-import ClientPanel from '@/components/app/ClientPanel'
+import { Check, Copy, FileDown, Receipt, Send } from 'lucide-react'
+import { ErrorState, IconButton, Overlay, Section, Skeleton, StatusBadge, toast } from '@/components/blocks'
 import { AttachmentsSection } from '@/components/app/AttachmentsSection'
-import { CreateClientForm } from '@/pages/app/ClientsPage'
-import { ProductDetailModal } from '@/pages/app/CatalogPage'
-import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes, useUnits, useVatRates } from '@/hooks/useBilling'
-import { useClientOptions } from '@/hooks/useClients'
-import { useFetchProduct, useProductSearch } from '@/hooks/useProducts'
+import {
+  DocumentFooter,
+  DocumentLinesSection,
+  DocumentOptionsFields,
+  DocumentSummarySection,
+  useLegacyPanels,
+} from '@/components/app/documents'
+import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
+import { useFetchProduct } from '@/hooks/useProducts'
 import {
   QuoteFollowUpError,
   useDuplicateQuote,
@@ -39,15 +29,15 @@ import {
   type QuoteFollowUp,
 } from '@/hooks/useQuotes'
 import { httpError } from '@/lib/api'
-import { useApi } from '@/lib/apiContext'
-import { countNewArticles, resolveLineColumns } from '@/lib/documentLines'
+import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
 import { isQuoteEditable } from '@/lib/quotes'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
-import { QuoteFooter, type QuoteAction } from './QuoteFooter'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
-import { QuoteOptionsFields } from './QuoteOptionsFields'
 import { useQuoteForm } from './useQuoteForm'
+
+/** Action en cours (bouton en chargement). */
+type QuoteAction = 'save' | 'pdf' | 'send' | 'accept' | 'invoice' | 'duplicate' | null
 
 const SUCCESS: Record<'save' | 'pdf' | 'send' | QuoteDecision, string> = {
   save: 'Devis enregistré',
@@ -64,8 +54,6 @@ const FOLLOW_UP_FAILURE: Record<'pdf' | 'send' | QuoteDecision, string> = {
   invoice: 'la facturation a échoué',
 }
 
-type Legacy = { kind: 'client'; id: string } | { kind: 'new-client' } | { kind: 'product'; id: string } | null
-
 export interface QuoteOverlayProps {
   /** null : nouveau devis. */
   quoteId: string | null
@@ -74,27 +62,18 @@ export interface QuoteOverlayProps {
 }
 
 export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps) {
-  const qc = useQueryClient()
   const detail = useQuote(quoteId)
   const profiles = useBillingProfiles()
   const { types } = useQuoteDocumentTypes()
-  const clients = useClientOptions()
   const globalColumns = useDocumentColumns()
-  const vatRates = useVatRates()
-  const units = useUnits()
   const { form, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data)
-  const products = useProductSearch(form?.clientId || null)
   const fetchProduct = useFetchProduct()
   const save = useSaveQuote()
   const duplicate = useDuplicateQuote()
   const downloadPdf = useQuotePdf()
   const [pending, setPending] = useState<QuoteAction>(null)
   const [decision, setDecision] = useState<QuoteDecision | null>(null)
-  const [legacy, setLegacyState] = useState<Legacy>(null)
-  const api = useApi()
-  // Les anciens panneaux appellent l'API en direct : jamais dans l'apercu /kit.
-  const setLegacy = (next: Legacy) =>
-    next && api.preview ? toast.info('Indisponible dans l’aperçu', 'Ce panneau sera réécrit à l’étape 4.') : setLegacyState(next)
+  const legacy = useLegacyPanels()
 
   const status = detail.data?.status
   const readOnly = Boolean(quoteId) && !isQuoteEditable(status)
@@ -147,7 +126,6 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
   }
 
   const title = !quoteId ? 'Nouveau devis' : readOnly ? 'Consulter le devis' : 'Modifier le devis'
-  const newArticles = form ? countNewArticles(form.lines) : 0
 
   return (
     <Overlay
@@ -173,14 +151,20 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
       }
       footer={
         form && (
-          <QuoteFooter
-            readOnly={readOnly}
+          <DocumentFooter
+            closeLabel={readOnly ? 'Fermer' : 'Annuler'}
+            onClose={close}
             pending={pending}
-            canSave={Boolean(form.clientId)}
-            onCancel={close}
-            onSave={(action) => void submit(action, action === 'save' ? { kind: 'none' } : { kind: 'send' })}
-            onDecision={setDecision}
-            onDuplicate={() => void onDuplicate()}
+            actions={
+              readOnly
+                ? [{ key: 'duplicate', label: 'Dupliquer', icon: Copy, variant: 'primary', onClick: () => void onDuplicate() }]
+                : [
+                    { key: 'accept', label: 'Accepter', icon: Check, disabled: !form.clientId, onClick: () => setDecision('accept') },
+                    { key: 'invoice', label: 'Facturer', icon: Receipt, disabled: !form.clientId, onClick: () => setDecision('invoice') },
+                    { key: 'send', label: 'Envoyer', icon: Send, disabled: !form.clientId, onClick: () => void submit('send', { kind: 'send' }) },
+                    { key: 'save', label: 'Enregistrer', variant: 'primary', disabled: !form.clientId, onClick: () => void submit('save', { kind: 'none' }) },
+                  ]
+            }
           />
         )
       }
@@ -197,50 +181,36 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             <QuoteHeaderFields
               form={form}
               readOnly={readOnly}
-              clients={clients.data ?? []}
               types={types}
               profiles={profiles.data ?? []}
               onPatch={patch}
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
-              onViewClient={() => setLegacy({ kind: 'client', id: form.clientId })}
-              onNewClient={() => setLegacy({ kind: 'new-client' })}
+              onViewClient={legacy.viewClient}
+              onNewClient={() => legacy.newClient((clientId) => patch({ clientId }))}
             />
           </Section>
 
-          <Section
-            title="Lignes"
-            actions={
-              newArticles > 0 && (
-                <ToneBadge tone="brand">
-                  {newArticles > 1 ? `${newArticles} nouveaux articles seront créés` : '1 nouvel article sera créé'}
-                </ToneBadge>
-              )
-            }
+          <DocumentLinesSection
+            lines={form.lines}
+            onChange={(lines) => patch({ lines })}
+            readOnly={readOnly}
+            clientId={form.clientId}
+            columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
+            onEditProduct={legacy.editProduct}
+            onRefreshProduct={(key) => void onRefreshLine(key)}
+          />
+
+          <DocumentSummarySection
+            totals={calcTotals(form.lines, form.discountType, form.discountValue)}
+            discount={{ type: form.discountType, value: form.discountValue }}
           >
-            <LineEditor
-              lines={form.lines}
-              onChange={(lines) => patch({ lines })}
-              columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
-              vatRates={vatRates}
-              units={units}
-              products={products.products}
-              onProductQuery={products.onQuery}
+            <DocumentOptionsFields
+              values={{ discountType: form.discountType, discountValue: form.discountValue, notes: form.notes, footer: form.footer }}
               readOnly={readOnly}
-              onEditProduct={(id) => setLegacy({ kind: 'product', id })}
-              onRefreshProduct={(key) => void onRefreshLine(key)}
+              onPatch={patch}
             />
-          </Section>
-
-          <Section title="Options et récapitulatif">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <QuoteOptionsFields form={form} readOnly={readOnly} onPatch={patch} />
-              <Totals
-                totals={calcTotals(form.lines, form.discountType, form.discountValue)}
-                discount={{ type: form.discountType, value: form.discountValue }}
-              />
-            </div>
-          </Section>
+          </DocumentSummarySection>
 
           {readOnly && quoteId && <AttachmentsSection parentType="quote" parentId={quoteId} />}
         </>
@@ -255,28 +225,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
         }
       />
 
-      {legacy?.kind === 'client' && (
-        <LegacyLayer title="Fiche client" onClose={() => setLegacy(null)}>
-          <ClientPanel clientId={legacy.id} compact onClose={() => setLegacy(null)} />
-        </LegacyLayer>
-      )}
-      {legacy?.kind === 'new-client' && (
-        <LegacyLayer title="Nouveau client" onClose={() => setLegacy(null)}>
-          <CreateClientForm
-            onClose={() => setLegacy(null)}
-            onCreated={(id) => {
-              setLegacy(null)
-              void qc.invalidateQueries({ queryKey: ['clients'] })
-              patch({ clientId: id })
-            }}
-          />
-        </LegacyLayer>
-      )}
-      {legacy?.kind === 'product' && (
-        <LegacyLayer title="Fiche article" onClose={() => setLegacy(null)}>
-          <ProductDetailModal productId={legacy.id} onClose={() => setLegacy(null)} />
-        </LegacyLayer>
-      )}
+      {legacy.element}
     </Overlay>
   )
 }

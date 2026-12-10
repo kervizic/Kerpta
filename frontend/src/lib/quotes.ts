@@ -6,7 +6,9 @@
 // formulaire <-> charge utile). Reprend a l'identique les regles de
 // l'ancienne QuotesPage ; les contrats d'API ne changent pas.
 
-import { emptyEditorLine, type EditorLine } from './documentLines'
+import { apiLinesToEditorLines, editorLineToPayload, emptyEditorLine, toDiscountType, type EditorLine } from './documentLines'
+
+export { newProductPayload } from './documentLines'
 import type { GlobalDiscountType } from './money'
 
 // ── Types de l'API ───────────────────────────────────────────────────────────
@@ -141,10 +143,6 @@ export function emptyQuoteForm(today: string): QuoteForm {
   }
 }
 
-function toDiscountType(value: string): GlobalDiscountType {
-  return value === 'percent' || value === 'fixed' ? value : 'none'
-}
-
 /** Devis charge -> formulaire (aucune ligne -> une ligne vide). */
 export function quoteToForm(q: QuoteDetail): QuoteForm {
   return {
@@ -157,34 +155,7 @@ export function quoteToForm(q: QuoteDetail): QuoteForm {
     discountValue: String(q.discount_value),
     notes: q.notes || '',
     footer: q.footer || '',
-    lines:
-      q.lines.length > 0
-        ? q.lines.map((l) => ({
-            key: l.id,
-            product_id: l.product_id,
-            reference: l.reference || '',
-            description: l.description || '',
-            quantity: String(l.quantity),
-            unit: l.unit || '',
-            unit_price: String(l.unit_price),
-            vat_rate: String(l.vat_rate),
-            discount_percent: String(l.discount_percent),
-          }))
-        : [emptyEditorLine()],
-  }
-}
-
-/** Corps de POST /catalog/products pour une ligne saisie sans article. */
-export function newProductPayload(line: EditorLine) {
-  const [name, ...rest] = line.description.split('\n')
-  return {
-    name,
-    description: rest.length > 0 ? rest.join('\n') : undefined,
-    unit: line.unit || undefined,
-    unit_price: parseFloat(line.unit_price) || undefined,
-    vat_rate: parseFloat(line.vat_rate) || 20,
-    reference: line.reference || undefined,
-    is_in_catalog: false,
+    lines: apiLinesToEditorLines(q.lines),
   }
 }
 
@@ -200,18 +171,10 @@ export function buildQuotePayload(form: QuoteForm) {
     discount_value: parseFloat(form.discountValue) || 0,
     notes: form.notes || null,
     footer: form.footer || null,
-    lines: form.lines.map((l, i) => ({
-      product_id: l.product_id,
-      client_product_variant_id: null,
-      position: i,
-      reference: l.reference || null,
-      description: l.description || null,
-      quantity: parseFloat(l.quantity) || 1,
-      unit: l.unit || null,
-      unit_price: parseFloat(l.unit_price) || 0,
-      vat_rate: parseFloat(l.vat_rate) || 0,
-      discount_percent: parseFloat(l.discount_percent) || 0,
-    })),
+    lines: form.lines.map((l, i) => {
+      const { product_id, ...rest } = editorLineToPayload(l, i)
+      return { product_id, client_product_variant_id: null, ...rest }
+    }),
   }
 }
 

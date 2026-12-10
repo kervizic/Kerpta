@@ -7,19 +7,19 @@
 // Memes routes et memes charges utiles que l'ancienne QuotesPage.
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useApi, type ApiAdapter } from '@/lib/apiContext'
+import { useApi } from '@/lib/apiContext'
 import {
   batchPdfFilename,
   buildQuoteListParams,
   buildQuotePayload,
   filterByStatuses,
-  newProductPayload,
   type QuoteDetail,
   type QuoteForm,
   type QuoteListQuery,
   type QuoteListResponse,
 } from '@/lib/quotes'
 import { useOrgScope } from './useOrgScope'
+import { createMissingProducts } from './useProducts'
 
 const QUOTES = 'quotes'
 
@@ -47,25 +47,6 @@ export function useQuote(id: string | null) {
     enabled: Boolean(id),
     staleTime: 0,
   })
-}
-
-/**
- * Cree un article hors catalogue pour chaque ligne decrite sans article,
- * l'une apres l'autre ; un echec laisse la ligne telle quelle (comme avant).
- */
-async function createMissingProducts(api: ApiAdapter, form: QuoteForm): Promise<QuoteForm> {
-  const lines = [...form.lines]
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]
-    if (l.product_id || !l.description.trim()) continue
-    try {
-      const created = await api.post<{ id: string }>('/catalog/products', newProductPayload(l))
-      lines[i] = { ...l, product_id: created.id }
-    } catch {
-      // On continue : le devis est enregistre avec une ligne libre.
-    }
-  }
-  return { ...form, lines }
 }
 
 /** Suite donnee a l'enregistrement. */
@@ -98,7 +79,7 @@ export function useSaveQuote() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ quoteId, form, followUp }: SaveQuoteInput) => {
-      const withProducts = await createMissingProducts(api, form)
+      const withProducts = { ...form, lines: await createMissingProducts(api, form.lines) }
       const payload = buildQuotePayload(withProducts)
       let savedId: string
       if (quoteId) {
