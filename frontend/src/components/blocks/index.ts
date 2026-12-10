@@ -45,3 +45,4 @@ export { FileDrop, FileButton, IMAGE_OR_PDF, type FileDropProps, type FileButton
 export { Notice, type NoticeProps } from './Notice'
 export { DescriptionList, type DescriptionItem, type DescriptionListProps } from './DescriptionList'
 export { Meter, type MeterProps } from './Meter'
+export { ProgressLineEditor, type ProgressLineEditorProps } from './ProgressLineEditor'

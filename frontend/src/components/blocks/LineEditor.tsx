@@ -379,7 +379,7 @@ function TtcCell({ line, index, readOnly, update }: CellProps) {
   )
 }
 
-function Th({ className, children }: { className?: string; children: ReactNode }) {
+export function Th({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <th scope="col" className={cn('px-1.5 py-2 text-body', className)} style={WEIGHT.semibold}>
       {children}
@@ -387,11 +387,11 @@ function Th({ className, children }: { className?: string; children: ReactNode }
   )
 }
 
-function Td({ className, children }: { className?: string; children: ReactNode }) {
+export function Td({ className, children }: { className?: string; children: ReactNode }) {
   return <td className={cn('px-1.5 py-2', className)}>{children}</td>
 }
 
-function MobileField({ label, children }: { label: string; children: ReactNode }) {
+export function MobileField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-caption text-muted-foreground">{label}</span>
