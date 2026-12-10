@@ -1,0 +1,310 @@
+# Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine
+Statut : en attente du propriétaire
+
+## Besoin
+Un indépendant ou une TPE qui découvre Kerpta, s'y connecte, rejoint ou crée son entreprise, puis
+arrive sur son écran d'accueil. Aujourd'hui ces écrans ont trois logos, des couleurs en dur, restent
+clairs en mode sombre, et l'accueil connecté est vide. Il lui faut une entrée sans rupture avec le
+reste de l'application refaite, et un accueil qui lui dit quoi faire ensuite.
+
+## Comportement attendu
+
+Référence de non-régression : `docs/Agent/19e - Inventaire fonctionnel Entree et vitrine.md`
+(63 comportements relevés, chacun avec sa cible : conservé, changé ou abandonné). Ci-dessous, ce
+que l'utilisateur voit ; les changements proposés sont numérotés `Pn` (tableau plus bas).
+
+### Règles communes
+- Mêmes blocs que le reste de l'application (`components/blocks`), un seul logo (celui de la
+  coque), mêmes titres de page et de section, tokens du thème uniquement (P1).
+- Connexion, retour de connexion et invitation : une colonne centrée, le logo, puis une seule
+  carte. Onboarding : reste dans la coque, comme aujourd'hui, construit avec `Page` et `Section`.
+- Tous ces écrans suivent le thème clair / sombre enregistré.
+- Icônes : lucide-react uniquement. Favicon inchangé.
+
+### Connexion (`/login`)
+1. Déjà connecté : l'utilisateur part directement sur `/app`.
+2. Sinon il voit le logo, « Connectez-vous à votre espace », puis un bouton « Continuer avec
+   {fournisseur} » par fournisseur actif, tous avec la même icône lucide (P3).
+3. Il clique : il part chez le fournisseur, qui le renvoie sur `/callback`.
+4. Cas particuliers : installation non terminée (renvoi vers `/setup/`), aucun fournisseur
+   configuré (message), configuration illisible (message et « Réessayer », P2).
+5. « Retour au site » ramène à `/`.
+
+### Retour de connexion (`/callback`)
+1. « Connexion en cours… » le temps d'ouvrir la session.
+2. Puis `/invite/{jeton}` si l'utilisateur était parti se connecter depuis un lien d'invitation
+   (P4), sinon `/app`.
+3. En cas d'erreur du fournisseur ou de jeton absent : « Erreur de connexion », le message,
+   « Réessayer » (retour à `/login`).
+
+### Invitation (`/invite/{jeton}`)
+1. Sans session : le jeton est mis de côté et l'utilisateur part se connecter ; il revient ici
+   après la connexion (P4).
+2. Il voit l'organisation, le rôle attribué (libellé du registre unique, P5), la date
+   d'expiration et, si l'invitation est nominative, l'adresse attendue.
+3. « Accepter l'invitation » : succès, « Vous avez rejoint {organisation} », l'organisation
+   rejointe devient l'organisation active (P6), arrivée sur le tableau de bord après 2 s.
+4. « Plus tard » (P7) : retour à l'application, l'invitation reste valable.
+5. Invitation inconnue, utilisée, révoquée, expirée, destinée à une autre adresse, ou déjà
+   membre : « Invitation invalide » avec le message du serveur et « Retour à l'application ».
+
+### Onboarding (`/app` sans organisation, `/app/onboarding`)
+1. Sans organisation, l'utilisateur ne voit que l'onboarding, quel que soit le chemin (P8).
+2. Choix : « Créer mon entreprise » ou « Rejoindre une structure » (au clavier comme à la souris).
+3. Créer : SIREN ou SIRET, « Rechercher », encadré de l'entreprise trouvée, puis Nom (prérempli,
+   modifiable, P9), Régime TVA, Email, Téléphone, « Créer ma structure ». L'organisation créée
+   devient active (P6) et il arrive sur le tableau de bord.
+4. Rejoindre : recherche par nom ou SIREN, choix d'une structure, message facultatif limité à 500
+   caractères (P11), « Envoyer ma demande », puis « Demande envoyée » avec des textes qui ne
+   promettent ni notification ni email (P10).
+5. Depuis le sélecteur d'organisation, « Créer une structure » et « Rejoindre une structure »
+   ouvrent directement l'étape correspondante (inchangé).
+
+### Tableau de bord (`/app` avec organisation) : proposition par défaut (Q1, option A)
+Principe : n'afficher que ce que le backend fournit déjà de façon fiable, c'est-à-dire des
+documents et leur nombre, sans aucun montant agrégé (P12).
+
+1. En-tête : « Tableau de bord » ; actions « Nouveau devis » et « Nouvelle facture », qui
+   ouvrent la même fenêtre de création que les pages Devis et Factures, par-dessus le tableau de
+   bord.
+2. Section « Factures à encaisser » : nombre de factures (hors avoirs) au statut envoyée,
+   partielle ou en retard, puis les 5 plus récentes : numéro, client, échéance, total TTC
+   enregistré, statut. Une échéance passée est signalée « Échéance dépassée » (comparaison de la
+   date enregistrée avec la date du jour). Lien « Voir les factures ».
+3. Section « Devis en attente de réponse » : nombre de devis au statut envoyé, puis les 5 plus
+   récents : numéro, client, date de validité, total TTC enregistré. Une validité passée est
+   signalée « Validité dépassée ». Lien « Voir les devis ».
+4. Section « À finaliser » : trois nombres, chacun menant à sa page : devis en brouillon,
+   factures en brouillon, factures validées non envoyées.
+5. Une ligne de liste s'ouvre dans la fenêtre du document (même fenêtre que dans Devis ou
+   Factures), par-dessus le tableau de bord ; à sa fermeture, les sections sont à jour.
+6. Chaque section, et l'action de création qui va avec, n'apparaît que si l'entrée Devis ou
+   Factures correspondante est visible dans la barre latérale (module actif et permission de
+   lecture). Si aucune section n'est visible, un état vide l'explique.
+7. Chaque section a ses états de chargement, de liste vide et d'erreur (avec « Réessayer ») ; une
+   section en erreur n'empêche pas les autres de s'afficher.
+
+### Vitrine (`/`) : proposition par défaut (Q2)
+1. Barre du haut : logo, badge « AGPL-3.0 », liens Fonctionnalités, Installation, GitHub, badge
+   « Beta », bascule clair / sombre (P14), « Se connecter ».
+2. Héros : bandeau « Application en cours de développement - bêta privée », titre, sous-titre,
+   texte « L'inscription sera bientôt disponible… », boutons vers GitHub et l'installation. Pas de
+   statistiques (P13).
+3. Fonctionnalités : uniquement ce qui existe (devis, factures Factur-X, suivi d'exécution,
+   contrats et situations, clients et catalogue avec recherche d'entreprise, import IA), puis une
+   ligne « À venir : achats, paie, comptabilité ». Texte exact à valider par Emmanuel.
+4. Pas de section Tarifs (P13).
+5. Installation (prérequis, lien GitHub, licence, étapes avec commandes copiables au clavier) et
+   pied de page (slogan, Trustpilot, GitHub, documentation, signaler un bug, licence) conservés.
+6. Le contenu est écrit dans le front ; la vitrine ne lit plus `GET /api/v1/platform/content`
+   (Q2). Le backend n'est pas modifié.
+
+### Aperçus publics (`/kit?ecran=…`)
+Comme pour les étapes 3 à 5 : vraie page, adaptateur factice, aucune donnée réelle, aucun appel
+réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, `onboarding`,
+`tableau-de-bord`. La vitrine n'a pas d'aperçu : `/` est déjà publique et, avec Q2 par défaut,
+n'appelle plus l'API.
+
+### Changements proposés par rapport à l'existant
+
+| Id | Changement | Raison | Inventaire |
+|---|---|---|---|
+| P1 | Un seul logo, thème suivi partout, plus de décor en dur (halos, grille, dégradés, couleurs par carte), plus de capitales forcées, mode « onboarding autonome » supprimé | Règle d'or de la spec 19 ; le mode autonome n'est appelé nulle part | 1-3, 10, 15, 33, 58, 63 |
+| P2 | « Réessayer » sur l'échec de chargement de la connexion | Même état d'erreur que les autres écrans refaits | 7 |
+| P3 | Plus de logos de marque (Google, GitHub, Microsoft) sur les boutons de connexion ; une icône lucide commune | Décision d'Emmanuel : lucide-react uniquement, pas de SVG dessiné à la main | 12 |
+| P4 | Après connexion, retour sur l'invitation mise de côté | Le jeton est enregistré mais jamais relu : un invité sans session perd son invitation. Le flux de la spec 05 prévoit ce retour | 19, 22 |
+| P5 | Un registre unique des libellés de rôle, owner = « Propriétaire » | Le même rôle s'appelle « Administrateur » sur l'invitation et « Propriétaire » dans le sélecteur | 26, 34 |
+| P6 | L'organisation créée ou rejointe devient active | Aujourd'hui l'utilisateur qui a déjà une organisation reste sur l'ancienne sans le voir | 29, 45 |
+| P7 | « Refuser » devient « Plus tard » | Aucune route de refus : l'invitation reste valable, « Refuser » trompe | 30 |
+| P8 | Sans organisation, seul l'onboarding s'affiche | Une page tapée à la main s'affiche sans organisation et ses appels échouent | 31 |
+| P9 | Champ « Nom » visible, prérempli, modifiable | Sans dénomination ni sigle, la création échoue sans aucun message | 41 |
+| P10 | Textes de « Rejoindre » sans promesse de notification ni d'email | Aucune notification n'est envoyée (constat H4) | 46, 52 |
+| P11 | Limite de 500 caractères affichée sur le message | Limite du serveur, refus mal expliqué aujourd'hui | 50 |
+| P12 | Tableau de bord réel au lieu de l'état vide | Demande d'Emmanuel | 53 |
+| P13 | Vitrine sans section Tarifs ni statistiques | Critère d'Emmanuel (pas de tarifs) ; « 100 % conforme PCG » est faux | 57, 59 |
+| P14 | Bascule clair / sombre dans la barre de la vitrine, plus de bouton flottant | Un seul exemplaire de chaque chose, atteignable au clavier | 62 |
+
+## Critères d'acceptation
+
+### Commun
+- [ ] Les 63 points de `19e` sont cochés `[x]`, `[~]` ou `[!]` avec le fichier qui les porte ; aucun `[ ]`.
+- [ ] Dans les fichiers créés ou modifiés par l'étape (hors `components/ui/` et données fictives des aperçus) : 0 couleur hexadécimale ou `rgba`, 0 classe `gray-`, `slate-`, `amber-`, `green-`, `red-`, `emerald-` ou `kerpta-`, 0 `text-[`, 0 `dark:`, 0 import de `formStyles`.
+- [ ] Après l'étape, `grep -rl formStyles frontend/src` ne renvoie que `lib/formStyles.ts`.
+- [ ] Le logo est le même composant sur la connexion, le retour de connexion, l'invitation, la coque et la vitrine.
+- [ ] En mode sombre, aucun des écrans de l'étape n'a de fond clair ; en mode clair, aucun n'a de fond sombre.
+- [ ] Au clavier seul, sur chaque écran et chaque aperçu : toutes les actions sont atteignables par Tab dans l'ordre de lecture, le focus est visible, Entrée ou Espace les déclenche, Échap ferme la fenêtre ouverte la plus haute.
+- [ ] À 390 px de large, aucun écran de l'étape ne défile horizontalement (sauf l'intérieur d'un bloc de commandes) et toutes les actions restent accessibles.
+- [ ] Le détecteur `impeccable` ne signale rien d'autre que le « PTA » orange du logo (faux positif connu).
+- [ ] Aucune icône hors lucide-react ; favicon et `index.html` inchangés.
+- [ ] Les règles pures (lecture du retour de connexion, destination après connexion, libellé de rôle, échéance ou validité dépassée, charge utile de création d'organisation) sont couvertes par des tests vitest qui passent dans le build Docker.
+
+### Connexion et retour de connexion
+- [ ] Avec un jeton en localStorage, ouvrir `/login` mène à `/app` sans afficher la page.
+- [ ] Avec `setup_completed` faux, `/login` mène à `/setup/`.
+- [ ] Avec 0 fournisseur actif, `/login` affiche le message « aucun fournisseur de connexion configuré » et aucun bouton.
+- [ ] Si `GET /config/providers` échoue, un message d'erreur et « Réessayer » s'affichent ; « Réessayer » relance l'appel.
+- [ ] Avec Google et Microsoft actifs, deux boutons « Continuer avec Google » et « Continuer avec Microsoft », même icône ; le clic part vers `{auth_url}/auth/v1/authorize?provider=google&redirect_to=<origine>/callback`.
+- [ ] `/callback#error=access_denied&error_description=...` affiche « Erreur de connexion », la description décodée et « Réessayer » qui mène à `/login` ; aucune session n'est ouverte.
+- [ ] `/callback` sans `access_token` affiche l'erreur de jeton absent.
+- [ ] `/callback#access_token=<jeton>` ouvre la session (jeton et utilisateur en localStorage), efface le fragment de l'adresse et mène à `/app`.
+- [ ] Même cas avec `pending_invite_token=abc` en sessionStorage : mène à `/invite/abc` et la clé est effacée.
+
+### Invitation
+- [ ] Sans session, `/invite/abc` enregistre `abc` en sessionStorage et mène à `/login` ; après connexion, l'utilisateur revient sur `/invite/abc`.
+- [ ] Une invitation valide affiche l'organisation, le rôle (owner = « Propriétaire », accountant = « Comptable », commercial = « Commercial », employee = « Employé », custom = « Personnalisé »), la date d'expiration et, si nominative, l'adresse attendue.
+- [ ] Le rôle owner porte le même libellé sur l'invitation et dans le sélecteur d'organisation.
+- [ ] « Accepter l'invitation » désactive le bouton pendant l'envoi ; en cas de succès, « Vous avez rejoint {organisation} » puis, sous 3 s, le tableau de bord de cette organisation, qui est l'organisation active du sélecteur.
+- [ ] Réponses 404, 410, 403 et 409 du serveur : « Invitation invalide » avec le message du serveur et « Retour à l'application ».
+- [ ] « Plus tard » mène à `/app` sans aucun appel à l'API.
+
+### Onboarding
+- [ ] Un utilisateur sans organisation qui ouvre `/app`, `/app/devis` ou `/app/factures` voit l'onboarding et aucun appel aux routes de devis ou de factures n'est fait.
+- [ ] `/app/onboarding?action=create` et `?action=join` ouvrent directement l'étape correspondante.
+- [ ] Recherche « 12345678 » (8 chiffres) : message « au moins 9 chiffres », aucun appel.
+- [ ] Recherche d'un SIREN connu : encadré de l'entreprise, champ Nom prérempli avec la dénomination ; vider le Nom puis « Créer ma structure » affiche « Le nom est obligatoire » sous le champ, sans appel.
+- [ ] Création réussie avec un SIRET de 14 chiffres : la requête `POST /organizations` contient `siret` (14 chiffres), `siren` (9 premiers), `address.pays = "France"`, puis l'utilisateur arrive sur le tableau de bord de la nouvelle organisation, active dans le sélecteur, même s'il avait déjà une autre organisation.
+- [ ] Email « abc » : « Email invalide », aucun appel.
+- [ ] Rejoindre : recherche d'un caractère, bouton désactivé ; le message refuse un 501e caractère ; « Envoyer ma demande » puis « Demande envoyée » ; aucun texte de l'écran ne parle de notification ou d'email.
+- [ ] Erreur 429 du serveur à l'envoi : son message (« Vous devez attendre jusqu'au … ») s'affiche.
+
+### Tableau de bord (option A)
+- [ ] Avec 3 factures envoyées dont une échue hier, 1 avoir envoyé et 1 facture brouillon : « Factures à encaisser » indique 3, liste ces 3 factures, et seule l'échue porte « Échéance dépassée ».
+- [ ] Avec 7 factures à encaisser, la section indique 7 et en liste 5.
+- [ ] Avec 2 devis envoyés dont un à validité dépassée : la section les liste, un seul porte « Validité dépassée ».
+- [ ] « À finaliser » affiche les nombres de devis en brouillon, factures en brouillon et factures validées ; chaque nombre mène à la page correspondante.
+- [ ] Aucun montant total, somme ou chiffre d'affaires n'est affiché ; chaque montant affiché est le total TTC enregistré d'un document.
+- [ ] Une ligne cliquée (ou Entrée sur une ligne focalisée) ouvre la fenêtre du document par-dessus le tableau de bord ; après une modification et la fermeture, la section est à jour sans recharger la page.
+- [ ] « Nouveau devis » ouvre la fenêtre de création de devis sans quitter le tableau de bord ; un devis enregistré puis envoyé apparaît dans « Devis en attente de réponse ».
+- [ ] Organisation sans aucun document : chaque section affiche son état vide.
+- [ ] Module Factures désactivé (ou rôle sans `invoices:read`) : ni la section factures, ni les nombres de factures, ni « Nouvelle facture » ; aucun appel à `/invoices`.
+- [ ] Rôle employee (aucune permission de vente) : un état vide explicatif, aucun appel aux routes de devis ou de factures.
+- [ ] Erreur de `/invoices` : la section factures affiche l'erreur et « Réessayer », la section devis s'affiche normalement.
+- [ ] Changer d'organisation dans le sélecteur affiche les documents de la nouvelle organisation.
+
+### Vitrine
+- [ ] Le chargement de `/` ne fait aucun appel à `/api/v1/platform/content` (si Q2 par défaut).
+- [ ] La page ne contient ni « Tarifs », ni prix, ni « € », ni « Premium », ni « Commencer gratuitement », ni statistique.
+- [ ] Le bandeau de bêta privée et le texte « L'inscription sera bientôt disponible » sont visibles, avec leurs accents.
+- [ ] Chaque fonctionnalité citée correspond à un écran existant de l'application.
+- [ ] « Se connecter » mène à `/login` sans session, à `/app` avec un jeton.
+- [ ] Le bouton « Copier » de chaque commande est visible sans survol et atteignable au clavier ; il copie la commande.
+- [ ] La bascule clair / sombre est dans la barre du haut, avec un nom accessible ; il n'y a plus de bouton flottant.
+
+### Aperçus
+- [ ] `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` s'affichent sans session, en clair et en sombre, en desktop et à 390 px.
+- [ ] Chaque état listé est consultable dans l'aperçu : connexion (chargement, fournisseurs, aucun fournisseur, erreur) ; retour de connexion (en cours, erreur) ; invitation (chargement, aperçu, nominative, invalide, acceptée) ; onboarding (choix, création avant et après recherche, rejoindre, demande envoyée) ; tableau de bord (avec documents, vide, section en erreur).
+- [ ] Dans un aperçu, aucune action ne fait d'appel réseau, n'écrit `supabase_access_token`, `kerpta_user`, `kerpta_active_org` ni `pending_invite_token`, et ne quitte `/kit` (vérifiable dans l'onglet Réseau et le stockage des outils de développement).
+- [ ] Les données fictives ne contiennent aucun nom, email, SIREN ou jeton réel.
+
+### Livraison
+- [ ] Build Docker du frontend vert sur le serveur de test, déploiement sur `beta` uniquement ; rien sur `main`.
+- [ ] `curl` 200 sur `/`, `/login`, `/callback`, `/kit` et les 5 aperçus ; aucun conteneur en redémarrage.
+- [ ] Captures desktop et 390 px, clair et sombre, de chaque aperçu et de la vitrine.
+
+## Hors périmètre
+- Tout changement backend, conformément à la spec 19 (section 3). En particulier, renvoyés à
+  plus tard : réparation de « Marquer payée » (sauf si Emmanuel la demande en Q1, en voie courte
+  séparée), point d'API d'indicateurs, création d'invitations, écran de gestion des membres et des
+  demandes de rattachement, notifications par email, restriction de `GET /organizations/search`.
+- Le tableau de bord cible de la spec 01 (CA du mois, encaissements, impayés, dépenses, courbe de
+  trésorerie 12 mois, fil d'activité, alertes TVA) : la plupart de ces données n'existent pas
+  (pas d'achats, pas de banque, aucun paiement enregistrable). Les specs 01 et 03 seront corrigées
+  à la clôture.
+- Tri des factures par échéance et nombre de factures en retard : demandent un tri ou un comptage
+  côté serveur.
+- Fermeture de l'inscription (`GOTRUE_DISABLE_SIGNUP`) : configuration d'infrastructure ; voir N8.
+- Page `/signup` (décrite dans les specs 01 et 05, inexistante), menu « Mes organisations ».
+- Assistant `/setup/` (servi par le backend), module mini-site, favicon.
+- Suppression de `formStyles.ts`, retrait de `/kit` : étape 7.
+
+Retiré de la demande initiale, sans perte pour le besoin : indicateurs chiffrés et graphique du
+tableau de bord (option B si Emmanuel les veut), aperçu dédié de la vitrine (`/` est publique),
+logos de marque sur la connexion.
+
+## Contrats touchés
+- Aucune route d'API ni aucun schéma ne change. Routes utilisées, toutes existantes :
+  `GET /config/providers`, `GET /invitations/{t}`, `POST /invitations/{t}/accept`,
+  `GET /companies/search`, `POST /organizations`, `GET /organizations/search`,
+  `POST /organizations/{id}/join-requests`, `GET /organizations/me`, `GET /quotes`,
+  `GET /invoices` (filtres `status`, `is_credit_note`, `page_size`).
+- Si Q2 par défaut : la vitrine cesse d'appeler `GET /api/v1/platform/content` ; la route et la
+  table `platform_content` restent en place, inutilisées par le front.
+- Chemins publics inchangés : `/`, `/login`, `/callback`, `/invite/$token`, `/app`,
+  `/app/onboarding?action=create|join`.
+- Stockage du navigateur : `sessionStorage.pending_invite_token` est désormais lu puis effacé
+  après la connexion ; `kerpta_active_org` prend la valeur de l'organisation créée ou rejointe.
+  Clés et formats inchangés.
+- Nouvelles valeurs de `/kit?ecran=` : `connexion`, `retour-connexion`, `invitation`,
+  `onboarding`, `tableau-de-bord`.
+
+## Zones critiques concernées
+- Aucune de la fiche (pas de calcul de montant, pas de numérotation, pas de backend). Le tableau
+  de bord affiche des totaux enregistrés, il n'en calcule aucun.
+- À relire de près, hors barrière : l'ouverture de session (`CallbackPage`, `authStore`) et la
+  redirection après connexion (P4) : aucune destination ne doit venir d'ailleurs que du jeton
+  d'invitation mis de côté, et uniquement vers `/invite/{jeton}`.
+- Si Emmanuel retient la réparation de « Marquer payée » (Q1) : `services/invoices.py` est en
+  zone critique « Montants et TVA » ; voie courte séparée, test obligatoire.
+
+## Specs de référence concernées
+- `docs/Agent/19 - Refonte UI.md` : étape 6 cochée, section « Écarts décidés pendant l'étape 6 ».
+- `docs/Agent/19e - Inventaire fonctionnel Entree et vitrine.md` : coché pendant l'étape.
+- `docs/Agent/03 - Interface Utilisateur.md` : section « Tableau de bord (prévu, étape 6) »,
+  écrans d'entrée.
+- `docs/Agent/01 - Vision & Modules.md` : section « Tableau de bord » (4 KPIs) et
+  « Inscription & Onboarding » (`/signup`, notifications) aujourd'hui fausses.
+- `docs/Agent/05 - Utilisateurs & Droits.md` : flux d'inscription et d'invitation (« email de
+  notification à l'owner », « page d'attente »).
+- `docs/Agent/00 - Contexte Implémenté.md` : tableau de bord, vitrine.
+- `docs/Agent/08 - Roadmap.md` : étape 6 et ligne « Tableau de bord : 4 KPIs ».
+- `docs/Agent/07 - Infrastructure & DevOps.md` : `KERPTA_DEV_RESET_CONTENT` (sans effet visible
+  si Q2 par défaut).
+- `CLAUDE.md` (étape en cours) et les équivalents de `docs/Humain/` (00, 01, 03, 05, 08).
+
+## Questions
+
+### Bloquantes
+
+**Q1. Contenu du tableau de bord.** Le backend ne fournit aucun indicateur agrégé ; il fournit
+des listes paginées et leur nombre. « Marquer payée » est cassé (constat H1) : aucune facture ne
+peut sortir de « à encaisser ».
+- A (défaut) : la version décrite plus haut (factures à encaisser, devis en attente, à finaliser,
+  deux actions), sans montant agrégé, **et** réparation de « Marquer payée » en voie courte
+  séparée (backend, une lecture de colonne supprimée à retirer), sans laquelle la section
+  « Factures à encaisser » garde des factures réellement payées.
+- B : A plus des montants (reste à encaisser, CA facturé du mois) par un nouveau point d'API
+  calculé côté serveur en `Decimal`. Évolution backend à valider, qui suppose aussi d'arbitrer la
+  remise globale (non déduite des totaux enregistrés).
+- C : plus modeste : devis en attente, à finaliser et actions seulement, sans section factures
+  tant que « Marquer payée » n'est pas réparé.
+
+**Q2. Vitrine.** Ce que le serveur de test affiche réellement vient de `seed.py` côté backend
+(réécrit à chaque démarrage) et contredit la bêta privée : section Tarifs, « Commencer
+gratuitement », « 100 % conforme PCG », « 0 € pour toujours », et 6 fonctionnalités sur 8 qui
+n'existent pas (paie, banque, comptabilité, signature, mini-site, achats).
+- Défaut : contenu écrit dans le front, la vitrine ne lit plus l'API (rien à toucher côté
+  backend) ; fonctionnalités limitées à ce qui existe plus une ligne « À venir : achats, paie,
+  comptabilité » ; ni tarifs ni statistiques. Emmanuel valide le texte sur `/` avant la
+  livraison.
+- Autre option : garder la lecture de l'API et corriger `seed.py` (changement backend, et
+  rien ne remet à jour une base existante sans `KERPTA_DEV_RESET_CONTENT`).
+
+### Non bloquantes (hypothèse retenue)
+- **N1.** Reprendre l'invitation après la connexion (P4) en montrant la page d'invitation, sans
+  l'accepter automatiquement : retenu.
+- **N2.** Organisation créée ou rejointe active d'office (P6) : retenu.
+- **N3.** « Refuser » devient « Plus tard » (P7) : retenu.
+- **N4.** owner = « Propriétaire » partout (P5) : retenu.
+- **N5.** « Rejoindre une structure » est gardé, avec des textes vrais (P10), bien qu'aucun écran
+  ne permette encore d'accepter une demande : la demande est enregistrée et visible en base.
+  L'autre choix serait de masquer ce parcours jusqu'à l'écran des membres.
+- **N6.** La page de connexion ne dit pas « connectez-vous pour accepter l'invitation » quand on
+  arrive d'un lien : non ajouté.
+- **N7.** Seuil de franchise de TVA à 36 800 € pour le préremplissage : conservé tel quel ; sa
+  mise à jour est une règle métier à traiter dans un autre sujet.
+- **N8.** Inscription ouverte de fait (constat H6) alors que la vitrine annonce une bêta privée :
+  signalé, non traité ici.
+- **N9.** Sans organisation, seul l'onboarding s'affiche (P8) : retenu.
+
+## Journal
+- 2026-12-10 : création (analyste), inventaire `19e` relevé sur le code de `beta`.
