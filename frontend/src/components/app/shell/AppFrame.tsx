@@ -12,6 +12,7 @@ import { SidebarInsetTopbar } from '@/components/sidebar-app/inset-topbar'
 import { Toaster } from '@/components/blocks'
 import { Logo } from './Logo'
 import { Sidebar, type SidebarProps } from './Sidebar'
+import { AccessProvider } from './access'
 
 /** Sous cette largeur, la barre laterale devient un tiroir (comme l'ancien point lg). */
 export const SHELL_MOBILE_BREAKPOINT = 1024
@@ -27,7 +28,9 @@ export function AppFrame({ children, ...sidebar }: AppFrameProps) {
       <SidebarInset>
         <CloseDrawerOnNavigate path={sidebar.path} />
         <Topbar />
-        <div className="flex min-w-0 flex-1 overflow-hidden">{children}</div>
+        <AccessProvider value={{ ...sidebar.rules, orgId: sidebar.activeOrgId }}>
+          <div className="flex min-w-0 flex-1 overflow-hidden">{children}</div>
+        </AccessProvider>
       </SidebarInset>
       <Toaster />
     </SidebarProvider>

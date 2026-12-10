@@ -8,13 +8,26 @@
 // par cette page : aucune route /app ne fournit d'autre adaptateur.
 
 import { createContext, useContext, type ReactNode } from 'react'
+import { adminClient, orgClient } from '@/lib/api'
 import { orgBlob, orgDelete, orgDownload, orgGet, orgPatch, orgPost, orgPostDownload } from '@/lib/orgApi'
+
+/** Client REST de l'API d'administration de la plateforme (/api/admin, super-admin). */
+export interface RestClient {
+  get: <T>(url: string, params?: Record<string, unknown>) => Promise<T>
+  post: <T>(url: string, body?: unknown) => Promise<T>
+  put: <T>(url: string, body?: unknown) => Promise<T>
+  patch: <T>(url: string, body?: unknown) => Promise<T>
+  delete: <T>(url: string) => Promise<T>
+}
 
 export interface ApiAdapter {
   get: <T>(url: string, params?: Record<string, unknown>) => Promise<T>
   post: <T>(url: string, body?: unknown) => Promise<T>
   patch: <T>(url: string, body?: unknown) => Promise<T>
   delete: <T>(url: string) => Promise<T>
+  put: <T>(url: string, body?: unknown) => Promise<T>
+  /** API d'administration de la plateforme (/api/admin). */
+  admin: RestClient
   /** Telechargement d'un fichier (GET). */
   download: (url: string, defaultFilename: string) => Promise<void>
   /** Telechargement du fichier renvoye par un POST JSON. */
@@ -44,6 +57,14 @@ export const orgApi: ApiAdapter = {
   },
   delete<T>(url: string) {
     return orgDelete<T>(url)
+  },
+  put: <T,>(url: string, body?: unknown) => orgClient.put<T>(url, body),
+  admin: {
+    get: <T,>(url: string, params?: Record<string, unknown>) => adminClient.get<T>(url, params),
+    post: <T,>(url: string, body?: unknown) => adminClient.post<T>(url, body),
+    put: <T,>(url: string, body?: unknown) => adminClient.put<T>(url, body),
+    patch: <T,>(url: string, body?: unknown) => adminClient.patch<T>(url, body),
+    delete: <T,>(url: string) => adminClient.delete<T>(url),
   },
   download: orgDownload,
   blob: orgBlob,
