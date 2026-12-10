@@ -427,7 +427,7 @@ function OverlaysDemo() {
 function LinesDemo() {
   const [lines, setLines] = useState<EditorLine[]>(kitQuoteLines)
   const [ttc, setTtc] = useState(false)
-  const totals = calcTotals(lines, 'none', '', 'invoice')
+  const totals = calcTotals(lines, 'none', '')
   const readOnlyLines = kitQuoteLines().slice(0, 2)
   return (
     <Demo
@@ -438,7 +438,6 @@ function LinesDemo() {
       <LineEditor
         lines={lines}
         onChange={setLines}
-        vatFormula="invoice"
         columns={{ total_ttc: ttc }}
         units={KIT_UNITS}
         products={KIT_PRODUCTS}
@@ -448,7 +447,7 @@ function LinesDemo() {
       <Totals totals={totals} showVatBreakdown />
       <div className="border-t border-border pt-4">
         <p className="mb-2 text-body text-muted-foreground">Lecture seule (facture validée)</p>
-        <LineEditor lines={readOnlyLines} onChange={() => undefined} vatFormula="invoice" readOnly />
+        <LineEditor lines={readOnlyLines} onChange={() => undefined} readOnly />
       </div>
     </Demo>
   )
@@ -521,7 +520,7 @@ function StatesDemo() {
         <Button variant="tertiary" onClick={() => toast.warning('Facture FA-2026-0006 en retard', 'Échéance dépassée de 12 jours.')}>Avertissement</Button>
       </Row>
       <p className="text-body text-muted-foreground" style={WEIGHT.normal}>
-        <Money value={calcTotals(kitQuoteLines(), 'none', '', 'quote').totalTTC} /> : total TTC du devis de démonstration.
+        <Money value={calcTotals(kitQuoteLines(), 'none', '').totalTTC} /> : total TTC du devis de démonstration.
       </p>
     </Demo>
   )

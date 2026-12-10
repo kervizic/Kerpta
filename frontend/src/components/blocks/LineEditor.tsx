@@ -3,7 +3,7 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Editeur de lignes de document (devis, factures...) : tableau en desktop,
-// cartes en mobile. Calculs par lib/money.ts (comportement d'origine).
+// cartes en mobile. Calculs par lib/money.ts (regle du backend).
 // Le parent fournit les produits (recherche distante via onProductQuery).
 
 import { useState, type ReactNode } from 'react'
@@ -16,7 +16,6 @@ import {
   calcLineTTC,
   formatRate,
   unitPriceFromTTC,
-  type VatFormula,
 } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { DEFAULT_LINE_COLUMNS, emptyEditorLine, type EditorLine, type LineColumn } from '@/lib/documentLines'
@@ -38,8 +37,6 @@ export interface ProductOption {
 export interface LineEditorProps {
   lines: readonly EditorLine[]
   onChange: (lines: EditorLine[]) => void
-  /** Ecriture du calcul de TVA (voir lib/money.ts). */
-  vatFormula: VatFormula
   columns?: Partial<Record<LineColumn, boolean>>
   vatRates?: readonly number[]
   units?: readonly string[]
@@ -48,6 +45,8 @@ export interface LineEditorProps {
   readOnly?: boolean
   onEditProduct?: (productId: string) => void
   onRefreshProduct?: (lineKey: string) => void
+  /** Action jointe a l'alerte TVA a 0 % (ex. ouvrir le profil de facturation). */
+  zeroVatAction?: ReactNode
 }
 
 const FREE = '__free__'
@@ -64,7 +63,6 @@ function joinDescription(name: string, detail: string): string {
 export function LineEditor({
   lines,
   onChange,
-  vatFormula,
   columns,
   vatRates = VAT_RATES,
   units = [],
@@ -73,6 +71,7 @@ export function LineEditor({
   readOnly = false,
   onEditProduct,
   onRefreshProduct,
+  zeroVatAction,
 }: LineEditorProps) {
   const cols = { ...DEFAULT_LINE_COLUMNS, ...columns }
   const shape = useShape()
@@ -100,7 +99,6 @@ export function LineEditor({
     line,
     index,
     readOnly,
-    vatFormula,
     products,
     onProductQuery,
     vatOptions,
@@ -273,6 +271,7 @@ export function LineEditor({
           <p role="note" className={cn('border px-3 py-2 text-body', shape.container, TONE_CLASSES.warning)}>
             Une ou plusieurs lignes utilisent un taux de TVA à 0 %. Vérifiez que la mention légale correspondante
             (ex. « TVA non applicable, art. 293 B du CGI ») figure dans votre profil de facturation.
+            {zeroVatAction && <> {zeroVatAction}</>}
           </p>
         )}
       </div>
@@ -286,7 +285,6 @@ interface CellProps {
   line: EditorLine
   index: number
   readOnly: boolean
-  vatFormula: VatFormula
   products: readonly ProductOption[]
   onProductQuery?: (query: string) => void
   vatOptions: Option[]
@@ -363,8 +361,8 @@ function UnitCell({ line, index, readOnly, unitOptions, update }: CellProps) {
 }
 
 /** Saisie en TTC : le prix unitaire HT est recalcule (unitPriceFromTTC). */
-function TtcCell({ line, index, readOnly, vatFormula, update }: CellProps) {
-  const computed = String(Math.round(calcLineTTC(line, vatFormula) * 100) / 100)
+function TtcCell({ line, index, readOnly, update }: CellProps) {
+  const computed = String(calcLineTTC(line))
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <MoneyInput

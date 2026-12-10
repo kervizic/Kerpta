@@ -221,7 +221,6 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             <LineEditor
               lines={form.lines}
               onChange={(lines) => patch({ lines })}
-              vatFormula="quote"
               columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
               vatRates={vatRates}
               units={units}
@@ -237,7 +236,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <QuoteOptionsFields form={form} readOnly={readOnly} onPatch={patch} />
               <Totals
-                totals={calcTotals(form.lines, form.discountType, form.discountValue, 'quote')}
+                totals={calcTotals(form.lines, form.discountType, form.discountValue)}
                 discount={{ type: form.discountType, value: form.discountValue }}
               />
             </div>

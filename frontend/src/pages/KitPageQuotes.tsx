@@ -136,7 +136,7 @@ function QuoteOverlay({ quote, onClose }: { quote: KitQuote; onClose: () => void
   const [notes, setNotes] = useState('Acompte de 30 % à la commande.')
   const [productOpen, setProductOpen] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const totals = calcTotals(lines, discountType, discountValue, 'quote')
+  const totals = calcTotals(lines, discountType, discountValue)
   const product = KIT_PRODUCTS.find((p) => p.id === productOpen)
 
   const close = () => {
@@ -188,7 +188,6 @@ function QuoteOverlay({ quote, onClose }: { quote: KitQuote; onClose: () => void
       <LineEditor
         lines={lines}
         onChange={setLines}
-        vatFormula="quote"
         units={KIT_UNITS}
         products={KIT_PRODUCTS}
         onEditProduct={setProductOpen}

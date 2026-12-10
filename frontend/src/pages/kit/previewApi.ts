@@ -81,7 +81,7 @@ function toDetail(i: number): QuoteDetail {
 /** Totaux recalcules comme le ferait le serveur (approximation d'apercu). */
 function withTotals(q: QuoteDetail): QuoteDetail {
   const form = quoteToForm(q)
-  const t = calcTotals(form.lines, form.discountType, form.discountValue, 'quote')
+  const t = calcTotals(form.lines, form.discountType, form.discountValue)
   return { ...q, subtotal_ht: t.subtotalHT, total_vat: t.totalVAT, total_ttc: t.totalTTC }
 }
 
