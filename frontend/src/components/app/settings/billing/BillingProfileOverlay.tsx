@@ -9,10 +9,9 @@
 
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Info } from 'lucide-react'
-import { Button, Field, FieldGrid, MoneyInput, Notice, NumberInput, Section, SelectInput, Skeleton, SwitchInput, TextInput, TextareaInput } from '@/components/blocks'
+import { Button, Field, FieldGrid, MoneyInput, Notice, NumberInput, Section, SelectInput, Skeleton, SwitchInput, TextInput, TextLink, TextareaInput } from '@/components/blocks'
 import { SettingsFormOverlay } from '@/components/app/settings'
 import { useBankAccounts, useBillingProfileMutations, useOrgVatRegime, usePaymentMethods } from '@/hooks/useBilling'
-import { useApi } from '@/lib/apiContext'
 import {
   PAYMENT_TERM_TYPES,
   billingProfileForm,
@@ -35,7 +34,6 @@ export interface BillingProfileOverlayProps {
 }
 
 export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingProfileOverlayProps) {
-  const api = useApi()
   const accounts = useBankAccounts()
   const methods = usePaymentMethods()
   const org = useOrgVatRegime()
@@ -127,9 +125,7 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
             <SwitchInput label="Mode automatique" checked={form.legalMentionsAuto} onCheckedChange={(v) => setForm((f) => toggleLegalAuto(f, v, regime))} />
             <Notice tone="neutral" icon={Info}>
               Régime de TVA : {vatRegimeLabel(org.data?.vat_regime, org.data?.vat_exigibility)}, modifiable dans{' '}
-              <Button variant="ghost" size="compact" onClick={() => api.openPage('/app/org/settings')}>
-                Ma structure
-              </Button>
+              <TextLink href="/app/org/settings">Ma structure</TextLink>
             </Notice>
             {form.legalMentionsAuto ? (
               <>

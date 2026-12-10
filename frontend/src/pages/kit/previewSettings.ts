@@ -8,6 +8,7 @@
 
 import type { AiConfig, AiModel, AiProvider, AiUsage } from '@/lib/ai'
 import type { BankAccount, BillingProfileData, RoundingConfig, VatRateItem } from '@/lib/billing'
+import type { DocType, DocumentStyling } from '@/lib/documentSettings'
 import type { StorageConnection } from '@/lib/storage'
 
 type Body = Record<string, unknown>
@@ -50,7 +51,35 @@ export function createSettingsPreview(notice: Notice) {
     { rate: '20', label: 'Normal' }, { rate: '10', label: 'Intermédiaire' }, { rate: '5.5', label: 'Réduit' }, { rate: '2.1', label: 'Particulier' }, { rate: '0', label: 'Exonéré' },
   ]
   let rounding: RoundingConfig = { quantity_display: 2, quantity_calc: 3, unit_price_display: 2, unit_price_calc: 4 }
-  const organization: Record<string, unknown> = { id: 'o-demo', name: 'Atelier Martin Rénovation', vat_regime: 'normal', vat_exigibility: 'encaissements' }
+  const organization: Record<string, unknown> = {
+    id: 'o-demo', name: 'Atelier Martin Rénovation', vat_regime: 'normal', vat_exigibility: 'encaissements',
+    legal_form: 'SARL', capital: '10 000', org_siren: '000000000', rcs_city: 'Exempleville', vat_number: 'FR00000000000',
+    phone: '01 00 00 00 00', email: 'contact@exemple.fr', website: 'www.exemple.fr',
+  }
+  let printStyle = { style: 'moderne' }
+  const documentHeader: Record<string, boolean> = { show_logo: true, show_company_name: true }
+  const footerOpts: Record<string, boolean> = { show_phone: true, show_email: true, show_website: false, footer_logo_first_page: true, footer_logo_other_pages: false, show_page_number: true }
+  let quoteTypes: DocType[] = [
+    { key: 'devis', title: 'Devis', columns: {} },
+    { key: 'bpu', title: 'BPU', columns: { quantity: false, total_ht: false } },
+    { key: 'attachement', title: 'Attachement', columns: { unit_price: false } },
+  ]
+  let invoiceCols: Record<string, boolean> = { total_ttc: false }
+  let styling: DocumentStyling = {
+    themes: { moderne: { font_sizes: { doc_title: 16 }, font_weights: { doc_title: 700 }, colors: { title: '#1f3a5f' }, borders: {} } },
+    column_labels: { customer_reference: 'Votre référence' },
+    show_sections_quotes: { bank_details: false },
+    spacing: { page_margin_top: 14 },
+  }
+  const mergeStyling = (b: Body) => {
+    const themes = (b.themes ?? {}) as Record<string, Record<string, Record<string, unknown>>>
+    for (const [t, groups] of Object.entries(themes)) {
+      const cur = (styling.themes[t] ??= { font_sizes: {}, font_weights: {}, colors: {}, borders: {} }) as unknown as Record<string, Record<string, unknown>>
+      for (const [g, v] of Object.entries(groups)) cur[g] = { ...(cur[g] ?? {}), ...v }
+    }
+    for (const k of ['column_labels', 'show_sections_quotes', 'spacing'] as const) if (b[k]) styling = { ...styling, [k]: { ...styling[k], ...(b[k] as object) } }
+    return styling
+  }
   const labelList = (kind: string) => (kind === 'units' ? units : paymentMethods)
 
   function get(url: string, _params?: Record<string, unknown>): unknown {
@@ -60,6 +89,13 @@ export function createSettingsPreview(notice: Notice) {
     if (url === '/billing/payment-methods') return paymentMethods
     if (url === '/billing/vat-rates') return vatRates
     if (url === '/billing/rounding') return rounding
+    if (url === '/billing/print-style') return printStyle
+    if (url === '/billing/document-header') return documentHeader
+    if (url === '/billing/page-footer-options') return footerOpts
+    if (url === '/billing/quote-document-types') return quoteTypes
+    if (url === '/billing/invoice-columns') return invoiceCols
+    if (url === '/billing/document-styling') return styling
+    if (/^\/organizations\/[^/]+\/logo$/.test(url)) return { logo_b64: null }
     if (/^\/organizations\/[^/]+$/.test(url)) return organization
 
     if (url === '/storage/connections') return storage
@@ -129,6 +165,12 @@ export function createSettingsPreview(notice: Notice) {
       rounding = body as RoundingConfig
       return rounding
     }
+    if (url === '/billing/print-style') return (printStyle = b as { style: string })
+    if (url === '/billing/document-header') return Object.assign(documentHeader, b)
+    if (url === '/billing/page-footer-options') return Object.assign(footerOpts, b)
+    if (url === '/billing/quote-document-types') return (quoteTypes = body as DocType[])
+    if (url === '/billing/invoice-columns') return (invoiceCols = b as Record<string, boolean>)
+    if (url === '/billing/document-styling') return mergeStyling(b)
     return undefined
   }
 
