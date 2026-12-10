@@ -13,8 +13,8 @@
 - Jamais de push direct sur main ou develop
 
 ## Deploiement VPS
-- Le deploy est ENTIEREMENT gere par Claude (toi)
-- Apres chaque push sur beta : se connecter au VPS et deployer
+- Le deploy est gere par l'agent `usine-exploitant`, apres revue acceptee par `usine-relecteur` (barriere de l'usine)
+- Apres chaque push sur beta d'un contenu relu : l'exploitant se connecte au VPS et deploie
 - Connexion SSH :
   - Priorite : `ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr`
   - Backup (Tailscale) : `ssh -i ~/.ssh/kerpta_deploy claude@100.118.236.48`
