@@ -73,8 +73,25 @@ describe('postLoginDestination', () => {
     expect(postLoginDestination(INVITE)).toBe(`/invite/${INVITE}`)
   })
 
+  it('test_bornes_16_et_128_caracteres_acceptees', () => {
+    for (const value of ['a'.repeat(16), 'a'.repeat(128)]) {
+      expect(postLoginDestination(value)).toBe(`/invite/${value}`)
+    }
+  })
+
   it('test_valeurs_refusees_vers_app', () => {
-    for (const value of ['../x', '//evil.example', 'a b', '', 'a'.repeat(200), `${INVITE}/../admin`]) {
+    for (const value of [
+      'abc',
+      'https://exemple.fr',
+      '../x',
+      '//evil.example',
+      'a b',
+      '',
+      'a'.repeat(15),
+      'a'.repeat(129),
+      'a'.repeat(200),
+      `${INVITE}/../admin`,
+    ]) {
       expect(postLoginDestination(value)).toBe('/app')
     }
   })
