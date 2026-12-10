@@ -94,9 +94,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Apercu d'un ecran complet (coque + page) sur donnees fictives :
-// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue|imports
+// /kit?ecran=devis|factures|suivi|contrats|clients|catalogue|imports|reglages-*
 const KitScreenPreview = lazy(() => import('./kit/KitScreenPreview'))
-const PREVIEW_SCREENS = ['devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue', 'imports'] as const
+const PREVIEW_SCREENS = [
+  'devis', 'factures', 'suivi', 'contrats', 'clients', 'catalogue', 'imports',
+  'reglages-modules', 'reglages-stockage',
+] as const
 
 export default function KitPage() {
   const screen = PREVIEW_SCREENS.find((s) => s === new URLSearchParams(window.location.search).get('ecran'))

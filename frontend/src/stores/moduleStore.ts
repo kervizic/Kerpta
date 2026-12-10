@@ -59,7 +59,6 @@ interface ModuleState {
   loading: boolean
   orgId: string | null
   loadModules: (orgId: string) => Promise<void>
-  setModule: (key: string, enabled: boolean) => Promise<void>
   isEnabled: (key: string) => boolean
 }
 
@@ -77,19 +76,6 @@ export const useModuleStore = create<ModuleState>((set, get) => ({
       set({ config: data, loading: false })
     } catch {
       set({ config: {}, loading: false })
-    }
-  },
-
-  setModule: async (key: string, enabled: boolean) => {
-    const { orgId, config } = get()
-    if (!orgId) return
-    const prevConfig = { ...config }
-    const newConfig = { ...config, [key]: enabled }
-    set({ config: newConfig })
-    try {
-      await apiClient.patch(`/organizations/${orgId}/modules`, newConfig)
-    } catch {
-      set({ config: prevConfig })
     }
   },
 

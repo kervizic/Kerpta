@@ -16,6 +16,7 @@ import { Section } from './Section'
 import { EmptyState, ErrorState, Skeleton } from './States'
 import { TextInput } from './controls'
 import { ToneBadge } from './StatusBadge'
+import type { Tone } from '@/lib/status'
 import { WEIGHT } from './tokens'
 
 export interface SettingsListProps<T> {
@@ -25,9 +26,13 @@ export interface SettingsListProps<T> {
   itemKey: (item: T) => string
   /** Libelle principal (et valeur editee en ligne). */
   itemLabel: (item: T) => string
-  /** Detail secondaire (IBAN, delai...). */
-  itemMeta?: (item: T) => ReactNode
+  /** Detail secondaire (IBAN, delai...) ; un tableau = une ligne par entree. */
+  itemMeta?: (item: T) => ReactNode | readonly ReactNode[]
   isDefault?: (item: T) => boolean
+  /** Badges supplementaires (« Connecté », « Inactif »...). */
+  itemBadges?: (item: T) => readonly { label: string; tone: Tone }[]
+  /** Actions propres a l'element, avant Modifier / Supprimer (« Connecter », « Tester »...). */
+  itemActions?: (item: T) => ReactNode
   /** Libelle du badge de l'element mis en avant (defaut : « Par défaut »). */
   defaultLabel?: string
   /** Message de liste vide ("Aucune unité pour l'instant"). */
@@ -55,6 +60,8 @@ export function SettingsList<T>({
   itemLabel,
   itemMeta,
   isDefault,
+  itemBadges,
+  itemActions,
   defaultLabel = 'Par défaut',
   emptyTitle = "Aucun élément pour l'instant",
   loading,
@@ -129,7 +136,7 @@ export function SettingsList<T>({
           return (
             <li key={key} className="flex min-h-12 items-center gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="truncate text-body text-foreground" style={WEIGHT.semibold}>
                     {label}
                   </span>
@@ -139,10 +146,16 @@ export function SettingsList<T>({
                       {defaultLabel}
                     </ToneBadge>
                   )}
+                  {itemBadges?.(item).map((b) => (
+                    <ToneBadge key={b.label} tone={b.tone}>
+                      {b.label}
+                    </ToneBadge>
+                  ))}
                 </div>
-                {itemMeta && <div className="truncate text-body text-muted-foreground">{itemMeta(item)}</div>}
+                {itemMeta && <MetaLines meta={itemMeta(item)} />}
               </div>
-              {!readOnly && (
+              {itemActions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">{itemActions(item)}</div>}
+              {!readOnly && (onInlineSave || onEdit || onDelete) && (
                 <div className="flex shrink-0 items-center gap-0.5">
                   {(onInlineSave || onEdit) && (
                     <IconButton
@@ -181,5 +194,18 @@ export function SettingsList<T>({
         }}
       />
     </Section>
+  )
+}
+
+function MetaLines({ meta }: { meta: ReactNode | readonly ReactNode[] }) {
+  const lines = (Array.isArray(meta) ? meta : [meta]).filter((line) => line !== null && line !== undefined && line !== false && line !== '')
+  return (
+    <>
+      {lines.map((line, i) => (
+        <div key={i} className="text-body break-words text-muted-foreground">
+          {line}
+        </div>
+      ))}
+    </>
   )
 }

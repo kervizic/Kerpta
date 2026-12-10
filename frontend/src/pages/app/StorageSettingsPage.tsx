@@ -1,394 +1,128 @@
-// Kerpta — Page de configuration du stockage externe
+// Kerpta - Application comptable web francaise
 // Copyright (C) 2026 Emmanuel Kervizic
-// Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Reglages > Stockage : connexion de l'organisation a un service de stockage
+// (Google Drive, OneDrive, Dropbox par OAuth ; FTP / SFTP par formulaire).
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { HardDrive, Cloud, Server, CheckCircle2, XCircle, Loader2, Trash2, ExternalLink } from 'lucide-react'
-import { orgGet, orgPost, orgDelete } from '@/lib/orgApi'
-import ModalOverlay from '@/components/app/ModalOverlay'
-import { BTN } from '@/lib/formStyles'
-import PageLayout from '@/components/app/PageLayout'
-
-// ── Types ────────────────────────────────────────────────────────────────────
-
-type ProviderKey = 'google_drive' | 'onedrive' | 'dropbox' | 'ftp'
-
-interface StorageConnection {
-  id: string
-  provider: ProviderKey
-  label: string
-  connected_at: string
-  account_email?: string
-}
-
-const ftpSchema = z.object({
-  host: z.string().min(1, "L'hôte est requis"),
-  port: z.string().min(1, 'Le port est requis'),
-  username: z.string().min(1, "L'identifiant est requis"),
-  password: z.string().min(1, 'Le mot de passe est requis'),
-  path: z.string(),
-  use_sftp: z.boolean(),
-})
-
-type FtpFormData = z.infer<typeof ftpSchema>
-
-interface ProviderInfo {
-  key: ProviderKey
-  label: string
-  description: string
-  icon: React.ReactNode
-  color: string
-  bgColor: string
-  borderColor: string
-}
-
-// ── Providers ────────────────────────────────────────────────────────────────
-
-const PROVIDERS: ProviderInfo[] = [
-  {
-    key: 'google_drive',
-    label: 'Google Drive',
-    description: 'Stockez vos documents sur votre Google Drive professionnel ou personnel.',
-    icon: <Cloud className="w-6 h-6" />,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-    borderColor: 'border-blue-200',
-  },
-  {
-    key: 'onedrive',
-    label: 'Microsoft OneDrive',
-    description: 'Connectez votre OneDrive ou SharePoint pour stocker vos fichiers.',
-    icon: <Cloud className="w-6 h-6" />,
-    color: 'text-sky-600',
-    bgColor: 'bg-sky-50',
-    borderColor: 'border-sky-200',
-  },
-  {
-    key: 'dropbox',
-    label: 'Dropbox',
-    description: 'Synchronisez automatiquement vos documents vers Dropbox.',
-    icon: <Cloud className="w-6 h-6" />,
-    color: 'text-indigo-600',
-    bgColor: 'bg-indigo-50',
-    borderColor: 'border-indigo-200',
-  },
-  {
-    key: 'ftp',
-    label: 'FTP / SFTP',
-    description: 'Envoyez vos fichiers vers un serveur FTP ou SFTP de votre choix.',
-    icon: <Server className="w-6 h-6" />,
-    color: 'text-gray-600',
-    bgColor: 'bg-gray-50',
-    borderColor: 'border-gray-200',
-  },
-]
-
-// ── Composant carte provider ─────────────────────────────────────────────────
-
-function ProviderCard({
-  provider,
-  connection,
-  onConnect,
-  onDisconnect,
-  loading,
-}: {
-  provider: ProviderInfo
-  connection: StorageConnection | null
-  onConnect: (key: ProviderKey) => void
-  onDisconnect: (id: string) => void
-  loading: boolean
-}) {
-  const isConnected = !!connection
-
-  return (
-    <div
-      className={`rounded-xl border-2 p-5 transition-all ${
-        isConnected
-          ? `${provider.borderColor} ${provider.bgColor}`
-          : 'border-gray-200 bg-white hover:border-gray-300'
-      }`}
-    >
-      <div className="flex items-start gap-4">
-        {/* Icône */}
-        <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
-            isConnected ? `${provider.bgColor} ${provider.color}` : 'bg-gray-100 text-gray-400'
-          }`}
-        >
-          {provider.icon}
-        </div>
-
-        {/* Contenu */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-base font-semibold text-gray-900">{provider.label}</h3>
-            {isConnected && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                <CheckCircle2 className="w-3 h-3" />
-                Connecté
-              </span>
-            )}
-          </div>
-
-          <p className="text-sm text-gray-500 mb-3">{provider.description}</p>
-
-          {isConnected && connection && (
-            <div className="mb-3 p-2.5 rounded-lg bg-white/60 border border-white/80">
-              {connection.account_email && (
-                <p className="text-xs text-gray-600">
-                  <span className="font-medium">Compte :</span> {connection.account_email}
-                </p>
-              )}
-              <p className="text-xs text-gray-400 mt-0.5">
-                Connecté le {new Date(connection.connected_at).toLocaleDateString('fr-FR')}
-              </p>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-            {isConnected ? (
-              <button
-                onClick={() => onDisconnect(connection!.id)}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 transition disabled:opacity-50"
-              >
-                {loading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
-                )}
-                Déconnecter
-              </button>
-            ) : (
-              <button
-                onClick={() => onConnect(provider.key)}
-                disabled={loading}
-                className={BTN}
-              >
-                {loading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <ExternalLink className="w-3.5 h-3.5" />
-                )}
-                Connecter
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Modal FTP ────────────────────────────────────────────────────────────────
-
-function FtpModal({
-  open,
-  onClose,
-  onSubmit,
-  loading,
-}: {
-  open: boolean
-  onClose: () => void
-  onSubmit: (data: FtpFormData) => void
-  loading: boolean
-}) {
-  const { register, handleSubmit, watch, setValue } = useForm<FtpFormData>({
-    resolver: zodResolver(ftpSchema),
-    defaultValues: { host: '', port: '21', username: '', password: '', path: '/', use_sftp: false },
-  })
-
-  const useSftp = watch('use_sftp')
-
-  if (!open) return null
-
-  const inputCls =
-    'block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-kerpta-400 focus:border-kerpta-400 outline-hidden transition'
-
-  return (
-    <ModalOverlay onClose={onClose} size="md" title="Connexion FTP / SFTP">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label className="block text-xs font-medium text-gray-700 mb-1">Hôte</label>
-              <input type="text" required {...register('host')} placeholder="ftp.exemple.com" className={inputCls} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Port</label>
-              <input type="number" required {...register('port')} className={inputCls} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Identifiant</label>
-            <input type="text" required {...register('username')} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Mot de passe</label>
-            <input type="password" required {...register('password')} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Répertoire distant</label>
-            <input type="text" {...register('path')} placeholder="/kerpta/" className={inputCls} />
-          </div>
-          <label className="flex items-center gap-2 cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              {...register('use_sftp')}
-              onChange={(e) => {
-                setValue('use_sftp', e.target.checked)
-                setValue('port', e.target.checked ? '22' : '21')
-              }}
-              checked={useSftp}
-              className="w-4 h-4 rounded-sm border-gray-300 text-kerpta focus:ring-kerpta-400"
-            />
-            <span className="text-sm text-gray-700">Utiliser SFTP (recommandé)</span>
-          </label>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition">
-              Annuler
-            </button>
-            <button type="submit" disabled={loading} className={`${BTN} gap-2`}>
-              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Connecter
-            </button>
-          </div>
-        </form>
-    </ModalOverlay>
-  )
-}
-
-// ── Page principale ──────────────────────────────────────────────────────────
+import { CircleAlert, ExternalLink, Info, ShieldCheck, Unplug } from 'lucide-react'
+import { Button, ConfirmDialog, DateText, Notice, SettingsList } from '@/components/blocks'
+import { SettingsPage } from '@/components/app/settings'
+import { FtpOverlay } from '@/components/app/settings/storage/FtpOverlay'
+import { useStorageConnections, useStorageMutations } from '@/hooks/useStorage'
+import { STORAGE_PROVIDERS, connectionFor, type StorageConnection, type StorageProvider } from '@/lib/storage'
 
 export default function StorageSettingsPage() {
-  const qc = useQueryClient()
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['storage-connections'] })
-
-  const { data: connections = [], isLoading: loading } = useQuery({
-    queryKey: ['storage-connections'],
-    queryFn: () => orgGet<StorageConnection[]>('/storage/connections').catch(() => [] as StorageConnection[]),
-  })
-
-  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const { data: connections = [], isLoading } = useStorageConnections()
+  const { connectOAuth, connectFtp, disconnect } = useStorageMutations()
+  const [error, setError] = useState<string | null>(null)
   const [ftpOpen, setFtpOpen] = useState(false)
-  const [error, setError] = useState('')
+  const [ftpError, setFtpError] = useState<string | null>(null)
+  const [toDisconnect, setToDisconnect] = useState<{ provider: StorageProvider; connection: StorageConnection } | null>(null)
 
-  function getConnection(provider: ProviderKey): StorageConnection | null {
-    return connections.find((c) => c.provider === provider) ?? null
+  const connect = (provider: StorageProvider) => {
+    setError(null)
+    if (provider.key === 'ftp') return setFtpOpen(true)
+    connectOAuth.mutate(provider.key, {
+      onError: () => setError(`Impossible de se connecter à ${provider.label}. L'intégration sera disponible prochainement.`),
+    })
   }
 
-  async function handleConnect(provider: ProviderKey) {
-    if (provider === 'ftp') {
-      setFtpOpen(true)
-      return
-    }
-    // OAuth providers — demander l'URL d'auth au backend
-    setActionLoading(provider)
-    setError('')
-    try {
-      const { auth_url } = await orgPost<{ auth_url: string }>('/storage/connect', { provider })
-      // Rediriger vers l'OAuth du provider
-      window.location.href = auth_url
-    } catch {
-      setError(`Impossible de se connecter à ${provider}. L'intégration sera disponible prochainement.`)
-    } finally {
-      setActionLoading(null)
-    }
+  const actions = (provider: StorageProvider) => {
+    const connection = connectionFor(connections, provider.key)
+    if (connection)
+      return (
+        <Button variant="tertiary" size="compact" leadingIcon={Unplug} onClick={() => setToDisconnect({ provider, connection })}>
+          Déconnecter
+        </Button>
+      )
+    return (
+      <Button
+        size="compact"
+        leadingIcon={ExternalLink}
+        loading={connectOAuth.isPending && connectOAuth.variables === provider.key}
+        onClick={() => connect(provider)}
+      >
+        Connecter
+      </Button>
+    )
   }
 
-  async function handleFtpSubmit(data: FtpFormData) {
-    setActionLoading('ftp')
-    setError('')
-    try {
-      await orgPost('/storage/connect', { provider: 'ftp', ...data })
-      setFtpOpen(false)
-      invalidate()
-    } catch {
-      setError('Impossible de se connecter au serveur FTP. Vérifiez les paramètres.')
-    } finally {
-      setActionLoading(null)
-    }
-  }
-
-  async function handleDisconnect(id: string) {
-    setActionLoading(id)
-    setError('')
-    try {
-      await orgDelete(`/storage/connections/${id}`)
-      invalidate()
-    } catch {
-      setError('Erreur lors de la déconnexion.')
-    } finally {
-      setActionLoading(null)
-    }
+  const meta = (provider: StorageProvider) => {
+    const connection = connectionFor(connections, provider.key)
+    if (!connection) return provider.description
+    return [
+      provider.description,
+      connection.account_email && `Compte : ${connection.account_email}`,
+      connection.connected_at && (
+        <>
+          Connecté le <DateText value={connection.connected_at} />
+        </>
+      ),
+    ]
   }
 
   return (
-    <PageLayout
-      icon={<HardDrive className="w-5 h-5 text-kerpta" />}
+    <SettingsPage
       title="Stockage externe"
       subtitle="Connectez un service de stockage pour sauvegarder automatiquement vos documents."
     >
-
-        {/* Info */}
-        <div className="mt-6 mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200">
-          <p className="text-sm text-amber-800">
-            <strong>Comment ça marche ?</strong> Connectez un service de stockage ci-dessous.
-            Vos devis, factures et autres documents seront automatiquement sauvegardés sur votre
-            espace de stockage, dans un dossier dédié <code className="bg-amber-100 px-1 rounded-sm">Kerpta/</code>.
-          </p>
-        </div>
-
-        {/* Erreur */}
-        {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-2">
-            <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-            <p className="text-sm text-red-700">{error}</p>
-          </div>
-        )}
-
-        {/* Liste des providers */}
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-6 h-6 text-kerpta animate-spin" />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {PROVIDERS.map((provider) => (
-              <ProviderCard
-                key={provider.key}
-                provider={provider}
-                connection={getConnection(provider.key)}
-                onConnect={handleConnect}
-                onDisconnect={handleDisconnect}
-                loading={actionLoading === provider.key || actionLoading === getConnection(provider.key)?.id}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Note de sécurité */}
-        <div className="mt-8 p-4 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            <strong>Sécurité :</strong> Vos documents sont envoyés directement vers votre espace de stockage.
-            Les identifiants de connexion sont chiffrés et ne sont jamais exposés.
-            Les PDF de factures et devis sont automatiquement sauvegardés à chaque impression.
-          </p>
-        </div>
-
-      {/* Modal FTP */}
-      <FtpModal
-        open={ftpOpen}
-        onClose={() => setFtpOpen(false)}
-        onSubmit={handleFtpSubmit}
-        loading={actionLoading === 'ftp'}
+      <Notice icon={Info} title="Comment ça marche ?">
+        Connectez un service de stockage ci-dessous. Vos devis, factures et autres documents seront automatiquement
+        sauvegardés sur votre espace de stockage, dans un dossier dédié « Kerpta/ ».
+      </Notice>
+      {error && (
+        <Notice tone="danger" icon={CircleAlert}>
+          {error}
+        </Notice>
+      )}
+      <SettingsList
+        title="Services de stockage"
+        items={STORAGE_PROVIDERS}
+        itemKey={(p) => p.key}
+        itemLabel={(p) => p.label}
+        itemMeta={meta}
+        itemBadges={(p) => (connectionFor(connections, p.key) ? [{ label: 'Connecté', tone: 'success' }] : [])}
+        itemActions={actions}
+        loading={isLoading}
+        readOnly
       />
-
-    </PageLayout>
+      <Notice tone="neutral" icon={ShieldCheck} title="Sécurité">
+        Vos documents sont envoyés directement vers votre espace de stockage. Les identifiants de connexion sont chiffrés
+        et ne sont jamais exposés. Les PDF de factures et devis sont automatiquement sauvegardés à chaque impression.
+      </Notice>
+      <FtpOverlay
+        open={ftpOpen}
+        onOpenChange={(open) => {
+          setFtpOpen(open)
+          setFtpError(null)
+        }}
+        pending={connectFtp.isPending}
+        error={ftpError}
+        onSubmit={(form) =>
+          connectFtp.mutate(form, {
+            onSuccess: () => setFtpOpen(false),
+            onError: () => setFtpError('Impossible de se connecter au serveur FTP. Vérifiez les paramètres.'),
+          })
+        }
+      />
+      <ConfirmDialog
+        open={toDisconnect !== null}
+        onOpenChange={(open) => !open && setToDisconnect(null)}
+        title={toDisconnect ? `Déconnecter ${toDisconnect.provider.label} ?` : 'Déconnecter ?'}
+        description="Les documents ne seront plus sauvegardés sur ce service. Les fichiers déjà envoyés restent en place."
+        confirmLabel="Déconnecter"
+        destructive
+        pending={disconnect.isPending}
+        onConfirm={() =>
+          toDisconnect &&
+          disconnect.mutate(toDisconnect.connection.id, {
+            onSettled: () => setToDisconnect(null),
+            onError: () => setError('Erreur lors de la déconnexion.'),
+          })
+        }
+      />
+    </SettingsPage>
   )
 }

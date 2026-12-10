@@ -17,6 +17,7 @@ import { createCatalogPreview } from './previewCatalog'
 import { createClientsPreview } from './previewClients'
 import { createImportsPreview } from './previewImports'
 import { createDocumentsPreview } from './previewDocuments'
+import { createSettingsPreview } from './previewSettings'
 import { KIT_CLIENT_OPTIONS, KIT_QUOTES, KIT_UNITS, kitQuoteLines } from '../KitPageData'
 
 const PROFILES: BillingProfile[] = [
@@ -101,6 +102,7 @@ export function createPreviewApi(): ApiAdapter {
   const clients = createClientsPreview(notice)
   const catalog = createCatalogPreview(notice)
   const imports = createImportsPreview(notice)
+  const settings = createSettingsPreview(notice)
 
   function applyPayload(base: QuoteDetail, p: QuotePayload): QuoteDetail {
     return withTotals({
@@ -136,6 +138,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function get(url: string, params?: Record<string, unknown>): Promise<unknown> {
+    const setting = settings.get(url, params)
+    if (setting !== undefined) return setting
     const doc = documents.get(url, params)
     if (doc !== undefined) return doc
     const client = clients.get(url, params)
@@ -170,6 +174,8 @@ export function createPreviewApi(): ApiAdapter {
   }
 
   async function post(url: string, body?: unknown): Promise<unknown> {
+    const setting = settings.post(url, body)
+    if (setting !== undefined) return setting
     const doc = documents.post(url, body)
     if (doc !== undefined) return doc
     const client = clients.post(url, body)
@@ -215,17 +221,41 @@ export function createPreviewApi(): ApiAdapter {
     throw new Error(`Apercu : ${url} non simule`)
   }
 
+  function adminCall(run: () => unknown, url: string): Promise<unknown> {
+    try {
+      const value = run()
+      return value !== undefined ? delay(value) : Promise.reject(new Error(`Apercu : ${url} non simule`))
+    } catch (err) {
+      return Promise.reject(err)
+    }
+  }
+
   return {
     get: <T,>(url: string, params?: Record<string, unknown>) => get(url, params).then((v) => delay(v as T)),
     post: <T,>(url: string, body?: unknown) => post(url, body).then((v) => delay(v as T)),
     patch: <T,>(url: string, body?: unknown) => {
+      const setting = settings.patch(url, body)
+      if (setting !== undefined) return delay(setting as T)
       if (documents.patch(url, body) || clients.patch(url, body) || catalog.patch(url, body) || imports.patch(url)) return delay(({} as unknown) as T)
       const m = /^\/quotes\/([^/]+)$/.exec(url)
       const q = m && quotes.get(m[1])
       if (q) quotes.set(q.id, applyPayload(q, body as QuotePayload))
       return delay(({} as unknown) as T)
     },
+    put: <T,>(url: string, body?: unknown) => {
+      const setting = settings.put(url, body)
+      return setting !== undefined ? delay(setting as T) : Promise.reject(new Error(`Apercu : ${url} non simule`))
+    },
+    admin: {
+      get: <T,>(url: string, params?: Record<string, unknown>) => adminCall(() => settings.admin.get(url, params), url) as Promise<T>,
+      post: <T,>(url: string, body?: unknown) => adminCall(() => settings.admin.post(url, body), url) as Promise<T>,
+      put: <T,>(url: string, body?: unknown) => adminCall(() => settings.admin.put(url, body), url) as Promise<T>,
+      patch: <T,>(url: string, body?: unknown) => adminCall(() => settings.admin.patch(url, body), url) as Promise<T>,
+      delete: <T,>(url: string) => adminCall(() => settings.admin.remove(url), url) as Promise<T>,
+    },
     delete: <T,>(url: string) => {
+      const setting = settings.remove(url)
+      if (setting !== undefined) return delay(setting as T)
       if (documents.remove(url) || clients.remove(url) || catalog.remove(url) || imports.remove(url)) return delay((null as unknown) as T)
       const id = url.split('/').pop()
       attachments.forEach((items, key) => attachments.set(key, items.filter((a) => a.id !== id)))

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Apercus publics /kit?ecran=devis|factures|suivi|contrats : la VRAIE coque
+// Apercus publics /kit?ecran=devis|factures|...|reglages-<page> : la VRAIE coque
 // (AppFrame) et la VRAIE page, alimentees par l'adaptateur factice (pages/kit/previewApi.ts)
 // et un cache TanStack Query isole. Aucun appel reseau, aucune donnee reelle.
 // Refuse de s'afficher ailleurs que sur /kit.
@@ -18,6 +18,8 @@ import ContractsPage from '@/pages/app/ContractsPage'
 import ExecutionsPage from '@/pages/app/ExecutionsPage'
 import InvoicesPage from '@/pages/app/InvoicesPage'
 import QuotesPage from '@/pages/app/QuotesPage'
+import ModulesPage from '@/pages/app/ModulesPage'
+import StorageSettingsPage from '@/pages/app/StorageSettingsPage'
 import { ApiProvider } from '@/lib/apiContext'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -42,6 +44,8 @@ export const PREVIEW_SCREENS = {
   clients: { path: '/app/clients', label: 'Clients', Page: ClientsPage },
   catalogue: { path: '/app/catalogue', label: 'Catalogue', Page: CatalogPage },
   imports: { path: '/app/imports', label: 'Import IA', Page: ImportsPage },
+  'reglages-modules': { path: '/app/org/modules', label: 'Modules', Page: ModulesPage },
+  'reglages-stockage': { path: '/app/config/stockage', label: 'Stockage', Page: StorageSettingsPage },
 } as const
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS
