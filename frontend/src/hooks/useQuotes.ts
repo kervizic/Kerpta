@@ -8,6 +8,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
+import { DASHBOARD_LIST_SIZE } from '@/lib/dashboard'
 import {
   batchPdfFilename,
   buildQuoteListParams,
@@ -47,6 +48,30 @@ export function useQuote(id: string | null) {
     enabled: Boolean(id),
     staleTime: 0,
   })
+}
+
+/** Tableau de bord : devis envoyes en attente de reponse. Cle sous 'quotes' : toute mutation de devis la rafraichit. */
+export function usePendingQuotes(enabled: boolean) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [QUOTES, org, 'summary', 'pending'],
+    queryFn: () => api.get<QuoteListResponse>('/quotes', { status: 'sent', page_size: DASHBOARD_LIST_SIZE }),
+    enabled,
+  })
+  return { ...result, rows: result.data?.items ?? [], count: result.data?.total ?? 0 }
+}
+
+/** Tableau de bord : nombre de devis d'un statut. */
+export function useQuoteCount(status: 'draft', enabled: boolean) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [QUOTES, org, 'summary', 'count', status],
+    queryFn: () => api.get<QuoteListResponse>('/quotes', { status, page_size: 1 }),
+    enabled,
+  })
+  return { count: result.data?.total, isLoading: result.isLoading, isError: result.isError, refetch: result.refetch }
 }
 
 /** Suite donnee a l'enregistrement. */

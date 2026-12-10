@@ -22,6 +22,7 @@ export interface Quote {
   avenant_number: number | null
   status: string
   issue_date: string
+  expiry_date?: string | null
   subtotal_ht: number
   total_ttc: number
   created_at: string

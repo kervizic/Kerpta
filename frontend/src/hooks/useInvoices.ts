@@ -6,8 +6,9 @@
 // envoi, paiement, avoir, actions groupees) en TanStack Query.
 // Memes routes et memes charges utiles que l'ancienne InvoicesPage.
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
+import { DASHBOARD_LIST_SIZE, mostRecent, RECEIVABLE_STATUSES } from '@/lib/dashboard'
 import {
   buildInvoiceListParams,
   buildInvoicePayload,
@@ -47,6 +48,42 @@ export function useInvoice(id: string | null) {
     enabled: Boolean(id),
     staleTime: 0,
   })
+}
+
+/**
+ * Tableau de bord : factures a encaisser (hors avoirs), une requete par statut.
+ * Cle sous 'invoices' : toute mutation de facture la rafraichit.
+ */
+export function useReceivables(enabled: boolean) {
+  const api = useApi()
+  const org = useOrgScope()
+  const results = useQueries({
+    queries: RECEIVABLE_STATUSES.map((status) => ({
+      queryKey: [INVOICES, org, 'summary', 'receivable', status],
+      queryFn: () =>
+        api.get<InvoiceListResponse>('/invoices', { status, is_credit_note: false, page_size: DASHBOARD_LIST_SIZE }),
+      enabled,
+    })),
+  })
+  return {
+    rows: mostRecent(results.map((r) => r.data?.items ?? []), DASHBOARD_LIST_SIZE),
+    count: results.reduce((n, r) => n + (r.data?.total ?? 0), 0),
+    isLoading: results.some((r) => r.isLoading),
+    isError: results.some((r) => r.isError),
+    refetch: () => results.forEach((r) => void r.refetch()),
+  }
+}
+
+/** Tableau de bord : nombre de factures d'un statut, avoirs compris (comme la page Factures). */
+export function useInvoiceCount(status: 'draft' | 'validated', enabled: boolean) {
+  const api = useApi()
+  const org = useOrgScope()
+  const result = useQuery({
+    queryKey: [INVOICES, org, 'summary', 'count', status],
+    queryFn: () => api.get<InvoiceListResponse>('/invoices', { status, page_size: 1 }),
+    enabled,
+  })
+  return { count: result.data?.total, isLoading: result.isLoading, isError: result.isError, refetch: result.refetch }
 }
 
 /** La facture est enregistree mais la validation qui suivait a echoue. */
