@@ -206,45 +206,54 @@ GOTRUE_EXTERNAL_APPLE_ENABLED=true     # Apple
 
 ### Inscription en libre-service (nouvel utilisateur sans invitation)
 ```
-kerpta.fr/signup
-→ "Connexion avec Google / Microsoft / Apple"
-→ OAuth callback → compte créé dans GoTrue + ligne users créée
-→ Kerpta détecte : aucune organization_membership → wizard d'onboarding
+/login (pas de page /signup distincte)
+→ "Continuer avec {fournisseur}" (un bouton par fournisseur actif)
+→ OAuth → /callback : compte créé ou retrouvé dans GoTrue, session ouverte → /app
+→ Aucune organization_membership : seul l'onboarding s'affiche, quel que soit le chemin
+  (exception : un super-admin garde /app/config/api-keys et /app/config/ai)
 
-Wizard — choix :
+Onboarding - choix :
   [Créer mon entreprise]
-    → Saisie nom, SIRET, forme juridique, régime TVA
-    → Organisation créée → membership owner ajouté → Dashboard
+    → SIREN ou SIRET, puis Nom (prérempli, modifiable), régime TVA, email, téléphone
+    → Organisation créée → membership owner ajouté → organisation active → tableau de bord
 
-  [Rejoindre une structure existante]
-    → Recherche par nom ou SIRET
-    → Sélection de l'organisation + message optionnel
+  [Rejoindre une structure]
+    → Recherche par nom ou SIREN
+    → Sélection de l'organisation + message facultatif (500 caractères maximum)
     → organization_join_requests {status: pending} créé
-    → Email de notification à l'owner/admin
-    → Page d'attente : "Votre demande est en cours de traitement"
+    → Écran "Demande envoyée" (aucune notification ni email envoyé ; état non conservé
+      au rechargement)
 ```
 
 ### Inscription via invitation (collaborateur invité)
 ```
-Lien d'invitation reçu par email ou partagé
-→ "Connexion avec Google / Microsoft / Apple"
-→ OAuth callback → compte créé ou récupéré
-→ Token d'invitation validé → organization_membership créé avec le rôle prévu
-→ Dashboard de l'organisation
+Lien /invite/{jeton} (aucune route ni écran ne crée encore d'invitation)
+→ Sans session : jeton conforme mis de côté (sessionStorage.pending_invite_token) → /login
+  → OAuth → /callback → retour sur /invite/{jeton} (le jeton mis de côté est effacé après
+  ouverture de la session, conservé si la connexion échoue)
+→ Aperçu : organisation, rôle, expiration, adresse attendue si nominative
+→ [Accepter l'invitation] → organization_membership créé avec le rôle prévu
+  → l'organisation rejointe devient active → tableau de bord
+→ [Plus tard] → /app, l'invitation reste valable
+→ Jeton inconnu, utilisé, révoqué, expiré, autre adresse, déjà membre, ou jeton d'adresse
+  non conforme : "Invitation invalide"
 ```
 
 ### Demande de rattachement à une organisation supplémentaire (utilisateur existant)
 ```
-Menu compte (avatar) → "Mes organisations" → [+ Rejoindre une autre structure]
-→ Recherche par nom ou SIRET
-→ Sélection + message optionnel
+Sélecteur d'organisation → "Rejoindre une structure" (/app/onboarding?action=join)
+→ Recherche par nom ou SIREN
+→ Sélection + message facultatif
 → organization_join_requests {status: pending} créé
 → L'utilisateur continue à travailler dans ses organisations existantes
 ```
+Le menu « Mes organisations » du compte n'existe pas.
 
 Cas d'usage : un owner peut être aussi salarié d'une autre entreprise. Un comptable peut gérer plusieurs clients/structures.
 
 ### Traitement d'une demande de rattachement (owner / membre avec `members:manage`)
+Prévu, non construit côté interface (les routes `GET /organizations/{id}/join-requests` et
+`POST …/review` existent, aucun écran ne les appelle, aucun email n'est envoyé) :
 ```
 Paramètres → Membres → onglet "Demandes en attente"
 → Voir le profil du demandeur + son message

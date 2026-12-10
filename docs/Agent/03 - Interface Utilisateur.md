@@ -101,7 +101,8 @@ Coque : `src/components/app/AppShell.tsx` (session, organisations, modules) +
   initiales.
 - Sections et entrées filtrées par module actif (`module_config` de l'organisation), permission
   et rôle (`nav.ts`, testé). Achats, RH et Comptabilité ouvrent pour l'instant une page
-  « module en cours de développement » ; le tableau de bord est un état vide.
+  « module en cours de développement ». Sans organisation, la coque n'affiche que l'onboarding,
+  quel que soit le chemin (sauf les deux pages Config Kerpta pour un super-admin).
 - Pied : bascule clair / sombre, profil, déconnexion.
 
 ---
@@ -151,10 +152,42 @@ en mobile) et `Totals` (HT, remise, TVA par taux, TTC). Totaux recalculés côt�
 `src/lib/money.ts`, calqué sur le backend (formule unique décidée le 2026-12-10, spec 19
 section 8).
 
-### Tableau de bord (prévu, étape 6)
+### Tableau de bord (`pages/app/DashboardPage.tsx`, étape 6)
 
-Non construit. Cible : 4 indicateurs (CA du mois, encaissements, impayés, dépenses), courbe de
-trésorerie 12 mois, fil d'activité, alertes (factures en retard, TVA due, devis expirant).
+`Page` « Tableau de bord », actions « Nouveau devis » et « Nouvelle facture » (fenêtres de
+création ouvertes par-dessus), puis trois `Section` : « Factures à encaisser » et « Devis en
+attente de réponse » (nombre en description, 5 documents en `DataList`, lien « Voir les… »,
+marque « Échéance dépassée » / « Validité dépassée » en `ToneBadge`), « À finaliser » (trois
+nombres en `DescriptionList`, chacun menant à sa page). Aucun montant agrégé : chaque montant est
+le TTC enregistré d'un document. Une ligne ouvre la fenêtre du document. Chaque section suit la
+visibilité de son entrée dans la barre latérale ; `EmptyState` si aucune n'est visible. Règle
+détaillée : spec 01, section Tableau de bord. La cible à indicateurs (CA, encaissements,
+impayés, dépenses, trésorerie 12 mois, fil d'activité, alertes) n'est pas construite.
+
+### Écrans d'entrée (hors coque)
+
+Connexion (`/login`), retour de connexion (`/callback`) et invitation (`/invite/{jeton}`) :
+colonne centrée étroite, logo de la coque, titre h1, une seule `Section`
+(`components/app/entry/EntryFrame.tsx`) ; les vues (`LoginView`, `CallbackView`, `InviteView`)
+ne lisent ni store ni stockage, les pages portent les effets. Thème enregistré suivi dès le
+premier affichage. Écart connu : ce h1 (`text-title`) n'a pas le style du h1 du bloc `Page`.
+
+### Onboarding
+
+Dans la coque : `Page` « Bienvenue sur Kerpta » et une étape à la fois
+(`components/app/onboarding/`) : choix en `ChoiceList` (« Créer mon entreprise », « Rejoindre une
+structure »), création (recherche SIREN / SIRET, encadré `Notice` de l'entreprise trouvée,
+formulaire Nom, Régime TVA, Email, Téléphone), rejoindre (recherche, `PickList`, message de 500
+caractères maximum), « Demande envoyée ».
+
+### Vitrine (`/`)
+
+Barre collante (`components/landing/SiteHeader.tsx`) : logo, badge AGPL-3.0, liens
+Fonctionnalités, Installation, GitHub (masqués sous 640 px), badge Bêta, bascule clair / sombre
+(`IconButton`), « Se connecter ». Puis un bloc `Page` : titre, sous-titre et actions (installation,
+GitHub), encadré bêta privée, fonctionnalités existantes et ligne « À venir », installation
+(`CodeBlock` copiable), pied de page. Texte dans `components/landing/content.ts`, aucun appel à
+l'API ; ni tarifs ni statistiques.
 
 ---
 

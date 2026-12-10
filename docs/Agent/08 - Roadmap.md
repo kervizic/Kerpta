@@ -25,11 +25,14 @@ Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`).
 - [x] Étape 1 : stack (Tailwind v4, shadcn Radix, motion, Inter, tokens)
 - [x] Étape 2 : kit de blocs, `lib/status.ts`, `lib/money.ts` et tests, page `/kit`
 - [x] Étape 3 : coque + écran Devis (validée d'avance le 2026-12-10)
-- [ ] Étape 4 (en cours) : 4a Factures, Suivi, Contrats (formule de TVA unique, `muted-foreground`
+- [x] Étape 4 : 4a Factures, Suivi, Contrats (formule de TVA unique, `muted-foreground`
       `#6b6b6b`, raccordements Suivi / Contrats / Factures) ; 4b Clients, Catalogue, Import IA
-- [ ] Étape 5 : réglages (Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA)
-- [ ] Étape 6 : entrée et vitrine (onboarding, connexion, invitation, tableau de bord minimal, site vitrine)
-- [ ] Étape 7 : clôture (suppression de `formStyles.ts` et de l'ancien code, audit final)
+- [x] Étape 5 : réglages (Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA)
+- [x] Étape 6 : entrée et vitrine (connexion, invitation, onboarding, tableau de bord sans montant
+      agrégé, vitrine en texte écrit dans le front), livrée sur `beta` le 2026-12-10 ; parcours
+      connectés à vérifier
+- [ ] Étape 7 : clôture (suppression de `formStyles.ts`, plus importé nulle part, et de l'ancien
+      code ; retrait de `react-hook-form` / `@hookform/resolvers` / `zod` ; audit final)
 - [ ] À décider : retrait du type `attachement` des devis (touche le schéma backend et les données)
 
 ---
@@ -51,8 +54,8 @@ Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`).
 - [x] Numérotation : `PF-YYYY-NNNN` (proforma), `FA-YYYY-NNNN` (validation), `AV-YYYY-NNNN` (avoir)
 - [x] Génération PDF (WeasyPrint) avec **Factur-X EN 16931** embarqué
 - [ ] Envoi email avec Factur-X en pièce jointe (`/send` ne fait que passer le statut à « envoyé »)
-- [ ] Enregistrement des paiements : partiel. `/mark-paid` existe mais lit `invoices.situation_id`,
-      colonne supprimée par la migration `0030` : erreur à l'exécution, à corriger
+- [ ] Enregistrement des paiements : partiel. « Marquer payée » (`/mark-paid`, depuis `sent`,
+      `partial` ou `overdue`) fonctionne ; pas de paiement partiel ni de rapprochement
 - [ ] Statuts automatiques (paid / overdue via Celery Beat) : aucun service Beat, aucune tâche overdue
 - [x] Liste factures avec filtres et recherche, archivage et PDF groupés
 - [x] Colonnes PDP en base (nullables)
@@ -67,7 +70,9 @@ Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`).
       n'est pas démarré sur le VPS ; la validation d'un import en « commande » écrit encore dans la
       table `orders` supprimée
 - [x] Pièces jointes de documents (stockage S3 de plateforme)
-- [ ] Tableau de bord : 4 KPIs + graphique CA 12 mois (écran vide aujourd'hui, étape 6 de la refonte)
+- [x] Tableau de bord minimal : factures à encaisser, devis en attente, documents à finaliser
+      (étape 6 de la refonte, sans montant agrégé)
+- [ ] Tableau de bord : 4 KPIs + graphique CA 12 mois (demande une route d'indicateurs côté backend)
 - [ ] Alertes : impayés, devis expirant < 3 j
 - [ ] Export liste factures CSV
 - [ ] Factures récurrentes : tâche écrite mais elle lit les tables `orders` / `order_invoices`

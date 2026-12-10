@@ -4,7 +4,7 @@
 
 Depuis décembre 2026, l'interface de Kerpta est **réécrite à neuf**. L'application n'étant pas encore en service, on a choisi de repartir d'une base saine plutôt que de retoucher les écrans un par un. Ce qui change, c'est la façon dont l'interface est construite et présentée ; ce que l'application sait faire reste identique. La feuille de route détaillée est dans la spec 19 (« Refonte UI »).
 
-À ce jour, la nouvelle coque (barre latérale, sélecteur d'organisation, thème) et l'écran Devis sont terminés. Les écrans Factures, Suivi et Contrats sont en cours, puis viendront Clients, Catalogue et Import IA, les réglages, et enfin la connexion, l'onboarding et le site vitrine.
+À ce jour, tous les écrans sont réécrits : la coque (barre latérale, sélecteur d'organisation, thème), Devis, Factures, Suivi, Contrats, Clients, Catalogue, Import IA, les réglages, puis la connexion, l'invitation, l'onboarding, le tableau de bord et le site vitrine. Reste le grand ménage final (étape 7).
 
 ---
 
@@ -48,7 +48,9 @@ En haut de la barre latérale se trouvent le logo Kerpta et le **sélecteur d'or
 
 Sur ordinateur, la barre latérale peut être repliée (bouton ou touche `[`). Sur tablette et mobile (moins de 1024 pixels de large), elle devient un tiroir qui s'ouvre par-dessus le contenu.
 
-Les modules Achats, RH et Comptabilité ne sont pas encore construits : ils affichent une page « module en cours de développement ». Le tableau de bord est pour l'instant vide.
+Les modules Achats, RH et Comptabilité ne sont pas encore construits : ils affichent une page « module en cours de développement ». Tant qu'un utilisateur n'appartient à aucune organisation, seule la page d'onboarding s'affiche.
+
+La connexion, le retour de connexion et l'invitation s'affichent hors de cette structure : une colonne centrée avec le logo, un titre et une seule carte, en clair ou en sombre selon le thème choisi. Leur titre n'a pas encore le même style que celui des autres pages (écart connu).
 
 ---
 
@@ -64,7 +66,9 @@ Les modules Achats, RH et Comptabilité ne sont pas encore construits : ils affi
 
 **Les états vides** ne se contentent jamais de « Aucune donnée » : ils affichent une icône, un message humain et, quand c'est possible, un bouton pour créer le premier élément.
 
-**Le tableau de bord** (à venir) affichera le chiffre d'affaires du mois, les encaissements, les impayés et les dépenses, une courbe de trésorerie sur 12 mois et les alertes importantes.
+**Le tableau de bord** montre les factures à encaisser, les devis en attente de réponse et les documents à finaliser ; chaque ligne s'ouvre dans le panneau du document, et deux boutons créent un devis ou une facture sans quitter la page. Il n'affiche aucun montant cumulé. Les indicateurs (chiffre d'affaires du mois, encaissements, impayés, dépenses, trésorerie sur 12 mois, alertes) viendront quand le serveur saura les calculer.
+
+**Le site vitrine** (`/`) présente ce que l'application fait aujourd'hui, la mention de bêta privée et l'installation, sans tarifs ni statistiques. Son texte est écrit dans l'application ; la bascule clair / sombre est dans sa barre du haut.
 
 ---
 
@@ -82,4 +86,4 @@ Sur mobile, toutes les fonctionnalités du bureau restent disponibles : rien n'e
 
 ## Voir les composants
 
-Une page publique `/kit` montre chaque bloc dans tous ses états (normal, désactivé, chargement, vide, erreur), en clair et en sombre. L'adresse `/kit?ecran=devis` montre l'écran Devis complet sur des données fictives, sans connexion ni appel au serveur. Les autres écrans y seront ajoutés au fil de la refonte.
+Une page publique `/kit` montre chaque bloc dans tous ses états (normal, désactivé, chargement, vide, erreur), en clair et en sombre. L'adresse `/kit?ecran=devis` montre l'écran Devis complet sur des données fictives, sans connexion ni appel au serveur ; les autres écrans réécrits ont le leur (par exemple `connexion`, `invitation`, `onboarding`, `tableau-de-bord`), avec un paramètre `&etat=` pour choisir l'état affiché.

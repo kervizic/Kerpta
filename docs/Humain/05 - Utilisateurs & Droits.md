@@ -62,27 +62,27 @@ Exemples courants : un responsable RH aura payroll:manage + payroll:self + expen
 
 ### Inscription en libre-service
 
-N'importe qui peut créer un compte Kerpta en allant sur kerpta.fr/signup et en choisissant son fournisseur OAuth. À l'arrivée, si l'utilisateur n'est encore rattaché à aucune organisation, un assistant d'onboarding lui propose deux chemins.
+Il n'y a pas de page d'inscription à part : n'importe qui crée son compte Kerpta en se connectant pour la première fois depuis la page de connexion avec son fournisseur OAuth. Tant que l'utilisateur n'est rattaché à aucune organisation, l'application ne lui montre que l'assistant d'onboarding, qui propose deux chemins.
 
-**Créer son entreprise** : l'utilisateur saisit le nom, le numéro SIRET, la forme juridique et le régime de TVA de sa société. L'organisation est créée, et il en devient automatiquement propriétaire (owner).
+**Créer son entreprise** : l'utilisateur cherche son SIREN ou son SIRET ; le nom est prérempli et modifiable, puis il choisit le régime de TVA et peut ajouter un email et un téléphone. L'organisation est créée, il en devient automatiquement propriétaire (owner), et elle devient son organisation active.
 
-**Rejoindre une structure existante** : l'utilisateur recherche l'organisation par nom ou par SIRET et envoie une demande de rattachement avec un message de présentation optionnel. La demande est transmise à l'owner et aux admins de l'organisation concernée. L'utilisateur est bloqué sur une page d'attente jusqu'à ce que la demande soit traitée.
+**Rejoindre une structure existante** : l'utilisateur recherche l'organisation par nom ou par SIREN et envoie une demande de rattachement avec un message facultatif (500 caractères au plus). La demande est enregistrée et l'écran le confirme. Aucune notification n'est envoyée aujourd'hui, et l'écran qui permettra de traiter la demande n'existe pas encore.
 
 ### Rejoindre une organisation supplémentaire
 
-Un utilisateur déjà membre d'une ou plusieurs organisations peut demander à en rejoindre d'autres depuis son menu compte → "Mes organisations". C'est particulièrement utile pour les comptables qui gèrent plusieurs clients, ou pour un gérant qui est aussi salarié d'une autre structure. Le flow est le même que lors de l'inscription : recherche, sélection, message optionnel, attente de validation.
+Un utilisateur déjà membre d'une ou plusieurs organisations peut en créer ou en rejoindre d'autres depuis le sélecteur d'organisation (« Créer une structure », « Rejoindre une structure »). C'est particulièrement utile pour les comptables qui gèrent plusieurs clients, ou pour un gérant qui est aussi salarié d'une autre structure. Le parcours est le même que lors de l'inscription.
 
 ### Traitement d'une demande de rattachement
 
-Les owners et les membres avec la permission `members:manage` voient les demandes en attente dans l'onglet "Demandes en attente" de la page Membres, avec le profil du demandeur et son message de présentation. Ils peuvent accepter (en choisissant le rôle à attribuer) ou refuser. Le demandeur reçoit un email de notification dans les deux cas. En cas de refus, une nouvelle demande peut être soumise après 30 jours.
+Prévu, pas encore construit dans l'interface. Les owners et les membres avec la permission `members:manage` verront les demandes en attente dans l'onglet "Demandes en attente" de la page Membres, avec le profil du demandeur et son message de présentation. Ils pourront accepter (en choisissant le rôle à attribuer) ou refuser, et le demandeur recevra un email dans les deux cas. En cas de refus, une nouvelle demande peut être soumise après 30 jours.
 
 ### Premier accès via invitation
 
-Quand un collaborateur reçoit un lien d'invitation, il clique dessus et est redirigé vers un écran de connexion OAuth. Il s'authentifie, et son compte est automatiquement créé ou récupéré s'il existait déjà. Il rejoint alors l'organisation avec le rôle prévu dans l'invitation, sans passer par l'assistant d'onboarding.
+Quand un collaborateur ouvre un lien d'invitation sans être connecté, il est envoyé vers la page de connexion ; après la connexion (compte créé ou retrouvé), il revient automatiquement sur l'invitation. Il y voit l'organisation, le rôle proposé, la date d'expiration et, si l'invitation lui est réservée, l'adresse attendue. « Accepter l'invitation » le fait entrer dans l'organisation avec ce rôle, sans passer par l'assistant d'onboarding, et cette organisation devient son organisation active. « Plus tard » le ramène à l'application ; l'invitation reste valable. Une invitation inconnue, déjà utilisée, révoquée, expirée ou destinée à une autre adresse affiche « Invitation invalide ».
 
 ### Inviter un collaborateur
 
-Depuis Paramètres → Membres → Inviter, le propriétaire choisit le rôle à attribuer. Si le rôle est Custom, il sélectionne les permissions individuellement. Deux options d'envoi sont disponibles : par email nominatif (seule cette personne peut accepter l'invitation), ou par lien générique partageable librement. Le lien est valable 7 jours.
+Prévu, pas encore construit (aucun écran ni aucune route ne crée d'invitation aujourd'hui). Depuis Paramètres → Membres → Inviter, le propriétaire choisira le rôle à attribuer. Si le rôle est Custom, il sélectionne les permissions individuellement. Deux options d'envoi sont disponibles : par email nominatif (seule cette personne peut accepter l'invitation), ou par lien générique partageable librement. Le lien est valable 7 jours.
 
 ### Sélecteur d'organisation (multi-société)
 

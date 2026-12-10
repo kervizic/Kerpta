@@ -23,6 +23,12 @@ Les renvois `Pn` et `Qn` pointent vers la spec (changements proposés et questio
 
 **Bilan au relevé (2026-12-10)** : 63 points, 0 coché.
 
+**Bilan à la clôture (2026-12-10, `e555cc9`)** : 63 points, 0 en suspens : 60 `[x]`, 3 `[~]`
+(22 : jeton d'adresse non conforme ni mis de côté ni envoyé ; 31 : exception super-admin pour les
+pages Config Kerpta ; 57 : encadré bêta après le titre, badge du héros retiré), 0 `[!]`. Parcours
+connectés non vérifiés : voir la spec de l'étape (critères laissés `[ ]`). Constat H1 corrigé
+depuis (commit `7bbf560`, avant l'étape).
+
 ---
 
 ## A. Commun aux écrans d'entrée
@@ -119,7 +125,7 @@ pas. Ce qui est réellement servi contredit la beta privée (voir points 57 à 5
 
 ## H. Constats backend (lecture seule, rien corrigé dans cette étape)
 
-1. `POST /invoices/{id}/mark-paid` échoue (lit `invoices.situation_id`, colonne supprimée en 0030) : aucune facture ne peut passer à « payée ». Déjà connu (spec 00).
+1. `POST /invoices/{id}/mark-paid` échouait (lisait `invoices.situation_id`, colonne supprimée en 0030) : aucune facture ne pouvait passer à « payée ». **Corrigé** avant l'étape 6 (commit `7bbf560`, règle décrite dans la spec 01, section Factures).
 2. Aucun code ne pose les statuts `expired` (devis), `overdue` ou `partial` (factures) : pas de Celery Beat, pas de route de paiement partiel.
 3. Aucune route ne crée d'invitation et aucun écran ne gère les membres : `/invite/{jeton}` ne sert qu'avec un jeton créé à la main en base.
 4. Demandes de rattachement : aucune notification ni email n'est envoyé ; les routes de lecture et de décision existent (`GET /organizations/{id}/join-requests`, `POST …/review`) mais aucun écran ne les appelle.

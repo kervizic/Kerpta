@@ -35,16 +35,18 @@ Types d'exécution activables : `organizations.enabled_exec_types`.
 
 | Module | Backend | Écran |
 |---|---|---|
-| Clients (+ contacts, recherche SIREN, VIES) | oui | `ClientsPage` (ancien style) |
-| Catalogue (articles, variantes client, coefficients, liens achats, composants, remises quantitatives) | oui | `CatalogPage` (ancien style) |
-| Devis | oui | `QuotesPage` (**réécrit**, refonte étape 3) |
-| Suivi (documents d'exécution BC / BL / AT / SA) | oui | `ExecutionsPage` (ancien style) |
-| Contrats | oui | `ContractsPage` (ancien style) |
-| Factures et avoirs (PDF + Factur-X) | oui | `InvoicesPage` (ancien style) |
-| Import IA (OCR, extraction, mapping) | oui | `ImportsPage` (ancien style) |
-| Réglages (structure, documents, vente, stockage, modules, clés API, IA) | oui | 7 pages (ancien style) |
+| Clients (+ contacts, recherche SIREN, VIES) | oui | `ClientsPage` (réécrit, refonte étape 4b) |
+| Catalogue (articles, variantes client, coefficients, liens achats, composants, remises quantitatives) | oui | `CatalogPage` (réécrit, étape 4b) |
+| Devis | oui | `QuotesPage` (réécrit, étape 3) |
+| Suivi (documents d'exécution BC / BL / AT / SA) | oui | `ExecutionsPage` (réécrit, étape 4a) |
+| Contrats | oui | `ContractsPage` (réécrit, étape 4a) |
+| Factures et avoirs (PDF + Factur-X) | oui | `InvoicesPage` (réécrit, étape 4a) |
+| Import IA (OCR, extraction, mapping) | oui | `ImportsPage` (réécrit, étape 4b) |
+| Réglages (structure, documents, vente, stockage, modules, clés API, IA) | oui | 7 pages (réécrites, étape 5) |
 | Achats, RH / paie, notes de frais, comptabilité | modèles seulement | page « module en cours de développement » |
-| Tableau de bord | non | état vide |
+| Tableau de bord | routes de liste existantes (`GET /quotes`, `GET /invoices`), aucune route dédiée | `DashboardPage` (étape 6) : factures à encaisser, devis en attente, à finaliser ; aucun montant agrégé |
+| Connexion, invitation, onboarding | oui | `LoginPage`, `CallbackPage`, `InvitePage`, `OnboardingPage` (réécrits, étape 6) |
+| Vitrine publique (`/`) | route `/api/v1/platform/content` et table `platform_content` en place, plus lues par le front | `LandingPage` (étape 6) : texte écrit dans le front |
 | Signature électronique (DocuSeal) | colonnes sur `quotes` seulement | non |
 | Messagerie entrante | modèles + `services/mail_service.py`, sans route ni table en base | non |
 
@@ -59,7 +61,7 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 | `organization.py` | `organizations`, `organization_logos`, `shareholders`, `shareholder_representatives` |
 | `user.py` | `users`, `organization_memberships`, `invitations`, `organization_join_requests` |
 | `platform.py` | `platform_config` (singleton : setup, IA, clés API dont le S3 de plateforme), `platform_admin_log`, `organization_storage_configs` |
-| `platform_content.py` | `platform_content` (vitrine) |
+| `platform_content.py` | `platform_content` (ancien contenu de la vitrine, plus lu par le front depuis l'étape 6) |
 | `sirene.py` | `companies`, `establishments` |
 | `client.py` | `clients`, `suppliers` |
 | `contact.py` | `contacts` |
@@ -86,8 +88,6 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 
 ### Références restantes à des tables supprimées (bugs connus)
 
-- `services/invoices.py` `mark_paid` lit `invoices.situation_id` puis met à jour `situations` :
-  la route `POST /invoices/{id}/mark-paid` échoue.
 - `services/document_import.py` : la validation d'un import en commande écrit dans `orders` et
   `order_quotes`.
 - `tasks/recurring_invoices.py` lit `orders` et écrit `order_invoices` (tâche de toute façon non
@@ -101,7 +101,7 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 |---|---|---|
 | `/health` | `main.py` | santé |
 | `/setup` | `app/setup/router.py` | assistant de premier démarrage (`/dbb`, `/oauth`, `/admin`, `/api/*`) |
-| `/api/v1/platform` | `app/platform/router.py` | contenu de la vitrine |
+| `/api/v1/platform` | `app/platform/router.py` | contenu de la vitrine (alimenté par `app/platform/seed.py`) : plus appelé par le front depuis l'étape 6, inutilisé |
 | `/api/v1/config` | `app/config/router.py` | `me`, providers OAuth, clés API, OAuth, clés externes |
 | `/api/v1/companies` | `app/companies/router.py` | recherche SIREN / SIRET, fiche |
 | `/api/v1/organizations` | `app/organizations/router.py` | `me`, création, recherche, fiche, enrichissement, logo, demandes d'adhésion, modules, associés |
@@ -126,10 +126,17 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
 
 ## Frontend (`frontend/src`)
 
-- Routes TanStack (`router.tsx`) : `/` (vitrine), `/login`, `/callback`, `/invite/$token`, `/kit`
-  (kit de blocs et aperçus `?ecran=devis`), `/app/$` (coque).
+- Routes TanStack (`router.tsx`) : `/` (vitrine, `components/landing/`, aucun appel à l'API),
+  `/login`, `/callback`, `/invite/$token` (vues dans `components/app/entry/`), `/kit` (kit de
+  blocs et aperçus `?ecran=...`), `/app/$` (coque). Pas de page `/signup` : la connexion OAuth
+  crée le compte.
+- Après connexion : `/invite/{jeton}` si un jeton d'invitation conforme a été mis de côté
+  (`sessionStorage.pending_invite_token`), sinon `/app` (`lib/session.ts`).
 - Routage interne de la coque (`components/app/shell/routes.tsx`) :
-  - `/app` : tableau de bord (état vide), `/app/onboarding` : `OnboardingPage` ;
+  - sans organisation, seul l'onboarding s'affiche, quel que soit le chemin (sauf
+    `/app/config/api-keys` et `/app/config/ai` pour un super-admin) ;
+  - `/app` : tableau de bord (`DashboardPage`), `/app/onboarding?action=create|join` :
+    `OnboardingPage` ;
   - Ventes : `/app/clients`, `/app/catalogue/*`, `/app/devis`, `/app/suivi`, `/app/contrats/*`,
     `/app/factures`, `/app/imports` ;
   - Configuration : `/app/org/settings`, `/app/org/modules`, `/app/config/documents`,
@@ -137,11 +144,11 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
   - En attente (page « module en cours de développement ») : `/app/fournisseurs`,
     `/app/devis-fournisseur`, `/app/bons-commande`, `/app/achats`, `/app/frais`, `/app/salaries`,
     `/app/paie`, `/app/journal`, `/app/grand-livre`, `/app/balance`, `/app/tva`.
-- Refonte UI (spec 19) : coque et Devis réécrits sur le kit `components/blocks/` ; hooks TanStack
-  Query `hooks/useQuotes.ts`, `useBilling.ts`, `useClients.ts`, `useProducts.ts`,
-  `useAttachments.ts`, `useImports.ts`, `useOrgScope.ts` ; accès API par `lib/apiContext.tsx` ;
-  logique pure testée `lib/money.ts`, `lib/status.ts`, `lib/quotes.ts`, `lib/documentLines.ts`.
-  Les autres pages importent encore `lib/formStyles.ts`.
+- Refonte UI (spec 19) : étapes 0 à 6 livrées, toutes les pages sont sur le kit
+  `components/blocks/` ; hooks TanStack Query par domaine dans `hooks/` (dont `useAuth.ts`,
+  `useOrganization.ts`) ; accès API par `lib/apiContext.tsx` ; logique pure testée dans `lib/`
+  (dont `money.ts`, `status.ts`, `session.ts`, `roles.ts`, `onboarding.ts`, `dashboard.ts`).
+  `lib/formStyles.ts` n'est plus importé nulle part (suppression à l'étape 7).
 - Stores Zustand : `authStore`, `moduleStore`, `themeStore`.
 
 ---

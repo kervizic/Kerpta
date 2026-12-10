@@ -120,15 +120,19 @@ La solution respecte le règlement européen eIDAS pour les signatures électron
 
 ### Tableau de bord
 
-La page d'accueil après connexion affiche 4 indicateurs clés : le chiffre d'affaires du mois en cours, les encaissements reçus, le total des impayés, et les dépenses. Un graphique de trésorerie sur 12 mois glissants donne une vision de la santé financière. Un fil d'activité récent (8 entrées maximum) montre les dernières actions, et des alertes orange signalent les factures en retard, la TVA due dans moins de 7 jours, et les devis qui expirent dans moins de 3 jours.
+Aujourd'hui, la page d'accueil après connexion montre ce qui attend une action : les factures envoyées et pas encore payées (avec celles dont l'échéance est dépassée), les devis envoyés qui attendent une réponse (avec ceux dont la validité est dépassée), et le nombre de devis et de factures encore en brouillon ou validés mais pas envoyés. Deux boutons permettent de créer un devis ou une facture sans quitter la page. Aucun montant n'y est additionné : chaque montant affiché est celui d'un document.
+
+À terme, elle affichera 4 indicateurs clés : le chiffre d'affaires du mois en cours, les encaissements reçus, le total des impayés, et les dépenses. Un graphique de trésorerie sur 12 mois glissants donne une vision de la santé financière. Un fil d'activité récent (8 entrées maximum) montre les dernières actions, et des alertes orange signalent les factures en retard, la TVA due dans moins de 7 jours, et les devis qui expirent dans moins de 3 jours.
 
 ### Inscription & Onboarding
 
-Kerpta propose une inscription publique en libre-service, sans qu'un lien d'invitation soit nécessaire pour démarrer.
+Il n'y a pas de page d'inscription à part : se connecter pour la première fois avec Google, Microsoft ou Apple crée le compte. L'inscription est donc ouverte de fait, alors que le site vitrine annonce une bêta privée (point signalé, non traité).
 
-Quand quelqu'un crée un compte pour la première fois, il passe par OAuth (Google, Microsoft ou Apple), puis arrive sur un assistant d'onboarding qui lui propose deux chemins : créer sa propre entreprise ou rejoindre une structure existante. S'il choisit de créer son entreprise, il saisit le nom, le SIRET, la forme juridique et le régime de TVA — il devient automatiquement propriétaire (owner) de cette organisation. S'il choisit de rejoindre une structure, il la recherche par nom ou SIRET, écrit un message de présentation optionnel, et sa demande est transmise à l'owner de cette organisation pour validation.
+Tant que l'utilisateur n'appartient à aucune organisation, l'application ne lui montre que l'assistant d'onboarding, qui propose deux chemins : créer sa propre entreprise ou rejoindre une structure existante. Pour créer son entreprise, il cherche son SIREN ou son SIRET ; le nom est prérempli et reste modifiable, puis il choisit son régime de TVA et peut ajouter un email et un téléphone. Il devient propriétaire de cette organisation, qui devient son organisation active. Pour rejoindre une structure, il la recherche par nom ou SIREN, écrit un message facultatif (500 caractères au plus), et sa demande est enregistrée. Aucune notification n'est envoyée pour l'instant, et aucun écran ne permet encore au propriétaire d'accepter la demande.
 
-Un utilisateur déjà inscrit peut aussi demander à rejoindre d'autres organisations depuis son menu compte. C'est utile par exemple pour un comptable indépendant qui gère plusieurs clients, ou pour un gérant qui est aussi salarié dans une autre structure.
+Un utilisateur déjà inscrit peut créer ou rejoindre d'autres organisations depuis le sélecteur d'organisation. C'est utile par exemple pour un comptable indépendant qui gère plusieurs clients, ou pour un gérant qui est aussi salarié dans une autre structure.
+
+Un lien d'invitation montre l'organisation, le rôle proposé et la date d'expiration. Si la personne n'est pas connectée, elle se connecte puis revient automatiquement sur l'invitation. « Accepter » la fait entrer dans l'organisation, qui devient active ; « Plus tard » la ramène à l'application sans refuser l'invitation.
 
 ### Multi-société
 

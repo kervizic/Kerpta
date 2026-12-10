@@ -16,17 +16,17 @@ La documentation est organisée en deux versions parallèles : `docs/Agent/` con
 
 La partie **Ventes** est complète côté serveur : clients, catalogue, devis, contrats, suivi d'exécution (bons de commande, bons de livraison, attachements, situations), factures et avoirs avec PDF au format Factur-X, pièces jointes, et import de documents par l'IA. Les réglages (société, mise en page des documents, paramètres de vente, stockage, modules, clés API, IA) ont aussi leurs écrans.
 
-Les sections **Achats**, **RH / paie**, **notes de frais** et **comptabilité** apparaissent dans le menu, mais n'affichent qu'une page « module en cours de développement » : leurs tables existent dans la base, rien de plus. Le **tableau de bord** est vide pour l'instant.
+Les sections **Achats**, **RH / paie**, **notes de frais** et **comptabilité** apparaissent dans le menu, mais n'affichent qu'une page « module en cours de développement » : leurs tables existent dans la base, rien de plus. Le **tableau de bord** montre les factures à encaisser, les devis en attente de réponse et les documents à finaliser, sans montant cumulé.
 
 Chaque organisation choisit les modules qu'elle utilise ; seul le propriétaire peut les activer ou les désactiver.
 
-L'interface est en cours de réécriture complète : la nouvelle coque et l'écran Devis sont terminés, les autres écrans suivent (voir le document Interface Utilisateur).
+L'interface est en cours de réécriture complète : tous les écrans sont réécrits (coque, ventes, réglages, connexion, invitation, onboarding, tableau de bord, site vitrine) ; reste le grand ménage final (voir le document Interface Utilisateur). Le site vitrine n'interroge plus le serveur : son texte est écrit dans l'application.
 
 ---
 
 ## Quelques défauts connus
 
-Lors de la refonte des documents d'exécution (avril 2026), d'anciennes tables (commandes, situations) ont été supprimées. Trois morceaux de code s'y réfèrent encore et ne fonctionnent donc pas : le bouton « marquer comme payée » d'une facture, la validation d'un import IA en tant que commande, et la génération des factures récurrentes. Ils sont à corriger.
+Lors de la refonte des documents d'exécution (avril 2026), d'anciennes tables (commandes, situations) ont été supprimées. Deux morceaux de code s'y réfèrent encore et ne fonctionnent donc pas : la validation d'un import IA en tant que commande, et la génération des factures récurrentes. Ils sont à corriger. Le bouton « marquer comme payée » d'une facture, qui avait le même défaut, a été corrigé en décembre 2026.
 
 ---
 

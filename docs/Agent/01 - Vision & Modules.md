@@ -215,6 +215,25 @@ Gestion complète du cycle achat en trois étapes.
 - Archivage légal 5 ans employeur / vie entière salarié
 
 ### Tableau de bord
+
+**Livré (refonte étape 6)** : page d'accueil de `/app` avec une organisation. Uniquement des
+documents et leur nombre, tirés des routes de liste existantes ; aucun montant agrégé.
+- Actions « Nouveau devis » et « Nouvelle facture » : même fenêtre de création que les pages Devis
+  et Factures, ouverte par-dessus le tableau de bord.
+- « Factures à encaisser » : nombre de factures (hors avoirs) au statut `sent`, `partial` ou
+  `overdue`, et les 5 plus récentes (numéro, client, échéance, total TTC enregistré, statut) ;
+  une échéance antérieure à aujourd'hui est marquée « Échéance dépassée ».
+- « Devis en attente de réponse » : nombre de devis `sent` et les 5 plus récents (numéro, client,
+  validité, total TTC enregistré) ; « Validité dépassée » si la date est passée.
+- « À finaliser » : devis en brouillon, factures en brouillon, factures validées non envoyées ;
+  les nombres de factures comptent les avoirs (comme la page Factures vers laquelle ils mènent).
+- Une ligne s'ouvre dans la fenêtre du document ; les sections se mettent à jour après une
+  modification. Chaque section n'apparaît que si l'entrée Devis ou Factures de la barre latérale
+  est visible (module actif et permission de lecture) ; état vide explicatif sinon. Chaque section
+  a ses états de chargement, de liste vide et d'erreur.
+
+**Cible, non construite** (données absentes : pas d'achats, pas de banque, aucune route
+d'indicateurs) :
 - 4 KPIs : CA du mois, Encaissements, Impayés, Dépenses
 - Graphique trésorerie 12 mois glissants
 - Feed activité (8 entrées max)
@@ -222,12 +241,16 @@ Gestion complète du cycle achat en trois étapes.
 
 ### Inscription & Onboarding
 
-Kerpta propose une inscription publique en libre-service. Aucun lien d'invitation n'est requis pour créer un compte.
+Il n'y a pas de page d'inscription distincte : la connexion OAuth crée le compte s'il n'existe
+pas (`GOTRUE_DISABLE_SIGNUP=false`). La vitrine annonce une bêta privée alors que l'inscription
+est ouverte de fait (constat H6 de `19e`, non traité).
 
-**Flux d'inscription d'un nouvel utilisateur**
-1. Page publique `kerpta.fr/signup` → "Continuer avec Google / Microsoft / Apple"
-2. OAuth → compte GoTrue créé → callback Kerpta
-3. Kerpta détecte que l'utilisateur n'appartient à aucune organisation → redirection vers le wizard d'onboarding
+**Flux d'arrivée d'un nouvel utilisateur**
+1. `/login` → « Continuer avec {fournisseur} » (un bouton par fournisseur actif)
+2. OAuth → compte GoTrue créé ou retrouvé → `/callback` ouvre la session → `/invite/{jeton}` si
+   l'utilisateur venait d'un lien d'invitation, sinon `/app`
+3. Sans organisation, seul l'onboarding s'affiche, quel que soit le chemin (exception : un
+   super-admin garde les deux pages Config Kerpta)
 
 **Wizard d'onboarding (choix à l'arrivée)**
 
@@ -238,19 +261,17 @@ Bienvenue sur Kerpta
 └─────────────────────────────────────────────────────────┘
 ```
 
-- **Créer mon entreprise** → saisie nom, SIRET, forme juridique, régime TVA → l'utilisateur devient `owner` de la nouvelle organisation
-- **Rejoindre une structure** → recherche par nom ou SIRET → sélection → message optionnel → demande envoyée → statut `pending` jusqu'à validation par un owner/admin de la structure
+- **Créer mon entreprise** → SIREN ou SIRET, « Rechercher » (au moins 9 chiffres) → entreprise trouvée → Nom (prérempli, modifiable, obligatoire), régime TVA (facultatif, prérempli en franchise si le CA connu est supérieur à 0 et au plus 36 800 €), email et téléphone facultatifs → l'utilisateur devient `owner` de la nouvelle organisation, qui devient son organisation active → tableau de bord
+- **Rejoindre une structure** → recherche par nom ou SIREN (2 caractères minimum) → sélection → message facultatif (500 caractères maximum) → demande `pending` enregistrée → écran « Demande envoyée », sans promesse de notification ni d'email
+- Depuis le sélecteur d'organisation, « Créer une structure » et « Rejoindre une structure » ouvrent directement l'étape (`/app/onboarding?action=create|join`) : c'est le chemin d'un utilisateur déjà membre qui veut une organisation de plus
 
-**Demande de rattachement à une organisation supplémentaire**
-Un utilisateur déjà membre d'une organisation peut, depuis son profil, demander à rejoindre une autre organisation. Cas d'usage : un owner peut être aussi salarié d'une autre structure, un comptable peut gérer plusieurs clients.
+**Invitation** : `/invite/{jeton}` montre l'organisation, le rôle, l'expiration et l'adresse attendue si l'invitation est nominative ; « Accepter l'invitation » rend l'organisation rejointe active ; « Plus tard » ramène à l'application sans refuser (aucune route de refus). Sans session, le jeton est mis de côté et repris après la connexion.
 
-- Accès : menu compte → "Mes organisations" → [+ Rejoindre une autre structure]
-- Même flux que ci-dessus : recherche → message → demande `pending`
-
-**Côté owner/admin qui reçoit la demande**
-- Notification dans Paramètres → Membres → onglet "Demandes en attente"
-- Peut accepter (en choisissant le rôle) ou refuser
-- Le demandeur est notifié par email dans les deux cas
+**Pas encore construit** (routes de lecture et de décision des demandes présentes côté backend, aucun écran) :
+- Création d'invitations, écran Paramètres → Membres et onglet « Demandes en attente »
+- Acceptation (avec choix du rôle) ou refus d'une demande depuis l'interface
+- Toute notification, dans l'application ou par email (aucune n'est envoyée aujourd'hui)
+- Menu « Mes organisations » dans le compte
 
 > **Note technique :** `GOTRUE_DISABLE_SIGNUP` passe à `false` pour autoriser l'inscription libre. La sécurité repose sur la couche applicative Kerpta : un utilisateur sans organisation approuvée ne peut accéder à aucune donnée — le wizard d'onboarding est obligatoire.
 

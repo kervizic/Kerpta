@@ -64,15 +64,15 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 
 ## Architecture frontend
 
-**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 3 faites (coque + Devis), etape 4 en cours.
+**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 6 faites (coque, ventes, reglages, entree et vitrine), etape 7 (cloture) a venir.
 
 - **Une page = un assemblage de blocs** de `src/components/blocks/` (import unique `@/components/blocks`) : Page, Section, DataList, Overlay, ConfirmDialog, Field, controles, LineEditor, Totals, StatusBadge, Money, DateText, SettingsList, EmptyState... Une page declare des donnees (colonnes, champs, actions) et les passe aux blocs. Cible : moins de 300 lignes par fichier
 - **Zero valeur en dur** dans les pages et les blocs : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]`. Tokens du theme uniquement. Si un besoin n'existe pas dans le kit, on l'ajoute au kit, jamais dans la page
 - `src/components/ui/` : composants @fluid (et shadcn) installes par URL de registre, **jamais modifies** (on les enveloppe ou on les compose)
-- `src/components/app/` : blocs metier (coque `shell/`, `quotes/`, et a l'etape 4 `documents/` pour les composants communs aux documents a lignes) ; pages dans `src/pages/`
+- `src/components/app/` : blocs metier par domaine (coque `shell/`, `documents/` pour les composants communs aux documents a lignes, `quotes/`, `invoices/`, `executions/`, `contracts/`, `clients/`, `catalog/`, `imports/`, `settings/`, `entry/` pour les ecrans hors coque, `onboarding/`, `dashboard/`) ; vitrine dans `src/components/landing/` ; pages dans `src/pages/`
 - **Donnees** : un fichier de hooks TanStack Query par domaine dans `src/hooks/` (`useQuotes.ts`, `useClients.ts`...), construits sur `orgGet/orgPost/orgPatch/orgDelete` via `src/lib/apiContext.tsx` (adaptateur factice seulement dans les apercus `/kit?ecran=...`). Organisation active dans chaque cle de cache (`useOrgScope`). Pas de fetch direct, pas de chargement `useState` + `useEffect`
-- **Logique pure** (calculs, parametres de liste, formulaire <-> charge utile) dans `src/lib/`, testee par vitest : `money.ts` (formule de TVA unique alignee sur le backend, calcul en centimes : decision du 2026-12-10, implementee a l'etape 4), `status.ts` (registre statut -> libelle + ton), `quotes.ts`, `documentLines.ts`
-- **`src/lib/formStyles.ts` : en voie de suppression (etape 7), INTERDIT dans le code nouveau.** Seules les anciennes pages l'importent encore
+- **Logique pure** (calculs, parametres de liste, formulaire <-> charge utile) dans `src/lib/`, testee par vitest : `money.ts` (formule de TVA unique alignee sur le backend, calcul en centimes : decision du 2026-12-10, implementee a l'etape 4), `status.ts` (registre statut -> libelle + ton), `roles.ts` (registre des libelles de role), `session.ts` (retour de connexion, destination apres connexion), `quotes.ts`, `documentLines.ts`...
+- **`src/lib/formStyles.ts` : plus importe nulle part depuis l'etape 6, INTERDIT dans le code nouveau, supprime a l'etape 7**
 - **Icones : `lucide-react` uniquement**
 - **Theme** : Tailwind v4, pas de `tailwind.config.js`. Tout est dans `src/index.css` :
   - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter variable auto-hebergee) et `font-sarpanch` (logo uniquement)
@@ -142,13 +142,14 @@ backend/app/
   tasks/          <- taches Celery
 frontend/src/
   components/blocks/ <- kit de blocs Kerpta (Page, Section, DataList, Overlay, LineEditor...)
-  components/app/    <- blocs metier (AppShell + shell/, quotes/, documents/ a venir, anciens composants)
+  components/app/    <- blocs metier (AppShell + shell/, documents/, un dossier par domaine, entry/, onboarding/, dashboard/)
+  components/landing/ <- vitrine publique (texte dans content.ts, aucun appel API)
   components/ui/     <- @fluid + shadcn (NE PAS TOUCHER)
   hooks/             <- hooks TanStack Query par domaine (useQuotes, useClients...)
   pages/app/         <- pages applicatives (QuotesPage, ExecutionsPage, InvoicesPage...)
   pages/kit/         <- apercus /kit?ecran=... (adaptateur factice previewApi.ts)
   stores/            <- state Zustand (authStore, moduleStore, themeStore)
-  lib/               <- logique pure testee (money, status, quotes, documentLines), apiContext, orgApi ; formStyles.ts (pont, a supprimer)
+  lib/               <- logique pure testee (money, status, roles, session, quotes, documentLines...), apiContext, orgApi ; formStyles.ts (plus importe, a supprimer)
 ```
 
 ## Checklist avant toute modification de code

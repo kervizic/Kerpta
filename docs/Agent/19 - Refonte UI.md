@@ -119,7 +119,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 4a | Ventes (documents) | **Livrée le 2026-12-10** (inventaire `19b` : 109/110, 1 en suspens côté backend ; détails section 9 et CHECKPOINT.md). Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
 | 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
 | 5 | Réglages | **Livrée le 2026-12-10** (inventaire `19d` : 130 points, 0 en suspens, 3 défauts backend signalés ; détails section 11 et CHECKPOINT.md). Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section`, disposition commune `components/app/settings/`. Aperçus `/kit?ecran=reglages-structure`, `-documents`, `-vente`, `-stockage`, `-modules`, `-cles-api`, `-ia` | idem |
-| 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
+| 6 | Entrée et vitrine | **Livrée le 2026-12-10 sur `beta`** (inventaire `19e` : 63 points, 0 en suspens ; spec `docs/usine/refonte-ui-etape6/spec.md` ; détails section 12). Connexion, retour de connexion et invitation dans un cadre centré commun (`components/app/entry/`) ; onboarding dans la coque (`components/app/onboarding/`), seul affiché sans organisation ; tableau de bord réel sans montant agrégé (`pages/app/DashboardPage.tsx`) ; vitrine réécrite sur les blocs, texte écrit dans le front (`components/landing/`). Plus aucun import de `formStyles.ts`. Aperçus `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` | idem ; parcours connectés à vérifier (spec de l'étape) |
 | 7 | Clôture | Suppression de `formStyles.ts` et de tout l'ancien code, retrait de `/kit` du menu public, mise à jour de CLAUDE.md, `.claude/rules/architecture.md` et spec 03, audit final | zéro valeur en dur hors `components/ui`, rapport final |
 
 ## 5. Contraintes d'exécution
@@ -293,3 +293,43 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - **Supprimés** : `BillingProfileModal` (remplacé par `settings/billing/BillingProfileOverlay`,
   aussi ouvert depuis les factures), `ModalOverlay`, `PageLayout`, `CompanyInfoCard` (option
   `hideIdentity` de `CompanyInfoSections`), `InfoHint`, `LegacyLayer`.
+
+
+## 12. Écarts décidés pendant l'étape 6 (2026-12-10, décision déléguée, réversibles)
+
+Spec de l'étape : `docs/usine/refonte-ui-etape6/spec.md` (écarts détaillés en fin de spec).
+
+- **Écrans d'entrée hors coque** : vue pure par écran (`components/app/entry/LoginView`,
+  `CallbackView`, `InviteView`) dans un cadre centré commun `EntryFrame` (logo de la coque, titre,
+  une `Section`) ; les pages `LoginPage`, `CallbackPage`, `InvitePage` ne portent que les effets.
+  Pas de bloc générique du kit (une seule famille d'écrans l'utilise). `router.tsx` importe le
+  store du thème : le thème enregistré s'applique dès le premier rendu, hors de la coque.
+- **Règles de session** (`lib/session.ts`, testées) : la seule destination après connexion est
+  `/invite/{jeton conforme}` (16 à 128 caractères parmi lettres, chiffres, `_`, `-`) ou `/app`.
+  Le jeton mis de côté est effacé après ouverture de la session, conservé si le retour est en
+  erreur. Un jeton d'adresse non conforme sur `/invite/` n'est ni mis de côté ni envoyé.
+- **Registre des rôles** `lib/roles.ts` : owner = « Propriétaire » partout (sélecteur, invitation,
+  onboarding).
+- **Organisation créée ou rejointe active d'office** : `authStore.fetchOrgs(preferredOrgId)`.
+- **Garde sans organisation** (`nav.ts`, `needsOnboarding`, testée) : seul l'onboarding s'affiche,
+  quel que soit le chemin, sauf les deux pages Config Kerpta pour un super-admin. Le contexte de la
+  coque (`useAccess`) expose aussi `navigate` et `modulesReady`.
+- **Tableau de bord** (option A de la spec) : factures à encaisser, devis en attente, à finaliser,
+  sans montant agrégé ; routes de liste existantes, clés de cache sous `quotes` / `invoices` pour
+  que les mutations existantes le rafraîchissent. « À finaliser » compte les avoirs.
+- **Vitrine** : texte dans `components/landing/content.ts`, plus aucun appel à
+  `/api/v1/platform/content` ; ni tarifs ni statistiques ; en-tête porté par le bloc `Page`
+  (titre, sous-titre, actions), donc encadré bêta après le titre et pas de badge de héros.
+  Supprimés : `components/landing/Landing*.tsx`, `components/ThemeToggle.tsx`,
+  `components/TrustpilotWidget.tsx`.
+- **Aperçus** : état choisi par `&etat=` dans l'adresse ; `pages/kit/PreviewLinkGuard.tsx`
+  neutralise les liens internes (logo compris) de tous les aperçus d'écran.
+- **Onboarding sans `react-hook-form`** : `react-hook-form`, `@hookform/resolvers` et `zod` ne sont
+  plus importés dans `src/` ; leur retrait du `package.json` et le sort de la règle « Zod pour
+  toute entrée utilisateur » de `CLAUDE.md` sont renvoyés à l'étape 7 (décision d'Emmanuel).
+- **Laissés en l'état, à reprendre à l'étape 7** : deux styles de h1 (`EntryFrame` en
+  `text-title`, bloc `Page` pour les autres) ; « — » (tiret cadratin) comme valeur vide dans
+  `Money`, `DescriptionList` et les colonnes, contraire à la règle du projet ; largeur `max-w-6xl`
+  recopiée de `Page` dans `SiteHeader` ; `Section` n'affiche pas sa description sans titre ni
+  actions ; constante `'__none__'` (option vide d'un `SelectInput`) recopiée dans 9 fichiers ; libellés de régime de TVA en double
+  (`lib/onboarding.ts`, `lib/organization.ts`).

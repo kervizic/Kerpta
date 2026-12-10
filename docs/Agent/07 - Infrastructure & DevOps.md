@@ -58,8 +58,10 @@ construits localement (`pull_policy: build`, images `kerpta/*`).
 - Les migrations Alembic s'appliquent au démarrage de l'api et du worker (`backend/entrypoint.sh`
   : `alembic upgrade head`). Tête actuelle : `0030` (30 migrations).
 - Configuration de développement encore active sur le VPS : `uvicorn --reload`, montage
-  `./backend:/app`, `DEBUG=true` par défaut, `KERPTA_DEV_RESET_CONTENT=true` (réinitialise le
-  contenu de la vitrine à chaque démarrage). À retirer avant une mise en service.
+  `./backend:/app`, `DEBUG=true` par défaut, `KERPTA_DEV_RESET_CONTENT=true` (réécrit la table
+  `platform_content` depuis `app/platform/seed.py` à chaque démarrage ; sans effet visible depuis
+  l'étape 6 de la refonte, la vitrine ne lisant plus cette table). À retirer avant une mise en
+  service.
 
 ### Versions épinglées (incidents du 2026-12-09)
 

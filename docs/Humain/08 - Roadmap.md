@@ -12,7 +12,7 @@ Quelques choix ont été arrêtés depuis la première version de cette roadmap 
 
 ## En cours : la refonte de l'interface
 
-Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les quatre premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, puis la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre). L'étape 4 est en cours : d'abord Factures, Suivi et Contrats (avec une règle de calcul de TVA unique, identique à celle du serveur), puis Clients, Catalogue et Import IA. Viendront ensuite les réglages (étape 5), l'entrée dans l'application et le site vitrine (étape 6), et le grand ménage final (étape 7).
+Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les six premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre), les écrans de vente (Factures, Suivi, Contrats avec une règle de calcul de TVA unique identique à celle du serveur, puis Clients, Catalogue et Import IA), les réglages, et enfin l'entrée dans l'application (connexion, invitation, onboarding), un premier tableau de bord et le site vitrine (livrés sur le serveur de test le 10 décembre ; les parcours avec un vrai compte restent à vérifier). Reste le grand ménage final (étape 7).
 
 Une question reste ouverte : retirer ou non l'intitulé « Attachement » des devis, maintenant que les attachements sont des documents d'exécution. Cela touche la base de données et les documents existants, donc la décision est reportée.
 
@@ -33,7 +33,7 @@ Une question reste ouverte : retirer ou non l'intitulé « Attachement » des de
 Plusieurs fonctions existent à moitié et doivent être terminées avant l'ouverture :
 
 - **L'envoi des factures** change seulement leur statut : aucun email n'est envoyé.
-- **Le marquage d'une facture comme payée** s'appuie encore sur une ancienne colonne supprimée lors de la refonte des documents d'exécution : il provoque une erreur et doit être corrigé.
+- **Les paiements** : une facture peut être marquée payée (corrigé en décembre 2026), mais ni paiement partiel ni rapprochement bancaire.
 - **Le passage automatique en retard** des factures impayées et les **factures récurrentes** ne tournent pas (pas de planificateur, et la tâche récurrente lit encore d'anciennes tables).
 - **L'import IA** ne peut pas extraire les documents tant que la passerelle LiteLLM n'est pas démarrée sur le serveur, et la validation d'un import en commande écrit encore dans une ancienne table.
 - **Le stockage par organisation** : les fichiers vont pour l'instant dans un espace unique de la plateforme.
@@ -43,7 +43,7 @@ Plusieurs fonctions existent à moitié et doivent être terminées avant l'ouve
 
 ## Ce qui reste à construire
 
-**Le tableau de bord** : chiffre d'affaires, encaissements, impayés, dépenses, courbe de trésorerie sur 12 mois et alertes (impayés, devis qui expirent). Aujourd'hui la page est vide. L'export CSV des factures est aussi à faire.
+**Le tableau de bord complet** : chiffre d'affaires, encaissements, impayés, dépenses, courbe de trésorerie sur 12 mois et alertes (impayés, devis qui expirent). Aujourd'hui la page montre les factures à encaisser, les devis en attente et les documents à finaliser, sans montant cumulé : les indicateurs demandent un calcul côté serveur. L'export CSV des factures est aussi à faire.
 
 **Les achats** : fournisseurs, devis, commandes et factures fournisseurs. Les tables sont prêtes, les écrans non.
 

@@ -20,7 +20,7 @@ Sur le serveur, six conteneurs sont en marche : la base de données, Redis, l'au
 
 Il n'y a pas non plus de planificateur de tâches (Celery Beat) : les tâches prévues à heure fixe ne tournent donc pas.
 
-Quelques réglages de développement sont encore actifs sur le serveur (rechargement automatique du code, réinitialisation du contenu du site vitrine à chaque démarrage). Ils devront être retirés avant la mise en service.
+Quelques réglages de développement sont encore actifs sur le serveur (rechargement automatique du code, réinitialisation à chaque démarrage de l'ancien contenu du site vitrine, sans effet visible depuis que la vitrine a son texte écrit dans l'application). Ils devront être retirés avant la mise en service.
 
 ---
 
