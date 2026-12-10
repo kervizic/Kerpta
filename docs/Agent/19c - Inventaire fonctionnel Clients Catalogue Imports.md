@@ -197,7 +197,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 
 Partie A (Clients) : 59 points, 47 à l'identique `[x]`, 12 avec un écart assumé `[~]`, 0 en suspens.
 
-Partie B (Catalogue) : 43 points (60 à 102), 25 `[x]`, 16 `[~]`, 2 `[!]` reproduits tels quels
+Partie B (Catalogue) : 43 points (60 à 102), 27 `[x]`, 14 `[~]`, 2 `[!]` reproduits tels quels
 (variante en mode coefficient sans coefficient, lien d'achat sans fournisseur), 0 en suspens.
 Supprimé : ancienne `CatalogPage` (`NewProductModal`, `ProductDetailModal`), ancien
 `UnitCombobox` (remplacé en place).
