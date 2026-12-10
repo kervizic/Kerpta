@@ -118,7 +118,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 3 | Pilote | Nouvelle coque (AppShell, Sidebar) + écran Devis entièrement réécrit avec le kit. Passe `impeccable` (audit puis polish) | validation visuelle d'Emmanuel. **Faite** : livrée le 2026-12-09 (inventaire `19a`, aperçu `/kit?ecran=devis`), validée d'avance par Emmanuel le 2026-12-10 (« continue d'avancer ») : l'arrêt pour validation est levé |
 | 4a | Ventes (documents) | **Livrée le 2026-12-10** (inventaire `19b` : 109/110, 1 en suspens côté backend ; détails section 9 et CHECKPOINT.md). Factures, Suivi, Contrats (inventaire `19b`). Composants communs aux documents à lignes dans `src/components/app/documents/`. Raccordement du Suivi dans Contrats, type et numéro du document d'exécution source dans Factures. Formule de TVA unique et `--muted-foreground` `#6b6b6b` (section 8). Aperçus `/kit?ecran=factures`, `suivi`, `contrats` | chaque écran passe l'audit, build VPS OK |
 | 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
-| 5 | Réglages | Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section` | idem |
+| 5 | Réglages | **Livrée le 2026-12-10** (inventaire `19d` : 130 points, 0 en suspens, 3 défauts backend signalés ; détails section 11 et CHECKPOINT.md). Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section`, disposition commune `components/app/settings/`. Aperçus `/kit?ecran=reglages-structure`, `-documents`, `-vente`, `-stockage`, `-modules`, `-cles-api`, `-ia` | idem |
 | 6 | Entrée et vitrine | Onboarding, connexion, invitation, tableau de bord minimal, site vitrine | idem |
 | 7 | Clôture | Suppression de `formStyles.ts` et de tout l'ancien code, retrait de `/kit` du menu public, mise à jour de CLAUDE.md, `.claude/rules/architecture.md` et spec 03, audit final | zéro valeur en dur hors `components/ui`, rapport final |
 
@@ -265,3 +265,31 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - **Catalogue** : colonne « État » (badge Archivé) seulement avec les archives ; prix TTC hors des
   cartes mobiles (ambigu sans libellé), visible dans la fiche.
 
+
+
+## 11. Écarts décidés pendant l'étape 5 (2026-12-10, sans validation, réversibles)
+
+- **Disposition commune** (`src/components/app/settings/`) : `SettingsPage` (Page + Sections ; accès
+  réservé, chargement, erreur et indicateur de sauvegarde automatique rendus par la disposition) et
+  `SettingsFormOverlay` (Overlay d'édition, pied « Annuler » puis « Enregistrer », « Ajouter » à la
+  création, erreur en tête). Les sept pages font de 25 à 128 lignes.
+- **Droits par contexte** : `components/app/shell/access.tsx` (`useAccess`) fourni par la coque ;
+  l'aperçu passe des droits fictifs. Seules Modules (propriétaire) et les deux pages Config Kerpta
+  (super-admin) filtrent, comme avant.
+- **API** : `ApiAdapter` reçoit `put` et `admin` (client `/api/admin`) ; plus aucun appel direct
+  `apiClient` / `fetch` dans les réglages (le logo partait sans en-tête d'organisation).
+- **Kit enrichi** : `SwitchList` (interrupteurs @fluid en liste), `SettingRow` (réglage fin avec
+  « Réinitialiser » et action), `ColorInput` (couleur PDF, enregistrée à la sortie), `Disclosure`
+  (aide dépliable, remplace `InfoHint`), `Bars` (histogramme d'usage) ; `SettingsList` :
+  `itemBadges`, `itemActions`, détail sur plusieurs lignes, `deleteDescription`, actions à la ligne
+  en mobile ; `ChoiceList` : choix désactivé ; `CodeBlock` copiable ; une `Section` posée dans une
+  `Section` se rend à plat (pas de carte dans la carte).
+- **Enregistrement** : listes de libellés, taux de TVA et types de devis enregistrés à chaque
+  ajout / modification (plus de bouton « Enregistrer » global) ; libellés, couleurs et espacements
+  des PDF enregistrés à la sortie du champ (à chaque frappe avant) ; suppressions confirmées.
+- **Secrets** : aucun secret, même masqué, n'est placé dans un champ ni affiché. Le secret OAuth
+  masqué n'est plus renvoyé (il écrasait le vrai secret) et une clé de fournisseur IA vide n'est
+  plus envoyée en modification (elle l'effaçait).
+- **Supprimés** : `BillingProfileModal` (remplacé par `settings/billing/BillingProfileOverlay`,
+  aussi ouvert depuis les factures), `ModalOverlay`, `PageLayout`, `CompanyInfoCard` (option
+  `hideIdentity` de `CompanyInfoSections`), `InfoHint`, `LegacyLayer`.

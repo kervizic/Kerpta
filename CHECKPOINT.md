@@ -578,3 +578,48 @@ Spec : `docs/Agent/19 - Refonte UI.md` etape 4b (livree, ecarts en section 10). 
 - Corriger `_calc_document_totals` (TVA des situations) et `import_as_order` (table orders) cote backend ?
 - Valider sans ligne mappee : garder la creation d'un document vide, ou bloquer « Valider et creer » tant qu'aucune ligne n'est mappee ?
 - Recharger le mapping sauvegarde (`corrected_json`) a la reouverture d'un import ?
+
+---
+
+# Checkpoint - 2026-12-10 (etape 5 refonte UI : Reglages)
+
+Spec : `docs/Agent/19 - Refonte UI.md` etape 5 (livree, ecarts en section 11). Inventaire : `docs/Agent/19d - Inventaire fonctionnel Reglages.md` (130 points : 84 `[x]`, 43 `[~]`, 3 `[!]` backend, 0 en suspens). Branche `feature/ui-step5`, une fusion par page ou petit groupe dans `beta` (6 fusions), deployee a chaque fois. Tout fait en ligne, sans sous-agent.
+
+## Livre
+- Disposition commune `components/app/settings/` (SettingsPage, SettingsFormOverlay) ; droits `components/app/shell/access.tsx`.
+- Pages (lignes avant -> apres) : Modules 91 -> 39 ; Stockage 394 -> 128 ; Cles API 715 -> 33 ; IA 842 -> 42 ; Vente 672 + BillingProfileModal 400 -> 25 ; Documents 1280 -> 35 ; Ma structure 1779 + CompanyInfoCard 489 -> 60. Total 6 662 -> 362 lignes de pages + `components/app/settings/` 2 439 + lib 1 132 + hooks 600 environ.
+- Logique pure testee : lib/modules, storage, apiKeys, ai, billing (mentions legales, profils, TVA, arrondis ; `paymentTermsLabel` partage avec lib/clients), documentSettings (constantes PDF reprises telles quelles), organization. Hooks : useModules, useStorage, usePlatformConfig, useAiConfig, useBilling (etendu), useDocumentSettings, useOrganization.
+- Kit : SwitchList, SettingRow, ColorInput, Disclosure, Bars ; SettingsList (badges, actions, meta multi-lignes, description de suppression, actions a la ligne en mobile), ChoiceList (choix desactive), CodeBlock (copier), Section imbriquee a plat ; ApiAdapter `put` + `admin`.
+- Supprimes (orphelins verifies par grep) : BillingProfileModal, ModalOverlay, PageLayout, CompanyInfoCard, components/ui/InfoHint, LegacyLayer. `useLegacyPanels` garde son nom mais n'heberge plus d'ancien panneau.
+- Apercus : `/kit?ecran=reglages-structure|documents|vente|stockage|modules|cles-api|ia` (pages/kit/previewSettings.ts, donnees fictives, secrets renvoyes masques comme par le serveur).
+
+## Verification
+- Build Docker frontend vert sur le VPS a chaque fusion (clone jetable /tmp/kb5 puis /opt/kerpta) ; vitest 18 fichiers, 198 tests (38 nouveaux).
+- `curl` 200 sur /, /login, /kit et les 14 apercus ; aucun conteneur en restart.
+- Grep des 74 fichiers nouveaux ou modifies : 0 gray-, 0 text-[, 0 formStyles, 0 dark:, 0 console.log ; hex uniquement dans lib/documentSettings.ts (valeurs par defaut des PDF) et les donnees fictives.
+- Detecteur impeccable : sources sans signalement ; rendu : « PTA » orange du logo (faux positif connu) et police Inter (choix de la spec). Avis « ligne orpheline » corrige (text-pretty).
+- Secrets : sur l'apercu Cles API, aucun champ ne contient de valeur de secret et le DOM ne contient pas « •••• ».
+- Clavier : interrupteurs focusables et nommes, Espace bascule, sous-modules desactives quand la section est coupee ; overlays du kit (focus, Echap).
+- Captures `.captures/step5/` : 01 a 07 (structure, documents, vente, stockage, modules, cles-api, ia) en desktop 1280 et mobile 390 (viewport emule par le protocole DevTools : Chrome headless impose une largeur minimale de ~500 px, les captures mobiles des etapes precedentes faites par --window-size sont donc a refaire de la meme facon), 00-planche-desktop et 00-planche-mobile.
+
+## Defauts connus (captures)
+- Les interrupteurs (SwitchInput, SwitchList) sont decales de quelques pixels vers la droite par rapport aux champs (marge interne du Switch @fluid).
+- IA : l'adresse d'un fournisseur se coupe en plein milieu en mobile ; Vente : l'IBAN se coupe sur plusieurs lignes en mobile.
+- Documents : apercu du pied de page tres serre en mobile ; les libelles par defaut des PDF restent sans accents (ce sont des donnees imprimees).
+- Le bouton « Ajouter » d'une liste passe sous la description quand celle-ci est longue en mobile.
+
+## Backend en defaut (signale, non modifie)
+- Stockage : `POST /storage/connect` ne renvoie jamais `auth_url` pour Google Drive, OneDrive, Dropbox et enregistre une connexion vide (elle apparait « Connecte » au rechargement) ; `use_sftp` ignore (provider reste `ftp`).
+- Cles API : `PUT /config/external-keys` remplace la config S3 entiere : secret vide = secret efface.
+- IA : `PUT /ai/providers/{id}` ecrit `api_key` meme vide (contourne cote front).
+- Rien d'autre de casse dans les routes utilisees par les reglages.
+
+## Non verifie (a tester connecte)
+- Toutes les sauvegardes reelles : modules (navigation qui suit), connexion FTP, cles INPI / S3 / OAuth (redemarrage GoTrue), configuration IA (tests LiteLLM / PaddleX, synchronisation), comptes bancaires et RIB, profils (depuis la page et depuis une facture), listes, TVA, arrondis, tous les reglages PDF (verifier un PDF genere), logo, mode auto / manuel, actualisation SIRENE / INPI automatique, etablissement de facturation, associes et representants.
+
+## Reste de l'etape 5
+- Rien. Etape 6 (onboarding, connexion, invitation, tableau de bord, vitrine) : OnboardingPage, CallbackPage, InvitePage et la vitrine importent encore formStyles.
+
+## Questions pour Emmanuel
+- Corriger cote backend : `auth_url` du stockage OAuth (ou masquer ces trois services tant qu'ils ne marchent pas), `use_sftp`, conservation du secret S3 non ressaisi, `api_key` vide des fournisseurs IA ?
+- Garder l'enregistrement immediat des listes (unites, modes de reglement, TVA) ou revenir a un bouton « Enregistrer » ?
