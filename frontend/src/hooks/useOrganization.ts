@@ -4,11 +4,15 @@
 
 // Fiche de l'organisation active (Reglages > Ma structure) : lecture,
 // sauvegarde champ par champ, actualisation SIRENE / INPI, logo, associes
-// et representants. Memes routes que l'ancien ecran.
+// et representants. Memes routes que l'ancien ecran. Onboarding : recherche
+// d'entreprise et de structure, creation, demande pour rejoindre (sans
+// organisation active : aucune cle de cache, des mutations seulement).
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAccess } from '@/components/app/shell/access'
 import { useApi } from '@/lib/apiContext'
+import type { CompanySearchResult } from '@/lib/clients'
+import type { CreateOrgPayload, OrgSearchResult } from '@/lib/onboarding'
 import { applyOrgPatch, type OrgDetail, type OrgLogo, type Shareholder, type ShareholderRepresentative } from '@/lib/organization'
 import { useOrgScope } from './useOrgScope'
 
@@ -134,4 +138,37 @@ export function useShareholderMutations() {
       onSuccess: (_r, v) => setReps(v.shId, (reps) => reps.filter((r) => r.id !== v.repId)),
     }),
   }
+}
+
+// ── Onboarding ───────────────────────────────────────────────────────────────
+
+/** Un seul appel, comme l'ancien onboarding (pas de /companies/{siren}). */
+export function useCompanySearch() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: (q: string) => api.get<CompanySearchResult[]>('/companies/search', { q: q.replace(/\s/g, '') }),
+  })
+}
+
+export function useOrganizationSearch() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: (q: string) => api.get<OrgSearchResult[]>('/organizations/search', { q: q.trim() }),
+  })
+}
+
+export function useCreateOrganization() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: (payload: CreateOrgPayload) =>
+      api.post<{ org_id: string; org_name: string; role: string }>('/organizations', payload),
+  })
+}
+
+export function useJoinRequest() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: ({ orgId, message }: { orgId: string; message: string }) =>
+      api.post(`/organizations/${orgId}/join-requests`, { message: message.trim() || null }),
+  })
 }

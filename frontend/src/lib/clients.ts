@@ -85,6 +85,8 @@ export interface CompanySearchResult {
   tva_intracom: string
   siege_adresse?: ClientAddress | null
   siret_siege: string | null
+  /** Dernier chiffre d'affaires connu (preremplissage de l'onboarding). */
+  ca?: number | null
 }
 
 export interface Dirigeant {
