@@ -16,6 +16,9 @@ coché avec le fichier qui le porte dans la nouvelle version. Chemins relatifs �
 Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` en suspens,
 `[!]` fonction cassée à l'origine (backend), reproduite telle quelle et signalée.
 
+**Bilan (2026-12-10)** : 130 points, 84 `[x]`, 43 `[~]`, 3 `[!]` (stockage OAuth sans `auth_url`,
+choix SFTP ignoré, secret S3 effacé s'il n'est pas ressaisi : backend), **0 en suspens**.
+
 ## Disposition commune (toutes les pages)
 
 - `components/app/settings/SettingsPage.tsx` : `Page` (titre, sous-titre, indicateur de
