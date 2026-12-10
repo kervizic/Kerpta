@@ -13,22 +13,22 @@ import { confidenceInfo, docTypeLabel, importState, isExtracting, num, type Impo
 import { statusOptions } from '@/lib/status'
 
 /** Pendant l'extraction, les donnees ne sont pas encore connues. */
-const whenDone = (i: ImportItem, value: () => ReactNode) => (isExtracting(i) ? '-' : value())
+const whenDone = (i: ImportItem, value: () => ReactNode) => (isExtracting(i) ? '—' : value())
 
 export const IMPORT_COLUMNS: DataColumn<ImportItem>[] = [
   {
     key: 'search',
     header: 'Fichier',
-    cell: (i) => i.source_filename || '-',
+    cell: (i) => i.source_filename || '—',
     filter: { type: 'text', placeholder: 'Fichier, client...' },
     mobile: 'title',
   },
-  { key: 'type', header: 'Type', cell: (i) => whenDone(i, () => docTypeLabel(i.extracted_doc_type) || '-'), mobile: 'subtitle' },
-  { key: 'client', header: 'Client', cell: (i) => whenDone(i, () => i.extracted_destinataire_name || '-') },
+  { key: 'type', header: 'Type', cell: (i) => whenDone(i, () => docTypeLabel(i.extracted_doc_type) || '—'), mobile: 'subtitle' },
+  { key: 'client', header: 'Client', cell: (i) => whenDone(i, () => i.extracted_destinataire_name || '—') },
   {
     key: 'ttc',
     header: 'TTC',
-    cell: (i) => whenDone(i, () => (num(i.extracted_total_ttc) == null ? '-' : <Money value={num(i.extracted_total_ttc) as number} />)),
+    cell: (i) => whenDone(i, () => (num(i.extracted_total_ttc) == null ? '—' : <Money value={num(i.extracted_total_ttc) as number} />)),
     align: 'right',
     mobile: 'amount',
   },
@@ -38,7 +38,7 @@ export const IMPORT_COLUMNS: DataColumn<ImportItem>[] = [
     cell: (i) =>
       whenDone(i, () => {
         const c = confidenceInfo(i.confidence)
-        return <ToneBadge tone={c.tone}>{c.label}</ToneBadge>
+        return i.confidence == null ? '—' : <ToneBadge tone={c.tone}>{c.label}</ToneBadge>
       }),
   },
   {
@@ -60,7 +60,7 @@ export const IMPORT_COLUMNS: DataColumn<ImportItem>[] = [
     filter: { type: 'multi-select', options: statusOptions('import') },
     mobile: 'badge',
   },
-  { key: 'date', header: 'Date', cell: (i) => (i.created_at ? <DateText value={i.created_at} format="datetime" /> : '-'), className: 'whitespace-nowrap' },
+  { key: 'date', header: 'Date', cell: (i) => (i.created_at ? <DateText value={i.created_at} format="datetime" /> : '—'), className: 'whitespace-nowrap' },
 ]
 
 export function importSearch(values: FilterValues): string {

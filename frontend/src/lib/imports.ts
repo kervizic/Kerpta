@@ -147,7 +147,7 @@ export function importState(item: Pick<ImportItem, 'extraction_status' | 'status
 /** Confiance de l'IA : >= 80 % succes, >= 50 % avertissement, sinon danger. */
 export function confidenceInfo(confidence: ApiAmount | null | undefined): { label: string; tone: Tone } {
   const c = num(confidence)
-  if (c == null) return { label: '-', tone: 'neutral' }
+  if (c == null) return { label: '—', tone: 'neutral' }
   const label = `${Math.round(c * 100)} %`
   if (c >= 0.8) return { label, tone: 'success' }
   if (c >= 0.5) return { label, tone: 'warning' }
@@ -453,12 +453,12 @@ export const MATCH_THRESHOLD = 20
  */
 export function autoMatchQuoteLines(importLines: readonly ImportLine[], quote: Pick<QuoteWithLines, 'id' | 'number' | 'lines'>): Mappings {
   const result: Mappings = {}
-  const used = new Set<number>()
+  const used = new Set<string>()
   for (const il of importLines) {
     let best: QuoteDetailLine | null = null
     let bestScore = 0
     for (const ql of quote.lines) {
-      if (used.has(ql.position)) continue
+      if (used.has(ql.id)) continue
       const score = matchScore(il, ql)
       if (score > bestScore) {
         bestScore = score
@@ -466,7 +466,7 @@ export function autoMatchQuoteLines(importLines: readonly ImportLine[], quote: P
       }
     }
     if (best && bestScore >= MATCH_THRESHOLD) {
-      used.add(best.position)
+      used.add(best.id)
       result[il.position] = { mapped: true, subs: [makeQuoteLineSub(best, best.id, quote.number, quote.id)] }
     } else {
       result[il.position] = { mapped: true, subs: [makeFreeSub(il)] }
@@ -548,6 +548,12 @@ export function groupQuoteLines(results: readonly QuoteLineResult[]): { quoteId:
     else groups.set(ql.quote_id, { quoteId: ql.quote_id, quoteNumber: ql.quote_number, quoteStatus: ql.quote_status, lines: [ql] })
   }
   return [...groups.values()]
+}
+
+/** Quantite au format francais (48,5). */
+export function formatQuantity(v: ApiAmount | null | undefined): string {
+  const n = num(v)
+  return n == null ? '—' : n.toLocaleString('fr-FR', { maximumFractionDigits: 4 })
 }
 
 /** Total HT d'une ligne IA : extrait, sinon quantite x prix. */

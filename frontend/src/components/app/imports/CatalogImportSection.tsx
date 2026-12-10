@@ -82,11 +82,11 @@ export function CatalogImportSection({ importId, lines, initialClientId }: Catal
               return (
                 <li key={la.lineId} className="flex flex-col gap-3 py-3 md:flex-row md:items-start">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-body text-foreground">{line.extracted_designation || '-'}</span>
+                    <span className="text-body text-foreground">{line.extracted_designation || '—'}</span>
                     <span className="text-caption text-muted-foreground tabular-nums">
                       {[line.extracted_reference, num(line.extracted_unit_price) != null ? `${formatEuro(num(line.extracted_unit_price) as number)} HT` : null]
                         .filter(Boolean)
-                        .join(' · ') || '-'}
+                        .join(' · ') || '—'}
                     </span>
                     {sug && !(la.action === 'link_existing' && la.existingProductId === sug.productId) && (
                       <span className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">

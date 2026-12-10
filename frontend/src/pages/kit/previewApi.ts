@@ -65,6 +65,7 @@ function toDetail(i: number): QuoteDetail {
     total_ttc: 0,
     lines: lines.map((l, n) => ({
       id: `${q.id}-l${n}`,
+      position: n,
       product_id: l.product_id,
       reference: l.reference || null,
       description: l.description,
