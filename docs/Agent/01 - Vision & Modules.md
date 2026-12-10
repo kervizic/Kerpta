@@ -141,6 +141,7 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Numérotation définitive : `FA-YYYY-NNNN` — attribué à la validation, séquentielle, sans trou, immuable
 - Format de sortie : **Factur-X EN 16931** (pas un simple PDF)
 - Statuts : `draft → validated → sent → partial / paid / overdue / cancelled`
+- Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
 - Avoir : `AV-YYYY-NNNN` — attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine
 - Relances automatiques configurables
 

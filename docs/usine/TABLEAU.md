@@ -9,12 +9,12 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-- **Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine** (`docs/usine/refonte-ui-etape6/`) - spec écrite, en attente de validation
+1. **Correction de défaut : « Marquer payée »** (voie courte, à faire en premier) - `POST /invoices/{id}/mark-paid` lit la colonne supprimée `invoices.situation_id` et échoue. Comportement attendu : `docs/Agent/01 - Vision & Modules.md`, section Factures. Zone critique (`services/invoices.py`) : test obligatoire. Livraison sur `beta` uniquement
+2. **Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine** (`docs/usine/refonte-ui-etape6/`) - spec prête (validée le 2026-12-10 par décision déléguée à l'orchestrateur : Q1 = A, Q2 = défaut), démarre après la livraison de la correction ci-dessus. Livraison sur `beta` uniquement
 
 ## En attente du propriétaire
 
-- Valider la spec `docs/usine/refonte-ui-etape6/spec.md` (inventaire : `docs/Agent/19e - Inventaire fonctionnel Entree et vitrine.md`) et répondre à Q1 (contenu du tableau de bord) et Q2 (source du texte de la vitrine)
-- Petite correction backend « Marquer payée » (cassé, relevé par l'analyste) - à lancer si Q1 = A
+- Relire le texte de la vitrine sur `/` après la livraison de l'étape 6 sur le serveur de test
 - Confirmer les zones critiques de la fiche (`.claude/usine/fiche.md`, section 5)
 
 ## Fait

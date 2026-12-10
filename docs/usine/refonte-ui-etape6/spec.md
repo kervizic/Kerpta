@@ -1,5 +1,12 @@
 # Refonte UI étape 6 : connexion, invitation, onboarding, tableau de bord, vitrine
-Statut : en attente du propriétaire
+Statut : prête
+
+Validée le 2026-12-10 (décision déléguée par Emmanuel à l'orchestrateur, qui a retenu les
+réponses par défaut) : Q1 = A, Q2 = défaut, hypothèses N1 à N9 retenues. Livraison autorisée sur
+l'environnement de test (`beta`) uniquement, aucune production.
+
+Prérequis : la correction de « Marquer payée » (défaut backend, hors de cette spec, voir Hors
+périmètre) est livrée sur le serveur de test avant l'étape 6.
 
 ## Besoin
 Un indépendant ou une TPE qui découvre Kerpta, s'y connecte, rejoint ou crée son entreprise, puis
@@ -60,7 +67,7 @@ que l'utilisateur voit ; les changements proposés sont numérotés `Pn` (tablea
 5. Depuis le sélecteur d'organisation, « Créer une structure » et « Rejoindre une structure »
    ouvrent directement l'étape correspondante (inchangé).
 
-### Tableau de bord (`/app` avec organisation) : proposition par défaut (Q1, option A)
+### Tableau de bord (`/app` avec organisation) : option A (Q1)
 Principe : n'afficher que ce que le backend fournit déjà de façon fiable, c'est-à-dire des
 documents et leur nombre, sans aucun montant agrégé (P12).
 
@@ -84,7 +91,7 @@ documents et leur nombre, sans aucun montant agrégé (P12).
 7. Chaque section a ses états de chargement, de liste vide et d'erreur (avec « Réessayer ») ; une
    section en erreur n'empêche pas les autres de s'afficher.
 
-### Vitrine (`/`) : proposition par défaut (Q2)
+### Vitrine (`/`) : texte écrit dans le front (Q2)
 1. Barre du haut : logo, badge « AGPL-3.0 », liens Fonctionnalités, Installation, GitHub, badge
    « Beta », bascule clair / sombre (P14), « Se connecter ».
 2. Héros : bandeau « Application en cours de développement - bêta privée », titre, sous-titre,
@@ -92,7 +99,8 @@ documents et leur nombre, sans aucun montant agrégé (P12).
    statistiques (P13).
 3. Fonctionnalités : uniquement ce qui existe (devis, factures Factur-X, suivi d'exécution,
    contrats et situations, clients et catalogue avec recherche d'entreprise, import IA), puis une
-   ligne « À venir : achats, paie, comptabilité ». Texte exact à valider par Emmanuel.
+   ligne « À venir : achats, paie, comptabilité ». Emmanuel relit le texte sur la page après la
+   livraison sur le serveur de test ; ses corrections éventuelles sont une retouche ultérieure.
 4. Pas de section Tarifs (P13).
 5. Installation (prérequis, lien GitHub, licence, étapes avec commandes copiables au clavier) et
    pied de page (slogan, Trustpilot, GitHub, documentation, signaler un bug, licence) conservés.
@@ -102,8 +110,7 @@ documents et leur nombre, sans aucun montant agrégé (P12).
 ### Aperçus publics (`/kit?ecran=…`)
 Comme pour les étapes 3 à 5 : vraie page, adaptateur factice, aucune donnée réelle, aucun appel
 réseau, aucun secret. Écrans : `connexion`, `retour-connexion`, `invitation`, `onboarding`,
-`tableau-de-bord`. La vitrine n'a pas d'aperçu : `/` est déjà publique et, avec Q2 par défaut,
-n'appelle plus l'API.
+`tableau-de-bord`. La vitrine n'a pas d'aperçu : `/` est déjà publique et n'appelle plus l'API.
 
 ### Changements proposés par rapport à l'existant
 
@@ -174,6 +181,7 @@ n'appelle plus l'API.
 - [ ] « À finaliser » affiche les nombres de devis en brouillon, factures en brouillon et factures validées ; chaque nombre mène à la page correspondante.
 - [ ] Aucun montant total, somme ou chiffre d'affaires n'est affiché ; chaque montant affiché est le total TTC enregistré d'un document.
 - [ ] Une ligne cliquée (ou Entrée sur une ligne focalisée) ouvre la fenêtre du document par-dessus le tableau de bord ; après une modification et la fermeture, la section est à jour sans recharger la page.
+- [ ] Une facture de « Factures à encaisser » ouverte depuis le tableau de bord puis « Marquer payée » : à la fermeture de la fenêtre, elle n'est plus dans la section et le nombre a baissé de 1 (suppose la correction de « Marquer payée » livrée).
 - [ ] « Nouveau devis » ouvre la fenêtre de création de devis sans quitter le tableau de bord ; un devis enregistré puis envoyé apparaît dans « Devis en attente de réponse ».
 - [ ] Organisation sans aucun document : chaque section affiche son état vide.
 - [ ] Module Factures désactivé (ou rôle sans `invoices:read`) : ni la section factures, ni les nombres de factures, ni « Nouvelle facture » ; aucun appel à `/invoices`.
@@ -182,7 +190,7 @@ n'appelle plus l'API.
 - [ ] Changer d'organisation dans le sélecteur affiche les documents de la nouvelle organisation.
 
 ### Vitrine
-- [ ] Le chargement de `/` ne fait aucun appel à `/api/v1/platform/content` (si Q2 par défaut).
+- [ ] Le chargement de `/` ne fait aucun appel à `/api/v1/platform/content`.
 - [ ] La page ne contient ni « Tarifs », ni prix, ni « € », ni « Premium », ni « Commencer gratuitement », ni statistique.
 - [ ] Le bandeau de bêta privée et le texte « L'inscription sera bientôt disponible » sont visibles, avec leurs accents.
 - [ ] Chaque fonctionnalité citée correspond à un écran existant de l'application.
@@ -202,9 +210,9 @@ n'appelle plus l'API.
 - [ ] Captures desktop et 390 px, clair et sombre, de chaque aperçu et de la vitrine.
 
 ## Hors périmètre
-- Tout changement backend, conformément à la spec 19 (section 3). En particulier, renvoyés à
-  plus tard : réparation de « Marquer payée » (sauf si Emmanuel la demande en Q1, en voie courte
-  séparée), point d'API d'indicateurs, création d'invitations, écran de gestion des membres et des
+- Tout changement backend, conformément à la spec 19 (section 3). La réparation de « Marquer
+  payée » est traitée à part, avant l'étape 6, comme correction d'un écart entre le code et la
+  spec 01 (section Factures), en voie courte. Renvoyés à plus tard : point d'API d'indicateurs, création d'invitations, écran de gestion des membres et des
   demandes de rattachement, notifications par email, restriction de `GET /organizations/search`.
 - Le tableau de bord cible de la spec 01 (CA du mois, encaissements, impayés, dépenses, courbe de
   trésorerie 12 mois, fil d'activité, alertes TVA) : la plupart de ces données n'existent pas
@@ -218,7 +226,7 @@ n'appelle plus l'API.
 - Suppression de `formStyles.ts`, retrait de `/kit` : étape 7.
 
 Retiré de la demande initiale, sans perte pour le besoin : indicateurs chiffrés et graphique du
-tableau de bord (option B si Emmanuel les veut), aperçu dédié de la vitrine (`/` est publique),
+tableau de bord (option B, écartée), aperçu dédié de la vitrine (`/` est publique),
 logos de marque sur la connexion.
 
 ## Contrats touchés
@@ -227,7 +235,7 @@ logos de marque sur la connexion.
   `GET /companies/search`, `POST /organizations`, `GET /organizations/search`,
   `POST /organizations/{id}/join-requests`, `GET /organizations/me`, `GET /quotes`,
   `GET /invoices` (filtres `status`, `is_credit_note`, `page_size`).
-- Si Q2 par défaut : la vitrine cesse d'appeler `GET /api/v1/platform/content` ; la route et la
+- La vitrine cesse d'appeler `GET /api/v1/platform/content` ; la route et la
   table `platform_content` restent en place, inutilisées par le front.
 - Chemins publics inchangés : `/`, `/login`, `/callback`, `/invite/$token`, `/app`,
   `/app/onboarding?action=create|join`.
@@ -243,8 +251,8 @@ logos de marque sur la connexion.
 - À relire de près, hors barrière : l'ouverture de session (`CallbackPage`, `authStore`) et la
   redirection après connexion (P4) : aucune destination ne doit venir d'ailleurs que du jeton
   d'invitation mis de côté, et uniquement vers `/invite/{jeton}`.
-- Si Emmanuel retient la réparation de « Marquer payée » (Q1) : `services/invoices.py` est en
-  zone critique « Montants et TVA » ; voie courte séparée, test obligatoire.
+- Hors de cette spec, la correction préalable de « Marquer payée » touche `services/invoices.py`,
+  en zone critique « Montants et TVA » : test obligatoire dans le même commit.
 
 ## Specs de référence concernées
 - `docs/Agent/19 - Refonte UI.md` : étape 6 cochée, section « Écarts décidés pendant l'étape 6 ».
@@ -257,39 +265,34 @@ logos de marque sur la connexion.
   notification à l'owner », « page d'attente »).
 - `docs/Agent/00 - Contexte Implémenté.md` : tableau de bord, vitrine.
 - `docs/Agent/08 - Roadmap.md` : étape 6 et ligne « Tableau de bord : 4 KPIs ».
-- `docs/Agent/07 - Infrastructure & DevOps.md` : `KERPTA_DEV_RESET_CONTENT` (sans effet visible
-  si Q2 par défaut).
+- `docs/Agent/07 - Infrastructure & DevOps.md` : `KERPTA_DEV_RESET_CONTENT` (désormais sans effet
+  visible sur la vitrine).
 - `CLAUDE.md` (étape en cours) et les équivalents de `docs/Humain/` (00, 01, 03, 05, 08).
 
 ## Questions
 
 ### Bloquantes
 
-**Q1. Contenu du tableau de bord.** Le backend ne fournit aucun indicateur agrégé ; il fournit
-des listes paginées et leur nombre. « Marquer payée » est cassé (constat H1) : aucune facture ne
-peut sortir de « à encaisser ».
-- A (défaut) : la version décrite plus haut (factures à encaisser, devis en attente, à finaliser,
-  deux actions), sans montant agrégé, **et** réparation de « Marquer payée » en voie courte
-  séparée (backend, une lecture de colonne supprimée à retirer), sans laquelle la section
-  « Factures à encaisser » garde des factures réellement payées.
-- B : A plus des montants (reste à encaisser, CA facturé du mois) par un nouveau point d'API
-  calculé côté serveur en `Decimal`. Évolution backend à valider, qui suppose aussi d'arbitrer la
-  remise globale (non déduite des totaux enregistrés).
-- C : plus modeste : devis en attente, à finaliser et actions seulement, sans section factures
-  tant que « Marquer payée » n'est pas réparé.
+Aucune ouverte. Les deux questions ci-dessous sont tranchées le 2026-12-10 par décision déléguée
+par Emmanuel à l'orchestrateur (« Vas y fais ce que tu penses etre le mieux ! »), qui a retenu
+les réponses par défaut.
 
-**Q2. Vitrine.** Ce que le serveur de test affiche réellement vient de `seed.py` côté backend
-(réécrit à chaque démarrage) et contredit la bêta privée : section Tarifs, « Commencer
-gratuitement », « 100 % conforme PCG », « 0 € pour toujours », et 6 fonctionnalités sur 8 qui
-n'existent pas (paie, banque, comptabilité, signature, mini-site, achats).
-- Défaut : contenu écrit dans le front, la vitrine ne lit plus l'API (rien à toucher côté
-  backend) ; fonctionnalités limitées à ce qui existe plus une ligne « À venir : achats, paie,
-  comptabilité » ; ni tarifs ni statistiques. Emmanuel valide le texte sur `/` avant la
-  livraison.
-- Autre option : garder la lecture de l'API et corriger `seed.py` (changement backend, et
-  rien ne remet à jour une base existante sans `KERPTA_DEV_RESET_CONTENT`).
+**Q1. Contenu du tableau de bord : tranchée, option A.** Le backend ne fournit aucun indicateur
+agrégé, seulement des listes paginées et leur nombre. Retenu : factures à encaisser, devis en
+attente, à finaliser, deux actions, sans montant agrégé. « Marquer payée », cassé (constat H1),
+est réparé à part et avant l'étape 6, en voie courte (écart entre le code et la spec 01) : sans
+cela, la section « Factures à encaisser » garderait des factures réellement payées. Écartées :
+B (montants agrégés par un nouveau point d'API) et C (pas de section factures).
 
-### Non bloquantes (hypothèse retenue)
+**Q2. Vitrine : tranchée, réponse par défaut.** Ce que le serveur de test affiche venait de
+`seed.py` (section Tarifs, « Commencer gratuitement », « 100 % conforme PCG », « 0 € pour
+toujours », 6 fonctionnalités sur 8 inexistantes). Retenu : contenu écrit dans le front, la
+vitrine ne lit plus l'API, rien à toucher côté backend ; fonctionnalités limitées à ce qui existe
+plus une ligne « À venir : achats, paie, comptabilité » ; ni tarifs ni statistiques. Emmanuel
+relit le texte sur la page après la livraison sur le serveur de test. Écartée : garder la
+lecture de l'API et corriger `seed.py`.
+
+### Non bloquantes (hypothèses retenues, confirmées par la validation du 2026-12-10)
 - **N1.** Reprendre l'invitation après la connexion (P4) en montrant la page d'invitation, sans
   l'accepter automatiquement : retenu.
 - **N2.** Organisation créée ou rejointe active d'office (P6) : retenu.
@@ -308,3 +311,10 @@ n'existent pas (paie, banque, comptabilité, signature, mini-site, achats).
 
 ## Journal
 - 2026-12-10 : création (analyste), inventaire `19e` relevé sur le code de `beta`.
+- 2026-12-10 : spec validée telle qu'écrite, statut « prête ». Décision déléguée par Emmanuel à
+  l'orchestrateur, qui retient les réponses par défaut : Q1 = A (sans montant agrégé, réparation
+  de « Marquer payée » à part et avant l'étape 6), Q2 = défaut (texte dans le front, relu par
+  Emmanuel après livraison sur le serveur de test), N1 à N9 retenues. Livraison autorisée sur
+  `beta` uniquement. Critère ajouté (tableau de bord) : une facture marquée payée sort de
+  « Factures à encaisser ». Critère vitrine rendu inconditionnel (plus d'appel à
+  `/api/v1/platform/content`). Report par l'analyste.
