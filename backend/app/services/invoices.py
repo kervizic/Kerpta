@@ -626,18 +626,6 @@ async def mark_paid(
     if result.rowcount == 0:
         raise HTTPException(409, "La facture ne peut pas être marquée comme payée")
 
-    # Mettre à jour la situation associée si applicable
-    sit_result = await db.execute(
-        text("SELECT situation_id::text, contract_id::text FROM invoices WHERE id = :iid"),
-        {"iid": invoice_id},
-    )
-    sit_row = sit_result.fetchone()
-    if sit_row and sit_row[0]:
-        await db.execute(
-            text("UPDATE situations SET status = 'paid', updated_at = now() WHERE id = :sid"),
-            {"sid": sit_row[0]},
-        )
-
     await db.commit()
     return {"status": "paid"}
 
