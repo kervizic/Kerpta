@@ -278,9 +278,12 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
           <SaveIndicator status={saveStatus.status} />
           {hasFile && (
             <>
-              <Button variant="secondary" size="compact" leadingIcon={showFile ? EyeOff : Eye} aria-pressed={showFile} onClick={() => setShowFile((v) => !v)}>
-                {showFile ? 'Masquer le fichier' : 'Voir le fichier'}
-              </Button>
+              <IconButton
+                label={showFile ? 'Masquer le fichier source' : 'Voir le fichier source'}
+                icon={showFile ? EyeOff : Eye}
+                aria-pressed={showFile}
+                onClick={() => setShowFile((v) => !v)}
+              />
               <IconButton
                 label="Télécharger le fichier source"
                 icon={Download}

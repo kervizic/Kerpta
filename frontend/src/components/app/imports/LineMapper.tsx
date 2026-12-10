@@ -10,10 +10,11 @@
 // L'etat est tenu par le parent (sauvegarde automatique) ; la logique est
 // dans lib/imports.ts, testee.
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, FileText, Package, PenLine, Plus, RotateCcw, Search, UserRound, X } from 'lucide-react'
 import {
   Button,
+  DateText,
   Field,
   IconButton,
   MoneyInput,
@@ -149,7 +150,11 @@ function QuoteImportPanel({
       options: (quotes.data ?? []).map((q) => ({
         key: q.id,
         label: q.number,
-        detail: [getStatus('quote', q.status).label, q.client_name, q.issue_date].filter(Boolean).join(' · '),
+        detail: (
+          <>
+            {[getStatus('quote', q.status).label, q.client_name].filter(Boolean).join(' · ')} · <DateText value={q.issue_date} />
+          </>
+        ),
         aside: `${euro(q.subtotal_ht)} HT`,
         expandLabel: `Lignes du devis ${q.number}`,
         onSelect: () => onApplyAll((lines) => (q.lines.length > 0 ? autoMatchQuoteLines(lines, q) : freeMappings(lines))),
@@ -191,16 +196,23 @@ function SearchPanel({
   hint?: string
   children: ReactNode
 }) {
+  // Echap ferme la recherche seule : l'overlay (Radix) ecoute Echap en capture
+  // sur le document ; on passe avant lui (capture sur window) et preventDefault
+  // lui indique que la touche est deja traitee.
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !ref.current?.contains(e.target as Node)) return
+      e.preventDefault()
+      close.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
   return (
-    <div
-      className="flex flex-col gap-3 border-l-2 border-border pl-3"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation()
-          onClose()
-        }
-      }}
-    >
+    <div ref={ref} className="flex flex-col gap-3 border-l-2 border-border pl-3">
       <div className="flex items-center gap-1">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
