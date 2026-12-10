@@ -9,6 +9,7 @@
 import type { AiConfig, AiModel, AiProvider, AiUsage } from '@/lib/ai'
 import type { BankAccount, BillingProfileData, RoundingConfig, VatRateItem } from '@/lib/billing'
 import type { DocType, DocumentStyling } from '@/lib/documentSettings'
+import type { Shareholder } from '@/lib/organization'
 import type { StorageConnection } from '@/lib/storage'
 
 type Body = Record<string, unknown>
@@ -51,11 +52,32 @@ export function createSettingsPreview(notice: Notice) {
     { rate: '20', label: 'Normal' }, { rate: '10', label: 'Intermédiaire' }, { rate: '5.5', label: 'Réduit' }, { rate: '2.1', label: 'Particulier' }, { rate: '0', label: 'Exonéré' },
   ]
   let rounding: RoundingConfig = { quantity_display: 2, quantity_calc: 3, unit_price_display: 2, unit_price_calc: 4 }
+  const ORG_SIREN = '900000001'
   const organization: Record<string, unknown> = {
-    id: 'o-demo', name: 'Atelier Martin Rénovation', vat_regime: 'normal', vat_exigibility: 'encaissements',
-    legal_form: 'SARL', capital: '10 000', org_siren: '000000000', rcs_city: 'Exempleville', vat_number: 'FR00000000000',
-    phone: '01 00 00 00 00', email: 'contact@exemple.fr', website: 'www.exemple.fr',
+    id: 'o-demo', org_id: 'o-demo', org_name: 'Atelier Martin Rénovation', org_siren: ORG_SIREN, org_siret: '90000000100013',
+    vat_regime: 'quarterly', vat_exigibility: 'encaissements', accounting_regime: 'simplified',
+    legal_form: 'SARL', capital: '10000', capital_variable: false, rcs_city: 'Exempleville', vat_number: 'FR00900000001', ape_code: '4332A',
+    address: { voie: '3 rue de l’Exemple', complement: null, code_postal: '35000', commune: 'Exempleville', pays: 'France' },
+    phone: '01 00 00 00 00', email: 'contact@exemple.fr', website: 'www.exemple.fr', billing_siret: null,
+    objet_social: 'Travaux de menuiserie, rénovation et aménagement intérieur.', date_cloture_exercice: '1231', date_immatriculation_rcs: '2019-03-14',
+    last_enriched_at: new Date().toISOString(), manual_fields: ['vat_number'], has_logo: false,
   }
+  const etab = (n: string, siege: boolean, voie: string, etat = 'A') => ({
+    siret: `${ORG_SIREN}${n}`, nic: n, siege, etat, activite_principale: '43.32A', adresse: { voie, code_postal: '35000', commune: 'Exempleville' },
+  })
+  const orgCompany = {
+    siren: ORG_SIREN, denomination: 'ATELIER MARTIN RENOVATION', nom_complet: 'ATELIER MARTIN RENOVATION (AMR)', categorie_entreprise: 'PME',
+    caractere_employeur: 'O', date_mise_a_jour: '2026-11-30', etat: 'A', activite_principale: '43.32A', section_activite_principale: 'F',
+    tranche_effectifs_libelle: '3 à 5 salariés', tranche_effectifs_annee: '2024', nombre_etablissements: 2,
+    siege: etab('00013', true, '3 rue de l’Exemple'),
+    etablissements_actifs: [etab('00013', true, '3 rue de l’Exemple'), etab('00021', false, '8 zone artisanale'), etab('00039', false, '1 quai Fictif', 'F')],
+    nombre_etablissements_actifs: 4,
+  }
+  const shareholders: Shareholder[] = [
+    { id: 'sh1', type: 'physical', first_name: 'Claire', last_name: 'Martin', quality: 'Gérante', shares_count: 600, ownership_pct: 60, entry_date: '2019-03-14', exit_date: null, address: null, representatives: [], created_at: '' },
+    { id: 'sh2', type: 'legal', company_name: 'Holding Exemple', company_siren: '900000002', quality: null, shares_count: 400, ownership_pct: 40, entry_date: '2021-01-04', exit_date: null, address: { voie: '5 avenue Fictive', code_postal: '35000', commune: 'Exempleville' }, representatives: [{ id: 'r1', first_name: 'Paul', last_name: 'Martin', quality: 'Président', created_at: '' }], created_at: '' },
+  ]
+  const orgField: Record<string, string> = { name: 'org_name', siret: 'org_siret', siren: 'org_siren' }
   let printStyle = { style: 'moderne' }
   const documentHeader: Record<string, boolean> = { show_logo: true, show_company_name: true }
   const footerOpts: Record<string, boolean> = { show_phone: true, show_email: true, show_website: false, footer_logo_first_page: true, footer_logo_other_pages: false, show_page_number: true }
@@ -96,6 +118,8 @@ export function createSettingsPreview(notice: Notice) {
     if (url === '/billing/invoice-columns') return invoiceCols
     if (url === '/billing/document-styling') return styling
     if (/^\/organizations\/[^/]+\/logo$/.test(url)) return { logo_b64: null }
+    if (/^\/organizations\/[^/]+\/shareholders$/.test(url)) return shareholders
+    if (url === `/companies/${ORG_SIREN}`) return orgCompany
     if (/^\/organizations\/[^/]+$/.test(url)) return organization
 
     if (url === '/storage/connections') return storage
@@ -105,6 +129,23 @@ export function createSettingsPreview(notice: Notice) {
 
   function post(url: string, body?: unknown): unknown {
     const b = (body ?? {}) as Body
+    if (/^\/organizations\/[^/]+\/enrich$/.test(url)) return { ok: true }
+    if (/^\/organizations\/[^/]+\/logo$/.test(url)) {
+      notice('Logo enregistré (simulation)')
+      organization.has_logo = false
+      return { organization_id: 'o-demo', logo_b64: '' }
+    }
+    if (/^\/organizations\/[^/]+\/shareholders$/.test(url)) {
+      const sh: Shareholder = { id: `sh${Date.now()}`, type: 'physical', representatives: [], created_at: '' }
+      shareholders.push(sh)
+      return sh
+    }
+    const rep = /^\/organizations\/[^/]+\/shareholders\/([^/]+)\/representatives$/.exec(url)
+    if (rep) {
+      const r = { id: `r${Date.now()}`, first_name: '', last_name: '', quality: null, created_at: '' }
+      shareholders.find((x) => x.id === rep[1])?.representatives.push(r)
+      return r
+    }
     if (url === '/billing/bank-accounts') {
       if (b.is_default) bankAccounts.forEach((a) => (a.is_default = false))
       bankAccounts.push({ id: `ba${Date.now()}`, label: String(b.label), bank_name: (b.bank_name as string) ?? null, iban: String(b.iban), bic: (b.bic as string) ?? null, is_default: Boolean(b.is_default), rib_attachment_id: null, rib_url: null, rib_reference: null })
@@ -139,6 +180,22 @@ export function createSettingsPreview(notice: Notice) {
   function patch(url: string, body?: unknown): unknown {
     const b = (body ?? {}) as Body
     if (/^\/organizations\/[^/]+\/modules$/.test(url)) return {}
+    if (/^\/organizations\/[^/]+$/.test(url)) {
+      for (const [k, v] of Object.entries(b)) organization[orgField[k] ?? k] = v
+      return { ok: true }
+    }
+    const repPatch = /^\/organizations\/[^/]+\/shareholders\/([^/]+)\/representatives\/([^/]+)$/.exec(url)
+    if (repPatch) {
+      const r = shareholders.find((x) => x.id === repPatch[1])?.representatives.find((x) => x.id === repPatch[2])
+      if (r) Object.assign(r, b)
+      return r ?? {}
+    }
+    const shPatch = /^\/organizations\/[^/]+\/shareholders\/([^/]+)$/.exec(url)
+    if (shPatch) {
+      const sh = shareholders.find((x) => x.id === shPatch[1])
+      if (sh) Object.assign(sh, b)
+      return sh ? { ...sh } : {}
+    }
     const account = /^\/billing\/bank-accounts\/([^/]+)$/.exec(url)
     if (account) {
       if (b.is_default) bankAccounts.forEach((a) => (a.is_default = false))
@@ -185,6 +242,15 @@ export function createSettingsPreview(notice: Notice) {
       if (i >= 0) items.splice(i, 1)
       return { ok: true }
     }
+    const repDel = /^\/organizations\/[^/]+\/shareholders\/([^/]+)\/representatives\/([^/]+)$/.exec(url)
+    if (repDel) {
+      const sh = shareholders.find((x) => x.id === repDel[1])
+      if (sh) sh.representatives = sh.representatives.filter((r) => r.id !== repDel[2])
+      return { ok: true }
+    }
+    const shDel = /^\/organizations\/[^/]+\/shareholders\/([^/]+)$/.exec(url)
+    if (shDel) return del(shareholders, shDel[1])
+    if (/^\/organizations\/[^/]+\/logo$/.test(url)) return { ok: true }
     const rib = /^\/billing\/bank-accounts\/([^/]+)\/rib$/.exec(url)
     if (rib) {
       const a = bankAccounts.find((x) => x.id === rib[1])
