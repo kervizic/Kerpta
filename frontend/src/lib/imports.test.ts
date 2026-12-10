@@ -129,7 +129,7 @@ describe('import IA - liste et etats', () => {
     expect(confidenceInfo('0.85')).toEqual({ label: '85 %', tone: 'success' })
     expect(confidenceInfo(0.5)).toEqual({ label: '50 %', tone: 'warning' })
     expect(confidenceInfo(0.49)).toEqual({ label: '49 %', tone: 'danger' })
-    expect(confidenceInfo(null)).toEqual({ label: '-', tone: 'neutral' })
+    expect(confidenceInfo(null)).toEqual({ label: '—', tone: 'neutral' })
   })
 
   it('test_type_de_document_vers_document_cree', () => {

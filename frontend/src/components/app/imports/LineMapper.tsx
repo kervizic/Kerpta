@@ -31,6 +31,7 @@ import {
   addSub,
   autoMatchQuoteLines,
   confidenceInfo,
+  formatQuantity,
   freeMappings,
   groupQuoteLines,
   importLineTotal,
@@ -59,7 +60,7 @@ export interface LineMapperProps {
   readOnly?: boolean
 }
 
-const euro = (v: number | string | null | undefined) => (num(v) == null ? '-' : formatEuro(num(v) as number))
+const euro = (v: number | string | null | undefined) => (num(v) == null ? '—' : formatEuro(num(v) as number))
 
 export function LineMapper({ importLines, clientId, mappings, onChange, readOnly = false }: LineMapperProps) {
   const [quotePanel, setQuotePanel] = useState(false)
@@ -154,8 +155,8 @@ function QuoteImportPanel({
         onSelect: () => onApplyAll((lines) => (q.lines.length > 0 ? autoMatchQuoteLines(lines, q) : freeMappings(lines))),
         children: q.lines.map((ql) => ({
           key: ql.id,
-          label: `L${ql.position + 1} · ${ql.description || '-'}`,
-          aside: `${num(ql.quantity) ?? 0} × ${euro(ql.unit_price)}`,
+          label: `L${ql.position + 1} · ${ql.description || '—'}`,
+          aside: `${formatQuantity(ql.quantity)} × ${euro(ql.unit_price)}`,
           onSelect: () => onApplyLine(makeQuoteLineSub(ql, ql.id, q.number, q.id)),
         })),
       })),
@@ -231,8 +232,8 @@ function LineSearch({ line, clientId, onPick, onClose }: { line: ImportLine; cli
         onSelect: () => onPick(g.lines.map(quoteResultToSub)),
         children: g.lines.map((ql) => ({
           key: ql.line_id,
-          label: `L${ql.position + 1} · ${ql.description || '-'}`,
-          aside: `${num(ql.quantity) ?? 0} × ${euro(ql.unit_price)}`,
+          label: `L${ql.position + 1} · ${ql.description || '—'}`,
+          aside: `${formatQuantity(ql.quantity)} × ${euro(ql.unit_price)}`,
           onSelect: () => onPick([quoteResultToSub(ql)]),
         })),
       })),
@@ -297,19 +298,18 @@ function LineRow({
   const [searching, setSearching] = useState(false)
   const conf = confidenceInfo(line.match_confidence)
   const mapped = subs.length > 0
-  const qty = num(line.extracted_quantity)
   const vat = num(line.extracted_vat_rate)
 
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body text-foreground">{line.extracted_designation || line.extracted_description || '-'}</span>
+          <span className="text-body text-foreground">{line.extracted_designation || line.extracted_description || '—'}</span>
           {line.extracted_reference && <span className="text-caption text-muted-foreground">{line.extracted_reference}</span>}
           <ToneBadge tone={conf.tone}>{conf.label}</ToneBadge>
         </div>
         <p className="text-caption text-muted-foreground tabular-nums">
-          {qty ?? '-'} × {euro(line.extracted_unit_price)} = {formatEuro(importLineTotal(line))}
+          {formatQuantity(line.extracted_quantity)} × {euro(line.extracted_unit_price)} = {formatEuro(importLineTotal(line))}
           {line.extracted_unit ? ` (${line.extracted_unit})` : ''}
           {vat != null ? ` · TVA ${formatRate(vat)}` : ''}
         </p>
