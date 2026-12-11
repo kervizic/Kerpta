@@ -10,7 +10,7 @@ Quelques choix ont été arrêtés depuis la première version de cette roadmap 
 
 ---
 
-## La refonte de l'interface : écrite, dernière étape à mettre en ligne
+## La refonte de l'interface : livrée sur le serveur de test, essais avec un vrai compte restants
 
 Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les six premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre), les écrans de vente (Factures, Suivi, Contrats avec une règle de calcul de TVA unique identique à celle du serveur, puis Clients, Catalogue et Import IA), les réglages, et enfin l'entrée dans l'application (connexion, invitation, onboarding), un premier tableau de bord et le site vitrine (livrés sur le serveur de test le 10 décembre ; les parcours avec un vrai compte restent à vérifier). Le grand ménage final (étape 7 : ancien code et dépendances inutiles retirés, derniers écarts de cohérence corrigés, contrôle des saisies, « Attachement » retiré de la création des devis) est livré et mis en ligne sur le serveur de test le 11 décembre 2026, puis vérifié à l'écran sans compte connecté ; les parcours avec un vrai compte restent à essayer.
 
