@@ -226,14 +226,25 @@ ADMIN_EMAIL = "admin@example.test"
 
 @pytest_asyncio.fixture
 async def setup_state(db: AsyncSession):
-    """Prépare et valide l'un des états : neuve, terminee, terminee_sans_admin,
-    admin_sans_completed, illisible (table platform_config renommée, rétablie au démontage)."""
+    """Prépare et valide l'un des états : neuve, neuve_etape_3 (ligne platform_config non terminée
+    à l'étape 3, aucun utilisateur), terminee, terminee_sans_admin, admin_sans_completed, illisible
+    (table platform_config renommée, rétablie au démontage)."""
     hidden = False
 
     async def prepare(state: str) -> SetupState:
         nonlocal hidden
         member_id = uuid4()
         if state == "neuve":
+            return SetupState(member_id=member_id, admin_id=None)
+        if state == "neuve_etape_3":
+            await db.execute(
+                text(
+                    "INSERT INTO platform_config (id, setup_completed, setup_step) "
+                    "VALUES (:id, false, 3)"
+                ),
+                {"id": str(uuid4())},
+            )
+            await db.commit()
             return SetupState(member_id=member_id, admin_id=None)
         completed, with_admin = {
             "terminee": (True, True),
@@ -311,7 +322,8 @@ def jwt_token(claims: dict, key: str, alg: str = "HS256") -> str:
     def b64(data: bytes) -> str:
         return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
-    signing_input = f"{b64(json.dumps({'alg': alg, 'typ': 'JWT'}).encode())}.{b64(json.dumps(claims).encode())}"
+    header = b64(json.dumps({"alg": alg, "typ": "JWT"}).encode())
+    signing_input = f"{header}.{b64(json.dumps(claims).encode())}"
     signature = (
         "" if alg == "none"
         else b64(hmac.new(key.encode(), signing_input.encode(), hashlib.sha256).digest())
