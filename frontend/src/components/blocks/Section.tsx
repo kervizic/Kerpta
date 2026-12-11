@@ -27,7 +27,7 @@ export function Section({ title, description, actions, flush = false, className,
   const shape = useShape()
   const nested = useContext(InSectionContext)
   const flat = useInOverlay() || nested
-  const hasHeader = Boolean(title || actions)
+  const hasHeader = Boolean(title || description || actions)
   if (flat) {
     // Dans un Overlay : meme titre de section, sans carte ; un filet separe les sections.
     return (

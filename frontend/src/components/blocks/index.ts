@@ -5,7 +5,7 @@
 // Kit de blocs Kerpta (spec 19, section 3). Les pages n'importent que d'ici.
 
 export { Button, IconButton, type ButtonProps, type ButtonVariant, type IconButtonProps } from './Button'
-export { Page, type PageProps } from './Page'
+export { Page, PageTitle, type PageProps } from './Page'
 export { Section, type SectionProps } from './Section'
 export {
   DataList,

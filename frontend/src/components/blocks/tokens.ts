@@ -27,3 +27,9 @@ export const WEIGHT: Record<'normal' | 'semibold' | 'bold', CSSProperties> = {
   semibold: { fontVariationSettings: fontWeights.semibold },
   bold: { fontVariationSettings: fontWeights.bold },
 }
+
+/** Largeur maximale d'une page : seule ecriture de la valeur. */
+export const PAGE_MAX_WIDTH = 'max-w-6xl'
+
+/** Largeur et marges laterales d'une page : bloc Page et barre du haut de la vitrine. */
+export const PAGE_FRAME = `mx-auto w-full ${PAGE_MAX_WIDTH} px-4 md:px-6`

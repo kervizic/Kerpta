@@ -7,8 +7,10 @@
 
 import { Github, Moon, Sun } from 'lucide-react'
 import { Button, IconButton, ToneBadge } from '@/components/blocks'
+import { PAGE_FRAME } from '@/components/blocks/tokens'
 import { Logo } from '@/components/app/shell/Logo'
 import { navigate } from '@/hooks/useRoute'
+import { cn } from '@/lib/utils'
 import { useThemeStore } from '@/stores/themeStore'
 import { GITHUB_URL } from './content'
 
@@ -23,7 +25,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
       {/* Meme largeur que le bloc Page qui suit. */}
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-3 px-4 md:px-6">
+      <div className={cn(PAGE_FRAME, 'flex h-14 items-center justify-between gap-3')}>
         <div className="flex items-center gap-3">
           <Logo />
           <ToneBadge tone="brand" className="hidden sm:inline-flex">

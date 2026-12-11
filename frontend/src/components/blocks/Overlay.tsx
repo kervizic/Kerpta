@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { Button, IconButton } from './Button'
+import { PAGE_MAX_WIDTH } from './tokens'
 
 export type OverlaySize = 'sm' | 'md' | 'lg' | 'full'
 
@@ -71,7 +72,7 @@ export function Overlay({
         {...(description ? {} : { 'aria-describedby': undefined })}
         className={cn(
           'flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0',
-          size === 'full' && 'max-w-6xl',
+          size === 'full' && PAGE_MAX_WIDTH,
         )}
       >
         <header className="flex items-start gap-3 border-b border-border px-5 py-4">

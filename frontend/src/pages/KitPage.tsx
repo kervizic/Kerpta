@@ -169,6 +169,9 @@ function KitCatalog() {
         <SettingsDemo />
         <Anchor id="etats" />
         <StatesDemo />
+        <Section description="Section sans titre ni actions : sa description s'affiche seule.">
+          <p className="text-body text-muted-foreground">Contenu de la section.</p>
+        </Section>
         <Anchor id="ecran-devis" />
         <Section
           title="Écran Devis assemblé"

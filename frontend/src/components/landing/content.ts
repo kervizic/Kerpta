@@ -7,7 +7,6 @@
 // fonctionnalites : celles de la barre laterale.
 
 import {
-  BookOpen,
   Briefcase,
   Bug,
   ClipboardList,
@@ -107,7 +106,6 @@ export const FOOTER = {
   trustpilot: { label: 'Évaluez-nous sur Trustpilot', href: 'https://fr.trustpilot.com/review/kerpta.fr' },
   links: [
     { icon: Github, label: 'GitHub', href: GITHUB_URL },
-    { icon: BookOpen, label: 'Documentation', href: `${GITHUB_URL}/wiki` },
     { icon: Bug, label: 'Signaler un bug', href: `${GITHUB_URL}/issues` },
   ] as readonly { icon: LucideIcon; label: string; href: string }[],
   license: 'Licence AGPL-3.0 - © 2026 Kerpta',

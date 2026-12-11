@@ -10,7 +10,7 @@ import { EntryFrame } from './EntryFrame'
 
 export function CallbackView({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   return (
-    <EntryFrame>
+    <EntryFrame title="Connexion">
       {error !== null ? (
         <ErrorState title="Erreur de connexion" description={error} onRetry={onRetry} />
       ) : (
