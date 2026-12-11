@@ -39,7 +39,8 @@ Reference : `docs/Agent/19 - Refonte UI.md` (prime en cas d'ecart).
 - Donnees : hooks TanStack Query par domaine dans `src/hooks/`, construits sur `orgGet/orgPost/orgPatch/orgDelete` via `lib/apiContext.tsx` ; pas de fetch direct ni de chargement `useState` + `useEffect`
 - Logique pure (calculs, filtres, formulaire <-> charge utile) dans `src/lib/`, testee par vitest ; calculs de montants dans `lib/money.ts` (alignes sur le backend)
 - Statuts : registre unique `lib/status.ts` + bloc `StatusBadge`
-- `formStyles.ts` : pont en voie de suppression, INTERDIT dans le code nouveau
+- Un seul exemplaire : titre `PageTitle`, largeur `PAGE_FRAME`, option vide `NO_VALUE`, valeur absente `NOT_PROVIDED` dans les fiches (rien dans les listes), jamais de tiret cadratin
+- Saisies : le serveur (Pydantic) fait reference ; cote front, pas de bibliotheque de schema, regles de format et de borne en fonctions pures de `src/lib/` (`validation.ts`...) testees par vitest, message sous le champ, envoi desactive
 - Icones : `lucide-react` uniquement
 - Couleur kerpta = token `primary` (#ff9900), accent seulement - jamais orange-* Tailwind
 - Dark mode : par les tokens (classe `.dark` sur `<html>`), rien a ecrire dans les pages

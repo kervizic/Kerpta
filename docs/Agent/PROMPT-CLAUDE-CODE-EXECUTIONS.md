@@ -1,5 +1,7 @@
 # PROMPT — Refonte Documents d'Execution
 
+> Avertissement (2026-12-11) : `formStyles.ts`, cité plus bas, n'existe plus (supprimé à l'étape 7 de la refonte UI). Pour le frontend, suivre `docs/Agent/19 - Refonte UI.md` et `docs/Agent/03 - Interface Utilisateur.md` (kit de blocs, tokens du thème).
+
 Tu vas implementer la refonte complete de l'architecture documentaire de Kerpta. Les commandes, bons de livraison, attachements et situations d'avancement sont unifies dans un concept unique : les **documents d'execution**.
 
 Lis d'abord ces fichiers de reference :

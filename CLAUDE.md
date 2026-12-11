@@ -20,7 +20,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 | Couche | Technologie |
 |--------|-------------|
 | Frontend | React 19 + Vite 6 + TypeScript strict + Tailwind CSS v4 (`@tailwindcss/vite`, theme `@theme` dans `index.css`) + shadcn/ui (Radix) + motion + TanStack Router/Query + Zustand |
-| UI | Tokens de theme shadcn + tons semantiques, police Inter variable auto-hebergee, refonte en cours : `docs/Agent/19 - Refonte UI.md` |
+| UI | Tokens de theme shadcn + tons semantiques, police Inter variable auto-hebergee, refonte : `docs/Agent/19 - Refonte UI.md` |
 | Backend | Python 3.12 + FastAPI + SQLAlchemy 2.0 async + Alembic + Pydantic v2 |
 | Auth | Supabase Auth self-hosted - OAuth uniquement (Google/Microsoft/Apple) |
 | BDD | PostgreSQL 18 + RLS isolation par organization_id |
@@ -64,15 +64,15 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 
 ## Architecture frontend
 
-**Refonte UI en cours : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 6 faites (coque, ventes, reglages, entree et vitrine), etape 7 (cloture) a venir.
+**Refonte UI : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 7 ecrites et relues sur `beta`. Le code de l'etape 7 (cloture, commits `1375374` a `f7c47aa`) n'est encore ni construit ni deploye : build, deploiement et verification a l'ecran en attente de l'autorisation d'Emmanuel (le serveur de test sert `e555cc9`).
 
 - **Une page = un assemblage de blocs** de `src/components/blocks/` (import unique `@/components/blocks`) : Page, Section, DataList, Overlay, ConfirmDialog, Field, controles, LineEditor, Totals, StatusBadge, Money, DateText, SettingsList, EmptyState... Une page declare des donnees (colonnes, champs, actions) et les passe aux blocs. Cible : moins de 300 lignes par fichier
 - **Zero valeur en dur** dans les pages et les blocs : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]`. Tokens du theme uniquement. Si un besoin n'existe pas dans le kit, on l'ajoute au kit, jamais dans la page
 - `src/components/ui/` : composants @fluid (et shadcn) installes par URL de registre, **jamais modifies** (on les enveloppe ou on les compose)
 - `src/components/app/` : blocs metier par domaine (coque `shell/`, `documents/` pour les composants communs aux documents a lignes, `quotes/`, `invoices/`, `executions/`, `contracts/`, `clients/`, `catalog/`, `imports/`, `settings/`, `entry/` pour les ecrans hors coque, `onboarding/`, `dashboard/`) ; vitrine dans `src/components/landing/` ; pages dans `src/pages/`
 - **Donnees** : un fichier de hooks TanStack Query par domaine dans `src/hooks/` (`useQuotes.ts`, `useClients.ts`...), construits sur `orgGet/orgPost/orgPatch/orgDelete` via `src/lib/apiContext.tsx` (adaptateur factice seulement dans les apercus `/kit?ecran=...`). Organisation active dans chaque cle de cache (`useOrgScope`). Pas de fetch direct, pas de chargement `useState` + `useEffect`
-- **Logique pure** (calculs, parametres de liste, formulaire <-> charge utile) dans `src/lib/`, testee par vitest : `money.ts` (formule de TVA unique alignee sur le backend, calcul en centimes : decision du 2026-12-10, implementee a l'etape 4), `status.ts` (registre statut -> libelle + ton), `roles.ts` (registre des libelles de role), `session.ts` (retour de connexion, destination apres connexion), `quotes.ts`, `documentLines.ts`...
-- **`src/lib/formStyles.ts` : plus importe nulle part depuis l'etape 6, INTERDIT dans le code nouveau, supprime a l'etape 7**
+- **Logique pure** (calculs, parametres de liste, formulaire <-> charge utile) dans `src/lib/`, testee par vitest : `money.ts` (formule de TVA unique alignee sur le backend, calcul en centimes : decision du 2026-12-10, implementee a l'etape 4), `status.ts` (registre statut -> libelle + ton), `roles.ts` (registre des libelles de role), `session.ts` (retour de connexion, destination apres connexion), `validation.ts` (regles de saisie, voir Securite), `quotes.ts`, `documentLines.ts`...
+- **Un seul exemplaire** : titre d'ecran `PageTitle` (seul `<h1`), largeur `PAGE_FRAME` / `PAGE_MAX_WIDTH` (`blocks/tokens.ts`), option vide `NO_VALUE`, valeur absente `NOT_PROVIDED` (« Non renseigne ») dans les fiches, rien dans les listes ; jamais de tiret cadratin comme valeur vide
 - **Icones : `lucide-react` uniquement**
 - **Theme** : Tailwind v4, pas de `tailwind.config.js`. Tout est dans `src/index.css` :
   - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter variable auto-hebergee) et `font-sarpanch` (logo uniquement)
@@ -114,7 +114,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 
 - Jamais committer .env, secrets, cles API, tokens
 - Jamais modifier .github/workflows/ sans instruction explicite
-- Validation : Pydantic (backend) + Zod (frontend) pour toute entree utilisateur
+- Validation : le serveur (Pydantic) reste la reference de validation. Cote frontend, aucune bibliotheque de schema : toute regle de format ou de borne (email, SIREN, dates, pourcentages, taux...) est une fonction pure de `src/lib/` (`validation.ts` et les modules de domaine), testee par vitest, qui rend le message affiche sous le champ ; un champ obligatoire vide desactive l'action d'envoi
 
 ## Tests
 
@@ -149,7 +149,7 @@ frontend/src/
   pages/app/         <- pages applicatives (QuotesPage, ExecutionsPage, InvoicesPage...)
   pages/kit/         <- apercus /kit?ecran=... (adaptateur factice previewApi.ts)
   stores/            <- state Zustand (authStore, moduleStore, themeStore)
-  lib/               <- logique pure testee (money, status, roles, session, quotes, documentLines...), apiContext, orgApi ; formStyles.ts (plus importe, a supprimer)
+  lib/               <- logique pure testee (money, status, roles, session, quotes, documentLines, validation...), apiContext, orgApi
 ```
 
 ## Checklist avant toute modification de code

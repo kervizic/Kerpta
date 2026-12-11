@@ -8,6 +8,11 @@ Chemins relatifs à `frontend/src/`. Ce relevé sert à écrire la règle de val
 `CLAUDE.md` et à lister ce qui n'est contrôlé nulle part ; ce n'est pas une preuve de
 comportement (rien n'a été essayé).
 
+**Mis à jour à la clôture (2026-12-11, `f7c47aa`)** : saisies Z1 à Z10 passées en code **L**
+(`lib/validation.ts`, branché par T7 à T10, relu, ni construit ni essayé à l'écran) ; email de
+l'onboarding sur `emailError` (plus d'`EMAIL_PATTERN` dans `onboarding.ts`) ; `zod`,
+`react-hook-form` et `@hookform/resolvers` retirés de `package.json`.
+
 ## Constat d'ensemble
 
 Le frontend n'utilise plus aucune bibliothèque de schéma (`zod`, `react-hook-form` et
@@ -15,14 +20,14 @@ Le frontend n'utilise plus aucune bibliothèque de schéma (`zod`, `react-hook-f
 
 | Code | Contrôle | Où |
 |---|---|---|
-| **L** | Fonction pure de `src/lib/`, testée par vitest, qui rend le message affiché sous le champ | `onboarding.ts` (`sirenInputError`, `createOrgErrors`, `EMAIL_PATTERN` local), `apiKeys.ts` (`inpiErrors`, `s3Errors`), `billing.ts` (`bankAccountErrors`), `storage.ts` (`ftpErrors`), `organization.ts` (`logoFileError`), `catalog.ts` (`isDiscountValid`), `clients.ts` (`canSearch`), `imports.ts` (`canImportToCatalog`), `session.ts` (`isInviteToken`) |
+| **L** | Fonction pure de `src/lib/`, testée par vitest, qui rend le message affiché sous le champ | `validation.ts` (Z1 à Z10, `emailError`), `onboarding.ts` (`sirenInputError`, `createOrgErrors` sur `emailError`), `apiKeys.ts` (`inpiErrors`, `s3Errors`), `billing.ts` (`bankAccountErrors`), `storage.ts` (`ftpErrors`), `organization.ts` (`logoFileError`), `catalog.ts` (`isDiscountValid`), `clients.ts` (`canSearch`), `imports.ts` (`canImportToCatalog`), `session.ts` (`isInviteToken`) |
 | **C** | Contrôle écrit dans le composant : bouton d'envoi désactivé tant qu'un champ obligatoire est vide, sans message ni test | `QuoteOverlay` (client), `ClientCreateOverlay` et `ProductCreateOverlay` (nom), `ImportOverlay` (fichier), `ProductSubLists` (client d'une variante), `AiProviderOverlay`, `BillingProfileOverlay` (nom), `VatRoundingSections` (taux), `ColumnsSections` (clé, titre) |
 | **K** | Contrainte du contrôle du kit : liste fermée (`SelectInput`, `ChoiceList`, interrupteur), sélecteur de date, `MoneyInput` (ne garde que chiffres, signe moins et séparateur décimal, sans borne), `maxLength`, `accept` d'un sélecteur de fichier | partout |
 | **S** | Seulement le serveur (Pydantic ou service) ; l'erreur revient en message générique (« Vérifiez les champs puis réessayez. ») | voir tableaux |
 | **T** | Texte libre sans format attendu (nom, libellé, note, référence) ; aucune validation nécessaire au-delà de la longueur | voir tableaux |
 | **0** | **Contrôlé nulle part** : ni par le frontend, ni par le schéma du serveur lu | voir la liste en fin de document |
 
-Conclusion : la règle « Zod pour toute entrée utilisateur » est fausse aujourd'hui, et la règle
+Conclusion (relevé initial) : la règle « Zod pour toute entrée utilisateur » est fausse aujourd'hui, et la règle
 « toute entrée utilisateur est validée par des fonctions pures testées dans `src/lib/` » le serait
 aussi (contrôles **C** dans les composants, saisies **0**). La spec retient une règle qui décrit
 ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de validation).
@@ -35,7 +40,7 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Client | C (actions désactivées sans client) + S |
 | Type de document | K (types de l'organisation) ; S (`devis`, `bpu`, `attachement` seulement) |
 | Date d'émission | K |
-| Date d'expiration | K ; **0** : peut être antérieure à la date d'émission (serveur : `date` sans contrôle d'ordre) |
+| Date d'expiration | K ; L (`expiryDateError`, Z4) ; serveur : `date` sans contrôle d'ordre |
 | Profil de facturation | K |
 | N° de commande client (acceptation) | T |
 
@@ -46,21 +51,21 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Quantité | K (`MoneyInput`, négatif et zéro acceptés) ; S (`gt=0`, message générique) |
 | Prix unitaire | K ; négatif accepté partout (légitime : ligne de déduction) |
 | TVA | K (taux de l'organisation) ; S (`0 <= taux <= 20`) |
-| Remise % | K ; **0** : négative ou supérieure à 100 acceptée (serveur : `discount_percent` sans borne), une remise de 150 % donne un HT négatif |
+| Remise % | K ; L (`discountPercentError` par `documentErrors`, Z1 : devis, factures, suivi hors situations, message sous la remise de la ligne) ; serveur : `discount_percent` sans borne |
 | Pourcentage d'avancement (situation) | borné 0 à 100 par `lib/executions.ts` (non testé à ce titre) |
 
 ### Options et récapitulatif (`DocumentOptionsFields`)
 | Saisie | Contrôle |
 |---|---|
 | Remise globale : type | K ; S (`percent`, `fixed`, `none`) |
-| Remise globale : valeur | K ; **0** : pourcentage au-delà de 100 ou négatif, montant négatif acceptés (serveur : `discount_value` sans borne) |
+| Remise globale : valeur | K ; L (`globalDiscountError`, Z2) ; serveur : `discount_value` sans borne |
 | Pied de page | T |
 
 ### Factures (`InvoiceHeaderFields`)
 | Saisie | Contrôle |
 |---|---|
 | Date d'émission | K |
-| Date d'échéance | K ; **0** : peut être antérieure à la date d'émission |
+| Date d'échéance | K ; L (`dueDateError`, Z5) |
 | Mode de règlement | K |
 | Référence client, N° de commande | T |
 
@@ -78,7 +83,7 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Recherche SIREN / SIRET / TVA | L (`canSearch`) + `maxLength` |
 | Dénomination / nom | C (création) ; fiche : nom vidé non envoyé ; S |
 | SIREN | S (9 caractères) |
-| Email du client (création et fiche) | **0** : `type="email"` sans effet sur l'envoi ; serveur : longueur seule |
+| Email du client (création et fiche) | L (`emailError`, Z8) ; serveur : longueur seule |
 | Téléphone, poste, notes, adresse, TVA intracommunautaire | T |
 | Email d'un contact | **0** (même constat) |
 | Profil de facturation | K |
@@ -100,7 +105,7 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Fichier | C (bouton désactivé sans fichier) ; type et taille contrôlés par le serveur (non relu) |
 | Type de document, client associé, action, article existant | K ; L (`canImportToCatalog`) |
 | Numéro, référence, N° de commande | T |
-| Dates d'émission et d'échéance | K ; **0** pour l'ordre des dates (même constat que les factures) |
+| Dates d'émission et d'échéance | K ; L pour l'ordre des dates (`dueDateError`, Z5 : enregistrement et validation désactivés) |
 | Lignes : description, quantité, PU, TVA | T / K (mêmes constats que les lignes de document) ; aucune saisie de remise de ligne |
 
 ## Réglages
@@ -109,10 +114,10 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 |---|---|---|
 | Ma structure | Dénomination, forme juridique, ville du RCS, objet social, adresse | T / K |
 | Ma structure | SIREN, SIRET, APE | `maxLength` ; S (SIREN 9 caractères) ; chiffres non contrôlés |
-| Ma structure | Capital social | `min=0` (attribut HTML, sans effet sur l'enregistrement à la sortie du champ) ; **0** pour un capital négatif (serveur non borné, non relu en détail) |
-| Ma structure | Email de contact | **0** (`type="email"` sans effet ; serveur : `str` libre) ; imprimé en pied des PDF |
+| Ma structure | Capital social | L (`capitalError` par `useCheckedCommit`, Z10 : valeur refusée ni enregistrée ni envoyée) ; serveur non borné |
+| Ma structure | Email de contact | L (`emailError`, Z6) ; serveur : `str` libre ; imprimé en pied des PDF |
 | Ma structure | Téléphone | T |
-| Ma structure | Site web | **0** (`type="url"` sans effet ; serveur : `str` libre) ; imprimé en pied des PDF |
+| Ma structure | Site web | L (`websiteError`, Z7) ; serveur : `str` libre ; imprimé en pied des PDF |
 | Ma structure | Régimes fiscaux | K |
 | Ma structure | Logo | L (`logoFileError`) + `accept` |
 | Ma structure, associés | Nom, prénom, dénomination, qualité, adresse | T |
@@ -129,10 +134,10 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Vente | BIC | S (11 caractères au plus) |
 | Vente | Profil : nom | C |
 | Vente | Profil : délai, type, jour du mois | K ; S (jour 1 à 31) |
-| Vente | Profil : pénalités, escompte | K ; **0** (taux négatif accepté) ; imprimés dans les mentions légales |
+| Vente | Profil : pénalités, escompte | K ; L (`nonNegativeRateError`, Z9 : bouton désactivé) ; imprimés dans les mentions légales. En « mentions manuelles » les taux sont masqués mais envoyés : un taux négatif ancien bloque l'enregistrement sans message visible |
 | Vente | Profil : mentions, note de règlement | T |
 | Vente | Listes (unités, modes de règlement) | T |
-| Vente | Taux de TVA | C (non vide) ; **0** : taux négatif, supérieur à 20, ou non numérique accepté par le service (`update_vat_rates`), alors que les lignes refusent un taux hors 0 à 20 |
+| Vente | Taux de TVA | L (`vatRateError`, Z3 : nombre 0 à 20, 2 décimales au plus, sans doublon) ; serveur (`update_vat_rates`) sans contrôle |
 | Vente | Arrondis | K |
 | Stockage | FTP : hôte, port, identifiant, mot de passe | L (`ftpErrors` : présents) ; port non borné |
 | Modules | Interrupteurs | K |
@@ -149,7 +154,7 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Connexion, retour de connexion | aucune saisie | - |
 | Invitation | jeton de l'adresse | L (`isInviteToken`) |
 | Onboarding, créer | SIREN ou SIRET | L (`sirenInputError`) |
-| Onboarding, créer | Nom, email | L (`createOrgErrors`, `EMAIL_PATTERN`) |
+| Onboarding, créer | Nom, email | L (`createOrgErrors`, `emailError`) |
 | Onboarding, créer | Régime de TVA | K |
 | Onboarding, créer | Téléphone | T |
 | Onboarding, rejoindre | Recherche | C (2 caractères, constante `ORG_SEARCH_MIN` de `lib/onboarding.ts`) |
@@ -158,7 +163,11 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 Tableau de bord, vitrine, aperçus : aucune saisie. Filtres de liste (`DataList`) : texte libre
 envoyé en paramètre de recherche, T.
 
-## Saisies contrôlées nulle part (code 0)
+## Saisies contrôlées nulle part au relevé (code 0)
+
+Z1 à Z10 sont désormais en code L (fonctions de `lib/validation.ts`, tests écrits dans
+`validation.test.ts`, non exécutés tant que le build n'a pas tourné). Restent en code 0 : Z11,
+Z12, Z13.
 
 | # | Saisie | Effet d'une valeur fausse | Sort retenu par la spec |
 |---|---|---|---|

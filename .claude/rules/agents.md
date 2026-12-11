@@ -32,5 +32,5 @@ Toujours inclure dans le prompt de l'agent :
 - Architecture : FastAPI + SQLAlchemy text() + Pydantic / React + TanStack Query
 - Multi-tenant strict : organization_id partout
 - Montants en Decimal, jamais float
-- Frontend : pages assemblees avec les blocs de `src/components/blocks`, tokens du theme uniquement, `formStyles.ts` interdit dans le code nouveau (spec 19)
+- Frontend : pages assemblees avec les blocs de `src/components/blocks`, tokens du theme uniquement, regles de saisie en fonctions pures de `src/lib/` sans bibliotheque de schema (spec 19 et spec 03)
 - L'app ne tourne PAS en local

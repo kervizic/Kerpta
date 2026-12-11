@@ -8,7 +8,12 @@ Skills à utiliser pendant tout le chantier : `impeccable` (qualité de design, 
 `fluid-functionalism` (composants @fluid, mouvement, survols).
 
 Cette spec remplace la section "Architecture frontend" de CLAUDE.md et la spec 03 là où elles
-divergent. `formStyles.ts` disparaît en fin de chantier.
+divergent. `formStyles.ts` (pont des anciennes pages) a été supprimé à l'étape 7.
+
+**État au 2026-12-11** : les étapes 0 à 7 sont écrites et relues sur `beta`. Le code de
+l'étape 7 (commits `1375374` à `f7c47aa`) n'a jamais été construit (ni `tsc`, ni vitest, ni
+`vite build`) ni déployé ; le serveur de test sert `e555cc9` (fin de l'étape 6). Build,
+déploiement et vérification à l'écran attendent l'autorisation d'Emmanuel (section 14).
 
 ---
 
@@ -120,7 +125,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
 | 5 | Réglages | **Livrée le 2026-12-10** (inventaire `19d` : 130 points, 0 en suspens, 3 défauts backend signalés ; détails section 11 et CHECKPOINT.md). Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section`, disposition commune `components/app/settings/`. Aperçus `/kit?ecran=reglages-structure`, `-documents`, `-vente`, `-stockage`, `-modules`, `-cles-api`, `-ia` | idem |
 | 6 | Entrée et vitrine | **Livrée le 2026-12-10 sur `beta`** (inventaire `19e` : 63 points, 0 en suspens ; spec `docs/usine/refonte-ui-etape6/spec.md` ; détails section 12). Connexion, retour de connexion et invitation dans un cadre centré commun (`components/app/entry/`) ; onboarding dans la coque (`components/app/onboarding/`), seul affiché sans organisation ; tableau de bord réel sans montant agrégé (`pages/app/DashboardPage.tsx`) ; vitrine réécrite sur les blocs, texte écrit dans le front (`components/landing/`). Plus aucun import de `formStyles.ts`. Aperçus `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` | idem ; parcours connectés à vérifier (spec de l'étape) |
-| 7 | Clôture | Suppression de `formStyles.ts` et de tout l'ancien code, retrait de `/kit` du menu public, mise à jour de CLAUDE.md, `.claude/rules/architecture.md` et spec 03, audit final | zéro valeur en dur hors `components/ui`, rapport final |
+| 7 | Clôture | **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à `f7c47aa`, spec `docs/usine/refonte-ui-etape7/spec.md` ; détails sections 13 et 14). Ancien code, CSS morte et 9 dépendances supprimés ; un seul titre d'écran, une seule largeur, une seule option vide, une seule liste de régimes de TVA ; focus et noms accessibles de la coque ; valeur absente sans tiret ; règles de saisie `lib/validation.ts` ; « Attachement » retiré de la saisie des devis ; CLAUDE.md, règles et specs à jour. `/kit` gardé à son adresse, sans aucun lien. **Build, déploiement et vérification à l'écran en attente de l'autorisation d'Emmanuel** | zéro valeur en dur hors `components/ui` (vérifié dans le code), rapport final (section 14) ; build VPS non fait |
 
 ## 5. Contraintes d'exécution
 
@@ -146,6 +151,8 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   @fluid ou décidées par Emmanuel : `@base-ui/react` (input-group @fluid, même en saveur Radix),
   `@daypicker/react` 10 (calendar et date-picker @fluid), `@tanstack/react-table` (data-table @fluid),
   `sonner` (Toast), `tailwind-merge` 3, `vitest` 5, `zod` 4 et `@hookform/resolvers` 7.
+  Retirés à l'étape 7 (plus importés) : `@base-ui/react`, `@tanstack/react-table`, `zod`,
+  `@hookform/resolvers` (section 13).
 - `lucide-react` est la seule source d'icônes (confirmé le 2026-12-10, section 8). Les composants @fluid sont écrits dans
   `src/components/ui/` par URL de registre (pas de CLI) ; le bloc `sidebar-app` est installé dans
   `src/components/sidebar-app/` pour l'étape 3.
@@ -192,7 +199,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   - l'option `vatFormula` est supprimée. Implémentation et tests vitest (cas des demi-centimes :
     89,00 HT à 5,5 % -> 4,90 ; 0,35 HT à 10 % -> 0,04) à l'étape 4.
 - **Dépendances** : `tailwind-merge` 3, `vitest` 5, `zod` 4, `@hookform/resolvers` 7 (faites à
-  l'étape 2, voir `frontend/package.json`).
+  l'étape 2) ; `zod` et `@hookform/resolvers` retirés à l'étape 7.
 - **Étape 3 validée d'avance** (« continue d'avancer ») : arrêt pour validation levé, étape cochée.
   Les points « non vérifiés connecté » de CHECKPOINT.md restent à tester par Emmanuel.
 - **Aperçus publics** `/kit?ecran=<écran>` : vraie coque + vraie page sur l'adaptateur factice
@@ -207,7 +214,8 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   - 4b : Clients, Catalogue, Import IA.
 - **Retrait du type `attachement` des devis : reporté, à décider.** Il touche le schéma backend
   (`organizations.quote_document_types`, `quotes.document_type`) et les données existantes, alors
-  que ce chantier ne touche pas le backend (section 3).
+  que ce chantier ne touche pas le backend (section 3). Étape 7 : retiré de la saisie côté front
+  seulement (section 13) ; le retrait des données reste à décider.
 
 
 ## 9. Écarts décidés pendant l'étape 4a (2026-12-10, sans validation, réversibles)
@@ -332,4 +340,121 @@ Spec de l'étape : `docs/usine/refonte-ui-etape6/spec.md` (écarts détaillés e
   `Money`, `DescriptionList` et les colonnes, contraire à la règle du projet ; largeur `max-w-6xl`
   recopiée de `Page` dans `SiteHeader` ; `Section` n'affiche pas sa description sans titre ni
   actions ; constante `'__none__'` (option vide d'un `SelectInput`) recopiée dans 9 fichiers ; libellés de régime de TVA en double
-  (`lib/onboarding.ts`, `lib/organization.ts`).
+  (`lib/onboarding.ts`, `lib/organization.ts`). Tous traités à l'étape 7 (section 13).
+
+
+## 13. Écarts décidés pendant l'étape 7 (2026-12-11, décision déléguée, réversibles)
+
+Spec de l'étape : `docs/usine/refonte-ui-etape7/spec.md` (critères, preuves, écarts détaillés) ;
+plan : `plan.md` ; inventaire des saisies : `inventaire-saisies.md`.
+
+- **Supprimés** : `lib/formStyles.ts`, `lib/formatting.ts`, `test/setup.ts` (et `setupFiles` de
+  `vite.config.ts`), composants @fluid inutilisés `data-table`, `card`, `banner`, `input-group`,
+  `badge`, `context-menu`, `command-menu` (réinstallables par leur URL de registre), CSS morte
+  `.reveal-*` et `.typeset` d'`index.css`. Dépendances retirées : `zod`, `react-hook-form`,
+  `@hookform/resolvers`, `react-day-picker`, `date-fns`, `@tanstack/react-table`, `@base-ui/react`
+  (exécution), `@testing-library/react`, `@testing-library/jest-dom` (développement) ;
+  `react-day-picker` et `date-fns` restent dans le verrou comme dépendances de `@daypicker/react`.
+  Aucune dépendance ajoutée.
+- **Un seul exemplaire** : `PageTitle` (seul `<h1` du code, `text-display` gras) pour le bloc
+  `Page` et les écrans d'entrée ; `PAGE_MAX_WIDTH` / `PAGE_FRAME` (`tokens.ts`) pour `Page`, les
+  fenêtres plein écran et la barre de la vitrine ; `NO_VALUE` (`controls.tsx`) pour l'option vide
+  d'une liste ; `VAT_REGIMES` (`lib/organization.ts`) : « Franchise en base de TVA »,
+  « Trimestriel », « Mensuel », « Annuel », pour l'onboarding et Ma structure ; `emailError`
+  (`lib/validation.ts`) pour toute adresse email.
+- **Renommé** : `components/app/documents/LegacyPanels.tsx` (`useLegacyPanels`) devient
+  `DocumentPanels.tsx` (`useDocumentPanels`).
+- **Écrans d'entrée** : le retour de connexion reçoit le titre « Connexion » (choix du
+  développeur, la spec n'en fixait pas) ; titres en 28 px dans une colonne `max-w-sm` : deux
+  lignes probables à 390 px (accepté par la règle d'un seul style de titre, à confirmer sur
+  capture).
+- **Barre latérale** : cause du focus invisible trouvée : les entrées des groupes repliés étaient
+  atteignables par Tab (`aria-hidden` sans `inert` dans `ui/sidebar-core.tsx`) ; corrigé par
+  `inert` sur le `SidebarMenu` replié (`shell/Sidebar.tsx`). Le contour des entrées est dessiné
+  par le calque mobile du bloc @fluid. Noms accessibles de `sidebar-app` en français. Restent en
+  anglais dans `components/ui/` (aucune propriété pour les changer, à signaler au registre
+  @fluid) : rail « Resize or collapse sidebar », titre masqué « Sidebar » du tiroir mobile,
+  infobulles « Expand » / « Collapse », « Toggle Sidebar » (masqué aux lecteurs d'écran) ;
+  « Peek sidebar » n'est pas utilisé.
+- **Session et organisations** : `CreateStep` n'envoie qu'une création et reste inactif jusqu'à
+  la fin du rechargement des organisations ; contrat `onCreated` typé `(orgId) => unknown` (le
+  plan disait `Promise<void> | void`). `InvitePage` met de côté le jeton conforme dès le montage
+  (avec ou sans session, donc aussi avant un 401) et l'efface après acceptation, « Plus tard » ou
+  « Retour à l'application » ; s'il échoue sans clic sur « Retour », le jeton reste dans
+  `sessionStorage` de l'onglet (risque accepté). Arrivée sur le tableau de bord par
+  `atLeast(fetchOrgs, 2000)` (`lib/session.ts`). `moduleStore` ignore une réponse arrivée pour
+  une organisation qui n'est plus active.
+- **Valeur absente** : « Non renseigné » (`NOT_PROVIDED`) dans les fiches et champs en lecture ;
+  rien dans les colonnes, cartes, `Money`, `DateText` ; phrases adaptées (`invoicePdfLabel`).
+  `ContractOverlay` reçoit une garde pour une date absente. Plus aucun tiret cadratin ni
+  demi-cadratin hors registres ; titre du navigateur « Kerpta - Comptabilité française ».
+- **Saisies** : règles Z1 à Z10 dans `lib/validation.ts` (spec 03, « Validation des saisies »).
+  Lecture stricte des nombres : « 12. » et « .5 » refusés, avec un message bref pendant la
+  frappe ; une saisie non numérique reçoit « ne peut pas être négatif » (Z2 montant, Z9, Z10),
+  message inexact ; même chose pour un capital « 1e5 ». Les situations (`progress`) n'ont pas de
+  contrôle de remise de ligne (leurs lignes n'en ont pas de saisie : éditeur `ProgressLineEditor`).
+  Limites connues : dans l'import, fermer la fenêtre avec une échéance en erreur perd les
+  modifications faites depuis l'erreur ; colonne Remise (`w-20`) étroite pour le message ; si la
+  colonne Remise est masquée par le type de devis après une saisie fautive, le devis reste bloqué
+  sans message visible ; profil de facturation en « mentions manuelles » : taux masqués mais
+  envoyés, un taux négatif ancien bloque l'enregistrement sans message visible.
+- **Type « attachement »** : retiré des choix à la saisie et du filtre de la liste
+  (`quoteTypeOptions`, `FALLBACK_QUOTE_TYPES`) ; un devis existant de ce type le garde. Devis
+  fictif `q8` de l'aperçu passé en `attachement`. Non traité : « Dupliquer » un devis
+  `attachement` (backend `POST /quotes/{id}/duplicate`) recrée un devis `attachement` ;
+  `ContractOverlay` / `contractQuoteColumns` afficheraient la clé brute `attachement` avec la
+  liste de repli du front. Réglages > Documents et backend inchangés.
+- **Vitrine** : lien « Documentation » retiré du pied.
+- **`/kit`** : gardé à son adresse (Emmanuel s'en sert), aucun lien n'y mène.
+- **Règle de validation** de `CLAUDE.md` : « Zod (frontend) » remplacé par la règle de la spec 03.
+
+
+## 14. Rapport final (2026-12-11)
+
+**Livré** : sur `beta`, commits `1375374` (T1) à `f7c47aa` (T10), chacun relu et accepté. Aucun
+fichier `backend/` modifié par l'étape. Rien sur `main`.
+
+**Non fait, en attente de l'autorisation d'Emmanuel** : l'exploitant a refusé le build de
+contrôle et le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande
+d'Emmanuel. Donc : `tsc -b`, vitest et `vite build` n'ont jamais tourné sur ce code ; les tests
+écrits (`validation.test.ts`, `moduleStore.test.ts`, `session.test.ts`, `organization.test.ts`,
+`invoices.test.ts`, `imports.test.ts`, `quotes.test.ts`) ne sont pas exécutés ;
+https://kerpta.fr sert toujours `e555cc9`. Aucune mesure à l'écran de l'étape 7 n'est faite
+(titres, focus, noms accessibles, régimes affichés, bord gauche, `Section`, double clic,
+session expirée, Échap, liens externes, valeur absente à l'écran, saisies refusées, type
+attachement, clavier, contrastes, 390 px, clair / sombre, `impeccable` sur le rendu, console,
+réseau, captures). Ordre prévu : build et déploiement du seul service frontend sur le serveur de
+test, puis vérification T11 (plan).
+
+**Vérifié dans le code** (recherches de l'orchestrateur le 2026-12-11, `.captures/step7/statique/`,
+hors git) : plus de `formStyles` ni `formatting` ; aucun fichier orphelin hors `main.tsx` et
+`vite-env.d.ts` ; les 9 paquets absents de `package.json` et `vite.config.ts` ; plus de
+`.reveal-*` ni `.typeset` ; plus de `Legacy` hors registres ; `/kit` cité seulement par le
+routeur, les pages du kit et des commentaires ; un seul `<h1`, un seul `'__none__'`, un seul
+`max-w-6xl`, une seule expression d'email ; zéro tiret cadratin ou demi-cadratin hors registres ;
+zéro valeur en dur hors exclusions (hex, `rgb`/`hsl`, classes de palette, `text-[`, `rounded-[`,
+`shadow-[`, `dark:`) ; détecteur `impeccable` sur les sources : un seul constat, faux positif
+(`index.css`, bordure transparente de la poignée de défilement).
+
+**Reste à vérifier connecté** (en plus de l'étape 6) : création d'organisation réelle (un seul
+envoi), parcours d'invitation réel et reprise après session expirée, enregistrement réel des
+saisies contrôlées.
+
+**Bilan chiffré** (mesuré par l'analyste sur `beta` à `f7c47aa`, lignes comptées par fichier) :
+- Pages applicatives (`pages/app/`) : 16 fichiers, 1 297 lignes, la plus longue 209
+  (`DashboardPage`) ; toutes sous 300. Avant la refonte des réglages (fiche de l'usine,
+  2026-12-10) : `OrgSettingsPage` 1 779 lignes et `DocumentSettingsPage` 1 280, aujourd'hui 60
+  et 35.
+- Kit `components/blocks/` : 34 fichiers (plus `index.ts`), 3 663 lignes ; plus gros
+  `DataList` 596, `LineEditor` 421.
+- Tests vitest : 24 fichiers (11 le 2026-12-10), environ 300 cas (comptés par motif `it(` /
+  `test(`), non exécutés sur l'étape 7.
+- Dépendances : 9 retirées, aucune ajoutée ; restent 22 d'exécution et 14 de développement.
+- `frontend/src` : 289 fichiers, 47 353 lignes, dont 16 332 dans `components/ui/` (registres) et
+  2 900 de tests.
+
+**Renvois** (tableau de l'usine) : défauts backend (dont `users.last_login_at`), Z11 à Z13,
+retrait des données `attachement`, `npm run lint` inutilisable (ESLint 9 sans
+`eslint.config.*`), variables `--fs-*-compact` / `--lh-*-compact` devenues inutiles dans le bloc
+@fluid d'`index.css`, noms anglais de `components/ui/` à signaler au registre @fluid, limites des
+saisies listées en section 13.

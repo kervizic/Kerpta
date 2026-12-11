@@ -4,7 +4,7 @@
 
 Depuis décembre 2026, l'interface de Kerpta est **réécrite à neuf**. L'application n'étant pas encore en service, on a choisi de repartir d'une base saine plutôt que de retoucher les écrans un par un. Ce qui change, c'est la façon dont l'interface est construite et présentée ; ce que l'application sait faire reste identique. La feuille de route détaillée est dans la spec 19 (« Refonte UI »).
 
-À ce jour, tous les écrans sont réécrits : la coque (barre latérale, sélecteur d'organisation, thème), Devis, Factures, Suivi, Contrats, Clients, Catalogue, Import IA, les réglages, puis la connexion, l'invitation, l'onboarding, le tableau de bord et le site vitrine. Reste le grand ménage final (étape 7).
+Tous les écrans sont réécrits : la coque (barre latérale, sélecteur d'organisation, thème), Devis, Factures, Suivi, Contrats, Clients, Catalogue, Import IA, les réglages, puis la connexion, l'invitation, l'onboarding, le tableau de bord et le site vitrine. Le grand ménage final (étape 7 : ancien code retiré, derniers écarts de cohérence corrigés, contrôle des saisies) est écrit et relu le 11 décembre 2026, mais **pas encore mis en ligne** : il attend l'autorisation d'Emmanuel pour être construit et déployé sur le serveur de test, puis vérifié à l'écran. D'ici là, le serveur de test montre l'état de l'étape 6.
 
 ---
 
@@ -28,7 +28,7 @@ Le design repose sur des **gris neutres** avec une **touche d'orange Kerpta** (#
 
 Pour donner du sens aux états, on utilise **cinq tons, pas un de plus** : neutre (brouillon, annulé), information (envoyé, en cours), succès (accepté, payé, validé), attention (partiel, expiré, en attente) et danger (refusé, en retard, résilié). Chaque ton existe en version claire et sombre, avec un fond, une couleur de texte et une bordure. La même règle s'applique à tous les documents : un devis accepté et une facture payée ont exactement la même couleur.
 
-Le **mode sombre** est complet : toutes les couleurs basculent automatiquement. Tous les textes respectent le niveau de contraste AA des normes d'accessibilité, en clair comme en sombre. Pour y parvenir partout, le gris des textes secondaires sera foncé d'un cran (décision de décembre 2026).
+Le **mode sombre** est complet : toutes les couleurs basculent automatiquement. Tous les textes respectent le niveau de contraste AA des normes d'accessibilité, en clair comme en sombre. Pour y parvenir partout, le gris des textes secondaires a été foncé d'un cran (décision de décembre 2026).
 
 Le logo se lit **KER** en gris et **PTA** en orange, dans la police Sarpanch, réservée au logo.
 
@@ -46,11 +46,11 @@ L'écran se divise en deux zones : une **barre latérale** à gauche et la **zon
 
 En haut de la barre latérale se trouvent le logo Kerpta et le **sélecteur d'organisation**, qui affiche la miniature du logo de la société active (ou ses initiales) et permet de passer d'une société à l'autre. Viennent ensuite le tableau de bord, puis les sections Ventes (Clients, Catalogue, Devis, Suivi, Contrats, Factures, Import IA), Achats, RH et Comptabilité, et enfin la Configuration pour les propriétaires et administrateurs. Les entrées n'apparaissent que si le module est activé pour l'organisation et si l'utilisateur a les droits. En bas, on trouve la bascule clair / sombre et le profil.
 
-Sur ordinateur, la barre latérale peut être repliée (bouton ou touche `[`). Sur tablette et mobile (moins de 1024 pixels de large), elle devient un tiroir qui s'ouvre par-dessus le contenu.
+Sur ordinateur, la barre latérale peut être repliée (bouton ou touche `[`). Sur tablette et mobile (moins de 1024 pixels de large), elle devient un tiroir qui s'ouvre par-dessus le contenu. Au clavier, la touche Tab ne passe que par les entrées visibles (pas par celles d'un groupe replié), et les noms lus par les lecteurs d'écran sont en français, sauf quelques-uns portés par les composants @fluid installés (« Sidebar », « Resize or collapse sidebar »...), qu'on ne peut pas changer sans les modifier.
 
 Les modules Achats, RH et Comptabilité ne sont pas encore construits : ils affichent une page « module en cours de développement ». Tant qu'un utilisateur n'appartient à aucune organisation, seule la page d'onboarding s'affiche.
 
-La connexion, le retour de connexion et l'invitation s'affichent hors de cette structure : une colonne centrée avec le logo, un titre et une seule carte, en clair ou en sombre selon le thème choisi. Leur titre n'a pas encore le même style que celui des autres pages (écart connu).
+La connexion, le retour de connexion et l'invitation s'affichent hors de cette structure : une colonne centrée avec le logo, un titre et une seule carte, en clair ou en sombre selon le thème choisi. Leur titre a le même style que celui de toutes les pages.
 
 ---
 
@@ -63,6 +63,12 @@ La connexion, le retour de connexion et l'invitation s'affichent hors de cette s
 **Les panneaux** : créer, consulter ou modifier un document se fait toujours dans un panneau qui s'ouvre par-dessus la liste, jamais sur une nouvelle page. Le panneau a un en-tête (titre, statut, actions), un contenu organisé en sections et un pied fixe avec les boutons. La touche Échap le ferme.
 
 **L'éditeur de lignes** des documents (désignation, quantité, unité, prix, remise, TVA) fonctionne en tableau sur ordinateur et en cartes sur mobile. Les totaux se recalculent instantanément, sans appel au serveur, avec exactement la même règle d'arrondi que le serveur (pour qu'il n'y ait jamais un centime d'écart entre l'écran et le PDF).
+
+**Une information absente** s'affiche « Non renseigné » dans une fiche ; dans une liste, la case reste simplement vide. Aucun tiret ne sert à marquer un vide.
+
+**Le contrôle des saisies** : le serveur reste juge, mais l'écran refuse déjà les valeurs manifestement fausses qui finiraient imprimées sur un document : remise hors de 0 à 100 %, taux de TVA hors de 0 à 20 ou en double, date d'échéance ou d'expiration avant la date d'émission, email ou adresse de site mal formés, taux de pénalités, d'escompte ou capital négatifs. Le message s'affiche sous le champ et rien n'est enregistré tant que la valeur n'est pas corrigée.
+
+**Le type de devis « Attachement »** n'est plus proposé à la création d'un devis (les attachements sont des documents de suivi). Un devis déjà enregistré avec ce type le garde.
 
 **Les états vides** ne se contentent jamais de « Aucune donnée » : ils affichent une icône, un message humain et, quand c'est possible, un bouton pour créer le premier élément.
 
@@ -86,4 +92,4 @@ Sur mobile, toutes les fonctionnalités du bureau restent disponibles : rien n'e
 
 ## Voir les composants
 
-Une page publique `/kit` montre chaque bloc dans tous ses états (normal, désactivé, chargement, vide, erreur), en clair et en sombre. L'adresse `/kit?ecran=devis` montre l'écran Devis complet sur des données fictives, sans connexion ni appel au serveur ; les autres écrans réécrits ont le leur (par exemple `connexion`, `invitation`, `onboarding`, `tableau-de-bord`), avec un paramètre `&etat=` pour choisir l'état affiché.
+Une page publique `/kit` montre chaque bloc dans tous ses états (normal, désactivé, chargement, vide, erreur), en clair et en sombre. L'adresse `/kit?ecran=devis` montre l'écran Devis complet sur des données fictives, sans connexion ni appel au serveur ; les autres écrans réécrits ont le leur (par exemple `connexion`, `invitation`, `onboarding`, `tableau-de-bord`), avec un paramètre `&etat=` pour choisir l'état affiché. Aucun lien de l'application ni du site vitrine ne mène à `/kit` : il faut taper l'adresse.

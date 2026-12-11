@@ -144,11 +144,19 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
   - En attente (page « module en cours de développement ») : `/app/fournisseurs`,
     `/app/devis-fournisseur`, `/app/bons-commande`, `/app/achats`, `/app/frais`, `/app/salaries`,
     `/app/paie`, `/app/journal`, `/app/grand-livre`, `/app/balance`, `/app/tva`.
-- Refonte UI (spec 19) : étapes 0 à 6 livrées, toutes les pages sont sur le kit
+- Refonte UI (spec 19) : étapes 0 à 7 écrites ; toutes les pages sont sur le kit
   `components/blocks/` ; hooks TanStack Query par domaine dans `hooks/` (dont `useAuth.ts`,
   `useOrganization.ts`) ; accès API par `lib/apiContext.tsx` ; logique pure testée dans `lib/`
-  (dont `money.ts`, `status.ts`, `session.ts`, `roles.ts`, `onboarding.ts`, `dashboard.ts`).
-  `lib/formStyles.ts` n'est plus importé nulle part (suppression à l'étape 7).
+  (dont `money.ts`, `status.ts`, `session.ts`, `roles.ts`, `onboarding.ts`, `dashboard.ts`,
+  `validation.ts`). L'ancien code (`formStyles.ts`, `formatting.ts`, composants @fluid
+  inutilisés) et 9 dépendances inutilisées (dont `zod` et `react-hook-form`) sont supprimés.
+  **État au 2026-12-11** : le code de l'étape 7 (commits `1375374` à `f7c47aa`) est sur `beta`
+  et relu, mais n'a jamais été construit (ni `tsc`, ni vitest, ni `vite build`) ni déployé ; le
+  serveur de test sert toujours `e555cc9` (fin de l'étape 6). Build, déploiement et vérification
+  à l'écran attendent l'autorisation d'Emmanuel.
+- Validation des saisies : le serveur (Pydantic) fait référence ; côté front, règles de format et
+  de bornes dans `lib/validation.ts` (remises 0 à 100 %, taux de TVA 0 à 20, ordre des dates,
+  email, adresse web, taux et capital positifs), message sous le champ, envoi désactivé.
 - Stores Zustand : `authStore`, `moduleStore`, `themeStore`.
 
 ---
@@ -161,7 +169,12 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
 | `quotes.document_type` | VARCHAR | Intitulé choisi à la création |
 | `quotes.show_quantity` | BOOLEAN | Si `false` : masque la colonne quantité **et** tous les totaux |
 
-Le retrait de l'intitulé `Attachement` (devenu un document d'exécution AT) est reporté : à décider.
+Intitulé `attachement` (devenu un document d'exécution AT) : retiré de la saisie des devis côté
+front seulement (étape 7 de la refonte) ; la liste « Type de document » et le filtre de la liste
+ne le proposent plus, sauf pour un devis existant de ce type. Il reste dans la configuration de
+l'organisation (Réglages > Documents), dans le schéma backend et dans les données ; dupliquer un
+devis `attachement` (route `POST /quotes/{id}/duplicate`) recrée un devis `attachement` (non
+traité).
 
 ---
 

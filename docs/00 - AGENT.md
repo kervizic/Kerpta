@@ -114,7 +114,7 @@ kerpta/
 - ✗ Jamais committer `.env`, secrets, clés API, tokens
 - ✗ Jamais modifier les workflows GitHub Actions sans instruction
 - ✗ Jamais de logique métier dans les routes API
-- ✓ Toute entrée utilisateur validée avec Pydantic (backend) et Zod (frontend)
+- ✓ Toute entrée utilisateur validée par le serveur (Pydantic), qui fait référence ; côté frontend, règles de format et de borne en fonctions pures de `src/lib/` testées par vitest (voir spec 03, « Validation des saisies »)
 - ✓ Montants financiers : `Decimal` Python, jamais `float`
 - ✓ Arrondis : `ROUND_HALF_UP` à 2 décimales
 
@@ -131,7 +131,7 @@ kerpta/
 **TypeScript**
 - `strict: true` dans `tsconfig.json`
 - Interdit : `any`, `// @ts-ignore`
-- Zod pour toute validation de formulaire
+- Aucune bibliothèque de schéma de formulaire : règles de saisie dans `src/lib/` (`validation.ts`...), message sous le champ, envoi désactivé
 
 ---
 

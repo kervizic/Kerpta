@@ -152,7 +152,7 @@ de règlement n'avaient aucun message d'erreur (échecs silencieux).
 
 ### E2. Profil de facturation (`BillingProfileModal` -> `BillingProfileOverlay`)
 
-76. [x] Ouvert depuis Réglages > Vente et depuis les factures (« Nouveau profil », « Modifier le profil »), empilé au-dessus du document. - `components/app/settings/billing/BillingProfileOverlay.tsx`, `components/app/documents/LegacyPanels.tsx` (`LegacyLayer` retiré)
+76. [x] Ouvert depuis Réglages > Vente et depuis les factures (« Nouveau profil », « Modifier le profil »), empilé au-dessus du document. - `components/app/settings/billing/BillingProfileOverlay.tsx`, `components/app/documents/DocumentPanels.tsx` (`LegacyLayer` retiré)
 77. [~] Chargement : comptes bancaires, modes de règlement, régime de TVA de l'organisation (`GET /organizations/{org}`). - `hooks/useBilling.ts` (`useBankAccounts`, `usePaymentMethods`, `useOrgVatRegime`). Écart : disponible dans l'aperçu `/kit` (il ne l'était pas)
 78. [x] Nom (requis : « Enregistrer » désactivé sinon), compte bancaire (« libellé (4 derniers chiffres de l'IBAN) » ou aucun), « Profil par défaut ». - `BillingProfileOverlay.tsx`
 79. [x] Conditions : délai en jours (défaut 30), type (net, fin de mois, fin de mois le...), jour du mois si « fin de mois le », mode de règlement (libellé). - `BillingProfileOverlay.tsx`, `lib/billing.ts` (`PAYMENT_TERM_TYPES`)

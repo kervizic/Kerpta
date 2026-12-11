@@ -66,7 +66,7 @@ Constats faits pendant le relevé (backend en lecture seule) :
 22. [x] Notes internes. - `ClientCreateOverlay.tsx`
 23. [x] Enregistrement : `POST /clients {type, name, country_code (FR pour un particulier), siret sans espaces, company_siren si 9 chiffres, vat_number, email et phone du contact, billing_address si une voie est saisie, billing_profile_id, notes}` (champs vides omis), puis `POST /clients/{id}/contacts {..., is_primary: true}` si un champ de contact est rempli. - `hooks/useClients.ts` (`useCreateClient`), `lib/clients.ts` (`buildCreateClientPayload`, `buildPrimaryContactPayload`)
 24. [x] Erreur d'enregistrement -> message en tête du formulaire ; « Annuler » ferme. - `ClientCreateOverlay.tsx` (Notice danger) ; nouveau : toast « Client créé »
-25. [x] Depuis un document : le client créé est sélectionné dans le document et la liste des clients rechargée. - `components/app/documents/LegacyPanels.tsx` (`newClient(onCreated)`)
+25. [x] Depuis un document : le client créé est sélectionné dans le document et la liste des clients rechargée. - `components/app/documents/DocumentPanels.tsx` (`newClient(onCreated)`)
 26. [~] Présentation : ancien panneau plein écran dans `LegacyLayer` depuis les documents. - Overlay du kit empilé au-dessus du document (Échap ferme le plus haut), disponible dans l'aperçu `/kit`
 
 ### A3. Fiche client (`ClientPanel`, liste et documents)
@@ -156,7 +156,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 82. [x] « Archiver » (confirmation « L'article ne sera plus visible dans le catalogue mais restera dans l'historique. ») : `DELETE /catalog/products/{id}` puis fermeture. - `ProductOverlay.tsx` (ConfirmDialog destructif, pied de l'overlay)
 83. [x] « Désarchiver » si archivé : `PATCH /catalog/products/{id}/unarchive`. - `ProductOverlay.tsx`
 84. [x] Onglets Variantes / Achats / Paliers. - `components/app/catalog/ProductSubLists.tsx` (bloc `Tabs`)
-85. [~] Ouverte depuis les documents (« Modifier l'article ») dans `LegacyLayer`, indisponible dans l'aperçu. - `components/app/documents/LegacyPanels.tsx` : overlay empilé, disponible dans l'aperçu
+85. [~] Ouverte depuis les documents (« Modifier l'article ») dans `LegacyLayer`, indisponible dans l'aperçu. - `components/app/documents/DocumentPanels.tsx` : overlay empilé, disponible dans l'aperçu
 
 ### B4. Variantes client
 

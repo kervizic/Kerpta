@@ -17,9 +17,11 @@ Décisions qui priment sur les anciennes versions de ce document :
 
 ---
 
-## Chantier en cours : refonte UI (spec 19)
+## Refonte UI (spec 19) : code écrit, livraison de l'étape 7 en attente
 
-Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`).
+Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`). Toutes les étapes sont écrites
+et relues sur `beta` ; l'étape 7 n'est ni construite ni déployée (autorisation d'Emmanuel
+attendue).
 
 - [x] Étape 0 : assainir (code mort, dépôt, état du VPS)
 - [x] Étape 1 : stack (Tailwind v4, shadcn Radix, motion, Inter, tokens)
@@ -31,9 +33,13 @@ Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`).
 - [x] Étape 6 : entrée et vitrine (connexion, invitation, onboarding, tableau de bord sans montant
       agrégé, vitrine en texte écrit dans le front), livrée sur `beta` le 2026-12-10 ; parcours
       connectés à vérifier
-- [ ] Étape 7 : clôture (suppression de `formStyles.ts`, plus importé nulle part, et de l'ancien
-      code ; retrait de `react-hook-form` / `@hookform/resolvers` / `zod` ; audit final)
-- [ ] À décider : retrait du type `attachement` des devis (touche le schéma backend et les données)
+- [ ] Étape 7 : clôture. **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à
+      `f7c47aa` : ancien code et 9 dépendances supprimés, cohérence des titres, largeurs, focus et
+      noms accessibles, valeur absente, règles de saisie `lib/validation.ts`, « Attachement »
+      retiré de la saisie des devis). **Build, déploiement et vérification à l'écran en attente de
+      l'autorisation d'Emmanuel** ; le serveur de test sert toujours `e555cc9`.
+- [ ] À décider : retrait du type `attachement` de la configuration des organisations, du schéma
+      backend et des données (le front ne le propose plus à la saisie)
 
 ---
 

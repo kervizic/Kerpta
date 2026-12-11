@@ -159,7 +159,8 @@ export function atLeast<T>(promise: Promise<T>, ms: number): Promise<T>
 
 ### Session, organisations, modules (T5)
 ```ts
-// CreateStep / OnboardingPage / AppRoutes : onCreated: (orgId: string) => Promise<void> | void
+// CreateStep / OnboardingPage / AppRoutes : onCreated: (orgId: string) => unknown
+//   (livre ainsi en T5, accepte en revue ; le plan disait Promise<void> | void)
 //   CreateStep garde un drapeau (ref + etat) leve au clic, rabaisse seulement sur erreur :
 //   un seul POST, bouton inactif jusqu'a la fin de onCreated (B8). AppShell passe la promesse.
 // InvitePage (B10) : jeton conforme -> sessionStorage[PENDING_INVITE_KEY] = jeton des le montage,
@@ -398,8 +399,8 @@ Règles communes :
 - Périmètre : `quotes/QuoteHeaderFields.tsx` (options par `quoteTypeOptions(types, savedType)`),
   `quotes/QuoteOverlay.tsx` (passe `detail.data?.document_type ?? null`) ;
   `quotes/quoteColumns.tsx` (filtre Type sans « Attachement ») ; `hooks/useBilling.ts`
-  (`FALLBACK_QUOTE_TYPES`) ; `pages/kit/previewDocuments.ts` (un devis fictif de type
-  `attachement`, en brouillon, pour E2).
+  (`FALLBACK_QUOTE_TYPES`) ; un devis fictif de type `attachement`, en brouillon, pour E2
+  (livré dans `pages/kit/previewApi.ts` : devis `q8`).
 - Taille estimée : 50 lignes.
 - Fait quand : E1 à E3 ; colonne Type de la liste toujours « Attachement » pour ce devis ;
   `ContractOverlay` et Réglages > Documents inchangés ; E4 (aucun fichier `backend/`).

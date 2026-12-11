@@ -59,12 +59,12 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 26. [x] Attente pendant le chargement. - `components/app/invoices/InvoiceOverlay.tsx` (squelette)
 27. [~] Titre « Nouvelle facture » / « Modifier la facture » / « Facture » (consultation) et badge de statut. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : « Consulter la facture » au lieu de « Facture », comme les devis
 28. [x] Consultation seule si statut autre que brouillon, avec le message « Facture non modifiable : une facture validée ne peut plus être modifiée (obligation légale française) ». - `components/app/invoices/InvoiceOverlay.tsx` (bloc `Notice`)
-29. [~] Client : liste `GET /clients?page_size=100`, recherche, « Nouveau client » -> formulaire de création -> client choisi, liste rechargée. - `components/app/documents/ClientField.tsx`, `components/app/documents/LegacyPanels.tsx`. Mêmes écarts que 19a point 58
+29. [~] Client : liste `GET /clients?page_size=100`, recherche, « Nouveau client » -> formulaire de création -> client choisi, liste rechargée. - `components/app/documents/ClientField.tsx`, `components/app/documents/DocumentPanels.tsx`. Mêmes écarts que 19a point 58
 30. [x] Choix d'un client : application de son profil de facturation. - `components/app/invoices/useInvoiceForm.ts`
-31. [x] « Voir le client » : fiche client (ClientPanel compact). - `components/app/documents/LegacyPanels.tsx` (ancien ClientPanel)
+31. [x] « Voir le client » : fiche client (ClientPanel compact). - `components/app/documents/DocumentPanels.tsx` (ancien ClientPanel)
 32. [x] Profils `GET /billing/profiles` (« Aucun », suffixe « (défaut) ») ; en création, profil par défaut appliqué. - `components/app/documents/ProfileField.tsx`, `components/app/invoices/useInvoiceForm.ts`
 33. [x] Application d'un profil : profil choisi ; pied de page, mode de règlement, délai (et échéance = émission + délai) s'ils sont renseignés ; coordonnées bancaires du profil (IBAN, BIC, banque) ou aucune. - `lib/invoices.ts` (`applyInvoiceProfile`, testé)
-34. [~] « + Nouveau profil » (dans la liste) et « Modifier le profil » (crayon) : BillingProfileModal, puis liste des profils rechargée. - `components/app/documents/ProfileField.tsx` (boutons « Modifier le profil » et « Nouveau profil »), `components/app/documents/LegacyPanels.tsx` (ancien BillingProfileModal). Écart : « Nouveau profil » est un bouton à côté du champ, plus une ligne de la liste
+34. [~] « + Nouveau profil » (dans la liste) et « Modifier le profil » (crayon) : BillingProfileModal, puis liste des profils rechargée. - `components/app/documents/ProfileField.tsx` (boutons « Modifier le profil » et « Nouveau profil »), `components/app/documents/DocumentPanels.tsx` (ancien BillingProfileModal). Écart : « Nouveau profil » est un bouton à côté du champ, plus une ligne de la liste
 35. [x] Date d'émission (aujourd'hui par défaut) ; changement -> échéance recalculée si un délai est connu. - `lib/invoices.ts` (`changeIssueDate`, testé)
 36. [x] Date d'échéance effaçable. - `components/app/invoices/InvoiceHeaderFields.tsx`
 37. [~] Mode de règlement : `GET /billing/payment-methods`, « Non spécifié ». (Modifiable même en consultation à l'origine, sans pouvoir être enregistré.) - `components/app/invoices/InvoiceHeaderFields.tsx`, `hooks/useBilling.ts` (`usePaymentMethods`). Écart : désactivé en consultation
@@ -167,7 +167,8 @@ Couvert en partie : point 107, la modification des % d'une situation existante r
 PATCH efface l'historique du contrat (backend).
 Et une route backend cassée raccordée à l'identique : `POST /invoices/{id}/mark-paid` (point 61).
 
-Restent en ancienne version, ouverts par-dessus les overlays via `LegacyLayer`
-(`components/app/documents/LegacyPanels.tsx`) : fiche client, création de client, fiche
-article, profil de facturation (BillingProfileModal). Réécrits avec Clients, Catalogue et
-Réglages.
+À la livraison de l'étape 4a, fiche client, création de client, fiche article et profil de
+facturation restaient en ancienne version (hôte `LegacyLayer`). Ils ont été réécrits avec Clients,
+Catalogue (4b) et Réglages (5) ; ils s'ouvrent aujourd'hui en `Overlay` empilé par
+`components/app/documents/DocumentPanels.tsx` (`useDocumentPanels`, nommé `LegacyPanels` /
+`useLegacyPanels` jusqu'à l'étape 7).

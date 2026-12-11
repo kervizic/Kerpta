@@ -109,7 +109,7 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Validité par défaut : 30 jours (paramétrable)
 - Un devis converti est verrouillé (immuable)
 
-**Intitulé configurable :** chaque document peut avoir un intitulé choisi parmi une liste configurable par organisation. Liste par défaut : `["Devis", "BPU"]`. L'organisation peut ajouter ou retirer des intitulés depuis les Paramètres. Stocké dans `organizations.quote_document_types JSONB`.
+**Intitulé configurable :** chaque document peut avoir un intitulé choisi parmi une liste configurable par organisation. Liste par défaut du serveur : `["Devis", "Attachement", "BPU"]` (« Attachement » masqué à la saisie par le front). L'organisation peut ajouter ou retirer des intitulés depuis les Paramètres. Stocké dans `organizations.quote_document_types JSONB`.
 
 **Types de devis et lien aux contrats :**
 
@@ -119,7 +119,7 @@ Document commercial adressé à un client avant toute commande ou contrat.
 | `bpu` | Bordereau de Prix Unitaires — tarification sans quantités | Devient le référentiel de prix du contrat (`bpu_source_id`) |
 | `avenant` | Modification d'un contrat existant (`is_avenant = true`) | Obligatoire (`contract_id` + `avenant_number`) |
 
-> **Note :** le type `attachement` a été retiré des devis. Les attachements sont désormais des documents d'exécution (voir `18 - Documents d'Execution.md`).
+> **Note :** les attachements sont des documents d'exécution (voir `18 - Documents d'Execution.md`). Le type `attachement` des devis n'est retiré que de la saisie côté front (étape 7 de la refonte UI : ni proposé à la création, ni dans le filtre de la liste ; un devis existant de ce type le garde). Il reste accepté par le schéma backend (`devis`, `bpu`, `attachement`) et présent dans la liste par défaut des organisations (`["Devis","Attachement","BPU"]`, voir spec 00) ; son retrait des données est à décider.
 
 **Mode BPU — champ unique :**
 `show_quantity` (défaut `true`) : si `false`, la colonne quantité **et** tous les totaux (ligne + globaux) sont masqués. Sans quantité les montants n'ont pas de sens — les deux sont donc liés à ce seul champ. Seul le prix unitaire HT par prestation est affiché.

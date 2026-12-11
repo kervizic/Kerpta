@@ -4,10 +4,11 @@ React 19 + Vite 6 + TypeScript strict + Tailwind CSS v4 + shadcn/ui (Radix) + co
 
 Philosophie : aussi simple que Google Search ou un iPhone. Une action, un écran. Rien de superflu.
 
-> **Refonte en cours** : le détail (règles, kit de blocs, étapes, décisions) est dans
-> `docs/Agent/19 - Refonte UI.md`, qui prime sur ce document en cas d'écart. Ce document décrit le
-> système en place au 2026-12-10 (étapes 0 à 3 faites, étape 4 en cours). Les pages pas encore
-> réécrites (toutes sauf Devis et la coque) utilisent encore le pont `src/lib/formStyles.ts`.
+> **Refonte terminée côté code** : le détail (règles, kit de blocs, étapes, décisions) est dans
+> `docs/Agent/19 - Refonte UI.md`. Ce document décrit le code de la branche `beta` au
+> 2026-12-11 (étapes 0 à 7). **Le code de l'étape 7 (commits `1375374` à `f7c47aa`) n'a encore
+> été ni construit ni déployé** : le serveur de test sert la fin de l'étape 6 (`e555cc9`) tant
+> qu'Emmanuel n'a pas autorisé le build et le déploiement.
 
 ---
 
@@ -29,7 +30,7 @@ Thème shadcn standard, **gris neutres** (base `neutral`), orange Kerpta en acce
 | `foreground` | `#0a0a0a` | `#fafafa` | texte principal |
 | `card` | `#ffffff` | `#171717` | surfaces (sections, overlays) |
 | `muted` | `#f5f5f5` | `#262626` | fonds discrets |
-| `muted-foreground` | `#737373` (passe à `#6b6b6b` à l'étape 4, décision du 2026-12-10) | `#a3a3a3` | texte secondaire |
+| `muted-foreground` | `#6b6b6b` | `#a3a3a3` | texte secondaire |
 | `primary` | `#ff9900` | `#ff9900` | accent Kerpta |
 | `primary-foreground` | `#461a00` | `#461a00` | texte sur accent (contraste 6.97) |
 | `border` | `#e5e5e5` | blanc 10 % | bordures |
@@ -65,7 +66,11 @@ atténué.
 
 ### Espacements et rayons
 
-- Échelle Tailwind, grille de 4 px, une seule largeur de page (bloc `Page`).
+- Échelle Tailwind, grille de 4 px, une seule largeur de page : `PAGE_MAX_WIDTH` et `PAGE_FRAME`
+  de `components/blocks/tokens.ts`, repris par le bloc `Page`, les fenêtres plein écran et la
+  barre du haut de la vitrine.
+- Un seul style de titre d'écran : `PageTitle` (bloc `Page`, `text-display` gras), seul `<h1` du
+  code, utilisé aussi par les écrans d'entrée.
 - Rayons : la paire imbriquée @fluid (conteneur / intérieur). Pas d'ombres ajoutées dans les pages.
 
 ---
@@ -104,6 +109,13 @@ Coque : `src/components/app/AppShell.tsx` (session, organisations, modules) +
   « module en cours de développement ». Sans organisation, la coque n'affiche que l'onboarding,
   quel que soit le chemin (sauf les deux pages Config Kerpta pour un super-admin).
 - Pied : bascule clair / sombre, profil, déconnexion.
+- Clavier : les entrées d'un groupe replié sont retirées de l'ordre de tabulation (`inert` sur le
+  `SidebarMenu` replié, `components/app/shell/Sidebar.tsx`) ; le contour de focus des entrées est
+  dessiné par le calque mobile du bloc @fluid. Noms accessibles du bloc `sidebar-app` en
+  français (« Organisation », « Changer d'organisation », « Utilisateur », « Ouvrir le menu du
+  compte »). Restent en anglais, portés par `components/ui/` sans propriété pour les changer :
+  « Resize or collapse sidebar » (rail), « Sidebar » (titre masqué du tiroir mobile), infobulles
+  « Expand » / « Collapse », « Toggle Sidebar » (masqué aux lecteurs d'écran).
 
 ---
 
@@ -115,11 +127,65 @@ Trois niveaux, à respecter :
    registre. **Jamais modifiés** : on les enveloppe ou on les compose.
 2. `src/components/blocks/` : le kit de blocs Kerpta (export unique `index.ts`) : `Button`,
    `IconButton`, `Page`, `Section`, `DataList` (+ filtres), `Overlay`, `ConfirmDialog`, `Field`,
-   `FieldGrid`, contrôles (`TextInput`, `NumberInput`, `MoneyInput`, `DateInput`, `SelectInput`,
-   `ComboboxInput`, `TextareaInput`, `SwitchInput`), `LineEditor`, `Totals`, `StatusBadge`,
-   `ToneBadge`, `Money`, `DateText`, `SettingsList`, `EmptyState`, `ErrorState`, `Skeleton`,
-   `Toaster` / `toast`, `Tabs`, `FileDrop`, `FileButton`. `LegacyLayer` est temporaire (étape 4).
-3. `src/components/app/` : blocs métier (coque, `quotes/`, bientôt `documents/`).
+   `FieldGrid`, contrôles (`TextInput`, `NumberInput`, `MoneyInput`, `DateInput`, `SelectInput`
+   et sa valeur d'option vide `NO_VALUE`, `ComboboxInput`, `TextareaInput`, `SwitchInput`),
+   `LineEditor` (prop `errors` : message sous la remise d'une ligne), `ProgressLineEditor`,
+   `Totals`, `StatusBadge`, `ToneBadge`, `Money`, `DateText`, `DescriptionList` (et
+   `NOT_PROVIDED`), `SettingsList`, `SettingRow`, `SwitchList`, `ChoiceList`, `PickList`,
+   `SuggestInput`, `ColorInput`, `AutoSave` (`CommitInput`, `CommitMoneyInput`, `CommitTextarea`,
+   `SaveIndicator`, `useSaveStatus`, `useCheckedCommit`), `EmptyState`, `ErrorState`, `Skeleton`,
+   `Toaster` / `toast`, `Tabs`, `FileDrop`, `FileButton`, `FilePreview`, `Notice`, `Meter`,
+   `Bars`, `CodeBlock`, `Disclosure`, `TextLink` ; largeurs et graisses dans `tokens.ts`.
+3. `src/components/app/` : blocs métier par domaine (`shell/`, `documents/` dont
+   `DocumentPanels.tsx` / `useDocumentPanels` pour les fenêtres empilées depuis un document,
+   `quotes/`, `invoices/`, `executions/`, `contracts/`, `clients/`, `catalog/`, `imports/`,
+   `settings/`, `entry/`, `onboarding/`, `dashboard/`).
+
+### Valeur absente
+
+- Fiche, description, champ en lecture (`DescriptionList`, lignes en lecture des réglages,
+  détail d'un import) : « Non renseigné » (`NOT_PROVIDED`).
+- Colonne de liste, carte mobile, montant (`Money`), date (`DateText`), badge de confiance de
+  l'import : rien n'est affiché ; dans une carte mobile, pas de séparateur « · » orphelin.
+- Phrase et nom accessible : la valeur absente est omise et la phrase s'adapte (« Télécharger le
+  PDF de la facture » pour une facture sans numéro, « L2 » pour une ligne sans description).
+- Aucun tiret cadratin ni demi-cadratin dans le frontend, hors fichiers installés depuis les
+  registres (commentaires et séparateurs de saisie de plage de dates, jamais affichés).
+
+### Validation des saisies
+
+Le serveur (Pydantic) reste la référence. Côté front, aucune bibliothèque de schéma : chaque
+règle de format ou de borne est une fonction pure de `src/lib/` testée par vitest
+(`validation.ts`, et `onboarding.ts`, `apiKeys.ts`, `billing.ts`, `storage.ts`,
+`organization.ts`, `catalog.ts`, `clients.ts`, `imports.ts`, `session.ts` pour leurs domaines),
+qui rend le message affiché sous le champ ; un champ obligatoire vide désactive l'action
+d'envoi. Une valeur refusée n'est ni enregistrée ni envoyée (sur un champ enregistré à la sortie :
+ni appel, ni indicateur « Sauvegardé »). Règles de `validation.ts` :
+
+| Saisie | Règle | Message |
+|---|---|---|
+| Remise % d'une ligne (devis, factures, suivi hors situations) | vide ou 0 à 100 | « La remise doit être comprise entre 0 et 100 % » |
+| Remise globale | pourcentage 0 à 100 ; montant fixe positif ou nul | même message ; « Le montant de la remise ne peut pas être négatif » |
+| Taux de TVA (Réglages, Vente) | nombre de 0 à 20, au plus 2 décimales, sans doublon (« 2,1 » = « 2.10 ») | « Le taux doit être un nombre entre 0 et 20 » ; « Ce taux existe déjà » |
+| Date d'expiration d'un devis | vide ou pas avant la date d'émission | « La date d'expiration ne peut pas précéder la date d'émission » |
+| Date d'échéance d'une facture ou d'un import | vide ou pas avant la date d'émission | « La date d'échéance ne peut pas précéder la date d'émission » |
+| Email de l'organisation, d'un client (création, fiche), onboarding | vide ou format adresse email (une seule fonction `emailError`) | « Email invalide » |
+| Site web de l'organisation | vide ou `http(s)://` suivi d'un nom de domaine | « Adresse web invalide (https://...) » |
+| Pénalités de retard, escompte (profil de facturation) | vide ou positif ou nul | « Le taux ne peut pas être négatif » |
+| Capital social | vide ou positif ou nul | « Le capital ne peut pas être négatif » |
+
+Lecture des nombres stricte : virgule ou point décimal, signe moins ; « abc », « 12. » et « .5 »
+sont refusés (et reçoivent le message de la règle). Un document dont une valeur enfreint une règle
+ne s'enregistre plus (PDF « Enregistrer et télécharger » compris) tant qu'elle n'est pas corrigée ;
+les documents en lecture seule ne sont pas contrôlés. Non contrôlés côté front : email d'un
+contact client, associés (parts, détention, dates), IBAN, téléphones.
+
+### Type de document d'un devis
+
+La liste « Type de document » (création, modification) et le filtre « Type » de la liste des
+devis ne proposent pas « Attachement » (`quoteTypeOptions` de `lib/quotes.ts`), sauf dans la
+fenêtre d'un devis existant de ce type, qui le garde. Réglages > Documents et le backend
+inchangés.
 
 Les pages (`src/pages/`) sont des assemblages de blocs : aucune classe de couleur, de taille, de
 rayon ni d'ombre. Démonstration de chaque bloc dans tous ses états, clair et sombre : page
@@ -170,7 +236,8 @@ Connexion (`/login`), retour de connexion (`/callback`) et invitation (`/invite/
 colonne centrée étroite, logo de la coque, titre h1, une seule `Section`
 (`components/app/entry/EntryFrame.tsx`) ; les vues (`LoginView`, `CallbackView`, `InviteView`)
 ne lisent ni store ni stockage, les pages portent les effets. Thème enregistré suivi dès le
-premier affichage. Écart connu : ce h1 (`text-title`) n'a pas le style du h1 du bloc `Page`.
+premier affichage. Le titre est le `PageTitle` du bloc `Page` (même style que toutes les pages) ;
+le retour de connexion est titré « Connexion ».
 
 ### Onboarding
 
@@ -229,7 +296,8 @@ Jamais une page vide. `EmptyState` : icône, message humain, action primaire qua
 ## Règles à ne pas enfreindre
 
 - ✗ Valeur en dur dans une page ou un bloc : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]`
-- ✗ Import de `formStyles.ts` dans du code nouveau (pont en voie de suppression, étape 7)
+- ✗ Bibliothèque de schéma de formulaire côté front (règles de saisie dans `src/lib/`, voir « Validation des saisies »)
+- ✗ Tiret cadratin ou demi-cadratin, y compris comme valeur absente
 - ✗ Modifier `src/components/ui/`
 - ✗ Une autre bibliothèque d'icônes que `lucide-react`
 - ✗ Menus déroulants à plus de 2 niveaux

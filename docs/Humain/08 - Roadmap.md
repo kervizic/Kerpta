@@ -10,11 +10,11 @@ Quelques choix ont été arrêtés depuis la première version de cette roadmap 
 
 ---
 
-## En cours : la refonte de l'interface
+## La refonte de l'interface : écrite, dernière étape à mettre en ligne
 
-Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les six premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre), les écrans de vente (Factures, Suivi, Contrats avec une règle de calcul de TVA unique identique à celle du serveur, puis Clients, Catalogue et Import IA), les réglages, et enfin l'entrée dans l'application (connexion, invitation, onboarding), un premier tableau de bord et le site vitrine (livrés sur le serveur de test le 10 décembre ; les parcours avec un vrai compte restent à vérifier). Reste le grand ménage final (étape 7).
+Depuis décembre 2026, l'interface est réécrite à neuf, en sept étapes. Les six premières sont faites : remise en ordre du projet, nouvelle base technique, boîte à outils de composants avec sa page de démonstration `/kit`, la nouvelle coque et l'écran Devis (validé par Emmanuel le 10 décembre), les écrans de vente (Factures, Suivi, Contrats avec une règle de calcul de TVA unique identique à celle du serveur, puis Clients, Catalogue et Import IA), les réglages, et enfin l'entrée dans l'application (connexion, invitation, onboarding), un premier tableau de bord et le site vitrine (livrés sur le serveur de test le 10 décembre ; les parcours avec un vrai compte restent à vérifier). Le grand ménage final (étape 7 : ancien code et dépendances inutiles retirés, derniers écarts de cohérence corrigés, contrôle des saisies, « Attachement » retiré de la création des devis) est écrit et relu le 11 décembre 2026 ; il n'est pas encore construit ni déployé et attend l'autorisation d'Emmanuel, puis une vérification à l'écran.
 
-Une question reste ouverte : retirer ou non l'intitulé « Attachement » des devis, maintenant que les attachements sont des documents d'exécution. Cela touche la base de données et les documents existants, donc la décision est reportée.
+Une question reste ouverte : retirer ou non l'intitulé « Attachement » de la configuration des organisations et de la base. Cela touche les documents existants, donc la décision est reportée.
 
 ---
 
@@ -22,7 +22,7 @@ Une question reste ouverte : retirer ou non l'intitulé « Attachement » des de
 
 **Les fondations** : connexion OAuth, assistant d'installation, gestion de plusieurs sociétés par utilisateur avec invitations, demandes d'adhésion, rôles et modules activables. La création d'une société se fait en cherchant son SIREN : les informations sont récupérées automatiquement depuis les annuaires publics (recherche-entreprises et registre INPI). Les fiches clients (avec contacts et vérification de TVA européenne) et le catalogue d'articles (variantes par client, coefficients de prix, remises par quantité) sont en place.
 
-**La vente** : les devis (avec intitulé au choix : Devis, Attachement, BPU), leur envoi, acceptation, refus, duplication et transformation en facture ou en contrat ; les contrats avec leur budget ; le suivi d'exécution unifié (bons de commande, bons de livraison, attachements, situations d'avancement) et la facturation à partir de ces documents ; les factures avec leur numérotation (proforma puis définitive), les avoirs, et les PDF au format Factur-X ; les pièces jointes ; l'import de documents par l'IA.
+**La vente** : les devis (avec intitulé au choix : Devis, BPU ou un intitulé de l'organisation), leur envoi, acceptation, refus, duplication et transformation en facture ou en contrat ; les contrats avec leur budget ; le suivi d'exécution unifié (bons de commande, bons de livraison, attachements, situations d'avancement) et la facturation à partir de ces documents ; les factures avec leur numérotation (proforma puis définitive), les avoirs, et les PDF au format Factur-X ; les pièces jointes ; l'import de documents par l'IA.
 
 **L'IA** : l'administrateur de la plateforme configure les fournisseurs de modèles, les modèles et leurs trois rôles (vision, rédaction, réflexion), et suit la consommation.
 

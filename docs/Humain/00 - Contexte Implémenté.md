@@ -20,7 +20,7 @@ Les sections **Achats**, **RH / paie**, **notes de frais** et **comptabilité** 
 
 Chaque organisation choisit les modules qu'elle utilise ; seul le propriétaire peut les activer ou les désactiver.
 
-L'interface est en cours de réécriture complète : tous les écrans sont réécrits (coque, ventes, réglages, connexion, invitation, onboarding, tableau de bord, site vitrine) ; reste le grand ménage final (voir le document Interface Utilisateur). Le site vitrine n'interroge plus le serveur : son texte est écrit dans l'application.
+L'interface a été réécrite entièrement : tous les écrans (coque, ventes, réglages, connexion, invitation, onboarding, tableau de bord, site vitrine). Le grand ménage final (ancien code retiré, contrôle des saisies) est écrit et relu le 11 décembre 2026 mais pas encore construit ni mis en ligne : il attend l'autorisation d'Emmanuel (voir le document Interface Utilisateur). Le site vitrine n'interroge plus le serveur : son texte est écrit dans l'application.
 
 ---
 
@@ -32,11 +32,11 @@ Lors de la refonte des documents d'exécution (avril 2026), d'anciennes tables (
 
 ## Les devis peuvent changer de titre, et la quantité peut disparaître
 
-On peut choisir l'intitulé d'un devis : "Devis", "Attachement", "BPU" (Bordereau de Prix Unitaires), ou tout autre libellé configuré par l'organisation.
+On peut choisir l'intitulé d'un devis : "Devis", "BPU" (Bordereau de Prix Unitaires), ou un autre libellé configuré par l'organisation (d'après la lecture du code, non essayé : le serveur n'accepte que `devis`, `bpu` et `attachement`, un intitulé personnalisé serait refusé à l'enregistrement ; défaut porté au tableau).
 
 Une option permet aussi de masquer complètement la colonne "quantité". Quand elle est masquée, tous les totaux disparaissent aussi : sans quantité, un montant global n'a pas de sens.
 
-L'intitulé "Attachement" fait doublon avec les attachements devenus documents d'exécution. Le retirer touche la base et les devis existants : la décision est reportée.
+L'intitulé "Attachement" fait doublon avec les attachements devenus documents d'exécution. L'écran ne le propose plus à la création d'un devis (un devis existant de ce type le garde). Le retirer de la configuration des organisations et de la base touche les devis existants : cette décision-là est reportée.
 
 ---
 

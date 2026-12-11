@@ -4,31 +4,44 @@ Une seule fonctionnalité en cours à la fois.
 
 ## À faire
 
-- Défauts backend relevés par l'analyste (inventaire 19e) : statuts expiré/en retard/partiel jamais posés, aucune route de création d'invitation, demandes de rattachement non traitables, liste des organisations visible par tout compte connecté, inscription ouverte (`GOTRUE_DISABLE_SIGNUP=false`), `total_pages` absent des listes, remise globale non déduite des totaux
+- **`users.last_login_at` pas mis à jour à chaque connexion** (constaté en base le 2026-12-10 ; Emmanuel demande la correction). Seul l'upsert de `core/security.py` `get_current_user_info` l'écrit, et il ne sert qu'à la création d'organisation, à l'acceptation d'invitation et à la demande de rattachement. Zone critique « isolation et droits » : test obligatoire
 - Faire tourner l'intégration continue sur `beta` et régler `verification_cmd` (fiche, point 1) - demande une instruction explicite d'Emmanuel
-- Relevés pendant l'étape 6 de la refonte UI, à traiter à l'étape 7 ou en voie courte :
-  - Retirer `react-hook-form`, `@hookform/resolvers` et `zod` du `package.json` (plus importés dans `src/`) ; décider du sort de la règle « Zod (frontend) pour toute entrée utilisateur » de `CLAUDE.md`, que le code ne suit plus (décision d'Emmanuel)
-  - `formStyles.ts` n'est plus importé nulle part : sa suppression peut être avancée
-  - Libellés de régime de TVA en double (`lib/onboarding.ts` `ONBOARDING_VAT_REGIMES`, `lib/organization.ts` `VAT_REGIMES`)
-  - `Section` n'affiche pas sa description quand elle n'a ni titre ni actions
-  - Constante `'__none__'` (option vide d'un `SelectInput`) recopiée dans 9 fichiers
-  - Largeur du bloc `Page` (`max-w-6xl`) recopiée à la main dans `SiteHeader`
-  - Double clic possible sur « Créer ma structure » pendant le rechargement des organisations (`fetchOrgs`) qui suit la création
-  - Acceptation d'invitation : la redirection de 2 s part après le rechargement des organisations, le délai total peut dépasser les 3 s du critère
-  - Session expirée (jeton présent mais refusé) sur `/invite/{jeton}` : le jeton n'est pas mis de côté, l'invitation est perdue après reconnexion
-  - Course de `moduleStore.loadModules` au changement rapide d'organisation
-  - Titres des écrans d'entrée (h1 de `EntryFrame`, `text-title`) d'un autre style que le h1 du bloc `Page` : contraire à la règle « le moins de styles de titre différents »
-  - Valeur vide affichée « — » (tiret cadratin) par `Money`, `DescriptionList` et les colonnes de liste : contraire à la règle du projet
-  - Aperçu : après Échap sur une fenêtre ouverte depuis le tableau de bord, la barre latérale apparaît rétrécie (constaté sur capture, cause non analysée)
-  - Coque : « Switch workspace » et les entrées de la barre latérale sans contour de focus détecté au clavier (mesure T14, cause non analysée)
-  - Libellé anglais « Switch workspace » (nom accessible) dans `components/sidebar-app/workspace-header.tsx`
-  - Lien « Documentation » du pied de la vitrine vers le wiki GitHub, probablement vide
+- Défauts backend (aucun corrigé par la refonte UI) :
+  - Relevés de l'inventaire 19e : statuts expiré/en retard/partiel jamais posés, aucune route de création d'invitation, demandes de rattachement non traitables, liste des organisations visible par tout compte connecté, inscription ouverte (`GOTRUE_DISABLE_SIGNUP=false`), `total_pages` absent des listes, remise globale non déduite des totaux
+  - Situations : `total_vat` enregistré à 0 (`executions.py`, `_calc_document_totals`), TTC = HT dans la liste du Suivi et les exports, alors que la facture issue applique la TVA
+  - Situations : un `PATCH` des lignes perdrait « % précédent » et « déjà facturé » (`ExecutionLineIn`) ; les lignes d'une situation existante sont en lecture seule côté front
+  - Import IA : valider en « commande » appelle `import_as_order`, qui écrit dans la table `orders` supprimée en 0030 ; même constat pour les factures récurrentes (à revérifier)
+  - Import IA : sans ligne mappée, le document est créé sans lignes (`corrected_json` seul) ; averti à l'écran
+  - Factures : `InvoiceOut` n'expose pas `execution_document_id` (point 110 de `19b`)
+  - Stockage : `POST /storage/connect` ne renvoie jamais `auth_url` (Google Drive, OneDrive, Dropbox) et enregistre une connexion vide ; `use_sftp` ignoré
+  - Clés API : `PUT /config/external-keys` remplace toute la configuration S3, un secret vide l'efface
+  - IA : `PUT /ai/providers/{id}` écrit `api_key` même vide (contourné côté front)
+  - Devis (Z13) : le schéma limite `document_type` à `devis`, `bpu`, `attachement`, alors que les Réglages permettent de créer d'autres types (422 à l'enregistrement ; lu dans le code, non essayé)
+  - Devis : « Dupliquer » un devis `attachement` (`POST /quotes/{id}/duplicate`) recrée un devis `attachement`, alors que le front ne le propose plus à la saisie
+  - Validation serveur absente : format des emails (clients, contacts, organisation) et de l'adresse web, bornes de `discount_percent` et `discount_value`, taux de TVA de l'organisation (`update_vat_rates`), ordre des dates (le front contrôle Z1 à Z10 depuis l'étape 7)
+  - Relevés du `CHECKPOINT.md` du 2026-12-09, à revérifier avant d'agir : pas de Celery Beat ; stockage S3 de plateforme unique, identifiants en clair ; RLS contournée (connexion superutilisateur) ; tables `mail_*` sans migration
+- Saisies renvoyées par l'étape 7 : Z11 email d'un contact client (n'apparaît sur aucun document généré) ; Z12 associés, parts, détention, ordre des dates (aucun PV généré depuis l'interface) ; texte de `ShareholdersSection` qui annonce des PV d'assemblée générale qu'aucun écran ne génère
+- Relevés des revues de l'étape 7 (frontend, voie courte, après la vérification à l'écran) :
+  - Message inexact « ne peut pas être négatif » pour une saisie non numérique (montant de remise globale, pénalités, escompte, capital, y compris « 1e5 »)
+  - Import : fermer la fenêtre avec une échéance en erreur perd les modifications faites depuis l'erreur
+  - Colonne Remise de `LineEditor` (`w-20`) étroite pour le message d'erreur
+  - Devis : si la colonne Remise est masquée par le type de devis après une saisie fautive, le devis reste bloqué sans message visible
+  - Profil de facturation en « mentions manuelles » : taux masqués mais envoyés, un taux négatif ancien bloque l'enregistrement sans message visible
+  - `ContractOverlay` / `contractQuoteColumns` : afficheraient la clé brute `attachement` avec la liste de repli du front
+  - `LineMapper` (recherche d'un devis dans l'import) : séparateur « · » final quand `issue_date` manque
+  - `buildQuotePayload` lit la remise globale par `parseFloat` (sans effet tant que `MoneyInput` normalise la virgule)
+  - Variables `--fs-*-compact` / `--lh-*-compact` du bloc @fluid d'`index.css` devenues inutiles
+  - `npm run lint` inutilisable (ESLint 9 sans `eslint.config.*`) : `eslint` et `@typescript-eslint/*` ne servent à rien aujourd'hui
+  - Noms accessibles anglais portés par `components/ui/` (rail « Resize or collapse sidebar », titre masqué « Sidebar » du tiroir mobile, infobulles « Expand » / « Collapse », « Toggle Sidebar ») : à signaler au registre @fluid
+  - `CHECKPOINT.md` et la mémoire de l'orchestrateur (`MEMORY.md`) parlent encore de `formStyles.ts` comme s'il existait
 
 ## En cours
 
-- **Refonte UI étape 7 : clôture** (`docs/usine/refonte-ui-etape7/`) - voie complète, avancée sans validation préalable de la spec à la demande d'Emmanuel du 2026-12-11 (« Fini tout on fera les tests après !! »)
+(aucune)
 
 ## En attente du propriétaire
+
+- **Refonte UI étape 7 : clôture** (`docs/usine/refonte-ui-etape7/`) - commits `1375374` à `f7c47aa` sur `beta`, chacun relu et accepté ; specs clôturées le 2026-12-11. **Jamais construit ni déployé** : l'exploitant a refusé le build de contrôle et le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande d'Emmanuel ; `tsc`, vitest et `vite build` n'ont jamais tourné sur ce code, https://kerpta.fr sert toujours `e555cc9`. Attendu d'Emmanuel : (1) l'autorisation de build et de déploiement du service frontend sur le serveur de test, avec le marqueur `AUTORISATION-HORS-PERIMETRE: serveur de test kerpta.fr (/opt/kerpta, service frontend)` dans sa demande ; (2) puis la vérification à l'écran T11 du plan (critères `[ ]` de la spec : titres, focus et noms accessibles de la coque, largeur après Échap, liens de la vitrine, valeur absente, saisies refusées, type attachement, clavier, contrastes, 390 px, clair et sombre, `impeccable` sur le rendu, console, réseau, captures). Si le build échoue, correction en voie courte avant tout déploiement
 
 - Relire le texte de la vitrine sur `/` (serveur de test) ; en particulier le titre « La comptabilité française, enfin open source » alors que le module comptable est « à venir »
 - Backend `app/platform/` (route `/api/v1/platform/content`, `seed.py`) et table `platform_content` devenus inutilisés depuis l'étape 6 : les supprimer demande une migration, à décider
