@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import require_permission
+from app.core.dependencies import OrgContext, get_org_context, require_permission
 from app.core.security import get_current_user_id
 from app.schemas.ai import (
     AiCategorizeRequest,
@@ -186,13 +186,12 @@ async def extract_document(
 @router.post("/categorize", response_model=AiCategorizeResponse)
 async def categorize_entry(
     body: AiCategorizeRequest,
-    x_organization_id: UUID = Header(..., alias="X-Organization-Id"),
-    user_id: UUID = Depends(get_current_user_id),
+    ctx: OrgContext = Depends(get_org_context),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_ai_enabled(db, x_organization_id)
+    await _require_ai_enabled(db, ctx.org_id)
     result = await ai_svc.categorize(
-        db, body.label, float(body.amount), x_organization_id, user_id, body.supplier_name
+        db, body.label, float(body.amount), ctx.org_id, ctx.user_id, body.supplier_name
     )
     return AiCategorizeResponse(**result)
 
@@ -200,33 +199,30 @@ async def categorize_entry(
 @router.post("/chat", response_model=AiChatResponse)
 async def chat_message(
     body: AiChatRequest,
-    x_organization_id: UUID = Header(..., alias="X-Organization-Id"),
-    user_id: UUID = Depends(get_current_user_id),
+    ctx: OrgContext = Depends(get_org_context),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_ai_enabled(db, x_organization_id)
+    await _require_ai_enabled(db, ctx.org_id)
     messages = [{"role": m.role, "content": m.content} for m in body.messages]
-    result = await ai_svc.chat(db, messages, x_organization_id, user_id, body.use_thinking)
+    result = await ai_svc.chat(db, messages, ctx.org_id, ctx.user_id, body.use_thinking)
     return AiChatResponse(**result)
 
 
 @router.post("/generate", response_model=AiGenerateResponse)
 async def generate_text(
     body: AiGenerateRequest,
-    x_organization_id: UUID = Header(..., alias="X-Organization-Id"),
-    user_id: UUID = Depends(get_current_user_id),
+    ctx: OrgContext = Depends(get_org_context),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_ai_enabled(db, x_organization_id)
-    result = await ai_svc.generate(db, body.prompt, x_organization_id, user_id, body.context)
+    await _require_ai_enabled(db, ctx.org_id)
+    result = await ai_svc.generate(db, body.prompt, ctx.org_id, ctx.user_id, body.context)
     return AiGenerateResponse(**result)
 
 
 @router.get("/status", response_model=AiStatusResponse)
 async def get_ai_status(
-    x_organization_id: UUID = Header(..., alias="X-Organization-Id"),
-    _user_id: UUID = Depends(get_current_user_id),
+    ctx: OrgContext = Depends(get_org_context),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await ai_svc.get_status(db, x_organization_id)
+    result = await ai_svc.get_status(db, ctx.org_id)
     return AiStatusResponse(**result)
