@@ -54,7 +54,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-- (aucune)
+- **Recherche d'organisations réservée au strict nécessaire de « Rejoindre une structure »** (`docs/usine/recherche-organisations/`, demande du 2026-12-11, voie complète, zone critique isolation et droits) - branche `recherche-organisations`, fusion vers `beta`, pas de déploiement (pas de marqueur)
 
 ## En attente du propriétaire
 
