@@ -18,7 +18,7 @@
   ],
   "motifs_tests": ["backend/tests/*", "*.test.ts", "*.test.tsx"],
   "ignorer_taille": ["*.md", "*.lock", "*lock.json", "*.snap", "*.svg", "frontend/src/components/ui/*"],
-  "verification_cmd": "",
+  "verification_cmd": "python3 scripts/ci_status.py",
   "deploiement_regex": "docker[ -]compose\\s+up",
   "dossier_travail": "docs/usine"
 }
