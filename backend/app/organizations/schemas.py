@@ -58,8 +58,7 @@ class OrgSearchResult(BaseModel):
 
     org_id: str
     org_name: str
-    org_siret: str | None
-    org_siren: str | None
+    org_siren: str
 
 
 class AddressOut(BaseModel):

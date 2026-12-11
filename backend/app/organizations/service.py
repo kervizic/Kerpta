@@ -6,7 +6,7 @@
 
 - Création d'une organisation (l'utilisateur devient owner)
 - Récupération des memberships de l'utilisateur
-- Recherche d'organisations Kerpta existantes
+- Recherche d'organisations Kerpta existantes par SIREN exact
 - Gestion des demandes de rattachement
 """
 
@@ -158,30 +158,30 @@ async def create_organization(
     return {"org_id": str(org_id), "org_name": data.name, "role": "owner"}
 
 
+def siren_from_search_query(q: str) -> str:
+    """Saisie de « Rejoindre une structure » -> SIREN recherché.
+
+    Les blancs sont ignorés ; seuls 9 chiffres (SIREN) ou 14 chiffres (SIRET) ASCII sont
+    acceptés, un SIRET étant ramené à son SIREN.
+    """
+    digits = re.sub(r"\s", "", q)
+    if not re.fullmatch(r"[0-9]{9}|[0-9]{14}", digits):
+        raise HTTPException(422, "Saisissez un SIREN (9 chiffres) ou un SIRET (14 chiffres)")
+    return digits[:9]
+
+
 async def search_organizations(q: str, db: AsyncSession) -> list[dict]:
-    """Recherche des organisations Kerpta par nom ou SIREN/SIRET."""
-    q = q.strip()
-    if re.fullmatch(r"\d{9,14}", q):
-        siren = q[:9]
-        result = await db.execute(
-            text("""
-                SELECT id::text AS org_id, name AS org_name, siret AS org_siret, siren AS org_siren
-                FROM organizations
-                WHERE siren = :siren
-                LIMIT 10
-            """),
-            {"siren": siren},
-        )
-    else:
-        result = await db.execute(
-            text("""
-                SELECT id::text AS org_id, name AS org_name, siret AS org_siret, siren AS org_siren
-                FROM organizations
-                WHERE LOWER(name) LIKE :q
-                LIMIT 10
-            """),
-            {"q": f"%{q.lower()}%"},
-        )
+    """Recherche des organisations Kerpta par SIREN exact (au plus 10)."""
+    result = await db.execute(
+        text("""
+            SELECT id::text AS org_id, name AS org_name, siren AS org_siren
+            FROM organizations
+            WHERE siren = :siren
+            ORDER BY name, id
+            LIMIT 10
+        """),
+        {"siren": siren_from_search_query(q)},
+    )
     return [dict(row._mapping) for row in result.fetchall()]
 
 

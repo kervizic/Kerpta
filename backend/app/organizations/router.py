@@ -12,7 +12,7 @@ Routes exposées :
       Crée une nouvelle organisation. L'utilisateur devient owner.
 
   GET  /api/v1/organizations/search?q={query}
-      Recherche des organisations Kerpta par nom, SIREN ou SIRET.
+      Recherche des organisations Kerpta par SIREN ou SIRET exact.
 
   POST /api/v1/organizations/{org_id}/join-requests
       Soumet une demande de rattachement à une organisation.
@@ -84,11 +84,11 @@ async def create_organization(
 
 @router.get("/search", response_model=list[OrgSearchResult])
 async def search_organizations(
-    q: str = Query(..., min_length=2, description="Nom, SIREN (9 ch.) ou SIRET (14 ch.)"),
+    q: str = Query(..., description="SIREN (9 chiffres) ou SIRET (14 chiffres), espaces ignorés"),
     _user: UUID = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> list[OrgSearchResult]:
-    """Recherche des organisations Kerpta existantes par nom ou SIREN/SIRET."""
+    """Recherche des organisations Kerpta existantes par SIREN ou SIRET exact."""
     rows = await service.search_organizations(q, db)
     return [OrgSearchResult(**row) for row in rows]
 
