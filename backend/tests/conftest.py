@@ -9,6 +9,7 @@ Ces fixtures vident la base : elles refusent toute base qui n'est pas une base d
 """
 
 import asyncio
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -53,6 +54,8 @@ def _alembic(*args: str) -> None:
     result = subprocess.run(
         [sys.executable, "-m", "alembic", *args],
         cwd=BACKEND_DIR,
+        # Alembic vise la base que la garde a acceptée, quel que soit l'environnement hérité.
+        env={**os.environ, "DATABASE_URL": settings.DATABASE_URL, "APP_ENV": settings.APP_ENV},
         capture_output=True,
         text=True,
     )
