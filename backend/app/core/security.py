@@ -108,9 +108,8 @@ async def require_platform_admin(
 ) -> UUID:
     """Vérifie que l'utilisateur courant est administrateur de la plateforme.
 
-    Bootstrap automatique : si aucun admin n'existe encore (installation fraîche),
-    le premier utilisateur authentifié est enregistré comme super-admin.
-    Ce mécanisme est inactif dès qu'un admin est en base.
+    Aucune promotion automatique : un super-admin ne se crée que par l'assistant
+    d'une installation neuve (ou à la main en base).
     """
     payload = decode_supabase_jwt(credentials.credentials)
     sub = payload.get("sub")
@@ -123,50 +122,9 @@ async def require_platform_admin(
         {"id": user_id},
     )
     row = result.fetchone()
-
-    # L'utilisateur existe déjà en base et est admin → OK direct
-    if row is not None and row[0]:
-        return user_id
-
-    # L'utilisateur n'est pas admin (pas en base OU is_platform_admin=false)
-    # → bootstrap si et seulement si aucun admin n'existe encore
-    admin_count_result = await db.execute(
-        text("SELECT COUNT(*) FROM users WHERE is_platform_admin = true")
-    )
-    if (admin_count_result.scalar() or 0) > 0:
-        # Un admin existe déjà → cet utilisateur n'est pas autorisé
+    if row is None or not row[0]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès réservé aux administrateurs plateforme",
         )
-
-    # Aucun admin en base → premier utilisateur = super-admin
-    email = (payload.get("email") or "").strip()
-    meta = payload.get("user_metadata") or {}
-    if not email and isinstance(meta, dict):
-        email = (meta.get("email") or "").strip()
-    full_name = ""
-    if isinstance(meta, dict):
-        full_name = (meta.get("full_name") or meta.get("name") or "").strip()
-
-    if not email:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            "Email manquant dans le token — impossible d'enregistrer le compte admin",
-        )
-
-    await db.execute(
-        text(
-            """
-            INSERT INTO users (id, email, full_name, is_platform_admin, created_at)
-            VALUES (:id, :email, :full_name, true, now())
-            ON CONFLICT (id) DO UPDATE
-              SET is_platform_admin = true,
-                  email = EXCLUDED.email,
-                  full_name = EXCLUDED.full_name
-            """
-        ),
-        {"id": str(user_id), "email": email, "full_name": full_name or None},
-    )
-    await db.commit()
     return user_id
