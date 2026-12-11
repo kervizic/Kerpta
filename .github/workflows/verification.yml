@@ -1,0 +1,95 @@
+name: Verification
+
+# Contrôles de toute branche de travail (spec docs/usine/integration-continue).
+# Les noms de jobs « frontend » et « backend » sont lus par scripts/ci_status.py (REQUIRED).
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances (npm ci)
+        id: install
+        run: npm ci
+
+      - name: Vérification des types (tsc)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run type-check
+
+      - name: Tests (vitest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test
+
+      - name: Build de production (vite build)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: kerpta_test
+          POSTGRES_USER: kerpta
+          POSTGRES_PASSWORD: kerpta_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Installer les dépendances
+        id: install
+        run: pip install -r backend/requirements.txt
+
+      - name: Tests de la commande de vérification
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest scripts/ -v
+
+      - name: Tests (pytest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://kerpta:kerpta_test@localhost:5432/kerpta_test
+          SECRET_KEY: test-secret-key-32-chars-minimum
+          SUPABASE_JWT_SECRET: test-jwt-secret
+          APP_ENV: test
+        run: python -m pytest tests/ -v -rs
