@@ -8,6 +8,15 @@
         "value": "inter",
         "createdAt": "2026-12-09T16:29:37.387Z",
         "reason": "Spec docs/Agent/19 - Refonte UI.md (decision Emmanuel 2026-12-09) impose Inter variable opsz comme police d'interface, requise par fluid-functionalism"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/index.css"
+        ],
+        "createdAt": "2026-12-11T13:54:09.510Z",
+        "reason": "orchestrateur, étape 7 : faux positif vérifié, L518 est la bordure transparente (background-clip: content-box) de ::-webkit-scrollbar-thumb:vertical qui sert de marge à la poignée de défilement, aucun liseré visible"
       }
     ]
   }
