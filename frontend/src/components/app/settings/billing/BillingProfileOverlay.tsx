@@ -23,6 +23,7 @@ import {
   type BillingProfileInput,
   type BillingProfileForm,
 } from '@/lib/billing'
+import { nonNegativeRateError } from '@/lib/validation'
 
 export interface BillingProfileOverlayProps {
   open: boolean
@@ -50,6 +51,8 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
   const regime = effectiveVatRegime(org.data?.vat_regime, org.data?.vat_exigibility)
   const set = <K extends keyof BillingProfileForm>(key: K, value: BillingProfileForm[K]) => setForm((f) => ({ ...f, [key]: value }))
   const loading = accounts.isLoading || methods.isLoading
+  const penaltyError = nonNegativeRateError(form.latePenaltyRate) ?? undefined
+  const discountError = nonNegativeRateError(form.discountRate) ?? undefined
 
   const submit = () =>
     save.mutate(
@@ -64,7 +67,7 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
       title={isNew ? 'Nouveau profil' : 'Modifier le profil'}
       creating={isNew}
       pending={save.isPending}
-      invalid={!form.name.trim()}
+      invalid={!form.name.trim() || Boolean(penaltyError || discountError)}
       error={error}
       onSubmit={submit}
       size="lg"
@@ -131,12 +134,12 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
                   <Field label="Indemnité de recouvrement">
                     <MoneyInput value={form.recoveryFee} onValueChange={(v) => set('recoveryFee', v)} />
                   </Field>
-                  <Field label="Pénalités de retard (% annuel)" description="Vide = 3 fois le taux légal">
+                  <Field label="Pénalités de retard (% annuel)" description="Vide = 3 fois le taux légal" error={penaltyError}>
                     <MoneyInput suffix="%" value={form.latePenaltyRate} onValueChange={(v) => set('latePenaltyRate', v)} />
                   </Field>
                 </FieldGrid>
                 <SwitchInput label="Escompte pour paiement anticipé" checked={form.earlyPaymentDiscount} onCheckedChange={(v) => set('earlyPaymentDiscount', v)} />
-                <Field label="Taux d'escompte (%)">
+                <Field label="Taux d'escompte (%)" error={discountError}>
                   <MoneyInput suffix="%" value={form.discountRate} disabled={!form.earlyPaymentDiscount} onValueChange={(v) => set('discountRate', v)} placeholder="Ex. 1,50" />
                 </Field>
                 {preview && (

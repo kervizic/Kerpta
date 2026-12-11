@@ -41,6 +41,7 @@ import {
   type CompanySearchResult,
   type CreateClientForm,
 } from '@/lib/clients'
+import { emailError } from '@/lib/validation'
 import { ClientIdentificationFields } from './ClientIdentificationFields'
 import { CreateAddressFields } from './CreateAddressFields'
 import { EtablissementChoice } from './EtablissementChoice'
@@ -77,6 +78,7 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
   const company = form.type === 'company'
   const details = lookup.details
   const vies = !details && lookup.results[0]
+  const contactEmailError = emailError(form.contactEmail) ?? undefined
 
   async function submit() {
     setError('')
@@ -100,7 +102,7 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Annuler
           </Button>
-          <Button variant="primary" loading={create.isPending} disabled={!form.name.trim()} onClick={() => void submit()}>
+          <Button variant="primary" loading={create.isPending} disabled={!form.name.trim() || Boolean(contactEmailError)} onClick={() => void submit()}>
             Créer
           </Button>
         </>
@@ -204,7 +206,7 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
           <Field label="Poste">
             <TextInput value={form.contactJobTitle} onChange={(e) => patch({ contactJobTitle: e.target.value })} />
           </Field>
-          <Field label="Email">
+          <Field label="Email" error={contactEmailError}>
             <TextInput type="email" value={form.contactEmail} onChange={(e) => patch({ contactEmail: e.target.value })} />
           </Field>
           <Field label="Téléphone">

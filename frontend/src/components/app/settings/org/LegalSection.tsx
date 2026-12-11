@@ -8,11 +8,12 @@
 
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { Button, CommitInput, DateText, Disclosure, NO_VALUE, NOT_PROVIDED, Section, SelectInput, SettingRow, TextInput, toast } from '@/components/blocks'
+import { Button, CommitInput, DateText, Disclosure, Field, NO_VALUE, NOT_PROVIDED, Section, SelectInput, SettingRow, TextInput, toast, useCheckedCommit } from '@/components/blocks'
 import { useOrganizationMutations } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
 import { formatAddress } from '@/lib/clients'
 import { LEGAL_FORMS, addressPayload, clotureLabel, digitsOnly, hasCapital, orNull, toggleManual, type SyncableField } from '@/lib/organization'
+import { capitalError } from '@/lib/validation'
 import { SyncRow } from './SyncRow'
 import type { OrgSectionProps } from './types'
 
@@ -32,6 +33,7 @@ export function LegalSection({ org, save }: OrgSectionProps) {
     />
   )
   const capitalShown = hasCapital(org.legal_form)
+  const capital = useCheckedCommit(capitalError, (v) => save({ capital: v ? parseFloat(v) : null }))
 
   return (
     <Section
@@ -90,16 +92,17 @@ export function LegalSection({ org, save }: OrgSectionProps) {
             onToggle={() => toggle('capital')}
             value={org.capital ? `${parseFloat(org.capital).toLocaleString('fr-FR')} €${org.capital_variable ? ' (variable)' : ''}` : null}
             editor={
-              <CommitInput
-                aria-label="Capital social (€)"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="0.01"
-                value={org.capital ?? ''}
-                placeholder="10000"
-                onCommit={(v) => save({ capital: v ? parseFloat(v) : null })}
-              />
+              <Field label="Capital social (€)" hideLabel error={capital.error}>
+                <CommitInput
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={org.capital ?? ''}
+                  placeholder="10000"
+                  onCommit={capital.onCommit}
+                />
+              </Field>
             }
           />
         )}

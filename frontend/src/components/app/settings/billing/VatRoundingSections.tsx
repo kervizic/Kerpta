@@ -11,6 +11,7 @@ import { SettingsFormOverlay } from '@/components/app/settings'
 import { useRounding, useSaveRounding, useSaveVatRates, useVatRateList } from '@/hooks/useBilling'
 import { DECIMAL_OPTIONS, ROUNDING_FIELDS, removeVatRate, upsertVatRate, type VatRateItem } from '@/lib/billing'
 import { formatRate } from '@/lib/money'
+import { vatRateError } from '@/lib/validation'
 
 export function VatRatesSection() {
   const query = useVatRateList()
@@ -22,6 +23,8 @@ export function VatRatesSection() {
     setEditing(index)
     setForm(index === 'new' ? { rate: '', label: '' } : rates[index])
   }
+  const others = rates.filter((_, i) => i !== editing).map((r) => r.rate)
+  const rateError = vatRateError(form.rate, others)
   const persist = (next: VatRateItem[], done?: () => void) =>
     save.mutate(next, { onSuccess: done, onError: () => toast.error("Les taux n'ont pas pu être enregistrés") })
 
@@ -48,11 +51,11 @@ export function VatRatesSection() {
         title={editing === 'new' ? 'Nouveau taux de TVA' : 'Modifier le taux'}
         creating={editing === 'new'}
         pending={save.isPending}
-        invalid={!form.rate.trim()}
+        invalid={rateError !== null}
         onSubmit={() => editing !== null && persist(upsertVatRate(rates, editing === 'new' ? null : editing, form), () => setEditing(null))}
       >
         <FieldGrid>
-          <Field label="Taux" required>
+          <Field label="Taux" required error={form.rate.trim() ? (rateError ?? undefined) : undefined}>
             <MoneyInput suffix="%" value={form.rate} onValueChange={(rate) => setForm({ ...form, rate })} />
           </Field>
           <Field label="Libellé">

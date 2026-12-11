@@ -22,12 +22,14 @@ import {
   Section,
   SelectInput,
   Skeleton,
+  useCheckedCommit,
   useSaveStatus,
 } from '@/components/blocks'
 import { useBillingProfiles } from '@/hooks/useBilling'
 import { useClient, useUpdateClient } from '@/hooks/useClients'
 import { clientTypeLabel, formatSiret, profileLabel } from '@/lib/clients'
 import { toAmount } from '@/lib/money'
+import { emailError } from '@/lib/validation'
 import { ClientAddressSection } from './ClientAddressSection'
 import { ClientContactsSection } from './ClientContactsSection'
 import { CompanyInfoSections } from './CompanyInfoSections'
@@ -46,6 +48,7 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
   const c = client.data
 
   const saveField = (patch: Record<string, unknown>) => void save.track(update.mutateAsync(patch))
+  const email = useCheckedCommit(emailError, (v) => saveField({ email: v || null }))
   const profileOptions = [
     { value: NO_VALUE, label: 'Aucun profil' },
     ...(profiles.data ?? []).map((p) => ({ value: p.id, label: profileLabel(p) })),
@@ -88,8 +91,8 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
                     onValueChange={(id) => saveField({ billing_profile_id: id === NO_VALUE ? null : id })}
                   />
                 </Field>
-                <Field label="Email">
-                  <CommitInput type="email" value={c.email || ''} onCommit={(v) => saveField({ email: v || null })} />
+                <Field label="Email" error={email.error}>
+                  <CommitInput type="email" value={c.email || ''} onCommit={email.onCommit} />
                 </Field>
                 <Field label="Téléphone">
                   <CommitInput type="tel" value={c.phone || ''} onCommit={(v) => saveField({ phone: v || null })} />

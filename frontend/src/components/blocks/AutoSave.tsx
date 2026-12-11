@@ -59,6 +59,17 @@ export function SaveIndicator({ status }: { status: SaveStatus }) {
   )
 }
 
+/** Champ enregistre a la sortie : valeur refusee ni enregistree ni envoyee, message sous le champ. */
+export function useCheckedCommit(rule: (value: string) => string | null, onValid: (value: string) => void) {
+  const [error, setError] = useState<string>()
+  const onCommit = (value: string) => {
+    const message = rule(value)
+    setError(message ?? undefined)
+    if (!message) onValid(value)
+  }
+  return { error, onCommit }
+}
+
 /** Valeur locale resynchronisee quand la valeur enregistree change. */
 function useCommitValue(value: string, onCommit: (value: string) => void) {
   const [draft, setDraft] = useState(value)

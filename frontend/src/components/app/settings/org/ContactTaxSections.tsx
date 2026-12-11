@@ -6,22 +6,25 @@
 // et regimes fiscaux (TVA, comptabilite, exigibilite ; enregistres au choix).
 
 import { Info } from 'lucide-react'
-import { CommitInput, Disclosure, Field, FieldGrid, NO_VALUE, NOT_PROVIDED, Notice, Section, SelectInput } from '@/components/blocks'
+import { CommitInput, Disclosure, Field, FieldGrid, NO_VALUE, NOT_PROVIDED, Notice, Section, SelectInput, useCheckedCommit } from '@/components/blocks'
 import { ACCOUNTING_REGIMES, VAT_EXIGIBILITIES, VAT_REGIMES, orNull } from '@/lib/organization'
+import { emailError, websiteError } from '@/lib/validation'
 import type { OrgSectionProps } from './types'
 
 export function ContactSection({ org, save }: OrgSectionProps) {
+  const email = useCheckedCommit(emailError, (v) => save({ email: orNull(v) }))
+  const website = useCheckedCommit(websiteError, (v) => save({ website: orNull(v) }))
   return (
     <Section title="Coordonnées">
       <FieldGrid columns={3}>
-        <Field label="Email de contact">
-          <CommitInput type="email" value={org.email ?? ''} placeholder="contact@monentreprise.fr" onCommit={(v) => save({ email: orNull(v) })} />
+        <Field label="Email de contact" error={email.error}>
+          <CommitInput type="email" value={org.email ?? ''} placeholder="contact@monentreprise.fr" onCommit={email.onCommit} />
         </Field>
         <Field label="Téléphone">
           <CommitInput type="tel" value={org.phone ?? ''} placeholder="+33 1 23 45 67 89" onCommit={(v) => save({ phone: orNull(v) })} />
         </Field>
-        <Field label="Site web">
-          <CommitInput type="url" value={org.website ?? ''} placeholder="https://www.monentreprise.fr" onCommit={(v) => save({ website: orNull(v) })} />
+        <Field label="Site web" error={website.error}>
+          <CommitInput type="url" value={org.website ?? ''} placeholder="https://www.monentreprise.fr" onCommit={website.onCommit} />
         </Field>
       </FieldGrid>
     </Section>
