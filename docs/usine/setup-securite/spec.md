@@ -43,7 +43,9 @@ Une protection posée dans nginx seul serait donc contournable : elle doit être
 ## Recensement des routes `/setup/*` (lu à `b82d6d4`)
 
 « Neuve » : base joignable, aucune ligne `platform_config` à `setup_completed = true`, aucun
-super-admin. « Terminée » : voir D1. Tout ce qui suit est **lu dans le code** ; la colonne
+super-admin ; une ligne `platform_config` non terminée peut exister (c'est le cas dès
+`POST /setup/dbb`, et à l'étape 3 : `setup_completed = false`, `setup_step = 3`). « Terminée » :
+voir D1. Tout ce qui suit est **lu dans le code** ; la colonne
 « À confirmer par test » dit ce que les tests rouges du développeur (CA2) doivent montrer. Les
 effets marqués « déduction » ne sont pas testables sans le vrai serveur et ne seront pas essayés.
 
@@ -134,7 +136,10 @@ Docker sont remplacés par des doublures qui enregistrent leurs appels ; aucune 
 hôte autre que la base jetable. Les identifiants de base des tests viennent de la configuration du
 job (`settings.DATABASE_URL`), jamais écrits en dur.
 
-États préparés par les tests : **neuve** (tables vidées par `db`) ; **terminée** (ligne
+États préparés par les tests : **neuve** (tables vidées par `db`) ; **neuve à l'étape 3** (une
+ligne `platform_config` à `setup_completed = false`, `setup_step = 3`, aucun super-admin : l'état
+réel au moment de `finalize`, dans lequel se placent les tests de CA4.2, CA4.3, CA4.5 et CA4.6,
+pour que « `setup_completed` toujours faux » porte sur une ligne existante) ; **terminée** (ligne
 `platform_config` à `setup_completed = true` et un super-admin) ; **terminée sans super-admin**
 (`setup_completed = true`, aucun super-admin) ; **super-admin sans `setup_completed`** (ligne à
 `false`, un super-admin) ; **état illisible** (lecture de l'état rendue en erreur par le test).
@@ -161,14 +166,18 @@ job (`settings.DATABASE_URL`), jamais écrits en dur.
   SHA rouge : l'infrastructure est corrigée dans un nouveau commit de tests seuls, qui est contrôlé
   à son tour. L'exécution `Verification` du SHA rouge a un job `backend` **rouge** ; le journal
   nomme en échec chacun des tests des défauts (CA3.1 à CA3.3, CA3.5 « bootstrap refusé »,
-  CA4.2 à CA4.6, CA5.1), chacun **sur son assertion** (code reçu 200, 302, 307, 405, 422 ou 500 au
-  lieu de 404, le 500 venant de certains appels à corps vide de CA3.1 ; 200 au lieu de 401 ou 403 ;
+  CA4.2 à CA4.6, CA5.1), hors les 8 tests de CA3.1 sur `/setup/chemin-inconnu` (`GET` et `POST`
+  dans les quatre états), qui répondent déjà 404 : ce sont des tests de non-régression, toujours
+  exigés par CA3.1, attendus `PASSED` au rouge. Chacun des tests des défauts échoue **sur son
+  assertion** (code reçu 200, 302, 303, 307, 401, 405, 422 ou 500 au lieu de 404, le 401 venant de
+  `POST /setup/api/finalize` sans jeton dans CA3.1, le 303 de CA3.2, le 500 de certains appels à
+  corps vide de CA3.1 ; 200 au lieu de 401 ou 403 ;
   200 au lieu de 503 pour CA4.3 ; pour CA4.2, jeton sans `sub` ou sans `email` : code déjà 401,
   l'échec porte sur le corps, dont le message diffère de « Jeton de connexion invalide » ; mot de
   passe trouvé dans la page ; `.env` modifié ; super-admin créé), pas sur une erreur
   d'environnement, et montre `PASSED` dans **la même
   exécution** le test du parcours neuf de bout en bout (CA4.1), le test CA3.5 « super-admin
-  existant » et les tests antérieurs au sujet (les 14 tests déjà désactivés de
+  existant », les 8 tests de non-régression ci-dessus et les tests antérieurs au sujet (les 14 tests déjà désactivés de
   `tests/test_executions.py` restent `SKIPPED`, inchangés). CA3.4 n'a pas de test propre : il est
   vérifié dans les tests de CA3.1 et CA3.2 (voir CA3.4).
 - [ ] 2.2 Après les commits de correction, les mêmes tests passent : job `backend` **vert**, SHA et
@@ -216,25 +225,26 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   valide (`auth_header` de `conftest.py`) 200 `{"ok": true, "redirect": "/"}`, le compte est
   super-admin, `setup_completed = true`. Le test s'arrête là : il doit réussir dès l'exécution
   rouge (CA2.1). La fermeture qui suit est vérifiée par CA4.6.
-- [ ] 4.2 État neuf, `POST /setup/api/finalize` avec un jeton signé avec une autre clé, un jeton
+- [ ] 4.2 État neuf à l'étape 3, `POST /setup/api/finalize` avec un jeton signé avec une autre clé, un jeton
   `alg: none`, un jeton expiré, un jeton sans `sub` ou sans `email` : 401
   `{"ok": false, "error": "Jeton de connexion invalide"}` ; aucun super-admin, `setup_completed`
   toujours faux, aucune ligne `users` créée. La réponse ne contient pas de texte d'exception.
-- [ ] 4.3 État neuf, `SUPABASE_JWT_SECRET` vide (remplacé par le test) et jeton signé avec une clé
+- [ ] 4.3 État neuf à l'étape 3, `SUPABASE_JWT_SECRET` vide (remplacé par le test) et jeton signé avec une clé
   vide : 503, aucun super-admin, `setup_completed` toujours faux.
 - [ ] 4.4 État neuf, `POSTGRES_PASSWORD` remplacé par le test par une valeur repère :
   `GET /setup/` et la page d'erreur de `POST /setup/dbb` (connexion refusée) ne contiennent pas
   cette valeur ; la page ne contient plus `/setup/api/test-db`.
-- [ ] 4.5 État neuf, après un premier `finalize` réussi, un second `finalize` avec le jeton valide
+- [ ] 4.5 État neuf à l'étape 3, après un premier `finalize` réussi, un second `finalize` avec le jeton valide
   d'un **autre** compte : 404, ce compte n'est pas super-admin (un seul super-admin désigné par
   l'assistant). Le relecteur vérifie en plus à la lecture que la vérification « aucun super-admin
   et installation non terminée » et la promotion se font dans une même transaction verrouillée,
   de sorte que deux appels simultanés ne puissent pas désigner deux super-admins (non testé en
   concurrence réelle).
-- [ ] 4.6 Fermeture après `finalize`, test séparé, état neuf : `POST /setup/api/finalize` avec un
-  jeton valide (200), puis `GET /setup/` et `POST /setup/api/finalize` avec le **même** jeton :
-  404, corps `{"detail": "Not Found"}`. Défaut reproduit : rouge à l'exécution rouge (302 et 200
-  aujourd'hui), vert après correction.
+- [ ] 4.6 Fermeture après `finalize`, test séparé, état neuf à l'étape 3 :
+  `POST /setup/api/finalize` avec un jeton valide (200), puis `GET /setup/` et
+  `POST /setup/api/finalize` avec le **même** jeton : 404, corps `{"detail": "Not Found"}`. Défaut
+  reproduit : rouge à l'exécution rouge (aujourd'hui 302 sur `GET /setup/`, et 200 sur le second
+  `finalize`), vert après correction.
 
 ### CA5 - Routes de diagnostic
 
@@ -342,7 +352,8 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   de ces conditions est vraie : une ligne de `platform_config` a `setup_completed = true` ; un
   compte a `users.is_platform_admin = true` ; l'état ne peut pas être lu (base injoignable, table
   absente, toute erreur). Elle n'est « neuve » que si la base répond, qu'aucune ligne n'est à
-  `setup_completed = true` et qu'aucun super-admin n'existe. Raisons : les deux faits ne sont
+  `setup_completed = true` et qu'aucun super-admin n'existe ; une ligne non terminée peut exister
+  (étape 2 ou 3, `setup_completed = false`), c'est l'état réel du parcours avant `finalize`. Raisons : les deux faits ne sont
   écrits qu'à vrai et ne peuvent être remis à faux par aucun appel HTTP une fois l'assistant fermé
   (aucune route ne les remet à faux ni ne retire le rôle) ; une erreur ferme au lieu d'ouvrir. Une
   variable d'environnement ou un fichier de verrou a été écartée : oubli possible au déploiement,
@@ -428,3 +439,11 @@ destinataire de l'alerte. Réalisation : plus tard, sur accord d'Emmanuel. Aucun
   jeton sans `sub` ou sans `email` (401 déjà, échec sur le corps) et CA3.1 (500 sur certains
   appels à corps vide). Fixture `main_client` sur l'application réelle de `main.py` citée parmi
   les fixtures permises. Aucun autre changement.
+- 2026-12-11 : ajustements demandés par le relecteur après le refus de T1 (commit `e8edabd`,
+  exécution 48840969603), retenus par l'analyste. « Neuve » (recensement, D1, états préparés) :
+  une ligne `platform_config` non terminée peut exister ; nouvel état préparé « neuve à l'étape 3 »,
+  imposé aux tests de CA4.2, CA4.3, CA4.5 et CA4.6. CA2.1 : les 8 tests CA3.1 sur
+  `/setup/chemin-inconnu` sortent des échecs attendus (non-régression, `PASSED` au rouge, toujours
+  exigés) ; codes 401 (`finalize` sans jeton, CA3.1) et 303 (CA3.2) ajoutés aux codes reçus au
+  rouge. CA4.6 : au rouge, 302 sur `GET /setup/` et 200 sur le second `finalize`. Aucun autre
+  changement.
