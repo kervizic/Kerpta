@@ -7,6 +7,7 @@
 Au démarrage, un middleware vérifie si le setup d'installation est terminé.
 Si ce n'est pas le cas, toutes les requêtes (sauf /setup/*, /health et
 /api/v1/platform/*) sont redirigées vers /setup/ pour compléter la config.
+Une fois l'installation terminée, tout /setup* répond 404.
 
 Variable d'environnement :
   KERPTA_DEV_RESET_CONTENT=true  →  supprime et re-seed platform_content
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -41,10 +42,12 @@ from app.api.routes.document_file_attachments import router as document_file_att
 from app.companies.router import router as companies_router
 from app.config.router import router as config_router
 from app.core.config import settings
+from app.core.database import AsyncSessionLocal
 from app.invitations.router import router as invitations_router
 from app.organizations.router import router as organizations_router
 from app.platform.router import router as platform_router
 from app.setup.router import router as setup_router
+from app.setup.service import is_fresh_install
 
 _log = logging.getLogger(__name__)
 
@@ -55,11 +58,28 @@ _TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 # ── Middleware de redirection vers le wizard ──────────────────────────────────
 
 
-class SetupRedirectMiddleware(BaseHTTPMiddleware):
-    """Redirige vers /setup/ si l'installation n'est pas terminée.
+async def _setup_is_open() -> bool:
+    """Vrai seulement pour une installation neuve ; toute erreur ferme l'assistant."""
+    if not settings.DATABASE_URL:
+        return False
+    try:
+        async with AsyncSessionLocal() as db:
+            return await is_fresh_install(db)
+    except Exception:  # noqa: BLE001
+        return False
 
-    Les chemins suivants sont toujours autorisés (whitelist) :
-    - /setup/*          — le wizard lui-même
+
+def _not_found() -> JSONResponse:
+    return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+
+class SetupRedirectMiddleware(BaseHTTPMiddleware):
+    """Garde l'assistant /setup* et redirige vers /setup/ tant qu'il n'est pas terminé.
+
+    /setup* : 404 avant tout routage si l'installation n'est pas neuve (base
+    illisible comprise) ; pendant l'installation neuve, un 405 devient 404.
+
+    Les autres chemins suivants sont toujours autorisés (whitelist) :
     - /health           — healthcheck Docker / CI
     - /api/v1/platform  — API publique de la page vitrine (accessible avant setup)
     - /api/docs, /api/redoc, /openapi.json — swagger (dev uniquement)
@@ -67,7 +87,6 @@ class SetupRedirectMiddleware(BaseHTTPMiddleware):
     """
 
     WHITELIST_PREFIXES = (
-        "/setup",
         "/health",
         "/static",
         "/api/v1/platform",
@@ -80,6 +99,12 @@ class SetupRedirectMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
+
+        if path.startswith("/setup"):
+            if not await _setup_is_open():
+                return _not_found()
+            response = await call_next(request)
+            return _not_found() if response.status_code == 405 else response
 
         if any(path.startswith(prefix) for prefix in self.WHITELIST_PREFIXES):
             return await call_next(request)

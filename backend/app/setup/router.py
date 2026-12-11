@@ -25,7 +25,7 @@ import secrets
 from typing import Any
 
 import jwt
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
@@ -187,9 +187,6 @@ async def setup_main(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     status_data = await service.get_setup_status(db)
-
-    if status_data["setup_completed"] and status_data["has_admin"]:
-        return RedirectResponse(url="/", status_code=302)
 
     if not tab:
         step = status_data["setup_step"]
@@ -439,6 +436,8 @@ async def api_finalize(
             db=db, supabase_user_id=user_id, email=email,
             full_name=full_name, avatar_url=avatar_url,
         )
+    except service.SetupClosedError:
+        raise HTTPException(status_code=404) from None
     except Exception as exc:  # noqa: BLE001
         return JSONResponse(
             {"ok": False, "error": f"Erreur lors de la création de l'administrateur : {exc}"},

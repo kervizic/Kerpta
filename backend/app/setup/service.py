@@ -487,6 +487,31 @@ async def save_oauth_config(
 # ── Étape 3 — Premier administrateur ─────────────────────────────────────────
 
 
+# Hors de la plage des clés de verrou de numbering.py (0 à 2**31 - 1).
+SETUP_LOCK_KEY = 2**31
+
+
+class SetupClosedError(Exception):
+    """L'installation n'est plus neuve : finalize ne doit rien écrire."""
+
+
+async def is_fresh_install(db: AsyncSession) -> bool:
+    """Vrai seulement si la base répond, qu'aucune ligne de platform_config n'a
+    setup_completed = true et qu'aucun compte n'a is_platform_admin = true.
+    Toute erreur de lecture rend False : l'assistant reste fermé.
+    """
+    try:
+        result = await db.execute(
+            text(
+                "SELECT NOT EXISTS (SELECT 1 FROM platform_config WHERE setup_completed) "
+                "AND NOT EXISTS (SELECT 1 FROM users WHERE is_platform_admin)"
+            )
+        )
+        return bool(result.scalar())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def finalize_setup(
     db: AsyncSession,
     supabase_user_id: str,
@@ -498,7 +523,13 @@ async def finalize_setup(
 
     Le token JWT Supabase est validé en amont par le router ; ici on persiste
     l'utilisateur dans notre table `users` et on marque setup_completed = true.
+    Sous verrou transactionnel : de deux appels simultanés, le second voit le
+    super-admin du premier et lève SetupClosedError sans rien écrire.
     """
+    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SETUP_LOCK_KEY})
+    if not await is_fresh_install(db):
+        raise SetupClosedError
+
     # Insère ou met à jour l'utilisateur
     await db.execute(
         text(
