@@ -33,3 +33,9 @@ export const PAGE_MAX_WIDTH = 'max-w-6xl'
 
 /** Largeur et marges laterales d'une page : bloc Page et barre du haut de la vitrine. */
 export const PAGE_FRAME = `mx-auto w-full ${PAGE_MAX_WIDTH} px-4 md:px-6`
+
+/** Contour de focus clavier des champs a bordure : celui des listes deroulantes
+ *  @fluid (1 px, --focus-ring = token ring). Le bord reste au repos pendant ce
+ *  focus pour ne pas doubler l'anneau ; au clic, l'assombrissement @fluid reste. */
+export const FIELD_FOCUS_RING =
+  'focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border aria-invalid:focus-visible:border-border'

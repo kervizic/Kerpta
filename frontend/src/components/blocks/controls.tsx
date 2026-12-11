@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { parseISODate, toISODate } from './Money'
 import { useFieldId } from './Field'
+import { FIELD_FOCUS_RING } from './tokens'
 
 export interface Option {
   value: string
@@ -32,14 +33,14 @@ type InputProps = ComponentPropsWithoutRef<typeof Input>
 
 // ── Texte et nombre ──────────────────────────────────────────────────────────
 
-export const TextInput = forwardRef<HTMLInputElement, InputProps>(({ id, ...props }, ref) => (
-  <Input ref={ref} id={useFieldId(id)} {...props} />
+export const TextInput = forwardRef<HTMLInputElement, InputProps>(({ id, className, ...props }, ref) => (
+  <Input ref={ref} id={useFieldId(id)} className={cn(FIELD_FOCUS_RING, className)} {...props} />
 ))
 TextInput.displayName = 'TextInput'
 
 /** Nombre (quantite, pourcentage) : boutons - / + du champ @fluid. */
-export const NumberInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(({ id, ...props }, ref) => (
-  <Input ref={ref} id={useFieldId(id)} type="number" inputMode="decimal" {...props} />
+export const NumberInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(({ id, className, ...props }, ref) => (
+  <Input ref={ref} id={useFieldId(id)} type="number" inputMode="decimal" className={cn(FIELD_FOCUS_RING, className)} {...props} />
 ))
 NumberInput.displayName = 'NumberInput'
 
@@ -64,7 +65,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
         autoComplete="off"
         value={value.replace('.', ',')}
         onChange={(e) => onValueChange(e.target.value.replace(',', '.').replace(/[^0-9.-]/g, ''))}
-        className={cn('text-right tabular-nums', suffix && 'pr-8', className)}
+        className={cn(FIELD_FOCUS_RING, 'text-right tabular-nums', suffix && 'pr-8', className)}
         {...props}
       />
       {suffix && (
@@ -81,7 +82,9 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
 MoneyInput.displayName = 'MoneyInput'
 
 export const TextareaInput = forwardRef<HTMLTextAreaElement, ComponentPropsWithoutRef<typeof Textarea>>(
-  ({ id, ...props }, ref) => <Textarea ref={ref} id={useFieldId(id)} {...props} />,
+  ({ id, className, ...props }, ref) => (
+    <Textarea ref={ref} id={useFieldId(id)} className={cn(FIELD_FOCUS_RING, className)} {...props} />
+  ),
 )
 TextareaInput.displayName = 'TextareaInput'
 
