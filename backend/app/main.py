@@ -60,8 +60,6 @@ _TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 
 async def _setup_is_open() -> bool:
     """Vrai seulement pour une installation neuve ; toute erreur ferme l'assistant."""
-    if not settings.DATABASE_URL:
-        return False
     try:
         async with AsyncSessionLocal() as db:
             return await is_fresh_install(db)
@@ -111,7 +109,6 @@ class SetupRedirectMiddleware(BaseHTTPMiddleware):
 
         try:
             from sqlalchemy import text
-            from app.core.database import AsyncSessionLocal
 
             if not settings.DATABASE_URL:
                 return RedirectResponse(url="/setup/dbb", status_code=302)

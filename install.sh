@@ -221,7 +221,7 @@ echo "  Attente que les services soient prêts (jusqu'à 60 secondes)..."
 API_READY=false
 for i in $(seq 1 12); do
     sleep 5
-    if curl -sf "http://localhost:8000/setup/api/status" >/dev/null 2>&1; then
+    if curl -sf "http://localhost:8000/health" >/dev/null 2>&1; then
         API_READY=true
         break
     fi

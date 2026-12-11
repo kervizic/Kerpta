@@ -303,64 +303,6 @@ def restart_auth_service() -> None:
         _log.exception("[restart_auth] erreur inattendue : %s", exc)
 
 
-async def check_auth_service_health(auth_url: str) -> dict[str, Any]:
-    """Vérifie que GoTrue est accessible (GET /auth/v1/health).
-
-    Utilise d'abord GOTRUE_INTERNAL_URL (réseau Docker interne) pour éviter
-    les problèmes de hairpin NAT sur VPS, puis tombe en fallback sur auth_url.
-
-    Returns:
-        {"ok": True}  si GoTrue répond 200
-        {"ok": False, "reason": "..."} sinon
-    """
-    import httpx
-
-    # Préférer l'URL interne Docker (http://supabase-auth:9999) si disponible.
-    # L'URL externe (https://auth.kerpta.fr) n'est souvent pas routable depuis
-    # l'intérieur du réseau Docker sur un VPS (pas de hairpin NAT).
-    internal_url = os.getenv("GOTRUE_INTERNAL_URL", "").strip()
-    urls_to_try = [u for u in [internal_url, auth_url.strip()] if u]
-
-    if not urls_to_try:
-        return {"ok": False, "reason": "auth_url non configuré"}
-
-    last_error = "aucune URL disponible"
-    async with httpx.AsyncClient(timeout=3.0) as client:
-        for url in urls_to_try:
-            try:
-                r = await client.get(f"{url.rstrip('/')}/auth/v1/health")
-                if r.status_code == 200:
-                    return {"ok": True}
-                last_error = f"HTTP {r.status_code} sur {url}"
-            except Exception as exc:  # noqa: BLE001
-                last_error = str(exc)
-
-    return {"ok": False, "reason": last_error}
-
-
-async def wait_for_auth_service(max_attempts: int = 15, delay: float = 2.0) -> bool:
-    """Attend que GoTrue soit opérationnel après redémarrage (max ≈ 30 s).
-
-    Ajoute d'abord 3 s de pause pour laisser GoTrue recevoir SIGTERM et
-    commencer son arrêt, puis sonde /auth/v1/health toutes les `delay` secondes.
-
-    Returns True si GoTrue répond 200 avant le timeout, False sinon.
-    """
-    import asyncio
-
-    # Petite pause pour que GoTrue ait le temps de commencer à s'arrêter
-    # avant qu'on commence à vérifier s'il est de nouveau disponible.
-    await asyncio.sleep(3)
-
-    for _ in range(max_attempts):
-        health = await check_auth_service_health("")
-        if health["ok"]:
-            return True
-        await asyncio.sleep(delay)
-
-    return False  # timeout — l'admin page affichera un message d'erreur GoTrue
-
-
 # ── Étape 2 — OAuth ───────────────────────────────────────────────────────────
 
 

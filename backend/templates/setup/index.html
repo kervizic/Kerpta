@@ -150,7 +150,6 @@
       <form
         method="post"
         action="/setup/dbb"
-        x-data="bddForm()"
       >
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
@@ -194,44 +193,12 @@
           <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 mb-1.5" for="db_password">Mot de passe</label>
             <input id="db_password" name="db_password" type="password"
-              value="{{ prefill.db_password }}"
               autocomplete="off"
               placeholder="••••••••••••"
               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400
                      focus:outline-none focus:ring-2 focus:ring-kerpta-500 focus:border-transparent transition"/>
           </div>
 
-        </div>
-
-        <!-- Bouton Tester -->
-        <div class="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            @click="testConnection()"
-            :disabled="testing"
-            class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
-          >
-            <svg x-show="!testing" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <svg x-show="testing" x-cloak class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            <span x-text="testing ? 'Test en cours…' : 'Tester la connexion'"></span>
-          </button>
-
-          <span x-show="testResult === 'ok'" x-cloak class="text-sm text-green-600 font-medium flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
-            </svg>
-            Connexion réussie
-          </span>
-          <span x-show="testResult === 'error'" x-cloak class="text-sm text-red-600 flex items-center gap-1.5">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
-            </svg>
-            <span x-text="testError"></span>
-          </span>
         </div>
 
         <div class="mt-6 flex justify-end">
@@ -635,43 +602,6 @@ function setupWizard(initialTab, setupStep, dbReachable) {
       if (t === 'oauth') return this.step >= 2
       if (t === 'admin') return this.step >= 3
       return false
-    }
-  }
-}
-
-// ── Formulaire BDD ─────────────────────────────────────────────────────────
-function bddForm() {
-  return {
-    testing: false,
-    testResult: null,
-    testError: '',
-
-    async testConnection() {
-      this.testing = true
-      this.testResult = null
-      const form = this.$el.closest('form')
-      const body = {
-        host: form.db_host.value,
-        port: parseInt(form.db_port.value) || 5432,
-        database: form.db_name.value,
-        user: form.db_user.value,
-        password: form.db_password.value,
-      }
-      try {
-        const r = await fetch('/setup/api/test-db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        const data = await r.json()
-        this.testResult = data.ok ? 'ok' : 'error'
-        this.testError = data.error || ''
-      } catch (e) {
-        this.testResult = 'error'
-        this.testError = e.toString()
-      } finally {
-        this.testing = false
-      }
     }
   }
 }

@@ -4,16 +4,11 @@
 
 """Router FastAPI du wizard d'initialisation.
 
-Routes :
+Routes, ouvertes seulement pendant l'installation neuve (garde dans main.py) :
   GET  /setup/               → page de configuration (3 onglets)
-  GET  /setup/dbb            → redirige vers /setup/?tab=bdd
-  GET  /setup/oauth          → redirige vers /setup/?tab=oauth
-  GET  /setup/admin          → redirige vers /setup/?tab=admin
+  GET  /setup/dbb            → redirige vers /setup/ (cible du middleware)
   POST /setup/dbb            → valider + enregistrer BDD
   POST /setup/oauth          → enregistrer config OAuth
-  GET  /setup/api/status     → JSON : statut setup (utilisé par middleware)
-  GET  /setup/api/auth-health → JSON : vérifie que GoTrue est up
-  POST /setup/api/test-db    → JSON : teste une connexion DB
   POST /setup/api/finalize   → JSON : crée l'admin après callback OAuth
 """
 
@@ -56,7 +51,6 @@ def _env_prefill() -> dict[str, str]:
         "db_port": os.getenv("POSTGRES_PORT", os.getenv("DB_PORT", "5432")),
         "db_name": os.getenv("POSTGRES_DB", os.getenv("DB_NAME", "kerpta")),
         "db_user": os.getenv("POSTGRES_USER", os.getenv("DB_USER", "kerpta")),
-        "db_password": os.getenv("POSTGRES_PASSWORD", os.getenv("DB_PASSWORD", "")),
         "app_base_url": os.getenv("APP_BASE_URL", "http://localhost:8000"),
         "auth_base_url": os.getenv("AUTH_BASE_URL", os.getenv("SUPABASE_URL", "")),
     }
@@ -208,16 +202,6 @@ async def step1_compat() -> RedirectResponse:
     return RedirectResponse(url="/setup/", status_code=302)
 
 
-@router.get("/oauth", response_class=RedirectResponse)
-async def step2_compat() -> RedirectResponse:
-    return RedirectResponse(url="/setup/", status_code=302)
-
-
-@router.get("/admin", response_class=RedirectResponse)
-async def step3_compat() -> RedirectResponse:
-    return RedirectResponse(url="/setup/", status_code=302)
-
-
 # ── Étape 1 — Base de données ─────────────────────────────────────────────────
 
 
@@ -314,93 +298,6 @@ async def step2_post(
 
 
 # ── API JSON ───────────────────────────────────────────────────────────────────
-
-
-@router.get("/api/status")
-async def api_status(db: AsyncSession = Depends(get_db)) -> JSONResponse:
-    """Statut du setup — utilisé par le middleware de redirection."""
-    data = await service.get_setup_status(db)
-    return JSONResponse(data)
-
-
-@router.get("/api/auth-health")
-async def api_auth_health(db: AsyncSession = Depends(get_db)) -> JSONResponse:
-    """Vérifie que GoTrue est opérationnel — utilisé par l'onglet admin (polling JS)."""
-    try:
-        result = await db.execute(text("SELECT auth_url FROM platform_config LIMIT 1"))
-        row = result.fetchone()
-    except Exception:  # noqa: BLE001
-        return JSONResponse({"ok": False, "reason": "BDD non configurée"})
-
-    if not row or not row[0]:
-        return JSONResponse({"ok": False, "reason": "auth_url non configuré"})
-
-    health = await service.check_auth_service_health(row[0])
-    return JSONResponse(health)
-
-
-@router.post("/api/test-db")
-async def api_test_db(request: Request) -> JSONResponse:
-    """Teste une connexion PostgreSQL — appelé en AJAX depuis l'onglet BDD."""
-    body = await request.json()
-    result = await service.test_database_connection(
-        host=body.get("host", "localhost"),
-        port=int(body.get("port", 5432)),
-        database=body.get("database", "kerpta"),
-        user=body.get("user", "kerpta"),
-        password=body.get("password", ""),
-    )
-    return JSONResponse(result)
-
-
-@router.get("/api/debug-auth")
-async def api_debug_auth() -> JSONResponse:
-    """Diagnostic : env GOTRUE_EXTERNAL_* du conteneur kerpta-auth + .env local.
-
-    Secrets masqués — endpoint temporaire pour déboguer le 404 GoTrue.
-    """
-    import http.client
-    import json as _json
-    import socket as _socket
-
-    class _UnixConn(http.client.HTTPConnection):
-        def connect(self) -> None:
-            self.sock = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
-            self.sock.settimeout(5)
-            self.sock.connect("/var/run/docker.sock")
-
-    # Vars dans le conteneur kerpta-auth (via Docker API)
-    container_env: dict = {}
-    container_error: str = ""
-    try:
-        conn = _UnixConn("localhost")
-        conn.request("GET", "/v1.41/containers/kerpta-auth/json")
-        resp = conn.getresponse()
-        raw = resp.read()
-        if resp.status == 200:
-            info = _json.loads(raw)
-            for item in info.get("Config", {}).get("Env", []):
-                if "=" in item:
-                    k, _, v = item.partition("=")
-                    if k.startswith("GOTRUE_EXTERNAL_"):
-                        container_env[k] = "***" if "SECRET" in k else v
-        else:
-            container_error = f"HTTP {resp.status}"
-    except Exception as exc:  # noqa: BLE001
-        container_error = str(exc)
-
-    # Vars dans .env (fichier local)
-    dotenv_vars = {
-        k: ("***" if "SECRET" in k else v)
-        for k, v in service._read_env().items()
-        if k.startswith("GOTRUE_EXTERNAL_")
-    }
-
-    return JSONResponse({
-        "container_gotrue_external": container_env,
-        "container_error": container_error,
-        "dotenv_gotrue_external": dotenv_vars,
-    })
 
 
 @router.post("/api/finalize")
