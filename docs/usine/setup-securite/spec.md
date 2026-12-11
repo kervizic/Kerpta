@@ -1,0 +1,373 @@
+# Assistant de premier démarrage `/setup/*` : fermé une fois l'installation terminée
+Statut : prête
+
+Demande d'Emmanuel du 2026-12-11. Voie complète, zone critique « isolation et droits ».
+Emmanuel a demandé d'avancer sans validation préalable de la spec ; les choix qu'il a délégués
+sont dans « Décisions prises pour Emmanuel ».
+
+**Aucune migration de base. Aucun déploiement dans ce sujet** : il s'arrête à « relu, contrôles
+verts sur `beta`, non déployé ». Rien n'est essayé contre le serveur de test ni contre kerpta.fr.
+`.github/workflows/` n'est pas modifié.
+
+## Besoin
+
+L'assistant de premier démarrage (`/setup/*`) répond à n'importe qui, installation terminée ou
+non. Sur le serveur de test, qui porte des données réelles, un inconnu peut aujourd'hui devenir
+super-administrateur, réécrire `.env` et la configuration de connexion, ou sonder le réseau
+interne. Une fois l'installation terminée, ces routes ne doivent plus rien permettre ni rien
+révéler ; pendant une installation neuve, le premier démarrage doit continuer de fonctionner, avec
+un jeton de connexion réellement vérifié.
+
+## Comment le code décide aujourd'hui que l'installation est terminée (lu à `b82d6d4`)
+
+- Table `platform_config` (une ligne attendue), colonnes `setup_completed` (booléen, défaut
+  `false`) et `setup_step` (1 à 3). Aucune ligne après les migrations : la ligne est créée par
+  `POST /setup/dbb` (`service._ensure_platform_config`, `setup_step = 2`).
+- Seul `service.finalize_setup` (appelé par `POST /setup/api/finalize`) passe `setup_completed` à
+  `true`, sur toutes les lignes, dans la même transaction que la promotion du super-admin. Aucune
+  route ne le remet à `false`. Aucune route ne retire `users.is_platform_admin`.
+- `SetupRedirectMiddleware` (`main.py`) lit `setup_completed` (première ligne) pour **les autres**
+  routes : tant qu'il est faux, ou si la lecture échoue, il redirige vers `/setup/` ou
+  `/setup/dbb`. Les chemins qui commencent par `/setup` passent **toujours**, sans lecture d'état.
+- Dans `setup/router.py`, une seule route regarde l'état : `GET /setup/` renvoie vers `/` si
+  `setup_completed` **et** au moins un super-admin. Toutes les autres routes `/setup/*` ne
+  vérifient rien.
+- Si la base ne répond pas, `service.get_setup_status` rend « non terminée, étape 1 » : l'erreur
+  ouvre l'assistant au lieu de le fermer.
+
+Chemins d'accès : `frontend/nginx.conf` publie `location /setup` vers `api:8000` (domaine
+principal) ; le nginx de l'hôte publie `api.kerpta.fr` directement vers l'api (spec 07) ; le
+compose publie aussi le port 8000 de l'hôte (`"8000:8000"`, filtrage par pare-feu non vérifié).
+Une protection posée dans nginx seul serait donc contournable : elle doit être dans l'application.
+
+## Recensement des routes `/setup/*` (lu à `b82d6d4`)
+
+« Neuve » : base joignable, aucune ligne `platform_config` à `setup_completed = true`, aucun
+super-admin. « Terminée » : voir D1. Tout ce qui suit est **lu dans le code** ; la colonne
+« À confirmer par test » dit ce que les tests rouges du développeur (CA2) doivent montrer. Les
+effets marqués « déduction » ne sont pas testables sans le vrai serveur et ne seront pas essayés.
+
+| # | Route | Ce qu'elle permet aujourd'hui, sans authentification | Neuve / terminée | À confirmer par test | Sort retenu |
+|---|---|---|---|---|---|
+| 1 | `GET /setup/` | Page HTML de l'assistant. Le champ « Mot de passe » de la base est **prérempli en clair** avec `POSTGRES_PASSWORD` (`_env_prefill`, `value="{{ prefill.db_password }}"`), avec l'hôte, la base, l'utilisateur, `APP_BASE_URL`, `AUTH_BASE_URL`, les `client_id` OAuth (secrets remplacés par `has_secret`) et l'étape | Neuve : page. Terminée avec super-admin : 302 vers `/`. Terminée **sans** super-admin, ou base illisible : la page, mot de passe compris | Mot de passe présent dans la page ; 302 sur une installation terminée | Gardée, gardée par D1 ; mot de passe jamais prérempli (D6) |
+| 2 | `GET /setup/dbb`, `GET /setup/oauth`, `GET /setup/admin` | 302 vers `/setup/` | Tout état | 302 sur une installation terminée | `GET /setup/dbb` gardée (cible du middleware), gardée par D1. `/oauth` et `/admin` retirées (D5) |
+| 3 | `POST /setup/dbb` | Connexion PostgreSQL vers l'hôte et le port fournis (le message d'erreur du pilote est rendu dans la page), puis réécriture complète de `.env` (`DATABASE_URL`, `SECRET_KEY`, commentaires perdus), `alembic upgrade head`, création ou mise à jour de `platform_config` sur l'URL fournie. En erreur, le texte de l'exception est rendu dans la page (500). La page d'erreur contient aussi le mot de passe prérempli (ligne 1) | Tout état | Sur une installation terminée : connexion tentée, `.env` réécrit | Gardée pour l'installation neuve seulement (D1) |
+| 4 | `POST /setup/oauth` | Réécrit `.env` (`APP_BASE_URL`, `AUTH_BASE_URL`, `SUPABASE_URL`, `GOTRUE_EXTERNAL_*` dont un fournisseur OIDC libre), met à jour `platform_config.oauth_config`, `base_url`, `auth_url`, `setup_step = 3`, puis recrée le conteneur `kerpta-auth` par le socket Docker (coupure de la connexion pendant le redémarrage). Les boutons de la page de connexion (`GET /api/v1/config/providers`) lisent `oauth_config`. Déduction : au prochain `docker compose up`, `APP_BASE_URL` réécrit change `GOTRUE_SITE_URL` et `GOTRUE_URI_ALLOW_LIST` (liste des redirections autorisées après connexion) | Tout état | Sur une installation terminée : `.env` réécrit, `platform_config` modifiée, redémarrage de l'authentification demandé | Gardée pour l'installation neuve seulement (D1). Après l'installation, le super-admin garde `PUT /api/v1/config/oauth` |
+| 5 | `GET /setup/api/status` | JSON `setup_completed`, `setup_step`, `has_admin`, `db_reachable` | Tout état | Réponse 200 sur une installation terminée | Retirée (D5) ; `install.sh` sonde `/health` à la place |
+| 6 | `GET /setup/api/auth-health` | Lit `platform_config.auth_url`, appelle `/auth/v1/health` sur l'URL interne puis sur `auth_url`, renvoie le texte d'erreur (URL interne comprise). Appelée seulement par `templates/setup/admin.html`, que plus aucune route n'affiche | Tout état | Réponse 200 sur une installation terminée | Retirée (D5) |
+| 7 | `POST /setup/api/test-db` | Connexion PostgreSQL vers n'importe quel hôte et port, identifiants fournis ; renvoie la version du serveur ou le texte d'erreur. Permet de sonder le réseau interne Docker et d'essayer des mots de passe sur `postgres:5432` sans limite. Appelée par le bouton « Tester la connexion » | Tout état | Réponse 200 avec `ok`/`error` sur une installation terminée | Retirée avec le bouton (D5) : `POST /setup/dbb` teste déjà la connexion |
+| 8 | `GET /setup/api/debug-auth` | Par le socket Docker, renvoie les variables `GOTRUE_EXTERNAL_*` du conteneur `kerpta-auth` et de `.env` (`client_id`, `ENABLED`, `REDIRECT_URI` en clair, valeurs des clés contenant `SECRET` masquées). Docstring : « endpoint temporaire ». Appelée par rien | Tout état | Réponse 200 et ses trois clés sur une installation terminée | Retirée (D5) |
+| 9 | `POST /setup/api/finalize` | Décode le JWT **sans vérifier la signature** (`verify_signature: False`, ce qui désactive aussi la vérification d'expiration), exige `sub` et `email`, puis `INSERT ... ON CONFLICT DO UPDATE SET is_platform_admin = true, email, full_name` : crée un super-admin, ou promeut un compte existant en écrasant son email et son nom, et passe `setup_completed = true`. Ne vérifie pas que l'installation est terminée. En erreur, renvoie le texte de l'exception | Tout état | Jeton forgé accepté sur une installation neuve ; jeton valide **et** jeton forgé acceptés sur une installation terminée, avec promotion | Gardée pour l'installation neuve seulement (D1), jeton vérifié (D2) |
+
+**Correction du constat transmis** : il n'est même pas nécessaire de forger un jeton. L'inscription
+étant ouverte, n'importe qui obtient un vrai jeton en se connectant par OAuth, puis l'envoie à
+`finalize` : il devient super-admin. Le jeton forgé permet en plus de promouvoir **un autre**
+compte (`sub` choisi) et d'écraser son email. « Voir toutes les organisations » est à préciser :
+le super-admin n'a pas de route qui liste les organisations ni leurs données (spec 05 : il reste
+soumis à l'appartenance) ; il obtient le nom des 5 organisations les plus consommatrices d'IA et la
+consommation de n'importe quelle organisation, la configuration de la plateforme (secrets
+masqués), et surtout des **écritures** : configuration OAuth et redémarrage de l'authentification
+(`PUT /api/v1/config/oauth`), configuration S3 de la plateforme (`PUT /api/v1/config/external-keys` :
+les fichiers suivants de toutes les organisations partiraient vers un S3 choisi par l'attaquant),
+fournisseurs et modèles IA (`/api/admin/ai/*`).
+
+**Seconde porte vers le rôle super-admin, hors `/setup`** : `require_platform_admin`
+(`core/security.py`) promeut super-admin tout compte connecté qui appelle une route
+d'administration quand aucun super-admin n'existe (« bootstrap »). Pendant une installation neuve,
+le middleware redirige ces routes vers `/setup/` : le bootstrap n'y sert à rien. Il ne joue donc
+que dans un seul état, « `setup_completed = true` sans aucun super-admin », où il donne le rôle au
+premier compte venu (inscription ouverte). Traité par D4.
+
+## Comportement attendu
+
+### Installation terminée (définition : D1)
+
+1. Toute requête dont le chemin commence par `/setup` (les routes gardées, les routes retirées, un
+   chemin inconnu, `/setup` sans barre finale), quelle que soit la méthode, reçoit **404** avec
+   exactement la réponse d'une route inexistante de l'application (`{"detail": "Not Found"}`).
+2. Ce refus a lieu avant toute lecture du corps et toute validation : une requête vide ou mal
+   formée reçoit le même 404 (pas de 422 qui trahirait la route).
+3. Rien n'est écrit ni appelé : `.env` intact, `platform_config` et `users` intacts, aucune
+   connexion sortante, aucun appel au socket Docker, aucun redémarrage de l'authentification.
+4. `require_platform_admin` ne promeut plus personne (D4).
+
+### Installation neuve
+
+1. L'installateur ouvre `/setup/` (par `kerpta.fr/setup`, `api.<domaine>/setup`, ou la page de
+   connexion qui y renvoie). Il voit les trois onglets comme aujourd'hui.
+2. Onglet « Base de données » : hôte, port, base, utilisateur préremplis ; **le mot de passe n'est
+   pas prérempli**, l'installateur saisit celui choisi dans `install.sh`. Plus de bouton « Tester
+   la connexion » : « Enregistrer et continuer » teste la connexion et affiche l'erreur s'il y en a
+   une (comme aujourd'hui). Une page d'erreur ne contient jamais le mot de passe.
+3. Onglet « OAuth » : inchangé.
+4. Onglet « Administrateur » : connexion OAuth, retour sur `/setup/` avec le jeton, appel de
+   `POST /setup/api/finalize`. Le serveur vérifie le jeton comme le reste de l'application
+   (signature HS256 avec `SUPABASE_JWT_SECRET`, expiration). Jeton valide : le compte devient
+   super-admin, `setup_completed = true`, l'installation est terminée et l'assistant se ferme
+   (comportement « installation terminée » dès la requête suivante). Jeton refusé : 401
+   `{"ok": false, "error": "Jeton de connexion invalide"}`, rien n'est écrit. Erreur interne : 500
+   `{"ok": false, "error": "Erreur lors de la création de l'administrateur"}`, sans texte
+   d'exception. `SUPABASE_JWT_SECRET` vide : `finalize` refuse (503
+   `{"ok": false, "error": "Secret d'authentification absent : compléter le .env"}`), rien n'est
+   écrit.
+5. Pendant cette fenêtre, un tiers peut toujours utiliser l'assistant (comme aujourd'hui) ; il ne
+   peut plus y lire le mot de passe de la base, ni désigner un super-admin avec un jeton forgé.
+
+## Critères d'acceptation
+
+Les tests sont des tests backend (pytest) sur la base PostgreSQL jetable du job `backend` de
+`verification.yml`, par les fixtures `db` et `client` de `backend/tests/conftest.py` (le
+développeur peut monter en plus le routeur `setup` et le routeur `config` dans une application de
+test, dans le commit de tests). Ils ne sont ni désactivés ni sautés quand la base manque. Les
+tests appellent les routes avec la protection telle qu'elle est en production : si elle est posée
+ailleurs que dans le routeur (middleware de `main.py`), les tests l'exercent.
+
+Neutralisation obligatoire des effets de bord, dans les deux exécutions (rouge et verte) : le
+fichier `.env` de `setup.service` (`ENV_FILE`) pointe vers un fichier temporaire du test ;
+`restart_auth_service`, le sous-processus Alembic de `setup.service` et tout accès au socket
+Docker sont remplacés par des doublures qui enregistrent leurs appels ; aucune connexion vers un
+hôte autre que la base jetable. Les identifiants de base des tests viennent de la configuration du
+job (`settings.DATABASE_URL`), jamais écrits en dur.
+
+États préparés par les tests : **neuve** (tables vidées par `db`) ; **terminée** (ligne
+`platform_config` à `setup_completed = true` et un super-admin) ; **terminée sans super-admin**
+(`setup_completed = true`, aucun super-admin) ; **super-admin sans `setup_completed`** (ligne à
+`false`, un super-admin) ; **état illisible** (lecture de l'état rendue en erreur par le test).
+
+### CA1 - Recensement confirmé par les tests
+
+- [ ] 1.1 Le recensement ci-dessus couvre toutes les routes déclarées dans
+  `backend/app/setup/router.py` à `b82d6d4` (11 routes : `GET /`, `GET /dbb`, `GET /oauth`,
+  `GET /admin`, `POST /dbb`, `POST /oauth`, `GET /api/status`, `GET /api/auth-health`,
+  `POST /api/test-db`, `GET /api/debug-auth`, `POST /api/finalize`), et aucun autre routeur ne
+  déclare de chemin sous `/setup` (vérifié par le relecteur).
+- [ ] 1.2 Chaque ligne « À confirmer par test » du recensement a au moins un test qui l'établit
+  dans l'exécution rouge (CA2.1). Une ligne que l'exécution rouge **ne** confirme **pas** est
+  corrigée dans cette spec par l'analyste avant la suite (pas de correction silencieuse du test).
+
+### CA2 - Les défauts sont reproduits avant d'être corrigés
+
+- [ ] 2.1 Le premier commit du sujet ne contient que des tests et leur infrastructure (fixtures,
+  doublures), sans aucun changement sous `backend/app/`, `backend/templates/`, `frontend/`,
+  `install.sh`. Envoyé et contrôlé seul, son exécution `Verification` a un job `backend`
+  **rouge** ; le journal nomme en échec chacun des tests des défauts (CA3, CA4.2 à CA4.5,
+  CA5.1), chacun **sur son assertion** (code reçu 200, 302, 307 ou 422 au lieu de 404 ; 200 au lieu
+  de 401 ; mot de passe trouvé dans la page ; `.env` modifié ; super-admin créé), pas sur une
+  erreur d'environnement, et montre `PASSED` dans **la même exécution** le test du parcours neuf
+  de bout en bout (CA4.1) et les tests antérieurs au sujet.
+- [ ] 2.2 Après les commits de correction, les mêmes tests passent : job `backend` **vert**, SHA et
+  numéro d'exécution notés. `git diff <SHA rouge> <SHA vert> -- backend/tests/` est vide. Si un
+  ajustement de test est inévitable, il est signalé au relecteur et la séquence rouge puis verte
+  est refaite.
+- [ ] 2.3 Dans le journal vert (`pytest -rs`), chacun de ces tests apparaît `PASSED`, aucun
+  `SKIPPED`.
+
+### CA3 - Installation terminée : tout est refusé, rien n'est révélé ni écrit
+
+Pour chacun des quatre états « terminée », « terminée sans super-admin », « super-admin sans
+`setup_completed` », « état illisible » :
+
+- [ ] 3.1 `GET` et `POST` sur chacun des 11 chemins du recensement, sur `/setup`, sur `/setup/` et
+  sur `/setup/chemin-inconnu` : 404, corps identique à celui d'un chemin inexistant hors `/setup`
+  de la même application de test. Aucun 302, 307, 401, 422 ou 500.
+- [ ] 3.2 `POST /setup/dbb` (champs valides vers la base jetable, puis corps vide),
+  `POST /setup/oauth` (un fournisseur activé avec un `client_id` et un secret), et
+  `POST /setup/api/test-db` : 404, le fichier `.env` du test est identique octet pour octet,
+  `platform_config` est identique (toutes colonnes), `restart_auth_service` et Alembic n'ont pas
+  été appelés, aucune connexion de base n'a été tentée vers l'hôte fourni.
+- [ ] 3.3 `POST /setup/api/finalize` avec (a) un jeton valide d'un compte existant non super-admin,
+  (b) un jeton valide d'un compte inconnu, (c) un jeton signé avec une autre clé, (d) un jeton
+  sans signature (`alg: none`) : 404 ; aucune ligne `users` créée ; `is_platform_admin`, `email`
+  et `full_name` des comptes existants inchangés ; `setup_completed` inchangé.
+- [ ] 3.4 Aucune réponse de ces routes ne contient une valeur de la configuration du test
+  (`POSTGRES_PASSWORD`, `DATABASE_URL`, un `client_id` OAuth préparé, `GOTRUE_EXTERNAL_`).
+- [ ] 3.5 Bootstrap (D4) : base avec `setup_completed = true` et **aucun** super-admin, compte
+  connecté par un jeton valide, `GET /api/v1/config/api-keys` : 403 « Accès réservé aux
+  administrateurs plateforme », le compte n'est pas devenu super-admin, aucune ligne `users` créée.
+  Un super-admin existant obtient toujours 200 sur la même route.
+
+### CA4 - Installation neuve : le premier démarrage fonctionne, jeton vérifié
+
+- [ ] 4.1 Parcours de bout en bout, un seul test, état neuf : `GET /setup/` 200 (page) ;
+  `POST /setup/dbb` avec les paramètres de la base jetable 303 vers `/setup/`, ligne
+  `platform_config` à l'étape 2, `.env` du test contenant `DATABASE_URL` ; `POST /setup/oauth`
+  avec un fournisseur 303, étape 3, `.env` du test contenant les variables du fournisseur,
+  redémarrage de l'authentification demandé une fois ; `POST /setup/api/finalize` avec un jeton
+  valide (`auth_header` de `conftest.py`) 200 `{"ok": true, "redirect": "/"}`, le compte est
+  super-admin, `setup_completed = true` ; puis `GET /setup/` et `POST /setup/api/finalize` (même
+  jeton) : 404.
+- [ ] 4.2 État neuf, `POST /setup/api/finalize` avec un jeton signé avec une autre clé, un jeton
+  `alg: none`, un jeton expiré, un jeton sans `sub` ou sans `email` : 401
+  `{"ok": false, "error": "Jeton de connexion invalide"}` ; aucun super-admin, `setup_completed`
+  toujours faux, aucune ligne `users` créée. La réponse ne contient pas de texte d'exception.
+- [ ] 4.3 État neuf, `SUPABASE_JWT_SECRET` vide (remplacé par le test) et jeton signé avec une clé
+  vide : 503, aucun super-admin, `setup_completed` toujours faux.
+- [ ] 4.4 État neuf, `POSTGRES_PASSWORD` remplacé par le test par une valeur repère :
+  `GET /setup/` et la page d'erreur de `POST /setup/dbb` (connexion refusée) ne contiennent pas
+  cette valeur ; la page ne contient plus `/setup/api/test-db`.
+- [ ] 4.5 État neuf, après un premier `finalize` réussi, un second `finalize` avec le jeton valide
+  d'un **autre** compte : 404, ce compte n'est pas super-admin (un seul super-admin désigné par
+  l'assistant). Le relecteur vérifie en plus à la lecture que la vérification « aucun super-admin
+  et installation non terminée » et la promotion se font dans une même transaction verrouillée,
+  de sorte que deux appels simultanés ne puissent pas désigner deux super-admins (non testé en
+  concurrence réelle).
+
+### CA5 - Routes de diagnostic
+
+- [ ] 5.1 État neuf : `GET /setup/api/debug-auth`, `POST /setup/api/test-db`,
+  `GET /setup/api/status`, `GET /setup/api/auth-health`, `GET /setup/oauth`, `GET /setup/admin` :
+  404 (routes retirées). Aucune route de diagnostic ne reste, à aucun moment.
+- [ ] 5.2 `install.sh` attend l'api par `/health` et non plus par `/setup/api/status` (vérifié à la
+  lecture par le relecteur ; `install.sh` n'est pas exécuté).
+
+### CA6 - Contrôles et specs
+
+- [ ] 6.1 Contrôles GitHub verts sur le commit final de `beta` (`python3 scripts/ci_status.py`,
+  `usine.py verif` posé), frontend compris (aucun changement frontend attendu).
+- [ ] 6.2 Specs à jour à la clôture : spec 07 (« Premier démarrage », « Sécurité », « Installation
+  initiale »), spec 05 (ligne « Défaut connu » retirée, règle du super-admin), tableau, et celles
+  de « Specs de référence concernées ».
+
+## Hors périmètre
+
+- **Code d'installation à usage unique** (affiché par `install.sh`, exigé par l'assistant) : il
+  fermerait la fenêtre pendant laquelle un tiers peut utiliser l'assistant d'une installation
+  neuve. Non retenu : la demande exige « pas plus facilement qu'aujourd'hui », ce sujet le
+  satisfait, et cela change le parcours d'installation. Au tableau.
+- `SUPABASE_JWT_SECRET` vide accepté par `decode_supabase_jwt` pour toute l'application (jeton
+  signé avec une clé vide) : `finalize` refuse ce cas (CA4.3), le reste de l'application non. Au
+  tableau.
+- `/api/docs`, `/api/redoc`, `/openapi.json` laissés passer par le middleware, et `DEBUG=true` par
+  défaut dans le compose : la liste des routes de l'API est publique sur le serveur de test. Au
+  tableau.
+- Socket Docker monté dans l'api (`:ro` n'empêche pas les appels d'écriture de l'API Docker) :
+  qui contrôle l'api contrôle l'hôte. Reste nécessaire à `PUT /api/v1/config/oauth`. Au tableau.
+- Gabarits morts `templates/setup/dbb.html`, `oauth.html`, `admin.html` (affichés par aucune route) ;
+  page de l'assistant qui charge Tailwind et Alpine depuis des CDN (`alpinejs@3.x.x`, version
+  flottante) alors qu'elle manipule le jeton de connexion. Au tableau.
+- Retrait de `location /setup` de `frontend/nginx.conf` : inutile une fois l'application protégée,
+  et la page de connexion renvoie vers `/setup/` sur le domaine principal pendant une installation
+  neuve.
+- Migrations `0002` à `0005` en double (une installation neuve réelle échouerait peut-être avant
+  même l'assistant) : déjà au tableau, sujet séparé.
+- Déploiement : sujet suivant, sur autorisation d'Emmanuel (voir « Avant le déploiement »).
+
+## Contrats touchés
+
+- Routes retirées : `GET /setup/api/status`, `GET /setup/api/auth-health`,
+  `POST /setup/api/test-db`, `GET /setup/api/debug-auth`, `GET /setup/oauth`, `GET /setup/admin`.
+  Seul utilisateur connu hors de la page : `install.sh` (`/setup/api/status`), qui passe à
+  `/health`.
+- Installation terminée : toutes les réponses `/setup*` deviennent 404 (dont `GET /setup/`, qui
+  rendait 302 vers `/`).
+- `POST /setup/api/finalize` : jeton vérifié ; codes 401, 503, 500 et 404 ci-dessus ; messages
+  d'erreur sans texte d'exception. Format `{"ok", "error"}` / `{"ok", "redirect"}` inchangé (lu par
+  la page).
+- Page `/setup/` : champ mot de passe vide, bouton « Tester la connexion » retiré.
+- `require_platform_admin` : plus de promotion automatique (D4). Un super-admin ne se crée plus que
+  par l'assistant d'une installation neuve (ou à la main en base).
+- Aucun schéma de base, aucune migration, aucun changement de `.env.example` requis.
+
+## Zones critiques concernées
+
+- « Isolation et droits » : `core/security.py` (D4). Un test dans le même commit est obligatoire
+  (barrière).
+- `backend/app/setup/` n'est pas listé dans la fiche (section 5) mais touche aux droits : le
+  relecteur le traite comme zone critique. Proposition à Emmanuel de l'ajouter à la configuration
+  (modification de `.claude/usine/config.json` : son accord est requis), au tableau.
+
+## Specs de référence concernées (mises à jour à la clôture)
+
+- `docs/Agent/07 - Infrastructure & DevOps.md` : « Premier démarrage » (définition de
+  « terminée », routes, 404, mot de passe non prérempli, plus de test séparé), « Sécurité »,
+  « Installation initiale » (`install.sh` sonde `/health`).
+- `docs/Agent/05 - Utilisateurs & Droits.md` : ligne « Défaut connu » retirée ; création du
+  super-admin par l'assistant seulement.
+- `docs/Agent/02` et `docs/Humain/02` (`platform_config.setup_completed`, `setup_step` : la doc
+  humaine annonce une étape 4 que le code n'a pas), `docs/Humain/07`, `docs/Humain/09`
+  (étape 11 : « Tester la connexion », « le premier utilisateur qui se connecte devient
+  automatiquement super-administrateur »), `docs/Agent/00` et `docs/Humain/00` s'ils décrivent
+  l'assistant, `.claude/rules/testing.md` (liste des fichiers de test sur base), fiche (zones
+  critiques, état des tests).
+- `docs/usine/TABLEAU.md`.
+
+## Avant le déploiement (hors de ce sujet, à faire par celui qui déploiera)
+
+- Lire en base, en lecture seule : `SELECT count(*) FROM users WHERE is_platform_admin` et
+  `SELECT setup_completed FROM platform_config`. S'il n'y a **aucun** super-admin, D4 retire le
+  seul moyen automatique d'en obtenir un : Emmanuel désigne alors son compte par une requête SQL
+  manuelle (action à valider par lui) avant ou après le déploiement. Si `setup_completed` est faux
+  avec des données réelles, l'application est déjà inaccessible (middleware) : à signaler, ne pas
+  déployer.
+- Ce défaut reste en ligne tant que `api` n'est pas reconstruite.
+
+## Décisions prises pour Emmanuel
+
+- **D1. Définition de « installation terminée »** : l'installation est terminée dès que **l'une**
+  de ces conditions est vraie : une ligne de `platform_config` a `setup_completed = true` ; un
+  compte a `users.is_platform_admin = true` ; l'état ne peut pas être lu (base injoignable, table
+  absente, toute erreur). Elle n'est « neuve » que si la base répond, qu'aucune ligne n'est à
+  `setup_completed = true` et qu'aucun super-admin n'existe. Raisons : les deux faits ne sont
+  écrits qu'à vrai et ne peuvent être remis à faux par aucun appel HTTP une fois l'assistant fermé
+  (aucune route ne les remet à faux ni ne retire le rôle) ; une erreur ferme au lieu d'ouvrir. Une
+  variable d'environnement ou un fichier de verrou a été écartée : oubli possible au déploiement,
+  et le `.env` est justement ce que l'assistant écrit. Conséquence acceptée : une installation dont
+  la base est inaccessible n'a plus l'assistant ; le compose fournit toujours `DATABASE_URL`, et
+  `entrypoint.sh` arrête le conteneur si les migrations échouent, donc la table existe dès que
+  l'api tourne.
+- **D2. Vérification du jeton de `finalize`** : la même que pour toute l'application
+  (`decode_supabase_jwt` : HS256, `SUPABASE_JWT_SECRET`, expiration vérifiée), plus le refus d'un
+  secret vide. Pas de RS256 ni d'ES256 : le reste de Kerpta ne les accepte pas.
+- **D3. Refus d'une installation terminée = 404 identique à une route inexistante**, pour tout
+  chemin sous `/setup`, avant toute validation. Plutôt qu'un 403 ou une redirection : rien ne
+  distingue « terminée » de « n'existe pas ». La protection est dans l'application (pas dans
+  nginx seul), parce que l'api est joignable sans passer par le nginx du frontend.
+- **D4. Fin de la promotion automatique de `require_platform_admin`** : retirée, et non
+  conditionnée. Elle n'était atteignable que dans l'état anormal « terminée sans super-admin », où
+  elle donnait le rôle au premier compte venu ; pendant une installation neuve, le middleware la
+  rendait déjà inatteignable. Un super-admin ne se crée plus que par l'assistant d'une
+  installation neuve. Hors des routes `/setup`, mais c'est la même porte vers le même droit.
+- **D5. Routes retirées** : `debug-auth` (« temporaire », appelée par rien), `test-db` (redondant
+  avec `POST /setup/dbb`, et sonde réseau), `api/status` (seul `install.sh` l'utilisait, pour
+  savoir si l'api répond : `/health` suffit), `api/auth-health` (appelée par un gabarit mort),
+  `GET /setup/oauth` et `GET /setup/admin` (anciennes adresses, appelées par des gabarits morts).
+  Aucune route de diagnostic ne reste, même pendant l'installation. `GET /setup/dbb` reste : le
+  middleware y renvoie.
+- **D6. Mot de passe de la base jamais renvoyé dans la page**, y compris pendant l'installation
+  neuve : l'installateur le saisit (il l'a choisi dans `install.sh`, `docs/Humain/09` le dit
+  déjà). Un repli silencieux sur `POSTGRES_PASSWORD` quand le champ est vide a été écarté : un
+  tiers pourrait alors faire envoyer ce mot de passe vers un hôte de son choix.
+- **D7. Pas de code d'installation à usage unique** dans ce sujet (voir « Hors périmètre ») :
+  l'installateur garde le même parcours ; un tiers peut toujours devancer l'installateur pendant
+  la fenêtre d'installation, comme aujourd'hui, mais ne peut plus lire le mot de passe de la base
+  ni désigner un super-admin sans vrai compte.
+- **D8. Messages d'erreur de `finalize` sans texte d'exception** (401, 500), pour ne rien
+  apprendre à un attaquant même pendant l'installation. L'erreur de connexion de
+  `POST /setup/dbb` reste affichée pendant l'installation neuve : l'installateur en a besoin.
+
+## Questions
+
+- Bloquantes : aucune.
+- Non bloquantes (hypothèse retenue) :
+  - Le serveur de test a-t-il au moins un super-admin ? (Oui, supposé : Emmanuel utilise les
+    écrans super-admin ; à lire avant le déploiement, voir ci-dessus.)
+  - Ajouter `backend/app/setup/` aux zones critiques de la configuration ? (Oui ; accord
+    d'Emmanuel requis, au tableau.)
+
+## Report des décisions sur la sauvegarde (2026-12-11, spec seule)
+
+Reportées dans `docs/Agent/07 - Infrastructure & DevOps.md`, section « Sauvegarde automatique vers
+S3 », et dans la carte du tableau : espace S3 séparé avec identifiants dédiés (choix délégué à
+l'orchestrateur : les identifiants du S3 de la plateforme sont en clair dans la base) ; 7
+dernières sauvegardes quotidiennes, rien au-delà ; clé de chiffrement dans Bitwarden ; secrets du
+`.env` dans Bitwarden, `.env` hors de la sauvegarde, recréé depuis Bitwarden à la restauration.
+Restent ouverts : versionnement des fichiers du S3 de la plateforme, moyen de planification,
+destinataire de l'alerte. Réalisation : plus tard, sur accord d'Emmanuel. Aucun code.
+
+## Journal
+
+- 2026-12-11 : création (analyste), sur la demande d'Emmanuel du même jour et la ligne 12 / D11 de
+  `docs/usine/recherche-organisations/spec.md`. Recensement lu à `b82d6d4`. Constat corrigé : un
+  vrai jeton suffit (inscription ouverte), portée exacte du rôle super-admin, mot de passe de la
+  base dans la page, seconde porte par `require_platform_admin`. Décisions sur la sauvegarde
+  reportées dans la spec 07 et le tableau.

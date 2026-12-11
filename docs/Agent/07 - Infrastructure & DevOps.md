@@ -133,40 +133,57 @@ sur un stockage S3, avec une restauration réellement essayée.
   (`organization_logos.logo_b64`) ;
 - la base `litellm` du même serveur PostgreSQL (configuration du proxy IA, `STORE_MODEL_IN_DB`) ;
 - les rôles PostgreSQL (objets globaux, hors des bases) ;
-- hors PostgreSQL, **à trancher par Emmanuel** : le fichier `/opt/kerpta/.env` (secrets du serveur,
-  identifiants OAuth écrits par l'assistant `/setup`), qui ne peut partir que chiffré ;
-- non concernés : Redis (file d'attente et résultats Celery, pas de donnée de référence ; à
-  confirmer par l'architecte) ; le code (dépôt git).
+- non concernés : le fichier `/opt/kerpta/.env` (décision 4 ci-dessous : ses secrets sont gardés
+  dans Bitwarden, il ne part pas dans la sauvegarde) ; Redis (file d'attente et résultats Celery,
+  pas de donnée de référence ; à confirmer par l'architecte) ; le code (dépôt git).
 
 **Fichiers produits et importés** : ils ne sont pas sur le VPS. PDF générés (`services/pdf.py`,
 `billing.py`), pièces jointes, RIB et fichiers d'import sont envoyés par `upload_document`
 (`services/storage.py`) sur le **S3 unique de plateforme** ; la base n'en garde que l'URL. Sans S3
 de plateforme configuré, `upload_document` rend `None` et le fichier n'est pas conservé. Une
 sauvegarde de la base seule restaure donc des liens vers ce S3 : la protection des fichiers
-(versionnement ou copie du compartiment) est une question pour Emmanuel, ci-dessous.
+(versionnement du compartiment) reste une question ouverte, ci-dessous.
 
-**Critères proposés** :
+**Décisions du 2026-12-11** :
+1. **Espace S3 séparé** de celui des fichiers de la plateforme, avec des identifiants dédiés qui ne
+   servent qu'à la sauvegarde (jamais dans le dépôt, jamais dans `platform_config`). Choix délégué
+   par Emmanuel à l'orchestrateur. Raison : les identifiants du S3 de la plateforme sont en clair
+   dans la base (`platform_config.api_keys`) ; qui lit la base ne doit pas pouvoir atteindre ni
+   effacer les sauvegardes. Le compartiment et ses identifiants sont créés au moment de la
+   réalisation.
+2. **Conservation** : les 7 dernières sauvegardes quotidiennes, rien au-delà (pas de sauvegarde
+   hebdomadaire ni mensuelle). Une sauvegarde plus ancienne que la septième est supprimée
+   automatiquement.
+3. **Clé de chiffrement** gardée dans Bitwarden (hors du VPS et hors du S3 de sauvegarde). Sans
+   elle, aucune restauration n'est possible.
+4. **Le `.env` ne part pas dans la sauvegarde.** Ses secrets sont gardés dans Bitwarden. La
+   procédure de restauration dira de recréer `/opt/kerpta/.env` depuis Bitwarden. Conséquence :
+   chaque changement d'un secret du `.env` (y compris les identifiants OAuth réécrits par
+   l'écran super-admin `PUT /api/v1/config/oauth`, qui écrit dans `.env`) doit être reporté dans
+   Bitwarden, sinon la restauration repartirait d'une valeur périmée.
+
+**Critères** :
 - une sauvegarde par jour, sans intervention ;
 - chiffrée avant de quitter le VPS (obligatoire, ne serait-ce que pour les secrets contenus dans la
-  base) ;
-- espace S3 dédié, avec des identifiants qui ne servent qu'à cela, jamais dans le dépôt ;
-- règle de conservation appliquée automatiquement ;
-- un échec se voit : alerte envoyée à Emmanuel (moyen à choisir), pas seulement une ligne de
-  journal ;
+  base), avec la clé de la décision 3 ;
+- envoyée dans l'espace S3 de la décision 1, avec ses identifiants dédiés ;
+- au plus 7 sauvegardes présentes dans l'espace après chaque exécution : la plus ancienne est
+  supprimée au-delà (décision 2) ;
+- un échec se voit : alerte envoyée (destinataire à choisir, ci-dessous), pas seulement une ligne
+  de journal ;
 - restauration complète essayée dans une base temporaire (bases `kerpta` et `litellm`, rôles),
   avec un contrôle de contenu (par exemple version Alembic et nombre de lignes de tables clés), et
-  rejouée régulièrement ;
+  rejouée régulièrement ; le `.env` y est recréé depuis Bitwarden (décision 4) ;
 - procédure de sauvegarde et de restauration écrite ici et dans `docs/Humain/07`.
 
-**Questions ouvertes pour Emmanuel** (réponse par défaut entre parenthèses) :
-- quel S3 : celui de la plateforme ou un espace séparé, par exemple OVH Object Storage (un espace
-  séparé, chez un autre fournisseur ou au moins un autre compte que le S3 des fichiers) ;
-- durée de conservation (7 sauvegardes quotidiennes, 4 hebdomadaires, 12 mensuelles) ;
-- où garder la clé de chiffrement (hors du VPS et hors du S3 de sauvegarde, dans le gestionnaire
-  de mots de passe d'Emmanuel ; sans elle, aucune restauration possible) ;
-- le `.env` fait-il partie de la sauvegarde (oui, chiffré) ;
-- les fichiers du S3 de plateforme demandent-ils leur propre protection (activer le versionnement
-  du compartiment chez son fournisseur, sans copie par Kerpta).
+**Reste ouvert** (réponse par défaut entre parenthèses) :
+- versionnement des fichiers du S3 de la plateforme (l'activer chez son fournisseur, sans copie
+  par Kerpta) ;
+- moyen de planification (choisi par l'architecte au moment de la réalisation ; Celery Beat ne
+  tourne pas aujourd'hui) ;
+- destinataire de l'alerte en cas d'échec (Emmanuel, par email).
+
+**Réalisation** : plus tard, sur accord d'Emmanuel.
 
 ### Restauration (procédure du 2026-12-09)
 
