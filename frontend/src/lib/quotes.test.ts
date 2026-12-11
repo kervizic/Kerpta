@@ -13,6 +13,7 @@ import {
   newProductPayload,
   quoteToForm,
   quoteTypeLabel,
+  quoteTypeOptions,
   type Quote,
   type QuoteDetail,
   type QuoteForm,
@@ -221,5 +222,25 @@ describe('devis - chargement dans le formulaire', () => {
     const p = buildQuotePayload(quoteToForm(detail))
     expect(p.lines[0]).toMatchObject({ quantity: 3, unit_price: 9.9, vat_rate: 5.5, discount_percent: 0 })
     expect(p.discount_value).toBe(12)
+  })
+})
+
+describe('devis - types proposes a la saisie', () => {
+  const TYPES = [
+    { key: 'devis', title: 'Devis' },
+    { key: 'attachement', title: 'Attachement' },
+    { key: 'bpu', title: 'BPU' },
+  ]
+
+  it('test_nouveau_devis_sans_attachement', () => {
+    expect(quoteTypeOptions(TYPES, null)).toEqual([
+      { value: 'devis', label: 'Devis' },
+      { value: 'bpu', label: 'BPU' },
+    ])
+    expect(quoteTypeOptions(TYPES, 'devis').map((o) => o.value)).toEqual(['devis', 'bpu'])
+  })
+
+  it('test_devis_enregistre_en_attachement_garde_son_type_a_sa_place', () => {
+    expect(quoteTypeOptions(TYPES, 'attachement').map((o) => o.value)).toEqual(['devis', 'attachement', 'bpu'])
   })
 })

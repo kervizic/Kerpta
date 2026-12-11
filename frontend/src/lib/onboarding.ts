@@ -7,6 +7,7 @@
 // Memes regles que l'ancienne OnboardingPage.
 
 import type { CompanySearchResult } from './clients'
+import { emailError } from './validation'
 
 export type OnboardingStep = 'choice' | 'create' | 'join' | 'join-sent'
 
@@ -64,12 +65,11 @@ export function prefillFromCompany(c: CompanySearchResult): Pick<CreateOrgForm, 
   }
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 export function createOrgErrors(form: CreateOrgForm): Partial<Record<keyof CreateOrgForm, string>> {
   const errors: Partial<Record<keyof CreateOrgForm, string>> = {}
   if (!form.name.trim()) errors.name = 'Le nom est obligatoire'
-  if (form.email && !EMAIL_PATTERN.test(form.email)) errors.email = 'Email invalide'
+  const email = emailError(form.email)
+  if (email) errors.email = email
   return errors
 }
 

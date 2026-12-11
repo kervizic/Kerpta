@@ -109,6 +109,19 @@ export function quoteTypeLabel(quote: Pick<Quote, 'is_avenant' | 'avenant_number
   return labels[quote.document_type] || quote.document_type
 }
 
+/** Type de devis retire de la saisie (spec etape 7, section E). */
+export const RETIRED_QUOTE_TYPE = 'attachement'
+
+/** Types proposes a la saisie : sans « attachement », sauf si c'est le type enregistre du devis ouvert. */
+export function quoteTypeOptions(
+  types: readonly { key: string; title: string }[],
+  savedType: string | null,
+): { value: string; label: string }[] {
+  return types
+    .filter((t) => t.key !== RETIRED_QUOTE_TYPE || t.key === savedType)
+    .map((t) => ({ value: t.key, label: t.title }))
+}
+
 /** Nom du fichier d'un export PDF groupe selon le type renvoye. */
 export function batchPdfFilename(contentType: string): string {
   return contentType.includes('zip') ? 'devis.zip' : 'devis.pdf'

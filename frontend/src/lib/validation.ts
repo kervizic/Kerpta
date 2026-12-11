@@ -1,0 +1,112 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Regles de saisie du frontend (spec etape 7, section D, Z1 a Z10) : chaque
+// fonction rend le message affiche sous le champ, ou null. Le serveur reste
+// la reference de validation.
+
+import type { GlobalDiscountType } from './money'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const WEBSITE_PATTERN = /^https?:\/\/[^\s/?#.]+(?:\.[^\s/?#.]+)+(?:[/?#]\S*)?$/i
+/** Lecture stricte : « 12 », « 12,5 », « 12.50 », « -3 ». toDecimal de money.ts lit « abc » comme 0. */
+const NUMBER_PATTERN = /^\s*(-?\d+)(?:[.,](\d+))?\s*$/
+
+const DISCOUNT_RANGE = 'La remise doit être comprise entre 0 et 100 %'
+
+type NumericInput = string | number | null | undefined
+
+const isBlank = (value: NumericInput) => value == null || String(value).trim() === ''
+
+/** Nombre lu, ou NaN si la saisie n'est pas un nombre. */
+function toNumber(value: NumericInput): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN
+  const m = NUMBER_PATTERN.exec(value ?? '')
+  return m ? Number(`${m[1]}.${m[2] ?? '0'}`) : NaN
+}
+
+/** Vide accepte, sinon nombre positif ou nul. */
+function nonNegativeError(value: NumericInput, message: string): string | null {
+  return isBlank(value) || toNumber(value) >= 0 ? null : message
+}
+
+export function emailError(value: string): string | null {
+  return !value || EMAIL_PATTERN.test(value) ? null : 'Email invalide'
+}
+
+export function websiteError(value: string): string | null {
+  return !value || WEBSITE_PATTERN.test(value) ? null : 'Adresse web invalide (https://...)'
+}
+
+export function discountPercentError(value: NumericInput): string | null {
+  if (isBlank(value)) return null
+  const n = toNumber(value)
+  return n >= 0 && n <= 100 ? null : DISCOUNT_RANGE
+}
+
+export function globalDiscountError(type: GlobalDiscountType, value: string): string | null {
+  if (type === 'percent') return discountPercentError(value)
+  if (type === 'fixed') return nonNegativeError(value, 'Le montant de la remise ne peut pas être négatif')
+  return null
+}
+
+/** Taux de TVA : 0 a 20, au plus 2 decimales, absent de `others` (« 2,1 » = « 2.10 »). */
+export function vatRateError(value: string, others: readonly string[]): string | null {
+  const n = toNumber(value)
+  const decimals = NUMBER_PATTERN.exec(value)?.[2] ?? ''
+  if (!(n >= 0 && n <= 20) || decimals.length > 2) return 'Le taux doit être un nombre entre 0 et 20'
+  return others.some((o) => toNumber(o) === n) ? 'Ce taux existe déjà' : null
+}
+
+export function nonNegativeRateError(value: string): string | null {
+  return nonNegativeError(value, 'Le taux ne peut pas être négatif')
+}
+
+export function capitalError(value: string): string | null {
+  return nonNegativeError(value, 'Le capital ne peut pas être négatif')
+}
+
+/** Dates ISO (AAAA-MM-JJ) : l'ordre des chaines est celui des dates. */
+const precedes = (issueDate: string, date: string) => Boolean(issueDate && date && date < issueDate)
+
+export function expiryDateError(issueDate: string, expiryDate: string): string | null {
+  return precedes(issueDate, expiryDate) ? 'La date d’expiration ne peut pas précéder la date d’émission' : null
+}
+
+export function dueDateError(issueDate: string, dueDate: string): string | null {
+  return precedes(issueDate, dueDate) ? 'La date d’échéance ne peut pas précéder la date d’émission' : null
+}
+
+export interface DocumentErrors {
+  /** Cle = EditorLine.key de la ligne fautive. */
+  lines: Readonly<Record<string, string>>
+  discount: string | null
+  date: string | null
+}
+
+/** Erreurs d'un document de vente : remises de ligne (Z1), remise globale (Z2), expiration (Z4) ou echeance (Z5). */
+export function documentErrors(input: {
+  lines: readonly { key: string; discount_percent: NumericInput }[]
+  discountType?: GlobalDiscountType
+  discountValue?: string
+  issueDate?: string
+  expiryDate?: string
+  dueDate?: string
+}): DocumentErrors {
+  const lines: Record<string, string> = {}
+  for (const line of input.lines) {
+    const error = discountPercentError(line.discount_percent)
+    if (error) lines[line.key] = error
+  }
+  const issue = input.issueDate ?? ''
+  return {
+    lines,
+    discount: input.discountType ? globalDiscountError(input.discountType, input.discountValue ?? '') : null,
+    date: expiryDateError(issue, input.expiryDate ?? '') ?? dueDateError(issue, input.dueDate ?? ''),
+  }
+}
+
+export function hasDocumentErrors(errors: DocumentErrors | null): boolean {
+  return errors !== null && (Object.keys(errors.lines).length > 0 || errors.discount !== null || errors.date !== null)
+}
