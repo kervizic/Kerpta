@@ -27,14 +27,10 @@ export default defineConfig({
           "vendor-react": ["react", "react-dom"],
           // Router + Query ensemble
           "vendor-tanstack": ["@tanstack/react-router", "@tanstack/react-query"],
-          // Formulaires
-          "vendor-forms": ["react-hook-form", "@hookform/resolvers", "zod"],
           // Icones (souvent le plus gros)
           "vendor-icons": ["lucide-react"],
           // Utilitaires
           "vendor-utils": ["zustand"],
-          // DatePicker (react-day-picker + date-fns locale)
-          "vendor-datepicker": ["react-day-picker", "date-fns"],
         },
       },
     },
@@ -51,6 +47,5 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
-    setupFiles: "./src/test/setup.ts",
   },
 });
