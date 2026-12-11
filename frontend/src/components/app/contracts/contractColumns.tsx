@@ -22,7 +22,7 @@ export const CONTRACT_COLUMNS: DataColumn<Contract>[] = [
   {
     key: 'client',
     header: 'Client',
-    cell: (c) => c.client_name || '—',
+    cell: (c) => c.client_name,
     filter: { type: 'text', placeholder: 'Rechercher un client...' },
     mobile: 'subtitle',
   },

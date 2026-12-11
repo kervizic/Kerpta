@@ -15,6 +15,7 @@ import {
   confidenceInfo,
   docTypeToTarget,
   filterImportsByStatus,
+  formatQuantity,
   flattenMappings,
   freeMappings,
   groupQuoteLines,
@@ -129,7 +130,13 @@ describe('import IA - liste et etats', () => {
     expect(confidenceInfo('0.85')).toEqual({ label: '85 %', tone: 'success' })
     expect(confidenceInfo(0.5)).toEqual({ label: '50 %', tone: 'warning' })
     expect(confidenceInfo(0.49)).toEqual({ label: '49 %', tone: 'danger' })
-    expect(confidenceInfo(null)).toEqual({ label: '—', tone: 'neutral' })
+    expect(confidenceInfo(null)).toEqual({ label: '', tone: 'neutral' })
+  })
+
+  it('test_quantite_absente_chaine_vide', () => {
+    expect(formatQuantity('48.5')).toBe('48,5')
+    expect(formatQuantity(null)).toBe('')
+    expect(formatQuantity('')).toBe('')
   })
 
   it('test_type_de_document_vers_document_cree', () => {

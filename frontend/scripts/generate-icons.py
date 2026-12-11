@@ -1,9 +1,9 @@
-# Kerpta — Application comptable web française
+# Kerpta - Application comptable web française
 # Copyright (C) 2026 Emmanuel Kervizic
-# Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+# Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 #
 # Génère toutes les icônes (favicon, PWA, iOS, Android, Windows) depuis Sarpanch-Black.ttf
-# Exécuté dans le Docker build sur le VPS — jamais en local
+# Exécuté dans le Docker build sur le VPS - jamais en local
 
 import subprocess
 from fontTools.ttLib import TTFont
@@ -65,7 +65,7 @@ def generate_svg(path: str, bounds: tuple, size: int, radius: int,
 def svg_to_png(svg_path: str, png_path: str, size: int):
     """Convertit un SVG en PNG via sharp (Node.js).
 
-    flatten() supprime le canal alpha et applique le fond — obligatoire
+    flatten() supprime le canal alpha et applique le fond - obligatoire
     pour iOS qui affiche les zones transparentes en noir.
     """
     js = (
@@ -80,7 +80,7 @@ def svg_to_png(svg_path: str, png_path: str, size: int):
 
 
 def main():
-    print("=== Kerpta — Génération des icônes ===")
+    print("=== Kerpta - Génération des icônes ===")
     print(f"Police : {FONT_PATH}")
     print(f"K color : {FG_COLOR} | Background : {BG_COLOR}\n")
 
@@ -90,13 +90,13 @@ def main():
 
     # ─── SVG sources (haute résolution pour conversion PNG) ───
 
-    # SVG standard (padding 20%) — favicon + affichage
+    # SVG standard (padding 20%) - favicon + affichage
     svg_standard = generate_svg(path, bounds, 512, 112, padding=0.20)
     with open("dist/icon-512.svg", "w") as f:
         f.write(svg_standard)
     print("  → dist/icon-512.svg (standard)")
 
-    # SVG maskable (padding 30%) — Android safe zone (10% masqué de chaque côté)
+    # SVG maskable (padding 30%) - Android safe zone (10% masqué de chaque côté)
     svg_maskable = generate_svg(path, bounds, 512, 0, padding=0.30)
     with open("dist/icon-maskable.svg", "w") as f:
         f.write(svg_maskable)
@@ -108,7 +108,7 @@ def main():
         f.write(favicon_svg)
     print("  → dist/favicon.svg")
 
-    # ─── PNG — toutes les tailles nécessaires ───
+    # ─── PNG - toutes les tailles nécessaires ───
     print("\nGénération des PNG via sharp...")
 
     # Favicon PNG 32x32 (fallback navigateurs anciens)

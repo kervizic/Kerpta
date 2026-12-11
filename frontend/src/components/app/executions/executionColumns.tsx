@@ -20,9 +20,9 @@ export function executionColumns(withFilters: boolean): DataColumn<Execution>[] 
       mobile: 'title',
       className: 'whitespace-nowrap',
     },
-    { key: 'client', header: 'Client', cell: (e) => e.client_name || '—', mobile: 'subtitle' },
+    { key: 'client', header: 'Client', cell: (e) => e.client_name, mobile: 'subtitle' },
     { key: 'type', header: 'Type', cell: (e) => <ToneBadge tone="neutral">{execTypeLabel(e.exec_type)}</ToneBadge>, mobile: 'meta' },
-    { key: 'period', header: 'Période', cell: (e) => e.period_label || '—', mobile: 'hidden' },
+    { key: 'period', header: 'Période', cell: (e) => e.period_label, mobile: 'hidden' },
     { key: 'date', header: 'Date', cell: (e) => <DateText value={e.created_at} />, mobile: 'meta' },
     { key: 'total', header: 'Montant HT', align: 'right', cell: (e) => <Money value={toAmount(e.subtotal_ht)} />, mobile: 'amount' },
     {

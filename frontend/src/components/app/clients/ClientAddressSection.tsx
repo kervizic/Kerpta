@@ -69,7 +69,7 @@ export function ClientAddressSection({ client, onSave }: ClientAddressSectionPro
     ...etabs.map((e) => ({
       value: e.siret,
       title: formatSiret(e.siret),
-      description: formatAddress(e.adresse, false) || '—',
+      description: formatAddress(e.adresse, false),
       meta: e.activite_principale ? `APE : ${e.activite_principale}` : undefined,
       icon: Building2,
       badges: [

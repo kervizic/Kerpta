@@ -32,7 +32,7 @@ export function EtablissementChoice({ details, value, onChoose }: EtablissementC
         choices={etabs.map((e) => ({
           value: e.siret,
           title: formatSiret(e.siret),
-          description: formatAddress(e.adresse) || '—',
+          description: formatAddress(e.adresse),
           meta: e.activite_principale ? `APE : ${e.activite_principale}` : undefined,
           icon: Building2,
           badges: e.siege ? [{ label: 'Siège', tone: 'brand' as const }] : [],

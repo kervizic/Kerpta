@@ -144,10 +144,10 @@ export function importState(item: Pick<ImportItem, 'extraction_status' | 'status
   return null
 }
 
-/** Confiance de l'IA : >= 80 % succes, >= 50 % avertissement, sinon danger. */
+/** Confiance de l'IA : >= 80 % succes, >= 50 % avertissement, sinon danger ; absente : libelle vide. */
 export function confidenceInfo(confidence: ApiAmount | null | undefined): { label: string; tone: Tone } {
   const c = num(confidence)
-  if (c == null) return { label: '—', tone: 'neutral' }
+  if (c == null) return { label: '', tone: 'neutral' }
   const label = `${Math.round(c * 100)} %`
   if (c >= 0.8) return { label, tone: 'success' }
   if (c >= 0.5) return { label, tone: 'warning' }
@@ -550,10 +550,10 @@ export function groupQuoteLines(results: readonly QuoteLineResult[]): { quoteId:
   return [...groups.values()]
 }
 
-/** Quantite au format francais (48,5). */
+/** Quantite au format francais (48,5) ; absente : chaine vide. */
 export function formatQuantity(v: ApiAmount | null | undefined): string {
   const n = num(v)
-  return n == null ? '—' : n.toLocaleString('fr-FR', { maximumFractionDigits: 4 })
+  return n == null ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: 4 })
 }
 
 /** Total HT d'une ligne IA : extrait, sinon quantite x prix. */

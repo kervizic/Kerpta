@@ -23,7 +23,9 @@ export interface DescriptionListProps {
 
 const COLUMNS = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' } as const
 
-/** Valeur absente : tiret, comme partout ailleurs. */
+/** Valeur absente dans une fiche ou un champ en lecture. */
+export const NOT_PROVIDED = 'Non renseigné'
+
 export function DescriptionList({ items, columns = 3, className }: DescriptionListProps) {
   const shown = items.filter((i): i is DescriptionItem => Boolean(i))
   return (
@@ -32,7 +34,7 @@ export function DescriptionList({ items, columns = 3, className }: DescriptionLi
         <div key={item.label} className={cn('flex min-w-0 flex-col gap-0.5', item.wide && 'md:col-span-full')}>
           <dt className="text-caption text-muted-foreground">{item.label}</dt>
           <dd className={cn('text-body text-foreground', item.wide ? 'whitespace-pre-wrap' : 'truncate')}>
-            {item.value === null || item.value === undefined || item.value === '' ? '—' : item.value}
+            {item.value === null || item.value === undefined || item.value === '' ? NOT_PROVIDED : item.value}
           </dd>
         </div>
       ))}

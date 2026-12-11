@@ -50,15 +50,15 @@ const ETAB_COLUMNS: DataColumn<Etablissement>[] = [
     ),
     mobile: 'badge',
   },
-  { key: 'address', header: 'Adresse', cell: (e) => formatAddress(e.adresse, false) || '—', mobile: 'subtitle' },
-  { key: 'ape', header: 'APE', cell: (e) => e.activite_principale || '—' },
+  { key: 'address', header: 'Adresse', cell: (e) => formatAddress(e.adresse, false), mobile: 'subtitle' },
+  { key: 'ape', header: 'APE', cell: (e) => e.activite_principale },
 ]
 
 const DIRIGEANT_COLUMNS: DataColumn<Dirigeant>[] = [
-  { key: 'name', header: 'Nom', cell: (d) => [d.prenoms, d.nom].filter(Boolean).join(' ') || '—', mobile: 'title' },
-  { key: 'role', header: 'Qualité', cell: (d) => d.qualite || '—', mobile: 'subtitle' },
-  { key: 'birth', header: 'Né(e) en', cell: (d) => d.annee_de_naissance || '—' },
-  { key: 'nationality', header: 'Nationalité', cell: (d) => d.nationalite || '—' },
+  { key: 'name', header: 'Nom', cell: (d) => [d.prenoms, d.nom].filter(Boolean).join(' '), mobile: 'title' },
+  { key: 'role', header: 'Qualité', cell: (d) => d.qualite, mobile: 'subtitle' },
+  { key: 'birth', header: 'Né(e) en', cell: (d) => d.annee_de_naissance },
+  { key: 'nationality', header: 'Nationalité', cell: (d) => d.nationalite },
 ]
 
 const FINANCE_COLUMNS: DataColumn<Finance>[] = [

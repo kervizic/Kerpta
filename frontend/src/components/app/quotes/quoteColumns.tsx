@@ -36,7 +36,7 @@ export function quoteColumns(types: readonly QuoteDocumentType[]): DataColumn<Qu
     {
       key: 'client',
       header: 'Client',
-      cell: (q) => q.client_name || '—',
+      cell: (q) => q.client_name,
       filter: { type: 'text', placeholder: 'Rechercher un client...' },
       mobile: 'subtitle',
     },

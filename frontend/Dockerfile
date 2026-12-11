@@ -1,6 +1,6 @@
-# Kerpta — Application comptable web française
+# Kerpta - Application comptable web française
 # Copyright (C) 2026 Emmanuel Kervizic
-# Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+# Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 FROM node:22-alpine AS builder
 
@@ -22,7 +22,7 @@ RUN npm run build
 RUN npm install --no-save sharp && \
     python3 scripts/generate-icons.py
 
-# Image de production — nginx pour servir les fichiers statiques
+# Image de production - nginx pour servir les fichiers statiques
 FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html

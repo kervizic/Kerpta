@@ -7,7 +7,7 @@
 
 import type { ReactNode } from 'react'
 import { PenLine, RefreshCw } from 'lucide-react'
-import { IconButton, SettingRow } from '@/components/blocks'
+import { IconButton, NOT_PROVIDED, SettingRow } from '@/components/blocks'
 
 export interface SyncRowProps {
   label: string
@@ -36,7 +36,7 @@ export function SyncRow({ label, manual, source = 'SIRENE', onToggle, value, edi
         )
       }
     >
-      {manual ? editor : <p className="text-body text-foreground">{value || '—'}</p>}
+      {manual ? editor : <p className="text-body text-foreground">{value || NOT_PROVIDED}</p>}
     </SettingRow>
   )
 }

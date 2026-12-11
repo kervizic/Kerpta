@@ -10,7 +10,7 @@ import { priceModeLabel, productTTC, type Product } from '@/lib/catalog'
 import { formatRate, toAmount } from '@/lib/money'
 
 const COLUMNS: DataColumn<Product>[] = [
-  { key: 'reference', header: 'Réf.', cell: (p) => p.reference || '—', className: 'w-28', mobile: 'subtitle' },
+  { key: 'reference', header: 'Réf.', cell: (p) => p.reference, className: 'w-28', mobile: 'subtitle' },
   {
     key: 'name',
     header: 'Désignation',
@@ -25,21 +25,18 @@ const COLUMNS: DataColumn<Product>[] = [
     className: 'w-24',
     mobile: 'badge',
   },
-  { key: 'unit', header: 'Unité', cell: (p) => p.unit || '—', className: 'w-24' },
+  { key: 'unit', header: 'Unité', cell: (p) => p.unit, className: 'w-24' },
   {
     key: 'price',
     header: 'Prix HT',
-    cell: (p) => (p.unit_price == null ? '—' : <Money value={toAmount(p.unit_price)} />),
+    cell: (p) => (p.unit_price == null ? null : <Money value={toAmount(p.unit_price)} />),
     align: 'right',
     mobile: 'amount',
   },
   {
     key: 'ttc',
     header: 'Prix TTC',
-    cell: (p) => {
-      const ttc = productTTC(p)
-      return ttc == null ? '—' : <Money value={ttc} />
-    },
+    cell: (p) => <Money value={productTTC(p)} />,
     align: 'right',
     // Sans en-tete, un second montant serait ambigu sur la carte mobile (TTC dans la fiche).
     mobile: 'hidden',

@@ -89,9 +89,19 @@ export function invoiceActions(status: string) {
   }
 }
 
-/** N° affiche : numero definitif, sinon numero de proforma, sinon tiret. */
+/** N° affiche : numero definitif, sinon numero de proforma, sinon vide. */
 export function invoiceNumber(inv: Pick<Invoice, 'number' | 'proforma_number'>): string {
-  return inv.number || inv.proforma_number || '—'
+  return inv.number || inv.proforma_number || ''
+}
+
+/** Designation dans une phrase : numero, sinon « la facture ». */
+export function invoiceRef(inv: Pick<Invoice, 'number' | 'proforma_number'>): string {
+  return invoiceNumber(inv) || 'la facture'
+}
+
+/** Nom accessible du telechargement du PDF d'une ligne de la liste. */
+export function invoicePdfLabel(inv: Pick<Invoice, 'number' | 'proforma_number'>): string {
+  return `Télécharger le PDF de ${invoiceRef(inv)}`
 }
 
 /** Nom du PDF d'une ligne de la liste. */

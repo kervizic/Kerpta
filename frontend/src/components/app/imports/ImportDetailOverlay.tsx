@@ -23,6 +23,7 @@ import {
   FilePreview,
   IconButton,
   Money,
+  NOT_PROVIDED,
   Notice,
   Overlay,
   SaveIndicator,
@@ -66,7 +67,7 @@ export interface ImportDetailOverlayProps {
   onOpenChange: (open: boolean) => void
 }
 
-const money = (v: number | string | null | undefined) => (num(v) == null ? '—' : <Money value={num(v) as number} />)
+const money = (v: number | string | null | undefined) => (num(v) == null ? null : <Money value={num(v) as number} />)
 
 /** Emetteur ou destinataire : nom, SIRET (ou SIREN), TVA, adresse. */
 function party(d: ImportItem, who: 'emetteur' | 'destinataire') {
@@ -76,7 +77,7 @@ function party(d: ImportItem, who: 'emetteur' | 'destinataire') {
   const address = d[`extracted_${who}_address`]
   return (
     <span className="flex flex-col">
-      <span>{name || '—'}</span>
+      <span>{name || NOT_PROVIDED}</span>
       {id && <span className="text-caption text-muted-foreground tabular-nums">{formatSiret(id)}</span>}
       {tva && <span className="text-caption text-muted-foreground">TVA : {tva}</span>}
       {address && <span className="text-caption text-muted-foreground">{address}</span>}
@@ -151,10 +152,10 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
           <DescriptionList
             columns={4}
             items={[
-              { label: 'Modèle', value: d.model_used || '—' },
-              { label: 'Tokens en entrée', value: d.tokens_in != null ? d.tokens_in.toLocaleString('fr-FR') : '—' },
-              { label: 'Tokens en sortie', value: d.tokens_out != null ? d.tokens_out.toLocaleString('fr-FR') : '—' },
-              { label: 'Durée', value: d.extraction_duration_ms != null ? `${(d.extraction_duration_ms / 1000).toFixed(1).replace('.', ',')} s` : '—' },
+              { label: 'Modèle', value: d.model_used },
+              { label: 'Tokens en entrée', value: d.tokens_in?.toLocaleString('fr-FR') },
+              { label: 'Tokens en sortie', value: d.tokens_out?.toLocaleString('fr-FR') },
+              { label: 'Durée', value: d.extraction_duration_ms != null ? `${(d.extraction_duration_ms / 1000).toFixed(1).replace('.', ',')} s` : null },
             ]}
           />
         </Section>
@@ -164,13 +165,13 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
         <DescriptionList
           columns={2}
           items={[
-            { label: 'Type de document', value: docTypeLabel(d.extracted_doc_type) || '—', wide: true },
+            { label: 'Type de document', value: docTypeLabel(d.extracted_doc_type), wide: true },
             { label: 'Émetteur', value: party(d, 'emetteur') },
             { label: 'Destinataire', value: party(d, 'destinataire') },
-            { label: 'Numéro', value: d.extracted_doc_number || '—' },
-            { label: 'Date', value: d.extracted_doc_date ? <DateText value={d.extracted_doc_date} /> : '—' },
-            { label: 'Échéance', value: d.extracted_doc_due_date ? <DateText value={d.extracted_doc_due_date} /> : '—' },
-            { label: 'Référence', value: d.extracted_reference || '—' },
+            { label: 'Numéro', value: d.extracted_doc_number },
+            { label: 'Date', value: d.extracted_doc_date ? <DateText value={d.extracted_doc_date} /> : null },
+            { label: 'Échéance', value: d.extracted_doc_due_date ? <DateText value={d.extracted_doc_due_date} /> : null },
+            { label: 'Référence', value: d.extracted_reference },
           ]}
         />
       </Section>
@@ -233,8 +234,8 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
             { label: 'Total HT', value: money(d.extracted_total_ht) },
             { label: 'TVA', value: money(d.extracted_total_tva) },
             { label: 'Total TTC', value: money(d.extracted_total_ttc) },
-            { label: 'IBAN', value: d.extracted_iban || '—' },
-            { label: 'Mode de paiement', value: d.extracted_payment_mode || '—' },
+            { label: 'IBAN', value: d.extracted_iban },
+            { label: 'Mode de paiement', value: d.extracted_payment_mode },
           ]}
         />
       </Section>

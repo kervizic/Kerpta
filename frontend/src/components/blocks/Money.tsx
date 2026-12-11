@@ -12,13 +12,10 @@ export interface MoneyProps {
   className?: string
 }
 
-/** Montant en euros, chiffres tabulaires. Valeur absente : tiret. */
+/** Montant en euros, chiffres tabulaires. Valeur absente : rien. */
 export function Money({ value, className }: MoneyProps) {
-  return (
-    <span className={cn('tabular-nums whitespace-nowrap', className)}>
-      {value == null || Number.isNaN(value) ? '—' : formatEuro(value)}
-    </span>
-  )
+  if (value == null || Number.isNaN(value)) return null
+  return <span className={cn('tabular-nums whitespace-nowrap', className)}>{formatEuro(value)}</span>
 }
 
 const DATE_FORMATS = {
@@ -52,10 +49,11 @@ export interface DateTextProps {
   className?: string
 }
 
+/** Date formatee. Valeur absente ou invalide : rien. */
 export function DateText({ value, format = 'short', className }: DateTextProps) {
   const date =
     value instanceof Date ? value : !value ? null : format === 'datetime' ? new Date(value) : parseISODate(value)
-  if (!date || Number.isNaN(date.getTime())) return <span className={className}>{'—'}</span>
+  if (!date || Number.isNaN(date.getTime())) return null
   return (
     <time dateTime={format === 'datetime' ? date.toISOString() : toISODate(date)} className={cn('tabular-nums whitespace-nowrap', className)}>
       {DATE_FORMATS[format].format(date)}

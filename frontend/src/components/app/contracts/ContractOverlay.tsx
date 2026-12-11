@@ -101,8 +101,8 @@ export function ContractOverlay({ contractId, open, onOpenChange }: ContractOver
             <DescriptionList
               columns={3}
               items={[
-                { label: 'Début', value: <DateText value={c.start_date} /> },
-                { label: 'Fin', value: <DateText value={c.end_date} /> },
+                { label: 'Début', value: c.start_date && <DateText value={c.start_date} /> },
+                { label: 'Fin', value: c.end_date && <DateText value={c.end_date} /> },
                 { label: 'Renouvellement', value: renewalLabel(c) },
                 { label: 'Devis', value: c.quote_count },
                 { label: 'Documents de suivi', value: c.execution_count },

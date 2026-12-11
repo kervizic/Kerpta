@@ -1,6 +1,6 @@
-// Kerpta — Application comptable web française
+// Kerpta - Application comptable web française
 // Copyright (C) 2026 Emmanuel Kervizic
-// Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Store de thème (clair / sombre).
 // Persiste dans localStorage["kerpta_theme"].

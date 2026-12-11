@@ -266,7 +266,7 @@ function BadgesDemo() {
 
 function FormatsDemo() {
   return (
-    <Demo title="Montants et dates" states="Format fr-FR, chiffres tabulaires. Valeur absente : tiret long.">
+    <Demo title="Montants et dates" states="Format fr-FR, chiffres tabulaires. Valeur absente : rien n’est affiché.">
       <Row label="Money">
         <Money value={1234.5} />
         <Money value={0} />

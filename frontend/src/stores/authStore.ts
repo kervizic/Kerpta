@@ -1,6 +1,6 @@
-// Kerpta — Application comptable web française
+// Kerpta - Application comptable web française
 // Copyright (C) 2026 Emmanuel Kervizic
-// Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Store Zustand pour l'authentification et les organisations.
 // Persiste dans localStorage pour survivre aux rechargements.
@@ -23,7 +23,7 @@ export interface OrgMembership {
   org_siret: string | null
   org_siren: string | null
   org_logo_url: string | null
-  /** Miniature 64×64 px en data URI base64 — chargée avec la liste des orgs */
+  /** Miniature 64×64 px en data URI base64 - chargée avec la liste des orgs */
   org_logo_thumb: string | null
   role: string
   joined_at: string | null

@@ -25,7 +25,7 @@ function DateWithFlag({ date, today, flag, tone }: { date: string | null | undef
 export function receivableColumns(today: string): DataColumn<Invoice>[] {
   return [
     { key: 'number', header: 'N°', cell: invoiceNumber, mobile: 'title', className: 'whitespace-nowrap' },
-    { key: 'client', header: 'Client', cell: (inv) => inv.client_name || '—', mobile: 'subtitle' },
+    { key: 'client', header: 'Client', cell: (inv) => inv.client_name, mobile: 'subtitle' },
     {
       key: 'due',
       header: 'Échéance',
@@ -39,7 +39,7 @@ export function receivableColumns(today: string): DataColumn<Invoice>[] {
 export function pendingQuoteColumns(today: string): DataColumn<Quote>[] {
   return [
     { key: 'number', header: 'N°', cell: (q) => q.number, mobile: 'title', className: 'whitespace-nowrap' },
-    { key: 'client', header: 'Client', cell: (q) => q.client_name || '—', mobile: 'subtitle' },
+    { key: 'client', header: 'Client', cell: (q) => q.client_name, mobile: 'subtitle' },
     {
       key: 'expiry',
       header: 'Validité',

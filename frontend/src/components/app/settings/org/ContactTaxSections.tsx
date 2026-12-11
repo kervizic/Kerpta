@@ -6,7 +6,7 @@
 // et regimes fiscaux (TVA, comptabilite, exigibilite ; enregistres au choix).
 
 import { Info } from 'lucide-react'
-import { CommitInput, Disclosure, Field, FieldGrid, NO_VALUE, Notice, Section, SelectInput } from '@/components/blocks'
+import { CommitInput, Disclosure, Field, FieldGrid, NO_VALUE, NOT_PROVIDED, Notice, Section, SelectInput } from '@/components/blocks'
 import { ACCOUNTING_REGIMES, VAT_EXIGIBILITIES, VAT_REGIMES, orNull } from '@/lib/organization'
 import type { OrgSectionProps } from './types'
 
@@ -36,14 +36,14 @@ export function TaxSection({ org, save }: OrgSectionProps) {
         <FieldGrid>
           <Field label="Régime de déclaration de TVA">
             <SelectInput
-              options={[{ value: NO_VALUE, label: 'Non renseigné' }, ...VAT_REGIMES]}
+              options={[{ value: NO_VALUE, label: NOT_PROVIDED }, ...VAT_REGIMES]}
               value={regime || NO_VALUE}
               onValueChange={(v) => save({ vat_regime: v === NO_VALUE ? null : v })}
             />
           </Field>
           <Field label="Régime comptable">
             <SelectInput
-              options={[{ value: NO_VALUE, label: 'Non renseigné' }, ...ACCOUNTING_REGIMES]}
+              options={[{ value: NO_VALUE, label: NOT_PROVIDED }, ...ACCOUNTING_REGIMES]}
               value={org.accounting_regime || NO_VALUE}
               onValueChange={(v) => save({ accounting_regime: v === NO_VALUE ? null : v })}
             />

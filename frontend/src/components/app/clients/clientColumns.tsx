@@ -20,10 +20,10 @@ export const CLIENT_COLUMNS: DataColumn<Client>[] = [
   {
     key: 'siret',
     header: 'SIRET',
-    cell: (c) => <span className="tabular-nums whitespace-nowrap">{formatSiret(c.siret) || '—'}</span>,
+    cell: (c) => <span className="tabular-nums whitespace-nowrap">{formatSiret(c.siret)}</span>,
   },
-  { key: 'email', header: 'Email', cell: (c) => c.email || '—' },
-  { key: 'phone', header: 'Téléphone', cell: (c) => c.phone || '—', className: 'whitespace-nowrap' },
+  { key: 'email', header: 'Email', cell: (c) => c.email },
+  { key: 'phone', header: 'Téléphone', cell: (c) => c.phone, className: 'whitespace-nowrap' },
 ]
 
 /** Valeur du filtre de la colonne Nom -> parametre `search`. */

@@ -13,7 +13,7 @@ import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
 import { INVOICE_COLUMNS, toInvoiceFilters } from '@/components/app/invoices/invoiceColumns'
 import { useInvalidateInvoices, useInvoiceBatch, useInvoiceList, useInvoicePdf } from '@/hooks/useInvoices'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
-import { INVOICE_PAGE_SIZE, invoiceNumber, invoicePdfName, type Invoice } from '@/lib/invoices'
+import { INVOICE_PAGE_SIZE, invoicePdfLabel, invoicePdfName, invoiceRef, type Invoice } from '@/lib/invoices'
 
 type Scope = 'all' | 'me'
 
@@ -83,11 +83,11 @@ export default function InvoicesPage() {
           columns={INVOICE_COLUMNS}
           rows={list.rows}
           rowKey={(inv: Invoice) => inv.id}
-          rowLabel={invoiceNumber}
+          rowLabel={invoiceRef}
           onRowClick={(inv) => open(inv.id)}
           rowActions={(inv) => (
             <IconButton
-              label={`Télécharger le PDF de ${invoiceNumber(inv)}`}
+              label={invoicePdfLabel(inv)}
               icon={FileDown}
               onClick={() => void downloadPdf(inv.id, invoicePdfName(inv)).catch(() => toast.error('Le téléchargement du PDF a échoué.'))}
             />

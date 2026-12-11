@@ -14,7 +14,9 @@ import {
   invoiceActions,
   invoiceBatchPdfFilename,
   invoiceNumber,
+  invoicePdfLabel,
   invoicePdfName,
+  invoiceRef,
   invoiceToForm,
   isInvoiceEditable,
   type Invoice,
@@ -61,7 +63,10 @@ describe('factures - liste', () => {
   it('test_numero_et_nom_du_pdf', () => {
     expect(invoiceNumber({ number: 'FA-2026-0001', proforma_number: 'PF-2026-0001' })).toBe('FA-2026-0001')
     expect(invoiceNumber({ number: null, proforma_number: 'PF-2026-0001' })).toBe('PF-2026-0001')
-    expect(invoiceNumber({ number: null, proforma_number: null })).toBe('—')
+    expect(invoiceNumber({ number: null, proforma_number: null })).toBe('')
+    expect(invoiceRef({ number: null, proforma_number: null })).toBe('la facture')
+    expect(invoicePdfLabel({ number: 'FA-2026-0001', proforma_number: null })).toBe('Télécharger le PDF de FA-2026-0001')
+    expect(invoicePdfLabel({ number: null, proforma_number: null })).toBe('Télécharger le PDF de la facture')
     expect(invoicePdfName({ number: null, proforma_number: null })).toBe('facture.pdf')
     expect(invoiceBatchPdfFilename('application/zip')).toBe('factures.zip')
     expect(invoiceBatchPdfFilename('application/pdf')).toBe('facture.pdf')

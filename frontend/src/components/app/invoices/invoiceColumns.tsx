@@ -34,7 +34,7 @@ export const INVOICE_COLUMNS: DataColumn<Invoice>[] = [
   {
     key: 'client',
     header: 'Client',
-    cell: (inv) => inv.client_name || '—',
+    cell: (inv) => inv.client_name,
     filter: { type: 'text', placeholder: 'Rechercher un client...' },
     mobile: 'subtitle',
   },

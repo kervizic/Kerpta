@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { Button, CommitInput, DateText, Disclosure, NO_VALUE, Section, SelectInput, SettingRow, TextInput, toast } from '@/components/blocks'
+import { Button, CommitInput, DateText, Disclosure, NO_VALUE, NOT_PROVIDED, Section, SelectInput, SettingRow, TextInput, toast } from '@/components/blocks'
 import { useOrganizationMutations } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
 import { formatAddress } from '@/lib/clients'
@@ -69,7 +69,7 @@ export function LegalSection({ org, save }: OrgSectionProps) {
           editor={
             <SelectInput
               aria-label="Forme juridique"
-              options={[{ value: NO_VALUE, label: 'Non renseignée' }, ...LEGAL_FORMS]}
+              options={[{ value: NO_VALUE, label: NOT_PROVIDED }, ...LEGAL_FORMS]}
               value={org.legal_form || NO_VALUE}
               onValueChange={(v) => save({ legal_form: v === NO_VALUE ? null : v })}
             />
