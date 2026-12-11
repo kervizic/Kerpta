@@ -150,11 +150,13 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
   (dont `money.ts`, `status.ts`, `session.ts`, `roles.ts`, `onboarding.ts`, `dashboard.ts`,
   `validation.ts`). L'ancien code (`formStyles.ts`, `formatting.ts`, composants @fluid
   inutilisés) et 9 dépendances inutilisées (dont `zod` et `react-hook-form`) sont supprimés.
-  **État au 2026-12-11** : le code de l'étape 7 (commits `1375374` à `f7c47aa`) est sur `beta`
-  et relu ; `tsc`, vitest (24 fichiers, 300 tests) et `npm run build` sont verts chez GitHub sur
-  `c7d2e6a`, qui le contient (exécution 48749575077). Il n'est pas déployé : le serveur de test
-  sert toujours `e555cc9` (fin de l'étape 6). Déploiement et vérification à l'écran attendent
-  l'autorisation d'Emmanuel.
+  **État au 2026-12-11** : l'étape 7 (commits `1375374` à `f7c47aa`, corrections `c8cc99d` à
+  `2f549d9`) est sur `beta`, relue et déployée sur le serveur de test (service frontend seul,
+  `2f549d9` en ligne, build Docker vert : vitest 25 fichiers, 305 tests) ; vérifiée à l'écran
+  sans session, essais connectés à faire. Un seul anneau de focus pour tous les blocs
+  (`FOCUS_RING` de `components/blocks/tokens.ts`). Le serveur de test sert ce frontend avec
+  l'`api` et le `worker` d'avant (non reconstruits) : l'écran « Rejoindre une structure » du
+  sujet « recherche d'organisations » est en ligne sans son backend.
 - Contrôles automatiques : tout envoi sur une branche autre que `main` lance chez GitHub le
   workflow `Verification` (jobs `frontend` et `backend`) ; la barrière de déploiement de l'usine
   exige ces contrôles verts sur le SHA (`scripts/ci_status.py`). Détail : spec 07.

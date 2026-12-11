@@ -6,10 +6,8 @@ Philosophie : aussi simple que Google Search ou un iPhone. Une action, un écran
 
 > **Refonte terminée côté code** : le détail (règles, kit de blocs, étapes, décisions) est dans
 > `docs/Agent/19 - Refonte UI.md`. Ce document décrit le code de la branche `beta` au
-> 2026-12-11 (étapes 0 à 7). **Le code de l'étape 7 (commits `1375374` à `f7c47aa`) est compilé,
-> testé (vitest, 300 tests) et construit chez GitHub sur `c7d2e6a`, mais pas déployé** : le
-> serveur de test sert la fin de l'étape 6 (`e555cc9`) tant qu'Emmanuel n'a pas autorisé le
-> déploiement.
+> 2026-12-11 (étapes 0 à 7). L'étape 7 est déployée sur le serveur de test le 2026-12-11
+> (`2f549d9`) et vérifiée à l'écran sans session ; les parcours connectés restent à essayer.
 
 ---
 
@@ -64,6 +62,20 @@ atténué.
 - Échelle : les six rôles @fluid (`display`, `title`, `subtitle`, `body`, `caption`, `micro`,
   `src/lib/type-scale.ts`), exposés en classes `text-<rôle>`. Trois graisses (normal, semibold,
   bold pour l'affichage). Pas de capitales forcées, pas d'interlettrage.
+- Retours à la ligne, en couche de base d'`index.css` : `text-wrap: pretty` sur les paragraphes
+  (pas de mot seul en dernière ligne), `balance` sur les titres `h1` à `h6`. La description d'une
+  `Section` est bornée à `max-w-md` (environ 75 caractères par ligne).
+
+### Focus
+
+Un seul anneau de focus pour tous les blocs : `FOCUS_RING` de `components/blocks/tokens.ts`
+(1 px, token `ring`), affiché au clavier ; sur les champs texte, nombre, montant et zone de
+texte, les navigateurs traitent tout focus comme `:focus-visible`, l'anneau y apparaît donc aussi
+au clic. Les champs à bordure utilisent `FIELD_FOCUS_RING`, qui en dérive (le bord reste au repos
+pendant le focus). La carte sélectionnée d'une `ChoiceList` est marquée par son bord, pas par un
+anneau, pour que l'anneau de focus reste visible. Les composants @fluid de `components/ui/`
+(listes déroulantes, entrées de la barre latérale, onglets) dessinent leur contour par un calque
+qui suit l'élément. Contraste mesuré de l'anneau : au moins 3,25:1 en clair, 8,37:1 en sombre.
 
 ### Espacements et rayons
 

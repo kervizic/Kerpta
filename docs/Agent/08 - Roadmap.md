@@ -17,11 +17,11 @@ Décisions qui priment sur les anciennes versions de ce document :
 
 ---
 
-## Refonte UI (spec 19) : code écrit, livraison de l'étape 7 en attente
+## Refonte UI (spec 19) : terminée sur le serveur de test
 
-Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`). Toutes les étapes sont écrites
-et relues sur `beta` ; l'étape 7 est compilée, testée et construite chez GitHub (`c7d2e6a`)
-mais pas déployée (autorisation d'Emmanuel attendue).
+Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`). Toutes les étapes sont
+livrées sur `beta` et déployées sur le serveur de test ; les parcours connectés restent à
+essayer.
 
 - [x] Étape 0 : assainir (code mort, dépôt, état du VPS)
 - [x] Étape 1 : stack (Tailwind v4, shadcn Radix, motion, Inter, tokens)
@@ -33,11 +33,11 @@ mais pas déployée (autorisation d'Emmanuel attendue).
 - [x] Étape 6 : entrée et vitrine (connexion, invitation, onboarding, tableau de bord sans montant
       agrégé, vitrine en texte écrit dans le front), livrée sur `beta` le 2026-12-10 ; parcours
       connectés à vérifier
-- [ ] Étape 7 : clôture. **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à
-      `f7c47aa` : ancien code et 9 dépendances supprimés, cohérence des titres, largeurs, focus et
-      noms accessibles, valeur absente, règles de saisie `lib/validation.ts`, « Attachement »
-      retiré de la saisie des devis). **Build, déploiement et vérification à l'écran en attente de
-      l'autorisation d'Emmanuel** ; le serveur de test sert toujours `e555cc9`.
+- [x] Étape 7 : clôture, livrée et déployée sur le serveur de test le 2026-12-11 (commits
+      `1375374` à `f7c47aa`, corrections `c8cc99d` à `2f549d9` : ancien code et 9 dépendances
+      supprimés, cohérence des titres, largeurs, focus et noms accessibles, un seul anneau de
+      focus, valeur absente, règles de saisie `lib/validation.ts`, « Attachement » retiré de la
+      saisie des devis) ; vérifiée à l'écran sans session, parcours connectés à vérifier
 - [ ] À décider : retrait du type `attachement` de la configuration des organisations, du schéma
       backend et des données (le front ne le propose plus à la saisie)
 

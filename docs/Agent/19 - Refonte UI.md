@@ -10,12 +10,11 @@ Skills à utiliser pendant tout le chantier : `impeccable` (qualité de design, 
 Cette spec remplace la section "Architecture frontend" de CLAUDE.md et la spec 03 là où elles
 divergent. `formStyles.ts` (pont des anciennes pages) a été supprimé à l'étape 7.
 
-**État au 2026-12-11** : les étapes 0 à 7 sont écrites et relues sur `beta`. Le code de
-l'étape 7 (commits `1375374` à `f7c47aa`) est compilé, testé et construit chez GitHub : sur
-`c7d2e6a`, qui le contient entier, `tsc --noEmit`, vitest (24 fichiers, 300 tests) et
-`npm run build` (`tsc -b && vite build`) sont verts (exécution 48749575077). Il n'est pas
-déployé : le serveur de test sert `e555cc9` (fin de l'étape 6). Déploiement (avec le build
-Docker du serveur) et vérification à l'écran attendent l'autorisation d'Emmanuel (section 14).
+**État au 2026-12-11** : les étapes 0 à 7 sont livrées sur `beta`. L'étape 7 (commits
+`1375374` à `f7c47aa`, puis corrections `c8cc99d` à `2f549d9`) est déployée sur le serveur de
+test le 2026-12-11 (service frontend seul, `2f549d9` en ligne, build Docker vert : vitest 25
+fichiers, 305 tests) et vérifiée à l'écran sans session ; rien sur `main`. Restent les essais
+connectés et quelques vérifications à la main (section 14).
 
 ---
 
@@ -127,7 +126,7 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
 | 5 | Réglages | **Livrée le 2026-12-10** (inventaire `19d` : 130 points, 0 en suspens, 3 défauts backend signalés ; détails section 11 et CHECKPOINT.md). Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section`, disposition commune `components/app/settings/`. Aperçus `/kit?ecran=reglages-structure`, `-documents`, `-vente`, `-stockage`, `-modules`, `-cles-api`, `-ia` | idem |
 | 6 | Entrée et vitrine | **Livrée le 2026-12-10 sur `beta`** (inventaire `19e` : 63 points, 0 en suspens ; spec `docs/usine/refonte-ui-etape6/spec.md` ; détails section 12). Connexion, retour de connexion et invitation dans un cadre centré commun (`components/app/entry/`) ; onboarding dans la coque (`components/app/onboarding/`), seul affiché sans organisation ; tableau de bord réel sans montant agrégé (`pages/app/DashboardPage.tsx`) ; vitrine réécrite sur les blocs, texte écrit dans le front (`components/landing/`). Plus aucun import de `formStyles.ts`. Aperçus `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` | idem ; parcours connectés à vérifier (spec de l'étape) |
-| 7 | Clôture | **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à `f7c47aa`, spec `docs/usine/refonte-ui-etape7/spec.md` ; détails sections 13 et 14). Ancien code, CSS morte et 9 dépendances supprimés ; un seul titre d'écran, une seule largeur, une seule option vide, une seule liste de régimes de TVA ; focus et noms accessibles de la coque ; valeur absente sans tiret ; règles de saisie `lib/validation.ts` ; « Attachement » retiré de la saisie des devis ; CLAUDE.md, règles et specs à jour. `/kit` gardé à son adresse, sans aucun lien. `tsc`, vitest (300 tests) et build verts chez GitHub sur `c7d2e6a`. **Déploiement et vérification à l'écran en attente de l'autorisation d'Emmanuel** | zéro valeur en dur hors `components/ui` (vérifié dans le code), rapport final (section 14) ; build GitHub vert, build Docker du serveur non fait (au déploiement) |
+| 7 | Clôture | **Livrée et déployée sur le serveur de test le 2026-12-11** (commits `1375374` à `f7c47aa`, corrections `c8cc99d` à `2f549d9` après la vérification à l'écran ; spec `docs/usine/refonte-ui-etape7/spec.md` ; détails sections 13 et 14). Ancien code, CSS morte et 9 dépendances supprimés ; un seul titre d'écran, une seule largeur, une seule option vide, une seule liste de régimes de TVA ; focus et noms accessibles de la coque, un seul anneau de focus pour tous les blocs ; valeur absente sans tiret ; règles de saisie `lib/validation.ts` ; « Attachement » retiré de la saisie des devis ; retours à la ligne équilibrés ; CLAUDE.md, règles et specs à jour. `/kit` gardé à son adresse, sans aucun lien. Vérifiée à l'écran sans session (21 pages, 1440 et 390 px, clair et sombre) ; essais connectés à faire | zéro valeur en dur hors `components/ui` (vérifié dans le code), rapport final (section 14) ; build Docker du serveur vert (vitest 305 tests) |
 
 ## 5. Contraintes d'exécution
 
@@ -369,9 +368,9 @@ plan : `plan.md` ; inventaire des saisies : `inventaire-saisies.md`.
 - **Renommé** : `components/app/documents/LegacyPanels.tsx` (`useLegacyPanels`) devient
   `DocumentPanels.tsx` (`useDocumentPanels`).
 - **Écrans d'entrée** : le retour de connexion reçoit le titre « Connexion » (choix du
-  développeur, la spec n'en fixait pas) ; titres en 28 px dans une colonne `max-w-sm` : deux
-  lignes probables à 390 px (accepté par la règle d'un seul style de titre, à confirmer sur
-  capture).
+  développeur, la spec n'en fixait pas) ; titres en 28 px dans une colonne `max-w-sm`, mesurés
+  identiques au titre de `Page` à 1440 et 390 px ; sur deux lignes, ils sont équilibrés par
+  `text-wrap: balance`.
 - **Barre latérale** : cause du focus invisible trouvée : les entrées des groupes repliés étaient
   atteignables par Tab (`aria-hidden` sans `inert` dans `ui/sidebar-core.tsx`) ; corrigé par
   `inert` sur le `SidebarMenu` replié (`shell/Sidebar.tsx`). Le contour des entrées est dessiné
@@ -411,29 +410,57 @@ plan : `plan.md` ; inventaire des saisies : `inventaire-saisies.md`.
 - **Vitrine** : lien « Documentation » retiré du pied.
 - **`/kit`** : gardé à son adresse (Emmanuel s'en sert), aucun lien n'y mène.
 - **Règle de validation** de `CLAUDE.md` : « Zod (frontend) » remplacé par la règle de la spec 03.
+- **Corrections après la vérification à l'écran** (`c8cc99d` à `2f549d9`, relues) : un seul
+  anneau de focus pour tous les blocs, `FOCUS_RING` de `blocks/tokens.ts` (1 px, token `ring`),
+  et `FIELD_FOCUS_RING` qui en dérive pour les champs à bordure (les champs texte n'avaient
+  qu'un bord gris au focus) ; carte sélectionnée de `ChoiceList` marquée par son bord seul, pour
+  que l'anneau reste visible ; `text-wrap: pretty` sur les paragraphes et `balance` sur les
+  titres, en couche de base d'`index.css` ; description de `Section` bornée à `max-w-md`
+  (environ 75 caractères).
+- **Faux positifs nommés du détecteur `impeccable`** : « side-tab » d'`index.css` (bordure
+  transparente de la poignée de défilement, ignorée dans `.impeccable/config.json`, pour tout le
+  fichier) ; police Inter (décision du 2026-12-09) ; « PTA » orange du logo (logotype) ;
+  contraste de l'interrupteur désactivé de `reglages-ia` (composant inactif) ; « nested-cards »
+  de l'aperçu du pied de page PDF (`FooterPreview.tsx`, figure qui imite une feuille) à 390 px.
+- **Déploiement** : fait par l'orchestrateur sur le marqueur écrit par Emmanuel, l'exploitant
+  refusant un marqueur transmis par un agent ; barrière de l'usine respectée.
 
 
 ## 14. Rapport final (2026-12-11)
 
-**Livré** : sur `beta`, commits `1375374` (T1) à `f7c47aa` (T10), chacun relu et accepté. Aucun
-fichier `backend/` modifié par l'étape. Rien sur `main`.
+**Livré** : sur `beta`, commits `1375374` (T1) à `f7c47aa` (T10), puis six corrections issues de
+la vérification à l'écran (`c8cc99d`, `0bd1e55`, `7224c9c`, `e906115`, `e7178d6`, `2f549d9`),
+chacun relu et accepté, contrôles GitHub verts. Aucun fichier `backend/` modifié par l'étape.
+Rien sur `main`.
 
-**Prouvé chez GitHub** (intégration continue, `docs/usine/integration-continue/spec.md`) : sur
-`c7d2e6a`, qui contient tout le code de l'étape, exécution 48749575077 verte : `tsc --noEmit`
-sans erreur, vitest 24 fichiers et 300 tests passés (dont `validation.test.ts`,
-`moduleStore.test.ts`, `session.test.ts`, `organization.test.ts`, `invoices.test.ts`,
-`imports.test.ts`, `quotes.test.ts`), `npm run build` terminé (avertissement : un morceau de plus
-de 500 kB). Aucune erreur révélée dans le code de l'étape, aucune correction faite.
+**Déployé** sur le serveur de test le 2026-12-11, service frontend seul, sur autorisation écrite
+d'Emmanuel : quatre déploiements (`bb622bc`, `7224c9c`, `e906115`, `2f549d9`, en ligne), chacun
+après `usine.py verif` et revue acceptée ; build Docker vert à chaque fois (vitest 25 fichiers,
+305 tests ; `tsc -b && vite build`). `api` et `worker` ni reconstruits ni redémarrés. `/`,
+`/login`, `/callback`, `/kit` et les 19 aperçus répondent 200.
 
-**Non fait, en attente de l'autorisation d'Emmanuel** : l'exploitant a refusé le déploiement
-faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande d'Emmanuel. Le build Docker du
-serveur (Node Alpine, `npm install`) n'a pas tourné ; https://kerpta.fr sert toujours `e555cc9`.
-Aucune mesure à l'écran de l'étape 7 n'est faite
-(titres, focus, noms accessibles, régimes affichés, bord gauche, `Section`, double clic,
-session expirée, Échap, liens externes, valeur absente à l'écran, saisies refusées, type
-attachement, clavier, contrastes, 390 px, clair / sombre, `impeccable` sur le rendu, console,
-réseau, captures). Ordre prévu : déploiement (build compris) du seul service frontend sur le
-serveur de test, puis vérification T11 (plan).
+**Vérifié à l'écran sans session** (Playwright sur https://kerpta.fr, viewport émulé, preuves
+dans `.captures/step7/apres/`, hors git) : 84 captures (21 pages, 1440 et 390 px, clair et
+sombre) et 14 fenêtres ouvertes ; aucun défilement horizontal à 390 px ; `.dark` exactement en
+sombre ; aucun tiret cadratin ou demi-cadratin affiché ; aucune erreur de console ; aucun appel
+`/api/` ; titres d'entrée identiques au titre de `Page` (28 px, 34 px, graisse 700), un `h1` par
+écran ; bord gauche de la vitrine aligné ; largeur de la barre stable après Échap ; noms
+accessibles de la coque en français (hors deux noms de `components/ui/`) ; mêmes régimes de TVA
+à l'onboarding et dans Ma structure ; description seule d'une `Section` ; double clic sur
+« Créer ma structure » = une création ; jeton d'invitation mis de côté sur une session refusée ;
+valeur absente (import, listes, noms accessibles des factures) ; saisies refusées (remise 150,
+taux 25 et doublon, email, adresse web, pénalités -1, email client à la création) ;
+« Attachement » absent d'un nouveau devis et gardé par un devis existant ; contrastes (axe-core
+4.10.2, deux écarts expliqués) et anneau de focus d'au moins 3,25:1 ; parcours Tab des 21 pages ;
+Entrée, Espace et Échap sur un échantillon ; `impeccable` sur le rendu (faux positifs nommés,
+section 13).
+
+**Non vérifié, à faire à la main** (critères `[ ]` de la spec de l'étape) : position du calque de
+focus de la barre et entrées Clients à Ma structure capturées une à une ; lien Trustpilot (403
+aux robots) ; « Non renseigné » d'un champ vide de Ma structure (aucun dans l'aperçu) ; messages
+des dates Z4 et Z5 (sélecteurs @fluid) ; capital -1 (champ en lecture dans l'aperçu) ; email dans
+la fiche d'un client ; filtre Type de la liste des devis ; Entrée, Espace et Échap sur chaque
+aperçu.
 
 **Vérifié dans le code** (recherches de l'orchestrateur le 2026-12-11, `.captures/step7/statique/`,
 hors git) : plus de `formStyles` ni `formatting` ; aucun fichier orphelin hors `main.tsx` et
@@ -466,4 +493,7 @@ saisies contrôlées.
 retrait des données `attachement`, `npm run lint` inutilisable (ESLint 9 sans
 `eslint.config.*`), variables `--fs-*-compact` / `--lh-*-compact` devenues inutiles dans le bloc
 @fluid d'`index.css`, noms anglais de `components/ui/` à signaler au registre @fluid, limites des
-saisies listées en section 13.
+saisies listées en section 13 ; constats de la vérification à l'écran (total de ligne négatif
+affiché pendant une remise hors bornes, survol des cartes `ChoiceList` en sombre, en-tête
+dupliqué de `Section`, `text-pretty` redondant de `SettingRow`, ignorance « side-tab » trop
+large, nom accessible du bouton « Créer ma structure » en chargement, lien Trustpilot).

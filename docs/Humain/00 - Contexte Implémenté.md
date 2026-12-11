@@ -20,7 +20,7 @@ Les sections **Achats**, **RH / paie**, **notes de frais** et **comptabilité** 
 
 Chaque organisation choisit les modules qu'elle utilise ; seul le propriétaire peut les activer ou les désactiver.
 
-L'interface a été réécrite entièrement : tous les écrans (coque, ventes, réglages, connexion, invitation, onboarding, tableau de bord, site vitrine). Le grand ménage final (ancien code retiré, contrôle des saisies) est écrit et relu le 11 décembre 2026, vérifié par les contrôles automatiques de GitHub (types, tests, construction : tout est vert), mais pas encore mis en ligne : il attend l'autorisation d'Emmanuel (voir le document Interface Utilisateur). Le site vitrine n'interroge plus le serveur : son texte est écrit dans l'application.
+L'interface a été réécrite entièrement : tous les écrans (coque, ventes, réglages, connexion, invitation, onboarding, tableau de bord, site vitrine). Le grand ménage final (ancien code retiré, contrôle des saisies) est écrit, relu et mis en ligne sur le serveur de test le 11 décembre 2026, avec l'autorisation d'Emmanuel ; il a été vérifié à l'écran sans compte connecté, les parcours avec un vrai compte restent à essayer. Seule la partie visible a été mise à jour sur le serveur : l'écran « Rejoindre une structure » est en ligne, mais la partie serveur qui va avec ne l'est pas encore. Le site vitrine n'interroge plus le serveur : son texte est écrit dans l'application.
 
 ---
 

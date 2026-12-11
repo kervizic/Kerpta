@@ -1,6 +1,6 @@
 # Fiche usine - Kerpta
 
-Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue) ; sections 3, 6 et 7 complétées le 2026-12-11 (`2e0af14`, recherche d'organisations : tests backend sur la base jetable). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
+Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue) ; sections 3, 6 et 7 complétées le 2026-12-11 (`2e0af14`, recherche d'organisations : tests backend sur la base jetable) ; sections 2 et 7 remises à jour le 2026-12-11 (`2f549d9`, déploiement de l'étape 7). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
 
 ## 1. Projet
 
@@ -10,7 +10,7 @@ SaaS français de facturation et de comptabilité pour TPE, indépendants et art
 
 - Backend : Python 3.12, FastAPI, SQLAlchemy 2 asynchrone en `text()`, PostgreSQL 18 avec isolation par `organization_id`, Celery. Logique métier dans `backend/app/services/` uniquement.
 - Frontend : React 19, TypeScript strict, Tailwind v4, kit de blocs `frontend/src/components/blocks/`, logique pure dans `frontend/src/lib/`.
-- **Specs de référence** par module : `docs/Agent/` (01 à 19), avec `00 - Contexte Implémenté.md` pour l'état réel du code. L'analyste les met à jour à la clôture de chaque fonctionnalité. Refonte de l'interface : `docs/Agent/19 - Refonte UI.md` (étapes 0 à 7 écrites ; l'étape 7 est compilée, testée et construite chez GitHub sur `c7d2e6a`, et attend le déploiement sur le serveur de test et la vérification à l'écran, autorisation d'Emmanuel requise).
+- **Specs de référence** par module : `docs/Agent/` (01 à 19), avec `00 - Contexte Implémenté.md` pour l'état réel du code. L'analyste les met à jour à la clôture de chaque fonctionnalité. Refonte de l'interface : `docs/Agent/19 - Refonte UI.md` (étapes 0 à 7 livrées ; l'étape 7 est déployée sur le serveur de test le 2026-12-11, frontend seul, `2f549d9`, et vérifiée à l'écran sans session).
 - Documents de travail de l'usine (spec et plan d'une fonctionnalité, tableau, incidents) : `docs/usine/`.
 
 ## 3. Vérifier
@@ -73,7 +73,7 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 | Montants en `Decimal`, jamais `float` | `float(` sur des prix dans `catalog.py` et des totaux dans `document_import.py` (à examiner un par un : une conversion pour l'affichage peut être légitime) |
 | Contrôles avant fusion | Les contrôles de `beta` ne lancent ni ruff, ni mypy, ni la couverture (décision D1, au tableau) ; les 14 tests désactivés ne tournent pas. La base jetable sert depuis `3dbcf4e` (33 tests sur `2e0af14`), mais seulement à la recherche d'organisations, aux routes IA et à l'infrastructure de test : aucun calcul financier n'y est testé |
 | Installation sur base neuve (`alembic upgrade head`) | Les migrations `0002` à `0005` refont ce que `0001` contient : les tests contournent par `stamp 0005` (prouvé sur base neuve) ; l'échec d'un `upgrade head` direct reste une déduction non exécutée (au tableau) |
-| Spec 19 : « on ne passe à la suivante que si le build Docker du frontend passe sur le VPS » | L'étape 7 est construite chez GitHub (`npm run build` vert sur `c7d2e6a`), mais le build Docker sur le serveur n'a pas eu lieu : il vient au déploiement, qui demande l'autorisation d'Emmanuel |
+| Livraison par l'exploitant (chaîne de l'usine) | L'exploitant refuse un marqueur `AUTORISATION-HORS-PERIMETRE` qui lui arrive par un agent, même écrit par Emmanuel : l'étape 7 a été déployée par l'orchestrateur (2026-12-11), barrière respectée. Au tableau |
 | `npm run lint` (ESLint) | Inutilisable : ESLint 9 sans fichier `eslint.config.*` |
 
 ## 8. Premiers chantiers
