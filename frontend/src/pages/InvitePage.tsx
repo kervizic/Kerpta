@@ -2,15 +2,16 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Conteneur de l'invitation : sans session, le jeton (s'il est conforme) est
-// mis de cote pour la reprise apres connexion ; avec session, apercu puis
+// Conteneur de l'invitation : le jeton (s'il est conforme) est mis de cote des
+// l'ouverture, pour la reprise apres connexion, y compris si la session expire
+// (401) ; sans session, renvoi a la connexion ; avec session, apercu puis
 // acceptation, l'organisation rejointe devient active. Rendu : InviteView.
 
 import { useEffect } from 'react'
 import { InviteView, type InviteState } from '@/components/app/entry/InviteView'
 import { useAcceptInvitation, useInvitation } from '@/hooks/useAuth'
 import { navigate } from '@/hooks/useRoute'
-import { PENDING_INVITE_KEY, inviteErrorMessage, isInviteToken } from '@/lib/session'
+import { PENDING_INVITE_KEY, atLeast, inviteErrorMessage, isInviteToken } from '@/lib/session'
 import { useAuthStore } from '@/stores/authStore'
 
 export default function InvitePage({ token }: { token: string }) {
@@ -22,9 +23,8 @@ export default function InvitePage({ token }: { token: string }) {
   const accept = useAcceptInvitation()
 
   useEffect(() => {
-    if (hasSession) return
     if (validToken) sessionStorage.setItem(PENDING_INVITE_KEY, token)
-    navigate('/login')
+    if (!hasSession) navigate('/login')
   }, [hasSession, validToken, token])
 
   if (!hasSession) return null
@@ -32,8 +32,10 @@ export default function InvitePage({ token }: { token: string }) {
   async function handleAccept() {
     const joined = await accept.mutateAsync(token).catch(() => null)
     if (!joined) return
-    await fetchOrgs(joined.org_id)
-    setTimeout(() => navigate('/app'), 2000)
+    sessionStorage.removeItem(PENDING_INVITE_KEY)
+    // Message affiche au moins 2 s, plus longtemps si les organisations tardent.
+    await atLeast(fetchOrgs(joined.org_id), 2000)
+    navigate('/app')
   }
 
   const state: InviteState = !validToken
@@ -48,6 +50,9 @@ export default function InvitePage({ token }: { token: string }) {
             ? { kind: 'preview', invite: invitation.data, accepting: accept.isPending }
             : { kind: 'loading' }
 
-  const toApp = () => navigate('/app')
+  const toApp = () => {
+    sessionStorage.removeItem(PENDING_INVITE_KEY)
+    navigate('/app')
+  }
   return <InviteView state={state} onAccept={() => void handleAccept()} onLater={toApp} onBackToApp={toApp} />
 }

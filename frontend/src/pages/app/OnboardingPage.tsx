@@ -15,7 +15,7 @@ import type { OnboardingStep } from '@/lib/onboarding'
 
 export interface OnboardingPageProps {
   initialStep: OnboardingStep
-  onCreated: (orgId: string) => void
+  onCreated: (orgId: string) => unknown
 }
 
 export default function OnboardingPage({ initialStep, onCreated }: OnboardingPageProps) {

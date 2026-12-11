@@ -87,7 +87,7 @@ export interface AppRoutesProps {
   /** Etape d'onboarding demandee (?action=create|join). */
   onboardingAction: string | null
   /** Organisation creee depuis l'onboarding. */
-  onOrganizationCreated: (orgId: string) => void
+  onOrganizationCreated: (orgId: string) => unknown
 }
 
 export function AppRoutes({

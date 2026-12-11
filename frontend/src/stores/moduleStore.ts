@@ -1,6 +1,8 @@
-// Kerpta — Store des modules activés par organisation
+// Kerpta - Application comptable web francaise
 // Copyright (C) 2026 Emmanuel Kervizic
-// Licence : AGPL-3.0 — https://www.gnu.org/licenses/agpl-3.0.html
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Modules actives de l'organisation courante.
 
 import { create } from 'zustand'
 import { apiClient } from '@/lib/api'
@@ -69,14 +71,11 @@ export const useModuleStore = create<ModuleState>((set, get) => ({
 
   loadModules: async (orgId: string) => {
     set({ loading: true, orgId })
-    try {
-      const data = await apiClient.get<Record<string, boolean>>(
-        `/organizations/${orgId}/modules`,
-      )
-      set({ config: data, loading: false })
-    } catch {
-      set({ config: {}, loading: false })
-    }
+    const config = await apiClient
+      .get<Record<string, boolean>>(`/organizations/${orgId}/modules`)
+      .catch((): Record<string, boolean> => ({}))
+    // Reponse d'une organisation quittee entre-temps : ignoree.
+    if (get().orgId === orgId) set({ config, loading: false })
   },
 
   // Clé absente = activé par défaut

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
-import { authorizeUrl, inviteErrorMessage, parseCallbackHash, pickActiveOrg, postLoginDestination, providerLabel } from './session'
+import { atLeast, authorizeUrl, inviteErrorMessage, parseCallbackHash, pickActiveOrg, postLoginDestination, providerLabel } from './session'
 
 function fakeJwt(payload: Record<string, unknown>): string {
   const b64url = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -152,5 +152,38 @@ describe('inviteErrorMessage', () => {
 
   it('test_erreur_reseau_donne_erreur_de_connexion', () => {
     expect(inviteErrorMessage(new TypeError('Failed to fetch'), 'Repli')).toBe('Erreur de connexion')
+  })
+})
+
+describe('atLeast', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function track(resolveAfter: number) {
+    const state = { done: false }
+    const promise = atLeast(new Promise<string>((r) => setTimeout(() => r('ok'), resolveAfter)), 2000).then((v) => {
+      state.done = true
+      return v
+    })
+    return { state, promise }
+  }
+
+  it('test_promesse_rapide_attend_le_delai_minimal', async () => {
+    vi.useFakeTimers()
+    const { state, promise } = track(500)
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(state.done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(promise).resolves.toBe('ok')
+  })
+
+  it('test_promesse_lente_attend_sa_fin', async () => {
+    vi.useFakeTimers()
+    const { state, promise } = track(3000)
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(state.done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(promise).resolves.toBe('ok')
   })
 })

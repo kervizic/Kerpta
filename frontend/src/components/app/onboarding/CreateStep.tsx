@@ -6,7 +6,7 @@
 // puis Nom prerempli et modifiable, regime de TVA, email, telephone.
 // Regles et charge utile dans lib/onboarding.ts.
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, CheckCircle2, CircleAlert, Search } from 'lucide-react'
 import { Button, Field, FieldGrid, NO_VALUE, Notice, Section, SelectInput, TextInput, TextLink } from '@/components/blocks'
 import { useCompanySearch, useCreateOrganization } from '@/hooks/useOrganization'
@@ -25,7 +25,8 @@ const EMPTY_FORM: CreateOrgForm = { name: '', legalForm: '', vatRegime: '', emai
 
 export interface CreateStepProps {
   onBack: () => void
-  onCreated: (orgId: string) => void
+  /** Promesse retournee attendue : le bouton reste inactif jusqu'a sa fin. */
+  onCreated: (orgId: string) => unknown
 }
 
 export function CreateStep({ onBack, onCreated }: CreateStepProps) {
@@ -38,6 +39,9 @@ export function CreateStep({ onBack, onCreated }: CreateStepProps) {
   const [form, setForm] = useState<CreateOrgForm>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof CreateOrgForm, string>>>({})
   const [saveError, setSaveError] = useState('')
+  // Une seule creation : le drapeau tombe seulement sur erreur (la ref bloque le double clic avant le rendu).
+  const creating = useRef(false)
+  const [busy, setBusy] = useState(false)
 
   const set = (key: keyof CreateOrgForm) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -63,15 +67,19 @@ export function CreateStep({ onBack, onCreated }: CreateStepProps) {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!found) return
+    if (!found || creating.current) return
     const invalid = createOrgErrors(form)
     setErrors(invalid)
     if (Object.keys(invalid).length) return
+    creating.current = true
+    setBusy(true)
     setSaveError('')
     try {
       const created = await create.mutateAsync(buildCreateOrgPayload(found.query, form, found.company))
-      onCreated(created.org_id)
+      await onCreated(created.org_id)
     } catch (err) {
+      creating.current = false
+      setBusy(false)
       setSaveError(httpError(err, 'Erreur lors de la création'))
     }
   }
@@ -158,8 +166,8 @@ export function CreateStep({ onBack, onCreated }: CreateStepProps) {
                   {saveError}
                 </Notice>
               )}
-              <Button type="submit" variant="primary" className="w-full" loading={create.isPending}>
-                {create.isPending ? 'Création en cours…' : 'Créer ma structure'}
+              <Button type="submit" variant="primary" className="w-full" loading={busy}>
+                {busy ? 'Création en cours…' : 'Créer ma structure'}
               </Button>
             </form>
           </>

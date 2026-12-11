@@ -91,7 +91,7 @@ export default function AppShell() {
         hasOrgs={orgs.length > 0}
         isPlatformAdmin={isAdmin}
         onboardingAction={new URLSearchParams(window.location.search).get('action')}
-        onOrganizationCreated={(orgId) => void onOrganizationCreated(orgId)}
+        onOrganizationCreated={onOrganizationCreated}
       />
     </AppFrame>
   )

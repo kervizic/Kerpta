@@ -115,6 +115,12 @@ export function postLoginDestination(pending: string | null): string {
   return pending !== null && isInviteToken(pending) ? `/invite/${pending}` : '/app'
 }
 
+/** Valeur de `promise`, livree au plus tot `ms` millisecondes apres l'appel. */
+export async function atLeast<T>(promise: Promise<T>, ms: number): Promise<T> {
+  const [value] = await Promise.all([promise, new Promise((resolve) => setTimeout(resolve, ms))])
+  return value
+}
+
 /** Organisation active apres rechargement : preferee si presente, sinon courante si presente, sinon premiere. */
 export function pickActiveOrg(
   orgIds: readonly string[],
