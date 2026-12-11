@@ -10,6 +10,7 @@ import { Check, Copy } from 'lucide-react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
 import { IconButton } from './Button'
+import { FOCUS_RING } from './tokens'
 
 export interface CodeBlockProps {
   label: string
@@ -30,7 +31,7 @@ export function CodeBlock({ label, children, copyable = false }: CodeBlockProps)
     <figure className="flex flex-col gap-1">
       <figcaption className="text-caption text-muted-foreground">{label}</figcaption>
       <div className="relative">
-      <pre tabIndex={0} className={cn(copyable && 'pr-10', 'max-h-48 overflow-auto bg-muted p-3 font-mono text-caption text-foreground whitespace-pre-wrap break-words', 'outline-none focus-visible:ring-2 focus-visible:ring-ring', shape.item)}>
+      <pre tabIndex={0} className={cn(copyable && 'pr-10', 'max-h-48 overflow-auto bg-muted p-3 font-mono text-caption text-foreground whitespace-pre-wrap break-words', 'outline-none', FOCUS_RING, shape.item)}>
         {children}
       </pre>
       {copyable && (

@@ -12,7 +12,7 @@ import type { Tone } from '@/lib/status'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
 import { ToneBadge } from './StatusBadge'
-import { WEIGHT } from './tokens'
+import { FOCUS_RING, WEIGHT } from './tokens'
 
 export interface Choice {
   value: string
@@ -76,7 +76,7 @@ export function ChoiceList({ label, showLabel = false, choices, value, onValueCh
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               'flex w-full items-start gap-3 border bg-card px-3 py-2.5 text-left transition-colors',
-              'outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+              'outline-none disabled:opacity-50', FOCUS_RING,
               shape.container,
               selected ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-ring',
               c.secondary && !selected && 'border-dashed',

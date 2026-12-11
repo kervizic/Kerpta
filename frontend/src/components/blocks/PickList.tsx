@@ -12,7 +12,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronRight, Loader2, type LucideIcon } from 'lucide-react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
-import { WEIGHT } from './tokens'
+import { FOCUS_RING, WEIGHT } from './tokens'
 
 export interface PickOption {
   key: string
@@ -70,7 +70,7 @@ function OptionRow({ option, nested = false }: { option: PickOption; nested?: bo
             onClick={() => setOpen((v) => !v)}
             className={cn(
               'flex w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted',
-              'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'outline-none', FOCUS_RING,
               shape.item,
             )}
           >
@@ -83,7 +83,7 @@ function OptionRow({ option, nested = false }: { option: PickOption; nested?: bo
           onClick={option.onSelect}
           className={cn(
             'flex min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-left transition-colors hover:bg-muted',
-            'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'outline-none', FOCUS_RING,
             shape.item,
           )}
         >

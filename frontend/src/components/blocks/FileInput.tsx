@@ -10,7 +10,7 @@ import { FileText, Upload, type LucideIcon } from 'lucide-react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
 import { Button, type ButtonVariant } from './Button'
-import { WEIGHT } from './tokens'
+import { FOCUS_RING, WEIGHT } from './tokens'
 
 /** Types acceptes par defaut : images et PDF. */
 export const IMAGE_OR_PDF = 'image/*,application/pdf'
@@ -60,7 +60,7 @@ export function FileDrop({ file, onFile, accept = IMAGE_OR_PDF, hint, detail, di
       onDrop={onDrop}
       className={cn(
         'flex cursor-pointer flex-col items-center justify-center gap-1 border border-dashed px-4 py-8 text-center outline-none transition-colors',
-        'focus-visible:ring-2 focus-visible:ring-ring hover:bg-hover',
+        FOCUS_RING, 'hover:bg-hover',
         dragging ? 'border-primary bg-brand-bg' : 'border-border',
         disabled && 'pointer-events-none opacity-50',
         shape.container,

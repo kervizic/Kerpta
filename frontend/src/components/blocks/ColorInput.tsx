@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
 import { TextInput } from './controls'
+import { FOCUS_RING } from './tokens'
 
 export interface ColorInputProps {
   /** "#rrggbb" ou "" (valeur par defaut du theme). */
@@ -36,7 +37,7 @@ export function ColorInput({ value, onCommit, fallback, placeholder, label }: Co
         value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : fallback}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
-        className={cn('h-9 w-11 shrink-0 cursor-pointer border border-border bg-card p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring', shape.item)}
+        className={cn('h-9 w-11 shrink-0 cursor-pointer border border-border bg-card p-1 outline-none', FOCUS_RING, shape.item)}
       />
       <TextInput
         aria-label={`${label} : code`}

@@ -8,7 +8,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { WEIGHT } from './tokens'
+import { FOCUS_RING, WEIGHT } from './tokens'
 
 export interface DisclosureProps {
   label: string
@@ -27,7 +27,7 @@ export function Disclosure({ label, icon: Icon, defaultOpen = false, children }:
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex w-fit items-center gap-1.5 rounded-sm text-body text-brand-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn('inline-flex w-fit items-center gap-1.5 rounded-sm text-body text-brand-fg outline-none hover:underline', FOCUS_RING)}
         style={WEIGHT.semibold}
       >
         {Icon && <Icon className="size-4" strokeWidth={1.5} aria-hidden />}

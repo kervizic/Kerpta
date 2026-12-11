@@ -34,8 +34,13 @@ export const PAGE_MAX_WIDTH = 'max-w-6xl'
 /** Largeur et marges laterales d'une page : bloc Page et barre du haut de la vitrine. */
 export const PAGE_FRAME = `mx-auto w-full ${PAGE_MAX_WIDTH} px-4 md:px-6`
 
-/** Contour de focus clavier des champs a bordure : celui des listes deroulantes
- *  @fluid (1 px, --focus-ring = token ring). Le bord reste au repos pendant ce
- *  focus pour ne pas doubler l'anneau ; au clic, l'assombrissement @fluid reste. */
-export const FIELD_FOCUS_RING =
-  'focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-border aria-invalid:focus-visible:border-border'
+/** Contour de focus de tous les blocs : celui des listes deroulantes @fluid
+ *  (1 px, --focus-ring = token ring). Seule definition de l'anneau de focus.
+ *  S'affiche au clavier seulement, sauf sur les champs texte, nombre, montant
+ *  et zone de texte : les navigateurs y considerent tout focus comme
+ *  :focus-visible, l'anneau y apparait donc aussi au clic. */
+export const FOCUS_RING = 'focus-visible:ring-1 focus-visible:ring-ring'
+
+/** Champs a bordure : le bord reste au repos pendant le focus pour ne pas
+ *  doubler l'anneau. */
+export const FIELD_FOCUS_RING = `${FOCUS_RING} focus-visible:border-border aria-invalid:focus-visible:border-border`

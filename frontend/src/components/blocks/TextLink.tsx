@@ -8,6 +8,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { FOCUS_RING } from './tokens'
 
 export function TextLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
@@ -17,7 +18,7 @@ export function TextLink({ href, children, className }: { href: string; children
       rel="noopener noreferrer"
       className={cn(
         'inline-flex items-center gap-1 rounded-sm text-body text-brand-fg underline-offset-2 hover:underline',
-        'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'outline-none', FOCUS_RING,
         className,
       )}
     >
