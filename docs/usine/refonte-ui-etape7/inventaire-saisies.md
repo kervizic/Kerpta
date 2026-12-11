@@ -101,7 +101,7 @@ ce que le code fera à la fin de l'étape (voir `spec.md`, section Règle de val
 | Type de document, client associé, action, article existant | K ; L (`canImportToCatalog`) |
 | Numéro, référence, N° de commande | T |
 | Dates d'émission et d'échéance | K ; **0** pour l'ordre des dates (même constat que les factures) |
-| Lignes : description, quantité, PU, TVA | T / K (mêmes constats que les lignes de document) |
+| Lignes : description, quantité, PU, TVA | T / K (mêmes constats que les lignes de document) ; aucune saisie de remise de ligne |
 
 ## Réglages
 
@@ -162,7 +162,7 @@ envoyé en paramètre de recherche, T.
 
 | # | Saisie | Effet d'une valeur fausse | Sort retenu par la spec |
 |---|---|---|---|
-| Z1 | Remise % d'une ligne (devis, factures, suivi, import) | HT de ligne négatif ou gonflé sur un document légal | **Corrigée** (0 à 100) |
+| Z1 | Remise % d'une ligne (devis, factures, suivi ; l'import n'a pas de saisie de remise de ligne) | HT de ligne négatif ou gonflé sur un document légal | **Corrigée** (0 à 100) |
 | Z2 | Remise globale (pourcentage, montant) | Récapitulatif faux | **Corrigée** (pourcentage 0 à 100, montant >= 0) |
 | Z3 | Taux de TVA de l'organisation | Taux proposé puis refusé à l'enregistrement de chaque ligne | **Corrigé** (nombre, 0 à 20) |
 | Z4 | Date d'expiration d'un devis avant sa date d'émission | Imprimée sur le devis | **Corrigée** |

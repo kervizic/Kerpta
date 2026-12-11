@@ -48,10 +48,16 @@ paquets Radix importés, `sonner`, `tailwind-merge`, `clsx`, `zustand`, `lucide-
 ### B. Écarts de cohérence de l'étape 6 (point 2)
 1. **Un seul style de titre de page.** Le titre des écrans d'entrée (connexion, retour de
    connexion, invitation) a la même taille, graisse et hauteur de ligne que le titre du bloc
-   `Page` (aujourd'hui `text-title` semibold contre `text-display` bold). La mise en page centrée
-   des écrans d'entrée ne change pas.
+   `Page` (mesuré le 2026-12-11 : 16 px graisse 550 contre 28 px graisse 700 ; l'écran de retour
+   de connexion n'a aucun `h1`, il en reçoit un). La mise en page centrée des écrans d'entrée ne
+   change pas.
 2. **Focus visible dans la barre latérale** : le sélecteur d'organisation et chaque entrée de la
-   barre latérale montrent un contour de focus quand on les atteint au clavier.
+   barre latérale montrent un contour de focus quand on les atteint au clavier, dessiné par
+   l'élément lui-même ou par un calque qui le suit. Mesuré le 2026-12-11 (`outline-style: none`
+   partout) : « Kerpta, accueil » a une ombre de 2 px orange, les groupes (Ventes, Achats, RH,
+   Comptabilité, Configuration...) une ombre de 1 px ; le sélecteur d'organisation et les
+   entrées simples (Tableau de bord, Clients, Fournisseurs, Salariés, Journal, Ma structure)
+   n'ont aucun contour ni ombre sur l'élément focalisé.
 3. **Noms accessibles en français dans la coque** : « Switch workspace », « Workspace »,
    « User », « Open user menu » (bloc `components/sidebar-app/`) deviennent français (par exemple
    « Changer d'organisation », « Organisation », « Utilisateur », « Ouvrir le menu du compte »).
@@ -80,8 +86,9 @@ paquets Radix importés, `sonner`, `tailwind-merge`, `clsx`, `zustand`, `lucide-
     sont toujours ceux de l'organisation active, même si les réponses du serveur arrivent dans le
     désordre.
 12. **Aperçu, Échap** : après Échap sur une fenêtre ouverte depuis le tableau de bord de
-    l'aperçu, la barre latérale garde sa largeur. Si la cause est dans `components/ui/` et ne se
-    corrige pas sans le modifier, le point est renvoyé avec sa cause (écart de clôture).
+    l'aperçu, la barre latérale garde sa largeur. Non reproduit le 2026-12-11 (256 px avant et
+    après Échap) : rien à corriger tant qu'une mesure ne le montre pas ; le critère B12 reste une
+    mesure de non-régression.
 13. **Lien « Documentation » de la vitrine** : retiré du pied de page (décision analyste : il
     mène au wiki GitHub, probablement vide, et le lien GitHub voisin mène déjà au dépôt et à son
     README). Restent GitHub, « Signaler un bug », Trustpilot.
@@ -120,7 +127,7 @@ s'affiche sous le champ :
 
 | Id | Saisie | Règle | Message |
 |---|---|---|---|
-| Z1 | Remise % d'une ligne (devis, factures, suivi, lignes d'import) | 0 à 100 | « La remise doit être comprise entre 0 et 100 % » |
+| Z1 | Remise % d'une ligne (devis, factures, suivi ; l'import n'a pas de saisie de remise de ligne) | 0 à 100 | « La remise doit être comprise entre 0 et 100 % » |
 | Z2 | Remise globale | pourcentage 0 à 100 ; montant fixe positif ou nul | même message ; « Le montant de la remise ne peut pas être négatif » |
 | Z3 | Taux de TVA (Réglages, Vente) | nombre de 0 à 20, au plus 2 décimales, pas deux fois le même | « Le taux doit être un nombre entre 0 et 20 » ; « Ce taux existe déjà » |
 | Z4 | Date d'expiration d'un devis | vide ou égale ou postérieure à la date d'émission | « La date d'expiration ne peut pas précéder la date d'émission » |
@@ -184,14 +191,14 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 - [ ] A1. `lib/formStyles.ts` et `lib/formatting.ts` n'existent plus ; `grep -rn "formStyles\|formatting'" frontend/src` ne renvoie rien.
 - [ ] A2. Chaque fichier de `frontend/src` hors `main.tsx`, `router.tsx`, `index.css`, `vite-env.d.ts`, des tests et des fichiers d'entrée des pages est importé par au moins un autre fichier (liste des fichiers orphelins vide, produite par l'architecte ou le relecteur et jointe à la preuve).
 - [ ] A3. `package.json` ne contient plus `zod`, `react-hook-form`, `@hookform/resolvers`, `react-day-picker`, `date-fns`, `@testing-library/react`, `@testing-library/jest-dom`, `@tanstack/react-table`, `@base-ui/react` (sauf ceux que l'architecte montre importés) ; aucune dépendance ajoutée ; `package-lock.json` régénéré en cohérence ; `vite.config.ts` ne cite plus de paquet retiré.
-- [ ] A4. Chaque dépendance restante de `package.json` est importée dans `src/`, `index.css` ou `vite.config.ts` (recherche jointe à la preuve).
+- [ ] A4. Chaque dépendance d'exécution restante de `package.json` est importée dans `src/`, `index.css` ou `vite.config.ts` ; chaque dépendance de développement restante est importée, ou citée par un fichier de configuration (`vite.config.ts`, `tsconfig*.json`...) ou par un script de `package.json` (recherche jointe à la preuve). Les outils de développement (TypeScript, `@types/*`, Vite, Vitest, ESLint...) ne sont jamais importés : seul compte qu'une config ou un script s'en serve. Constat à porter au tableau à la clôture : `npm run lint` est inutilisable (ESLint 9 sans fichier `eslint.config.*`), `eslint` et `@typescript-eslint/*` ne servent donc à rien aujourd'hui ; non retirés dans cette étape.
 - [ ] A5. `index.css` ne contient plus de classe utilisée par aucun fichier (`.reveal-*`, `.typeset` et leurs `@keyframes`).
-- [ ] A6. Aucun identifiant ni nom de fichier de `frontend/src` ne contient `Legacy` ou `legacy`.
+- [ ] A6. Aucun identifiant ni nom de fichier de `frontend/src` hors fichiers des registres ne contient `Legacy` ou `legacy` (par exemple `legacySizeAliases` de `components/ui/button.tsx` reste).
 - [ ] A7. `/kit` et les 19 aperçus répondent 200 ; aucun lien vers `/kit` dans la coque, la vitrine ni les écrans d'entrée (recherche par motif : `/kit` n'apparaît que dans `router.tsx` et `pages/kit/`).
 
 ### B. Cohérence (point 2)
-- [ ] B1. Le titre de la connexion, du retour de connexion et de l'invitation a la même taille de police, graisse et hauteur de ligne calculées que le titre de l'aperçu `tableau-de-bord` (mesure Playwright `getComputedStyle` sur les `h1`, desktop et 390 px). Le code ne contient qu'une définition de style de `h1` (recherche `<h1`).
-- [ ] B2. Au clavier dans la coque (aperçu `tableau-de-bord`), le sélecteur d'organisation et chaque entrée de la barre latérale atteints par Tab ont un contour de focus visible (mesure : `outline` ou `box-shadow` non nul sur l'élément focalisé, capture).
+- [ ] B1. Le titre de la connexion, du retour de connexion et de l'invitation a la même taille de police, graisse et hauteur de ligne calculées que le titre de l'aperçu `tableau-de-bord` (mesure Playwright `getComputedStyle` sur les `h1`, desktop et 390 px) ; chacun des trois aperçus `connexion`, `retour-connexion`, `invitation` a exactement un `h1` (`retour-connexion` n'en a aucun le 2026-12-11). Le code ne contient qu'une définition de style de `h1` (recherche `<h1`).
+- [ ] B2. Au clavier dans la coque (aperçu `tableau-de-bord`), le sélecteur d'organisation et chaque entrée de la barre latérale atteints par Tab ont un contour de focus visible : `outline` ou `box-shadow` non nul sur l'élément focalisé, ou calque de focus visible qui recouvre l'élément focalisé (position et taille du calque mesurées, capture). Les entrées sans contour au relevé du 2026-12-11 (sélecteur d'organisation, Tableau de bord, Clients, Fournisseurs, Salariés, Journal, Ma structure) figurent nommément dans la mesure.
 - [ ] B3. Aucun nom accessible anglais dans la coque, hors liste explicite des noms portés par `components/ui/` qui n'acceptent pas de propriété (relevé de l'arbre d'accessibilité Playwright de l'aperçu `tableau-de-bord`, desktop et 390 px, barre latérale ouverte, menu du compte et sélecteur ouverts).
 - [ ] B4. `'__none__'` (ou la constante qui le remplace) n'est défini qu'une fois dans `frontend/src` (recherche par motif).
 - [ ] B5. Une seule liste de régimes de TVA dans `src/lib/` ; l'onboarding (aperçu `onboarding`, étape créer) et Ma structure (aperçu `reglages-structure`) affichent les mêmes quatre libellés, « Franchise en base de TVA » compris.
@@ -201,7 +208,7 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 - [ ] B9. Règle du délai d'acceptation (2 s après le message, ou à la fin du rechargement des organisations si plus long) couverte par un test vitest ou par l'aperçu `invitation&etat=acceptee` mesuré ; parcours réel non vérifié connecté (aucune route ne crée d'invitation).
 - [ ] B10. Sans vraie session : avec `supabase_access_token=jeton-faux` dans le stockage local, ouvrir `https://kerpta.fr/invite/jeton-fictif_0123456789AB` mène à `/login` et `sessionStorage.pending_invite_token` vaut `jeton-fictif_0123456789AB` (mesure Playwright). Reprise après reconnexion : non vérifiée connecté.
 - [ ] B11. Test vitest : deux chargements de modules lancés pour A puis B, la réponse de A arrivant en dernier ; l'état final est celui de B.
-- [ ] B12. Aperçu `tableau-de-bord` : largeur de la barre latérale mesurée avant ouverture d'une fenêtre et après Échap identique (mesure Playwright, desktop). Sinon : cause écrite dans les écarts.
+- [ ] B12. Aperçu `tableau-de-bord` : largeur de la barre latérale mesurée avant ouverture d'une fenêtre et après Échap identique (mesure Playwright, desktop). Défaut non reproduit le 2026-12-11 (256 px avant et après, `.captures/step7/avant/rapport.json`) : le critère est satisfait par la même mesure refaite après livraison ; s'il réapparaît, cause écrite dans les écarts.
 - [ ] B13. Le pied de la vitrine n'a plus de lien « Documentation » ; chaque lien externe de la vitrine répond 200 ou 30x (`curl` de l'orchestrateur, liste jointe).
 
 ### C. Valeur absente (point 3)
@@ -382,3 +389,10 @@ change.
   livraison sur le test seulement. Relevés de l'analyste sur `beta` après `e707b11` : imports
   réels des dépendances, fichiers orphelins, CSS morte, inventaire des saisies
   (`inventaire-saisies.md`), défauts backend absents du tableau.
+- 2026-12-11 : renvois de l'architecte (plan, « Renvois à l'analyste ») et mesures avant de
+  l'orchestrateur (`.captures/step7/avant/rapport.json`), reportés par l'analyste. A6 exclut les
+  fichiers des registres ; A4 distingue dépendances d'exécution et outils de développement (cités
+  par une config ou un script), constat ESLint 9 à porter au tableau ; Z1 ne vise plus l'import
+  (aucune saisie de remise de ligne), annexe corrigée ; B2 accepte un calque de focus ; B1 et B12
+  reçoivent les faits mesurés (pas de `h1` sur le retour de connexion ; largeur stable, défaut non
+  reproduit).
