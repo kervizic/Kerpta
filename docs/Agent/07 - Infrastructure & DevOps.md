@@ -270,6 +270,9 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
 - Mesuré le 2026-12-11 sur `2e0af14` (branche `recherche-organisations`, exécution 48780871867) :
   vitest 25 fichiers, 305 tests passés ; `tsc` et build verts ; pytest 73 passés (dont 33 sur la
   base jetable), 14 désactivés, 0 échec ; `scripts/` 12 passés.
+- Mesuré le 2026-12-11 sur `67aa12b` (branche `setup-securite`, exécution 48846835782) : pytest
+  213 passés (dont 140 du sujet `setup-securite`, sur la base jetable et l'application réelle de
+  `main.py`), 14 désactivés, 0 échec ; `scripts/` 12 passés ; job `frontend` vert.
 
 ### Tests dans le build Docker
 
@@ -283,7 +286,9 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
   y échouent volontairement (garde de base jetable). Tests présents :
   `tests/test_executions.py`, `tests/services/test_auth_service.py`,
   `tests/services/test_invoices.py`, et sur la base jetable `tests/test_database_fixture.py`,
-  `tests/test_organization_search.py`, `tests/test_ai_membership.py`.
+  `tests/test_organization_search.py`, `tests/test_ai_membership.py`, `tests/test_setup_closed.py`,
+  `tests/test_setup_fresh_install.py` (ces deux derniers par la fixture `main_client`,
+  application réelle de `main.py`, middleware compris).
 
 ### Phase prod (cible) : GitHub Actions
 
@@ -337,6 +342,11 @@ MinIO.
 En place :
 - HTTPS par le nginx de l'hôte (Let's Encrypt), fail2ban sur le SSH.
 - JWT Supabase vérifiés côté API en **HS256** (secret partagé `SUPABASE_JWT_SECRET`), pas RS256.
+  `decode_supabase_jwt` n'exige pas la présence de `exp` et accepte un secret vide (seul
+  `finalize` refuse ce cas) : au tableau.
+- Assistant `/setup*` : 404 dès que l'installation n'est plus neuve, garde dans l'application
+  (voir « Premier démarrage »). Le rôle super-admin ne s'obtient plus que par l'assistant d'une
+  installation neuve, ou à la main en base (plus de promotion automatique, spec 05).
 - Filtre `organization_id` dans chaque requête SQL du code (isolation effective).
 - CORS limité à `settings.CORS_ORIGINS`.
 - Aucun secret dans le dépôt (`.env` sur le serveur uniquement, `.env.example` versionné).
@@ -354,22 +364,87 @@ Limites constatées :
 
 ## Premier démarrage : assistant de configuration
 
-Pages Jinja2 servies par FastAPI sur `/setup/*` (`app/setup/`), indépendantes du frontend React,
-désactivées quand `platform_config.setup_completed = true`.
+Une page Jinja2 à trois onglets servie par FastAPI sur `/setup/` (`app/setup/`,
+`templates/setup/index.html`), indépendante du frontend React. Spec de la fermeture :
+`docs/usine/setup-securite/spec.md`.
 
-1. **Base de données** (`/setup/dbb`) : test de connexion, écriture de `DATABASE_URL` dans
-   `.env` (monté en écriture dans l'api), migrations, `platform_config.setup_step = 2`.
-2. **OAuth** (`/setup/oauth`) : providers Google / Microsoft (Azure) / Apple, identifiants écrits
-   dans `.env`, redémarrage de GoTrue via le socket Docker (monté en lecture seule), `setup_step = 3`.
-3. **Super-admin** (`/setup/admin`) : premier login OAuth, l'utilisateur devient
-   `is_platform_admin = true`, `setup_completed = true`.
+**Installation neuve ou terminée** (`setup/service.is_fresh_install`, une requête) : l'installation
+est **neuve** seulement si la base répond, qu'aucune ligne de `platform_config` n'a
+`setup_completed = true` et qu'aucun compte n'a `users.is_platform_admin = true`. Sinon elle est
+**terminée**, y compris quand l'état ne peut pas être lu (base injoignable, table absente, toute
+erreur) : l'erreur ferme l'assistant. Aucune route ne remet `setup_completed` à faux ni ne retire
+le rôle super-admin.
+
+**Garde** (`SetupRedirectMiddleware`, `main.py`), pour tout chemin qui commence par `/setup`,
+quelle que soit la méthode, avant tout routage, toute lecture du corps et toute validation :
+- installation terminée : `404 {"detail": "Not Found"}`, identique à une route inexistante ; rien
+  n'est lu, écrit ni appelé (`.env`, base, socket Docker, réseau) ;
+- installation neuve : la requête passe ; une réponse 405 (méthode non permise sur un chemin
+  qui existe pour une autre méthode, par exemple `GET /setup/oauth`) est remplacée par le même 404.
+La garde est dans l'application et non dans nginx : l'api est joignable sans passer par le nginx
+du frontend (`api.<domaine>`, port 8000 de l'hôte). Les autres chemins gardent leur comportement :
+tant que `setup_completed` n'est pas vrai (ou en cas d'erreur de lecture), redirection vers
+`/setup/` ou `/setup/dbb`, sauf la liste blanche (`/health`, `/static`, `/api/v1/platform`,
+`/api/v1/config/providers`, `/api/v1/invitations`, documentation de l'API).
+
+**Routes** (ouvertes pendant l'installation neuve seulement) :
+
+| Route | Effet |
+|---|---|
+| `GET /setup/` | page des trois onglets ; onglet choisi d'après `setup_step` (1 base, 2 OAuth, 3 administrateur) |
+| `GET /setup/dbb` | 302 vers `/setup/` (cible des redirections du middleware) |
+| `POST /setup/dbb` | connexion PostgreSQL avec les valeurs saisies (erreur du pilote affichée dans la page, 422), puis écriture de `DATABASE_URL` et `SECRET_KEY` dans `.env` (monté en écriture dans l'api), `alembic upgrade head`, création ou mise à jour de la ligne `platform_config` (`setup_step = 2`) ; 303 vers `/setup/` |
+| `POST /setup/oauth` | fournisseurs (Google, Microsoft, Apple, GitHub, LinkedIn, Facebook, X, Discord, Salesforce, OIDC libre) écrits dans `.env` et `platform_config.oauth_config`, `base_url`, `auth_url`, `setup_step = 3`, recréation de `kerpta-auth` par le socket Docker ; 303 vers `/setup/` |
+| `POST /setup/api/finalize` | désigne le super-admin (ci-dessous) |
+
+Aucune route de diagnostic : `GET /setup/api/status`, `GET /setup/api/auth-health`,
+`POST /setup/api/test-db`, `GET /setup/api/debug-auth`, `GET /setup/oauth` et `GET /setup/admin`
+n'existent pas (404, jamais 405).
+
+**Onglet « Base de données »** : hôte, port, base et utilisateur préremplis depuis
+l'environnement ; **le mot de passe n'est jamais prérempli** ni renvoyé dans une page, y compris la
+page d'erreur : l'installateur saisit celui choisi dans `install.sh`. Pas de bouton « Tester la
+connexion » : « Enregistrer et continuer » teste la connexion.
+
+**`POST /setup/api/finalize`** (onglet « Administrateur », après la connexion OAuth) : jeton
+`Authorization: Bearer` vérifié comme dans le reste de l'application (`decode_supabase_jwt` :
+HS256, `SUPABASE_JWT_SECRET`, expiration si le jeton la porte). Réponses :
+- `SUPABASE_JWT_SECRET` vide : 503 `{"ok": false, "error": "Secret d'authentification absent :
+  compléter le .env"}` ;
+- en-tête absent, jeton refusé (signature, `alg`, expiration), `sub` ou `email` absent : 401
+  `{"ok": false, "error": "Jeton de connexion invalide"}` ;
+- installation plus neuve au moment de l'écriture : 404 `{"detail": "Not Found"}` ;
+- autre erreur : 500 `{"ok": false, "error": "Erreur lors de la création de l'administrateur"}`
+  (détail dans le journal du serveur seulement) ;
+- succès : 200 `{"ok": true, "redirect": "/"}` ; le compte est créé ou mis à jour avec
+  `is_platform_admin = true`, et `setup_completed = true` sur la ligne `platform_config`.
+Le contrôle « installation neuve » et l'écriture se font dans une même transaction, sous
+`pg_advisory_xact_lock` (clé `SETUP_LOCK_KEY = 2**31`, hors de la plage de `numbering.py`) : de
+deux appels simultanés, le second voit le super-admin du premier et n'écrit rien (vérifié à la
+lecture, pas en concurrence réelle). Dès la requête suivante, tout `/setup*` répond 404.
+
+**Fenêtre d'installation** : pendant une installation neuve, toute personne qui joint l'api peut
+utiliser l'assistant (pas de code d'installation à usage unique) ; elle ne peut ni y lire le mot
+de passe de la base, ni désigner un super-admin sans un vrai compte connecté. `POST /setup/dbb`
+permet d'y essayer des mots de passe PostgreSQL sans limite (au tableau).
+
+**Cas non couvert** : un `finalize` réussi alors qu'aucune ligne `platform_config` n'existe
+(`POST /setup/dbb` jamais passé) crée le super-admin sans enregistrer `setup_completed` :
+l'assistant est fermé (un super-admin existe) et le middleware redirige les autres routes vers
+`/setup/`, donc l'application est inaccessible. Au tableau. Plus généralement, tout état
+« super-admin existant mais `setup_completed` faux ou absent », et toute base illisible, donne
+le même résultat (assistant fermé, autres routes redirigées) : choix de la spec (l'erreur ferme),
+réparation à la main en base.
 
 Authentification : OAuth uniquement (Google, Microsoft, Apple), `GOTRUE_EXTERNAL_EMAIL_ENABLED=false`.
 `GOTRUE_DISABLE_SIGNUP` vaut `false` dans le compose : tout compte OAuth peut se créer, l'accès aux
 organisations est contrôlé par Kerpta (invitations, demandes d'adhésion, rôles).
 
-Variables OAuth (écrites par l'assistant) : `GOTRUE_EXTERNAL_GOOGLE_*`, `GOTRUE_EXTERNAL_AZURE_*`,
-`GOTRUE_EXTERNAL_APPLE_*`, callback `https://auth.kerpta.fr/auth/v1/callback`.
+Variables OAuth (écrites par l'assistant) : `GOTRUE_EXTERNAL_<FOURNISSEUR>_*` avec le nom du
+fournisseur en majuscules (`GOOGLE`, `MICROSOFT`, `APPLE`...), `GOTRUE_EXTERNAL_OIDC_*` pour le
+fournisseur libre, callback `https://auth.kerpta.fr/auth/v1/callback`. L'assistant écrit
+`GOTRUE_EXTERNAL_MICROSOFT_*` et non `GOTRUE_EXTERNAL_AZURE_*` (nom attendu par GoTrue pour
+Microsoft, à confirmer) : au tableau.
 
 ### OAuth : prérequis par provider
 
@@ -390,7 +465,10 @@ git clone https://github.com/kervizic/kerpta.git .
 bash install.sh          # génère .env et les secrets, puis docker compose build && up -d
 ```
 
-Puis l'assistant `/setup`. Vérification : `curl https://kerpta.fr/health` -> `{"status":"ok"}`.
+`install.sh` attend que l'api réponde sur `http://localhost:8000/health` avant d'afficher
+l'adresse de l'assistant. Puis l'assistant `/setup/` (voir « Premier démarrage »), qui se ferme
+au premier super-admin désigné. Vérification : `curl https://kerpta.fr/health` ->
+`{"status":"ok"}`.
 
 ---
 

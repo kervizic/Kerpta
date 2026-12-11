@@ -666,8 +666,8 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | Colonne | Type | Notes |
 |---|---|---|
 | id | UUID PK | |
-| setup_completed | BOOLEAN DEFAULT false | false = assistant actif, true = mode normal |
-| setup_step | INTEGER DEFAULT 1 | 1=db, 2=oauth, 3=admin, 4=terminé |
+| setup_completed | BOOLEAN DEFAULT false | passé à true par `POST /setup/api/finalize`, jamais remis à false. L'assistant `/setup*` n'est ouvert que si aucune ligne n'est à true **et** aucun `users.is_platform_admin` (spec 07) |
+| setup_step | INTEGER DEFAULT 1 | 1=db, 2=oauth, 3=admin (pas de valeur 4) ; choisit l'onglet affiché. Aucune ligne après les migrations : elle est créée à l'étape 2 par `POST /setup/dbb` |
 | instance_name | VARCHAR(255) | nullable — nom de l'instance (optionnel) |
 | created_at | TIMESTAMP | |
 | updated_at | TIMESTAMP | |

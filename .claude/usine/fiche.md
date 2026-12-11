@@ -1,6 +1,6 @@
 # Fiche usine - Kerpta
 
-Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue) ; sections 3, 6 et 7 complétées le 2026-12-11 (`2e0af14`, recherche d'organisations : tests backend sur la base jetable) ; sections 2 et 7 remises à jour le 2026-12-11 (`2f549d9`, déploiement de l'étape 7). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
+Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue) ; sections 3, 6 et 7 complétées le 2026-12-11 (`2e0af14`, recherche d'organisations : tests backend sur la base jetable) ; sections 2 et 7 remises à jour le 2026-12-11 (`2f549d9`, déploiement de l'étape 7) ; section 6 (tests backend) remise à jour le 2026-12-11 (`67aa12b`, assistant `/setup` fermé). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
 
 ## 1. Projet
 
@@ -55,7 +55,7 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 |---|---|
 | Backend `app/` (`*.py`) | 26 500 lignes, dont 12 546 dans les services et 3 152 dans les routes |
 | Frontend `src/` | 289 fichiers, 47 353 lignes, dont 2 900 de tests et 16 332 dans `components/ui/` (registres) ; 44 453 hors tests (57 637 le 2026-12-10) |
-| Tests backend | Mis à jour le 2026-12-11 sur `2e0af14` (exécution 48780871867) : 6 fichiers de test et `conftest.py`, environ 1 170 lignes, 87 tests dont 73 passés et 14 désactivés (`pytest.mark.skip`) ; 33 des 73 tournent sur la base jetable (`test_database_fixture.py`, `test_organization_search.py`, `test_ai_membership.py`) ; `scripts/` : 12 tests passés |
+| Tests backend | Mis à jour le 2026-12-11 sur `67aa12b` (branche `setup-securite`, exécution 48846835782) : 8 fichiers de test et `conftest.py` (358 lignes), 227 tests dont 213 passés et 14 désactivés (`pytest.mark.skip`, inchangés) ; 173 des 213 tournent sur la base jetable : `test_database_fixture.py`, `test_organization_search.py`, `test_ai_membership.py` (33) et, par la fixture `main_client` (application réelle de `main.py`), `test_setup_closed.py` (123) et `test_setup_fresh_install.py` (17) ; `scripts/` : 12 tests passés. Lignes totales non remesurées (environ 1 170 sur `2e0af14`, plus environ 600 pour l'assistant `/setup`) |
 | Services avec un fichier de test | 3 sur 19 (`executions`, `auth_service`, `invoices`) ; hors `services/`, `organizations/service.py` (recherche) et les routes IA `categorize`, `chat`, `generate`, `status` sont couverts par des tests HTTP sur base |
 | Tests frontend | 25 fichiers (23 dans `src/lib/` et `pages/kit/`, `shell/nav.test.ts`, `stores/moduleStore.test.ts`), 305 cas, tous passés chez GitHub sur `2e0af14` (exécution 48780871867) |
 | `float(` dans les services | 22 occurrences (`document_import` 13, `import_to_catalog` 5, `catalog` 2, `mail_service` 1, `pdf` 1) |

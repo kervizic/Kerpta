@@ -66,7 +66,7 @@ Aujourd'hui, la réalité est plus simple : les fichiers (pièces jointes, RIB, 
 
 ## Premier démarrage : assistant de configuration
 
-À la première installation, un assistant en trois étapes, servi directement par le serveur, guide l'administrateur : connexion à la base de données (les tables sont créées automatiquement), choix des fournisseurs de connexion (Google, Microsoft, Apple, avec leurs identifiants), puis premier login, qui fait de la personne le super-administrateur de la plateforme. Ensuite l'assistant se désactive.
+À la première installation, un assistant en trois étapes, servi directement par le serveur, guide l'administrateur : connexion à la base de données (les tables sont créées automatiquement), choix des fournisseurs de connexion (Google, Microsoft, Apple, avec leurs identifiants), puis premier login, qui fait de la personne le super-administrateur de la plateforme (son jeton de connexion est vérifié). Ensuite l'assistant se désactive : toutes ses adresses répondent comme des pages inexistantes, et plus personne ne peut devenir super-administrateur par lui. Le mot de passe de la base n'est jamais affiché par l'assistant : on le saisit soi-même.
 
 N'importe qui peut créer un compte en se connectant avec Google, Microsoft ou Apple, mais on n'accède à une organisation qu'en la créant, en y étant invité ou en voyant sa demande d'adhésion acceptée.
 

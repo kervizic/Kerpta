@@ -100,7 +100,7 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 | Préfixe | Fichier | Endpoints |
 |---|---|---|
 | `/health` | `main.py` | santé |
-| `/setup` | `app/setup/router.py` | assistant de premier démarrage (`/dbb`, `/oauth`, `/admin`, `/api/*`) |
+| `/setup` | `app/setup/router.py` | assistant de premier démarrage, installation neuve seulement : `GET /`, `GET /dbb`, `POST /dbb`, `POST /oauth`, `POST /api/finalize` ; tout `/setup*` en 404 une fois l'installation terminée (spec 07) |
 | `/api/v1/platform` | `app/platform/router.py` | contenu de la vitrine (alimenté par `app/platform/seed.py`) : plus appelé par le front depuis l'étape 6, inutilisé |
 | `/api/v1/config` | `app/config/router.py` | `me`, providers OAuth, clés API, OAuth, clés externes |
 | `/api/v1/companies` | `app/companies/router.py` | recherche SIREN / SIRET, fiche |
@@ -232,12 +232,18 @@ passe par les documents d'exécution (`invoices.execution_document_id`).
 `platform_config` : `setup_completed`, `setup_step` (1 à 3), `instance_name`.
 
 ```
-Étape 1 (/setup/dbb)   : DATABASE_URL écrit dans .env -> alembic upgrade head -> setup_step 2
-Étape 2 (/setup/oauth) : variables GOTRUE_* -> redémarrage GoTrue -> setup_step 3
-Étape 3 (/setup/admin) : premier login OAuth -> is_platform_admin = true -> setup_completed
+Onglet Base de données (POST /setup/dbb)  : DATABASE_URL écrit dans .env -> alembic upgrade head -> setup_step 2
+Onglet OAuth (POST /setup/oauth)          : variables GOTRUE_* -> recréation de GoTrue -> setup_step 3
+Onglet Administrateur (POST /setup/api/finalize) : jeton OAuth vérifié (HS256)
+                                            -> is_platform_admin = true -> setup_completed = true
 ```
 
-Pages Jinja2 servies par FastAPI, désactivées après `setup_completed`.
+Page Jinja2 unique (`GET /setup/`, trois onglets) servie par FastAPI. L'assistant n'est ouvert que
+pendant une installation **neuve** : base joignable, aucune ligne `platform_config` à
+`setup_completed = true`, aucun super-admin. Sinon (erreur de lecture comprise), tout chemin
+`/setup*` répond 404 avant tout routage (`SetupRedirectMiddleware`, `main.py`). Mot de passe de la
+base jamais prérempli, aucune route de diagnostic. Plus de promotion automatique en super-admin
+dans `require_platform_admin`. Détail : spec 07, « Premier démarrage » ; spec 05.
 
 ---
 

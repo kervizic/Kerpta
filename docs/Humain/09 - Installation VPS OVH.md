@@ -229,9 +229,9 @@ L'assistant se déroule en 3 étapes :
 - **Port** : `5432`
 - **Base** : `kerpta`
 - **Utilisateur** : `kerpta`
-- **Mot de passe** : le mot de passe saisi lors de `install.sh`
+- **Mot de passe** : le mot de passe saisi lors de `install.sh` (le champ est toujours vide : l'assistant ne l'affiche jamais)
 
-Cliquer "Tester la connexion" puis "Valider". L'assistant applique les migrations automatiquement.
+Cliquer "Enregistrer et continuer" : l'assistant teste la connexion (et affiche l'erreur s'il y en a une), puis applique les migrations automatiquement.
 
 ### Étape 2 — Configuration OAuth Google
 
@@ -244,9 +244,11 @@ Sur [console.cloud.google.com](https://console.cloud.google.com) :
 
 ### Étape 3 — Créer le compte administrateur
 
-Cliquer "Se connecter avec Google". Le premier utilisateur qui se connecte devient automatiquement super-administrateur. L'assistant se ferme et redirige vers `https://kerpta.fr`.
+Cliquer "Se connecter avec Google". Le compte connecté depuis cet onglet devient super-administrateur (son jeton de connexion est vérifié avec `SUPABASE_JWT_SECRET`, que `install.sh` a généré ; s'il manque dans le `.env`, l'assistant refuse). L'assistant se ferme et redirige vers `https://kerpta.fr`.
 
-> L'assistant `/setup` se désactive définitivement après cette étape.
+> L'assistant `/setup` se désactive définitivement après cette étape : toutes ses adresses répondent « Not Found ». Un second super-administrateur ne peut plus être désigné par l'assistant ; se connecter à Kerpta ne donne jamais ce rôle.
+>
+> Tant que cette étape n'est pas faite, toute personne qui atteint `https://api.kerpta.fr/setup` peut utiliser l'assistant : la terminer sans attendre après l'installation.
 
 ---
 
@@ -373,7 +375,7 @@ sudo certbot --nginx -d kerpta.fr -d www.kerpta.fr -d api.kerpta.fr -d auth.kerp
 ```
 
 **L'assistant /setup ne s'affiche pas**
-Vérifier que le container `api` tourne et regarder ses logs. L'assistant est sur `https://api.kerpta.fr/setup` (pas sur `kerpta.fr`).
+Vérifier que le container `api` tourne et regarder ses logs. L'assistant est sur `https://api.kerpta.fr/setup` (aussi joignable par `https://kerpta.fr/setup`, que le frontend transmet à l'api). Une réponse « Not Found » est normale si l'installation est terminée ou si un super-administrateur existe déjà ; elle apparaît aussi si l'api ne peut pas lire la base (l'assistant reste alors fermé par précaution).
 
 **Réinitialiser Supabase Auth (reset complet)**
 Grâce au champ `provider_sub` dans la table `users`, les utilisateurs existants sont reconnus automatiquement à leur prochaine connexion Google — aucune perte de compte.

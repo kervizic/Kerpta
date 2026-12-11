@@ -1,6 +1,7 @@
 # Plan - Assistant de premier démarrage `/setup/*` fermé une fois l'installation terminée
 
-Spec : `docs/usine/setup-securite/spec.md` (statut « prête »). Code lu à `1dc1d6f` (identique à
+Spec : `docs/usine/setup-securite/spec.md` (statut « livrée » depuis la clôture du 2026-12-11 ;
+contrat C2 corrigé à la clôture pour décrire le code livré). Code lu à `1dc1d6f` (identique à
 `b82d6d4` sous `backend/`) : `app/setup/router.py`, `app/setup/service.py`, `app/main.py`,
 `app/core/security.py`, `app/core/database.py`, `app/config/router.py` (route `api-keys`),
 `templates/setup/index.html`, `install.sh`, `tests/conftest.py`, `verification.yml`.
@@ -59,9 +60,13 @@ Une seule requête `text()` :
 
 ### C2 - Garde du middleware (`backend/app/main.py`, `SetupRedirectMiddleware.dispatch`)
 
-- Chemin qui commence par `/setup` : `settings.DATABASE_URL` vide, ou
-  `is_fresh_install` (session `AsyncSessionLocal` dédiée, toute exception attrapée) faux :
-  retour immédiat `JSONResponse({"detail": "Not Found"}, status_code=404)`, sans `call_next`.
+- Chemin qui commence par `/setup` : `is_fresh_install` (session `AsyncSessionLocal` dédiée,
+  toute exception attrapée, dans `_setup_is_open`) faux : retour immédiat
+  `JSONResponse({"detail": "Not Found"}, status_code=404)`, sans `call_next`. (Livré : le test
+  « `settings.DATABASE_URL` vide » prévu ici a été retiré par T4 `df222d4`, parce qu'il ne peut
+  jamais être vrai : `database.py` crée le moteur à l'import avec cette URL, une URL vide empêche
+  l'application de démarrer. Un test identique, mort lui aussi, reste dans la branche des autres
+  chemins de `dispatch` : au tableau.)
 - Installation neuve : `call_next` ; si la réponse est 405, elle est remplacée par la même 404
   (décision D9 de la spec ; nécessaire à CA5.1 : après retrait de `GET /setup/oauth`,
   `POST /setup/oauth` existe encore et Starlette rendrait 405).

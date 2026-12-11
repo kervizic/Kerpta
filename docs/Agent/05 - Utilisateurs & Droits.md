@@ -207,7 +207,7 @@ GOTRUE_EXTERNAL_APPLE_ENABLED=true     # Apple
 - Par une invitation (`/invite/{jeton}`) : nom de l'organisation, rôle, expiration, adresse attendue, au seul porteur du jeton.
 - Rien d'autre. Toute autre route rattachée à une organisation (en-tête `X-Organization-Id`, ou identifiant dans le chemin `/api/v1/organizations/{org_id}/…`) exige l'appartenance et refuse un non-membre avant toute lecture ou écriture : 403 « Vous n'êtes pas membre de cette organisation », ou 404 « Organisation introuvable ou accès refusé » pour `GET /api/v1/organizations/{org_id}` (même réponse qu'un identifiant inconnu). Cela vaut aussi pour les routes IA (spec 17). Être super-admin ne dispense pas de l'appartenance sur ces routes.
 - Exception, le super-admin (`users.is_platform_admin`), par les routes d'administration réservées à `require_platform_admin`, sans appartenance : `GET /api/admin/ai/usage` (consommation d'IA sur 30 jours, avec le nom des 5 organisations les plus consommatrices) et `GET /api/admin/ai/usage/{org_id}` (consommation d'IA de l'organisation désignée, quelle qu'elle soit). `POST /api/v1/config/enrich-orgs`, réservée elle aussi au super-admin, relance l'enrichissement de toutes les organisations sans en renvoyer les données.
-- Défaut connu, non corrigé : l'assistant d'installation `/setup/*` répond sans authentification, et `POST /setup/api/finalize` accepte un jeton non vérifié pour donner le rôle super-admin. Tant qu'il n'est pas corrigé, n'importe qui peut donc obtenir l'exception ci-dessus. Sujet prioritaire en tête du tableau de l'usine (`docs/usine/TABLEAU.md`, décision D11 de `docs/usine/recherche-organisations/spec.md`).
+- Comment on devient super-admin : seulement par l'assistant d'une installation neuve (`POST /setup/api/finalize`, jeton vérifié, un seul super-admin désigné, puis l'assistant répond 404 ; spec 07, « Premier démarrage »), ou par une écriture manuelle en base. `require_platform_admin` ne promeut personne : un compte sans `is_platform_admin` reçoit 403 « Accès réservé aux administrateurs plateforme », même quand aucun super-admin n'existe. Aucune route ne nomme ni ne révoque un super-admin. Déploiement : au 2026-12-11, ce comportement est sur la branche `setup-securite` (`67aa12b`), relu et vert, non déployé ; le serveur de test garde l'ancien assistant ouvert à tous tant que l'`api` n'est pas reconstruite (`docs/usine/TABLEAU.md`).
 - Risque connu : faute de limitation de débit, un tiers peut tester un à un des SIREN publics pour savoir lesquels sont clients de Kerpta (au tableau de l'usine).
 
 ---
@@ -316,6 +316,10 @@ Paramètres → Membres → [···] sur un membre → "Transférer la propriét
 ---
 
 ## Super Admin plateforme
+
+État réel : création par l'assistant d'une installation neuve ou à la main en base, jamais
+automatique (voir « Ce qu'un compte connecté non membre peut obtenir »). Ce qui suit est la cible,
+non construite (pas de back-office `admin.kerpta.fr`, pas de route pour nommer ou révoquer).
 
 Accès uniquement via `admin.kerpta.fr` (domaine séparé, jamais exposé dans l'app).
 

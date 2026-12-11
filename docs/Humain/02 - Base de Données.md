@@ -373,8 +373,8 @@ Stocke les déclarations TVA et fiscales à différents stades de leur préparat
 
 Table technique à ligne unique qui permet à l'application de savoir si le premier démarrage a été effectué.
 
-- **setup_completed** — indique si l'assistant de configuration a été terminé. Quand ce champ est `false`, l'application redirige automatiquement vers l'assistant au lieu d'afficher l'interface normale. Une fois passé à `true`, l'assistant n'est plus accessible.
-- **setup_step** — l'étape en cours de l'assistant (1 = configuration de la base de données, 2 = configuration OAuth, 3 = création du super-admin, 4 = terminé). Permet de reprendre l'assistant là où il s'était arrêté en cas d'interruption.
+- **setup_completed** - indique si l'assistant de configuration a été terminé. Quand ce champ est `false`, l'application redirige automatiquement vers l'assistant au lieu d'afficher l'interface normale. Une fois passé à `true`, l'assistant n'est plus accessible (il répond comme une page inexistante) ; il ne l'est pas non plus dès qu'un super-administrateur existe, ni si l'état ne peut pas être lu.
+- **setup_step** - l'étape en cours de l'assistant (1 = configuration de la base de données, 2 = configuration OAuth, 3 = création du super-admin ; il n'y a pas d'étape 4, la fin est marquée par `setup_completed`). Permet de reprendre l'assistant là où il s'était arrêté en cas d'interruption.
 - **instance_name** — nom optionnel de cette instance Kerpta. Peut être utilisé dans les emails transactionnels ou le back-office.
 
 ---
