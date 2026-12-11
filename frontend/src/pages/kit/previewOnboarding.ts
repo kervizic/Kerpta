@@ -7,21 +7,21 @@
 // aucun appel reseau, aucune organisation creee. La recherche d'entreprise
 // (/companies/search) est servie par previewClients.ts.
 
-import type { OrgSearchResult } from '@/lib/onboarding'
+import { orgSearchQuery, type OrgSearchResult } from '@/lib/onboarding'
 
 // SIREN invalides (cle de Luhn fausse) : ne peuvent designer aucune entreprise reelle.
 const ORGS: OrgSearchResult[] = [
-  { org_id: 'o-join-1', org_name: 'Menuiserie Lebrun', org_siret: null, org_siren: '123456789' },
-  { org_id: 'o-join-2', org_name: 'Lebrun Paysages', org_siret: null, org_siren: '987654321' },
-  { org_id: 'o-join-3', org_name: 'Cabinet Morel Conseil', org_siret: null, org_siren: null },
+  { org_id: 'o-join-1', org_name: 'Menuiserie Lebrun', org_siren: '123456789' },
+  { org_id: 'o-join-2', org_name: 'Lebrun Paysages', org_siren: '987654321' },
 ]
 
 /** Gestionnaire des routes de l'onboarding ; `undefined` : route non geree ici. */
 export function createOnboardingPreview() {
   function get(url: string, params: Record<string, unknown> | undefined): unknown {
     if (url !== '/organizations/search') return undefined
-    const q = String(params?.q ?? '').toLowerCase()
-    return ORGS.filter((o) => o.org_name.toLowerCase().includes(q) || (o.org_siren ?? '').includes(q))
+    // Comme le serveur : SIREN exact, un SIRET ramene a ses 9 premiers chiffres.
+    const siren = orgSearchQuery(String(params?.q ?? ''))?.slice(0, 9)
+    return siren ? ORGS.filter((o) => o.org_siren === siren) : []
   }
 
   function post(url: string): unknown {

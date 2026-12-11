@@ -11,7 +11,7 @@ import { ArrowLeft, CircleAlert, Search } from 'lucide-react'
 import { Button, Field, Notice, PickList, Section, TextareaInput, TextInput } from '@/components/blocks'
 import { useJoinRequest, useOrganizationSearch } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
-import { JOIN_MESSAGE_MAX, ORG_SEARCH_MIN, type OrgSearchResult } from '@/lib/onboarding'
+import { JOIN_MESSAGE_MAX, orgSearchQuery, type OrgSearchResult } from '@/lib/onboarding'
 
 export interface JoinStepProps {
   onBack: () => void
@@ -27,14 +27,15 @@ export function JoinStep({ onBack, onSent }: JoinStepProps) {
   const [selected, setSelected] = useState<OrgSearchResult | null>(null)
   const [message, setMessage] = useState('')
   const [sendError, setSendError] = useState('')
-  const canSearch = query.trim().length >= ORG_SEARCH_MIN
+  const searchQuery = orgSearchQuery(query)
+  const canSearch = searchQuery !== null
 
   async function runSearch() {
-    if (!canSearch) return
+    if (searchQuery === null) return
     setSearchError('')
     setResults([])
     try {
-      const found = await search.mutateAsync(query)
+      const found = await search.mutateAsync(searchQuery)
       setResults(found)
       if (!found.length) setSearchError('Aucune structure trouvée pour cette recherche')
     } catch (err) {

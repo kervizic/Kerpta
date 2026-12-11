@@ -18,7 +18,6 @@ export function initialOnboardingStep(action: string | null): OnboardingStep {
 
 /** Limite du serveur sur le message d'une demande pour rejoindre. */
 export const JOIN_MESSAGE_MAX = 500
-export const ORG_SEARCH_MIN = 2
 /** Chiffre d'affaires maximal pour preremplir la franchise de base (N7 : seuil conserve tel quel). */
 export const FRANCHISE_CA_MAX = 36800
 
@@ -53,6 +52,12 @@ const compact = (v: string) => v.replace(/\s/g, '')
 /** Message si la saisie n'a pas 9 chiffres une fois les espaces retires, sinon null. */
 export function sirenInputError(input: string): string | null {
   return compact(input).length < 9 ? 'Saisissez au moins 9 chiffres (SIREN ou SIRET)' : null
+}
+
+/** Saisie de « Rejoindre une structure » : SIREN (9) ou SIRET (14) chiffres, blancs retires ; sinon null. */
+export function orgSearchQuery(input: string): string | null {
+  const id = compact(input)
+  return /^(\d{9}|\d{14})$/.test(id) ? id : null
 }
 
 /** Champs preremplis par le premier resultat de /companies/search. */
@@ -110,6 +115,5 @@ export function buildCreateOrgPayload(sirenInput: string, form: CreateOrgForm, c
 export interface OrgSearchResult {
   org_id: string
   org_name: string
-  org_siret: string | null
-  org_siren: string | null
+  org_siren: string
 }

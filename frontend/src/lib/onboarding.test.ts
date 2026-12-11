@@ -8,6 +8,7 @@ import {
   buildCreateOrgPayload,
   createOrgErrors,
   initialOnboardingStep,
+  orgSearchQuery,
   prefillFromCompany,
   sirenInputError,
   type CreateOrgForm,
@@ -47,6 +48,20 @@ describe('sirenInputError', () => {
 
   it('test_siren_avec_espaces_accepte', () => {
     expect(sirenInputError('362 521 879')).toBeNull()
+  })
+})
+
+describe('orgSearchQuery', () => {
+  it('test_siren_ou_siret_accepte_et_normalise', () => {
+    expect(orgSearchQuery('362521879')).toBe('362521879')
+    expect(orgSearchQuery('362 521 879')).toBe('362521879')
+    expect(orgSearchQuery('36252187900034')).toBe('36252187900034')
+  })
+
+  it('test_autre_saisie_refusee', () => {
+    for (const input of ['', '36252187', '3625218790', '3625218790003', '362521879000345', 'Lebrun', '%%', '36252187A']) {
+      expect(orgSearchQuery(input)).toBeNull()
+    }
   })
 })
 
