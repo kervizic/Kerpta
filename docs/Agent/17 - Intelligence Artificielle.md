@@ -387,13 +387,25 @@ vllm:
 
 | Méthode | Route | Rôle utilisé | Description |
 |---|---|---|---|
-| POST | `/api/ai/ocr` | VL | Upload image → extraction structurée |
-| POST | `/api/ai/categorize` | Instruct | Libellé + montant → suggestion compte PCG |
-| POST | `/api/ai/chat` | Instruct ou Thinking | Message → réponse contextuelle |
-| POST | `/api/ai/generate` | Instruct | Prompt → texte généré |
-| GET | `/api/ai/status` | — | Vérifie les rôles disponibles |
+| POST | `/api/v1/ai/ocr` | VL | Upload image → extraction structurée |
+| POST | `/api/v1/ai/categorize` | Instruct | Libellé + montant → suggestion compte PCG |
+| POST | `/api/v1/ai/chat` | Instruct ou Thinking | Message → réponse contextuelle |
+| POST | `/api/v1/ai/generate` | Instruct | Prompt → texte généré |
+| GET | `/api/v1/ai/status` | - | Vérifie les rôles disponibles |
 
-Le endpoint `/api/ai/chat` utilise Instruct par défaut, et bascule sur Thinking si l'utilisateur active le toggle "Réflexion approfondie" ou si la question est détectée comme complexe.
+**Accès : membres de l'organisation seulement.** Toutes ces routes désignent l'organisation par
+l'en-tête `X-Organization-Id` et exigent que l'appelant en soit membre (même contrôle que les
+routes métier, `get_org_context`) :
+- `categorize`, `chat`, `generate`, `status` : appartenance seule, aucune permission
+  supplémentaire. `ocr`, `ocr-vlm`, `extract-document` : permission `imports:write`.
+- Non-membre : 403 « Vous n'êtes pas membre de cette organisation », renvoyé avant toute lecture
+  ou écriture (aucun appel au modèle, aucune ligne dans `ai_usage_logs`, `module_ai_enabled`
+  inchangé).
+- En-tête absent : 422 ; en-tête qui n'est pas un UUID : 400 « X-Organization-Id invalide »
+  (comme les routes métier).
+- Aucun écran n'appelle aujourd'hui `categorize`, `chat`, `generate` ni `status`.
+
+Le endpoint `/api/v1/ai/chat` utilise Instruct par défaut, et bascule sur Thinking si l'utilisateur active le toggle "Réflexion approfondie" ou si la question est détectée comme complexe.
 
 ---
 

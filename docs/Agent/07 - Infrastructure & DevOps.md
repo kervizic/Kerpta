@@ -226,9 +226,12 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
   commande de vérification (`pytest scripts/`), puis `pytest tests/ -v -rs` dans `backend/`.
   Base : service PostgreSQL 18 (`postgres:18-alpine`) créé pour l'exécution et détruit avec elle,
   joint par `localhost` ; valeurs de configuration factices (`DATABASE_URL` vers cette base,
-  `SECRET_KEY`, `SUPABASE_JWT_SECRET`, `APP_ENV=test`). Aucune migration Alembic jouée. Aucun test
-  actif ne se connecte à cette base (les tests actifs simulent les services) ; elle ne peut pas
-  joindre la base du serveur.
+  `SECRET_KEY`, `SUPABASE_JWT_SECRET`, `APP_ENV=test`) ; elle ne peut pas joindre la base du
+  serveur. Les tests qui demandent la fixture `db` ou `client` (`backend/tests/conftest.py`)
+  s'y connectent : le schéma y est créé une fois par exécution par les migrations du dépôt
+  (`alembic upgrade 0001`, `stamp 0005`, `upgrade head`), les tables sont vidées avant chaque
+  test. Ils refusent toute base qui n'a pas `APP_ENV=test` et un nom finissant par `_test`
+  (échec, pas saut). Règles : `.claude/rules/testing.md`.
 - **Non lancés ici** : ruff, mypy `--strict`, couverture (décision D1 de
   `docs/usine/integration-continue/spec.md`) ; ESLint (inutilisable sans `eslint.config.*`) ;
   construction des images Docker.
@@ -247,6 +250,9 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
   tests passés ; `tsc` et build verts (avertissement de taille : un morceau de plus de 500 kB) ;
   pytest 36 passés, 14 désactivés (`tests/test_executions.py`, classe `TestWorkflowsIntegration`,
   « Necessite une session BDD async »), 0 échec ; `scripts/` 12 passés.
+- Mesuré le 2026-12-11 sur `2e0af14` (branche `recherche-organisations`, exécution 48780871867) :
+  vitest 25 fichiers, 305 tests passés ; `tsc` et build verts ; pytest 73 passés (dont 33 sur la
+  base jetable), 14 désactivés, 0 échec ; `scripts/` 12 passés.
 
 ### Tests dans le build Docker
 
@@ -256,9 +262,11 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
   tournent avant, chez GitHub.
 - **Backend** : pytest n'est pas lancé au build. Sur le serveur,
   `docker compose exec api pytest tests/ -v` reste possible mais teste le code déjà déployé ; ce
-  n'est plus la référence et cela ne compte pas pour la barrière. Tests présents :
+  n'est plus la référence et cela ne compte pas pour la barrière ; les tests qui demandent la base
+  y échouent volontairement (garde de base jetable). Tests présents :
   `tests/test_executions.py`, `tests/services/test_auth_service.py`,
-  `tests/services/test_invoices.py`.
+  `tests/services/test_invoices.py`, et sur la base jetable `tests/test_database_fixture.py`,
+  `tests/test_organization_search.py`, `tests/test_ai_membership.py`.
 
 ### Phase prod (cible) : GitHub Actions
 

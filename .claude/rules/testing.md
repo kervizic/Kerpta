@@ -13,7 +13,7 @@
   gh api "repos/{owner}/{repo}/commits/<sha>/check-runs" --jq '.check_runs[] | [.name,.status,.conclusion] | @tsv'
   ```
 - Barriere de l'usine : `usine.py verif` lance `python3 scripts/ci_status.py`, qui n'accepte que des controles `frontend` et `backend` termines et verts sur le SHA exact de HEAD (non pousse, en cours, rouge, GitHub injoignable = refus)
-- Sur le VPS, `docker compose exec api pytest tests/ -v` reste possible (SSH : voir `git.md`), mais teste le code deja deploye : ce n'est plus la reference et cela ne compte pas pour la barriere
+- Sur le VPS, `docker compose exec api pytest tests/ -v` teste le code deja deploye : ce n'est plus la reference et cela ne compte pas pour la barriere. Les tests qui demandent la base (fixture `db`) y echouent volontairement (garde de base jetable, voir Patterns) ; seuls les autres y ont un sens
 - Le build Docker du frontend sur le VPS relance vitest et le build au deploiement (`frontend/Dockerfile`)
 
 ## Backend (pytest)
@@ -35,4 +35,10 @@
 - Nommer les tests en francais : `test_calcul_tva_taux_reduit`
 - Pas de `console.log` dans les tests - utiliser les assertions
 - Toujours tester les Decimal avec ROUND_HALF_UP, pas des comparaisons float
-- Tests d'integration (BDD) : documentes avec @pytest.mark.skip si pas de fixture dispo. Aujourd'hui 14 tests desactives (`tests/test_executions.py`, classe `TestWorkflowsIntegration`, « Necessite une session BDD async ») ; la base jetable de la CI existe mais aucun test actif ne s'y connecte
+- Tests d'integration (BDD) : sur la base PostgreSQL jetable du job `backend`, par les fixtures de `backend/tests/conftest.py` (aucune n'est `autouse`) :
+  - `db` : session sur une base dont le schema est cree par les migrations du depot (`alembic upgrade 0001`, `stamp 0005`, `upgrade head` : 0002 a 0005 refont ce que 0001 contient deja), toutes les tables videes avant chaque test sauf `alembic_version`
+  - `client` : client HTTP d'une application FastAPI de test qui monte les routeurs reels (`organizations`, `ai`), sans dependance remplacee ; `auth_header(user_id, email)` donne un vrai JWT HS256 signe avec `SUPABASE_JWT_SECRET`
+  - Garde obligatoire : `assert_disposable_database` refuse (`RuntimeError`, donc echec, pas saut) toute base qui n'a pas `APP_ENV=test` et un nom finissant par `_test`. Ces tests vident et restampent la base : ils echouent par construction sur le serveur, et ne doivent jamais etre pointes vers une autre base. Un nouveau test de base passe par ces fixtures, jamais par sa propre connexion
+  - Un test qui a besoin de la base echoue si elle manque : ni `skip`, ni base simulee pour les requetes
+  - Utilisateurs : `tests/test_database_fixture.py`, `tests/test_organization_search.py`, `tests/test_ai_membership.py`
+- Restent desactives 14 tests (`tests/test_executions.py`, classe `TestWorkflowsIntegration`, « Necessite une session BDD async ») : ils pourront utiliser `db`, aucun sujet ne les a encore repris

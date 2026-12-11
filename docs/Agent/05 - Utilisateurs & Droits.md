@@ -198,7 +198,15 @@ GOTRUE_EXTERNAL_APPLE_ENABLED=true     # Apple
 
 **Raison :** OAuth transfère la gestion des mots de passe, du 2FA et de la récupération de compte à des fournisseurs spécialisés (Google, Microsoft). Cela supprime toute surface d'attaque liée aux mots de passe côté Kerpta.
 
-> `GOTRUE_DISABLE_SIGNUP=false` : un utilisateur inconnu peut créer un compte GoTrue via OAuth. Il ne peut accéder à aucune donnée tant qu'il n'a pas soit créé son organisation, soit vu sa demande de rattachement approuvée. La restriction d'accès est dans la couche Kerpta, pas dans GoTrue.
+> `GOTRUE_DISABLE_SIGNUP=false` : un utilisateur inconnu peut créer un compte GoTrue via OAuth. Il n'accède aux données d'aucune organisation tant qu'il n'a pas soit créé la sienne, soit vu sa demande de rattachement approuvée ; seules exceptions, celles de la règle ci-dessous. La restriction d'accès est dans la couche Kerpta, pas dans GoTrue.
+
+**Ce qu'un compte connecté non membre peut obtenir d'une organisation** (règle, valable pour tout compte, avec ou sans organisation) :
+- Par `GET /api/v1/organizations/search?q=` (parcours « Rejoindre une structure ») : `q` doit être un SIREN (9 chiffres) ou un SIRET (14 chiffres), blancs ignorés, sinon 422 « Saisissez un SIREN (9 chiffres) ou un SIRET (14 chiffres) ». Un SIRET est ramené à ses 9 premiers chiffres. La réponse liste les organisations dont le SIREN est **exactement** celui-là, 10 au plus, triées par nom, avec trois champs seulement : `org_id`, `org_name`, `org_siren`. Pas de recherche par nom, pas de correspondance partielle ; une organisation sans SIREN n'est jamais trouvée.
+- Par `POST /api/v1/organizations` : 409 « Une organisation avec ce SIRET existe déjà sur Kerpta » si le SIRET est déjà enregistré (existence révélée sur un SIRET exact).
+- Par `POST /api/v1/organizations/{org_id}/join-requests` : le nom de l'organisation, à qui connaît déjà son identifiant.
+- Par une invitation (`/invite/{jeton}`) : nom de l'organisation, rôle, expiration, adresse attendue, au seul porteur du jeton.
+- Rien d'autre. Toute autre route rattachée à une organisation (en-tête `X-Organization-Id`, ou identifiant dans le chemin) exige l'appartenance : 403 « Vous n'êtes pas membre de cette organisation » sinon, avant toute lecture ou écriture. Cela vaut aussi pour les routes IA (spec 17).
+- Risque connu : faute de limitation de débit, un tiers peut tester un à un des SIREN publics pour savoir lesquels sont clients de Kerpta (au tableau de l'usine).
 
 ---
 
@@ -218,7 +226,10 @@ Onboarding - choix :
     → Organisation créée → membership owner ajouté → organisation active → tableau de bord
 
   [Rejoindre une structure]
-    → Recherche par nom ou SIREN
+    → Saisie du SIREN (9 chiffres) ou du SIRET (14 chiffres), espaces ignorés ; « Rechercher »
+      désactivé tant que la saisie n'est pas exactement l'un des deux
+    → Résultats : structures Kerpta de ce SIREN exact (nom et SIREN), 10 au plus ;
+      aucune : "Aucune structure trouvée pour cette recherche"
     → Sélection de l'organisation + message facultatif (500 caractères maximum)
     → organization_join_requests {status: pending} créé
     → Écran "Demande envoyée" (aucune notification ni email envoyé ; état non conservé
@@ -242,7 +253,7 @@ Lien /invite/{jeton} (aucune route ni écran ne crée encore d'invitation)
 ### Demande de rattachement à une organisation supplémentaire (utilisateur existant)
 ```
 Sélecteur d'organisation → "Rejoindre une structure" (/app/onboarding?action=join)
-→ Recherche par nom ou SIREN
+→ Recherche par SIREN ou SIRET exact (même écran et même règle que ci-dessus)
 → Sélection + message facultatif
 → organization_join_requests {status: pending} créé
 → L'utilisateur continue à travailler dans ses organisations existantes

@@ -262,7 +262,7 @@ Bienvenue sur Kerpta
 ```
 
 - **Créer mon entreprise** → SIREN ou SIRET, « Rechercher » (au moins 9 chiffres) → entreprise trouvée → Nom (prérempli, modifiable, obligatoire), régime TVA (facultatif, prérempli en franchise si le CA connu est supérieur à 0 et au plus 36 800 €), email et téléphone facultatifs → l'utilisateur devient `owner` de la nouvelle organisation, qui devient son organisation active → tableau de bord
-- **Rejoindre une structure** → recherche par nom ou SIREN (2 caractères minimum) → sélection → message facultatif (500 caractères maximum) → demande `pending` enregistrée → écran « Demande envoyée », sans promesse de notification ni d'email
+- **Rejoindre une structure** → recherche par SIREN (9 chiffres) ou SIRET (14 chiffres) exact, espaces ignorés, « Rechercher » désactivé sinon ; seules les structures de ce SIREN sont proposées (nom et SIREN, 10 au plus), pas de recherche par nom (règle dans la spec 05) → sélection → message facultatif (500 caractères maximum) → demande `pending` enregistrée → écran « Demande envoyée », sans promesse de notification ni d'email
 - Depuis le sélecteur d'organisation, « Créer une structure » et « Rejoindre une structure » ouvrent directement l'étape (`/app/onboarding?action=create|join`) : c'est le chemin d'un utilisateur déjà membre qui veut une organisation de plus
 
 **Invitation** : `/invite/{jeton}` montre l'organisation, le rôle, l'expiration et l'adresse attendue si l'invitation est nominative ; « Accepter l'invitation » rend l'organisation rejointe active ; « Plus tard » ramène à l'application sans refuser (aucune route de refus). Sans session, le jeton est mis de côté et repris après la connexion.

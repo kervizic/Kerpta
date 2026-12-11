@@ -1,6 +1,6 @@
 # Fiche usine - Kerpta
 
-Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
+Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue) ; sections 3, 6 et 7 complétées le 2026-12-11 (`2e0af14`, recherche d'organisations : tests backend sur la base jetable). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
 
 ## 1. Projet
 
@@ -19,7 +19,8 @@ SaaS français de facturation et de comptabilité pour TPE, indépendants et art
 - Tout envoi sur une branche autre que `main` lance `.github/workflows/verification.yml` : job `frontend` (`npm ci`, `tsc --noEmit`, vitest, `npm run build`) et job `backend` (pytest de `scripts/`, puis de `backend/tests/` avec une base PostgreSQL 18 jetable, valeurs factices, aucun secret). Pas de ruff, mypy ni couverture (décision D1, au tableau). Exécution complète : environ 1 minute.
 - `verification_cmd` = `python3 scripts/ci_status.py` : `usine.py verif` ne pose sa marque que si `frontend` et `backend` sont terminés et verts sur le SHA exact de `HEAD` et qu'aucun autre contrôle de ce SHA n'est en échec. Commit non envoyé, contrôles absents, en cours ou rouges, GitHub injoignable ou `gh` non authentifié : refus, sans attente.
 - Pratique : committer, envoyer, attendre la fin des contrôles (`gh run watch`), puis `verif`. Un envoi groupé n'a de contrôles que sur son dernier commit. Une branche de travail est contrôlée comme `beta`.
-- Les tests backend peuvent encore être lancés dans le conteneur du serveur de test, mais sur le code déjà déployé : ce n'est plus la référence.
+- Tests backend sur base : fixtures `db` et `client` de `backend/tests/conftest.py`, sur la base jetable du job `backend`, schéma créé par les migrations du dépôt (`upgrade 0001`, `stamp 0005`, `upgrade head`). Ils vident la base : la garde `assert_disposable_database` les fait échouer hors d'une base `APP_ENV=test` nommée `*_test`. Règles : `.claude/rules/testing.md`.
+- Les tests backend peuvent encore être lancés dans le conteneur du serveur de test, mais sur le code déjà déployé : ce n'est plus la référence, et ceux qui demandent la base y échouent volontairement.
 - `ci.yml` (ruff, mypy, couverture, tsc, vitest) reste réservé aux demandes de fusion vers `main` ou `develop`.
 
 ## 4. Livrer
@@ -54,9 +55,9 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 |---|---|
 | Backend `app/` (`*.py`) | 26 500 lignes, dont 12 546 dans les services et 3 152 dans les routes |
 | Frontend `src/` | 289 fichiers, 47 353 lignes, dont 2 900 de tests et 16 332 dans `components/ui/` (registres) ; 44 453 hors tests (57 637 le 2026-12-10) |
-| Tests backend | 3 fichiers, 662 lignes, 50 tests dont 14 désactivés (`pytest.mark.skip`) |
-| Services avec un fichier de test | 3 sur 19 (`executions`, `auth_service`, `invoices`) |
-| Tests frontend | 24 fichiers (22 dans `src/lib/`, `shell/nav.test.ts`, `stores/moduleStore.test.ts`), 300 cas, tous passés chez GitHub sur `c7d2e6a` (exécution 48749575077) |
+| Tests backend | Mis à jour le 2026-12-11 sur `2e0af14` (exécution 48780871867) : 6 fichiers de test et `conftest.py`, environ 1 170 lignes, 87 tests dont 73 passés et 14 désactivés (`pytest.mark.skip`) ; 33 des 73 tournent sur la base jetable (`test_database_fixture.py`, `test_organization_search.py`, `test_ai_membership.py`) ; `scripts/` : 12 tests passés |
+| Services avec un fichier de test | 3 sur 19 (`executions`, `auth_service`, `invoices`) ; hors `services/`, `organizations/service.py` (recherche) et les routes IA `categorize`, `chat`, `generate`, `status` sont couverts par des tests HTTP sur base |
+| Tests frontend | 25 fichiers (23 dans `src/lib/` et `pages/kit/`, `shell/nav.test.ts`, `stores/moduleStore.test.ts`), 305 cas, tous passés chez GitHub sur `2e0af14` (exécution 48780871867) |
 | `float(` dans les services | 22 occurrences (`document_import` 13, `import_to_catalog` 5, `catalog` 2, `mail_service` 1, `pdf` 1) |
 | Plus gros fichiers backend | `billing.py` 1 593, `document_import.py` 1 328, `pdf.py` 1 269, `executions.py` 1 199, `mail_service.py` 1 137 |
 | Plus gros fichiers frontend écrits pour Kerpta | `lib/imports.ts` 631, `blocks/DataList.tsx` 596, `index.css` 572, `pages/KitPage.tsx` 549, `imports/LineMapper.tsx` 473 ; pages applicatives : 16 fichiers, la plus longue 209 (`DashboardPage.tsx`) |
@@ -70,7 +71,8 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 | Tests obligatoires pour tout calcul financier | Aucun test backend sur les calculs de `billing`, `invoices`, `quotes`, ni sur `numbering` (le seul test de `invoices` porte sur « Marquer payée ») |
 | Un fichier de test par service | 3 sur 19 |
 | Montants en `Decimal`, jamais `float` | `float(` sur des prix dans `catalog.py` et des totaux dans `document_import.py` (à examiner un par un : une conversion pour l'affichage peut être légitime) |
-| Contrôles avant fusion | Les contrôles de `beta` ne lancent ni ruff, ni mypy, ni la couverture (décision D1, au tableau) ; les 14 tests désactivés ne tournent pas et aucun test actif n'utilise la base jetable |
+| Contrôles avant fusion | Les contrôles de `beta` ne lancent ni ruff, ni mypy, ni la couverture (décision D1, au tableau) ; les 14 tests désactivés ne tournent pas. La base jetable sert depuis `3dbcf4e` (33 tests sur `2e0af14`), mais seulement à la recherche d'organisations, aux routes IA et à l'infrastructure de test : aucun calcul financier n'y est testé |
+| Installation sur base neuve (`alembic upgrade head`) | Les migrations `0002` à `0005` refont ce que `0001` contient : les tests contournent par `stamp 0005` (prouvé sur base neuve) ; l'échec d'un `upgrade head` direct reste une déduction non exécutée (au tableau) |
 | Spec 19 : « on ne passe à la suivante que si le build Docker du frontend passe sur le VPS » | L'étape 7 est construite chez GitHub (`npm run build` vert sur `c7d2e6a`), mais le build Docker sur le serveur n'a pas eu lieu : il vient au déploiement, qui demande l'autorisation d'Emmanuel |
 | `npm run lint` (ESLint) | Inutilisable : ESLint 9 sans fichier `eslint.config.*` |
 
