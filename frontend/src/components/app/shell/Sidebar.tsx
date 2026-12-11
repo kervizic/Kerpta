@@ -144,7 +144,9 @@ function NavGroup({ section, path, onNavigate }: { section: NavSection; path: st
           <span role="img" aria-label="contient la page active" className="ml-1 inline-block size-1.5 shrink-0 rounded-full bg-primary" />
         )}
       </SidebarGroupLabel>
-      <SidebarMenu>
+      {/* Repliee, la liste est masquee (hauteur 0) mais ses lignes restaient
+          atteignables par Tab, focalisees sans contour visible : inert les retire. */}
+      <SidebarMenu inert={!open}>
         {section.items.map((item) => (
           <NavRow key={item.href} item={item} path={path} onNavigate={onNavigate} />
         ))}

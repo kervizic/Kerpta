@@ -107,7 +107,7 @@ export function SidebarWorkspaceHeader({
     // @container: the row hides its dropdown chevron once it gets too narrow
     // to show a useful slice of the name (squeezed by trailing header actions
     // or a mid-drag width) — the text keeps whatever room is left.
-    <SidebarMenu aria-label="Workspace" className="@container">
+    <SidebarMenu aria-label="Organisation" className="@container">
       <SidebarMenuItem>
         <SidebarTrigger
           size="icon-compact"
@@ -118,7 +118,7 @@ export function SidebarWorkspaceHeader({
         <DropdownMenu>
           <DropdownTrigger
             render={
-              <SidebarMenuButton aria-label="Switch workspace" className="pl-8">
+              <SidebarMenuButton aria-label="Changer d'organisation" className="pl-8">
                 {tileSlot}
                 {nameSpan}
                 <span className="ml-auto inline-flex @max-[7rem]:hidden">

@@ -24,6 +24,7 @@ export function SidebarInsetTopbar({
       className={cn("flex h-12 shrink-0 items-center gap-2 px-1.5", className)}
     >
       <SidebarTrigger
+        aria-label="Afficher ou masquer la barre latérale"
         className={`transition-opacity delay-200 duration-160 ${
           isPeeking ? "opacity-0" : "opacity-100"
         }`}
