@@ -558,6 +558,19 @@ html.transitioning *, html.transitioning *::before, html.transitioning *::after 
     @apply bg-background text-foreground;
   }
 
+  /* Pas de mot seul en derniere ligne, titres sur des lignes de longueur proche */
+  p {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+  }
+
   /* Compatibilite v3 (guide officiel de migration) */
   input::placeholder,
   textarea::placeholder {
