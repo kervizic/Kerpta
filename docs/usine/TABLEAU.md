@@ -26,7 +26,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-(aucune)
+- **Refonte UI étape 7 : clôture** (`docs/usine/refonte-ui-etape7/`) - voie complète, avancée sans validation préalable de la spec à la demande d'Emmanuel du 2026-12-11 (« Fini tout on fera les tests après !! »)
 
 ## En attente du propriétaire
 
