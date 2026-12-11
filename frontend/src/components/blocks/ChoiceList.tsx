@@ -78,7 +78,7 @@ export function ChoiceList({ label, showLabel = false, choices, value, onValueCh
               'flex w-full items-start gap-3 border bg-card px-3 py-2.5 text-left transition-colors',
               'outline-none disabled:opacity-50', FOCUS_RING,
               shape.container,
-              selected ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-ring',
+              selected ? 'border-primary' : 'border-border hover:border-ring',
               c.secondary && !selected && 'border-dashed',
             )}
           >
