@@ -37,6 +37,7 @@ import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
 import { invoiceActions, isInvoiceEditable } from '@/lib/invoices'
 import { calcTotals } from '@/lib/money'
+import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { InvoiceHeaderFields } from './InvoiceHeaderFields'
 import { useInvoiceForm } from './useInvoiceForm'
 
@@ -133,7 +134,17 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   }
 
   const title = !invoiceId ? 'Nouvelle facture' : readOnly ? 'Consulter la facture' : 'Modifier la facture'
-  const locked = !form?.clientId
+  const errors =
+    form && !readOnly
+      ? documentErrors({
+          lines: form.lines,
+          discountType: form.discountType,
+          discountValue: form.discountValue,
+          issueDate: form.issueDate,
+          dueDate: form.dueDate,
+        })
+      : null
+  const locked = !form?.clientId || hasDocumentErrors(errors)
 
   return (
     <Overlay
@@ -206,6 +217,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
               onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
               onEditProfile={editProfile}
               onNewProfile={() => panels.editProfile(null)}
+              dueError={errors?.date ?? undefined}
             />
           </Section>
 
@@ -217,6 +229,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
             columns={resolveLineColumns(globalColumns.data, undefined)}
             onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
+            errors={errors?.lines}
             zeroVatAction={
               !readOnly &&
               form.billingProfileId && (
@@ -236,6 +249,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
               values={{ discountType: form.discountType, discountValue: form.discountValue, notes: form.notes, footer: form.footer }}
               readOnly={readOnly}
               onPatch={patch}
+              discountError={errors?.discount ?? undefined}
             />
           </DocumentSummarySection>
 

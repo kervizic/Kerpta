@@ -20,6 +20,7 @@ export interface QuoteHeaderFieldsProps {
   onSelectProfile: (profileId: string) => void
   onViewClient: (clientId: string) => void
   onNewClient: () => void
+  expiryError?: string
 }
 
 export function QuoteHeaderFields({
@@ -32,6 +33,7 @@ export function QuoteHeaderFields({
   onSelectProfile,
   onViewClient,
   onNewClient,
+  expiryError,
 }: QuoteHeaderFieldsProps) {
   return (
     <div className="flex flex-col gap-4">
@@ -50,7 +52,7 @@ export function QuoteHeaderFields({
         <Field label="Date d’émission">
           <DateInput value={form.issueDate} disabled={readOnly} onValueChange={(issueDate) => onPatch({ issueDate })} />
         </Field>
-        <Field label="Date d’expiration">
+        <Field label="Date d’expiration" error={expiryError}>
           <DateInput
             value={form.expiryDate}
             clearable={!readOnly}

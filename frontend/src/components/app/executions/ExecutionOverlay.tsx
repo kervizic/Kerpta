@@ -41,6 +41,7 @@ import {
   type ExecutionForm,
 } from '@/lib/executions'
 import { calcProgressTotals, calcTotals, toAmount } from '@/lib/money'
+import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { DocumentChain } from './DocumentChain'
 import { ExecutionHeaderFields } from './ExecutionHeaderFields'
 
@@ -75,6 +76,9 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
   const linesReadOnly = readOnly || (progress && !canEditProgressLines(creating))
   const patch = (changes: Partial<ExecutionForm>) => setForm((f) => (f ? { ...f, ...changes } : f))
   const close = () => onOpenChange(false)
+  // Situation : lignes d'avancement, sans remise de ligne.
+  const errors = form && !linesReadOnly && !progress ? documentErrors({ lines: form.lines }) : null
+  const blocked = !form?.clientId || hasDocumentErrors(errors)
 
   async function submit(validate: boolean) {
     if (!form?.clientId) return
@@ -152,13 +156,13 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
               !creating && !readOnly && { key: 'delete', label: 'Supprimer', icon: Trash2, variant: 'danger', onClick: () => setConfirmDelete(true) },
               !creating && { key: 'archive', label: 'Archiver', icon: Archive, onClick: () => void run('archive', true) },
               !creating && { key: 'duplicate', label: 'Dupliquer', icon: Copy, onClick: () => void run('duplicate', true) },
-              !readOnly && { key: 'save', label: 'Enregistrer', disabled: !form.clientId, onClick: () => void submit(false) },
+              !readOnly && { key: 'save', label: 'Enregistrer', disabled: blocked, onClick: () => void submit(false) },
               !readOnly && {
                 key: 'validate',
                 label: 'Valider',
                 icon: ShieldCheck,
                 variant: 'primary',
-                disabled: !form.clientId,
+                disabled: blocked,
                 onClick: () => void submit(true),
               },
               status === 'validated' && {
@@ -223,6 +227,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
               clientId={form.clientId}
               createsArticles={false}
               onEditProduct={panels.editProduct}
+              errors={errors?.lines}
             />
           )}
 

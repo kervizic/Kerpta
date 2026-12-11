@@ -54,6 +54,7 @@ import {
   type Mappings,
 } from '@/lib/imports'
 import { formatSiret } from '@/lib/clients'
+import { dueDateError } from '@/lib/validation'
 import { useAuthStore } from '@/stores/authStore'
 import { CatalogImportSection } from './CatalogImportSection'
 import { LineMapper } from './LineMapper'
@@ -106,6 +107,7 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
   const readOnly = d?.status === 'rejected'
   /** Sans ligne extraite, aucune ligne n'est transmise (comme l'ancien ecran). */
   const mapped = lines.length > 0 ? flattenMappings(lines, mappings) : null
+  const dueError = form && !readOnly ? dueDateError(form.docDate, form.docDueDate) : null
 
   // Valeurs initiales : celles extraites par l'IA, une seule fois.
   useEffect(() => {
@@ -114,7 +116,7 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
 
   // Sauvegarde automatique apres une modification de l'utilisateur (pas au chargement).
   useEffect(() => {
-    if (!dirty.current || !form || readOnly) return
+    if (!dirty.current || !form || readOnly || dueError) return
     const t = setTimeout(() => void saveStatus.track(save.mutateAsync({ form, mapped })), AUTOSAVE_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,7 +205,7 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
           <Field label="Date d’émission">
             <DateInput value={form.docDate} disabled={readOnly} clearable onValueChange={(docDate) => change({ docDate })} />
           </Field>
-          <Field label="Date d’échéance">
+          <Field label="Date d’échéance" error={dueError ?? undefined}>
             <DateInput value={form.docDueDate} disabled={readOnly} clearable onValueChange={(docDueDate) => change({ docDueDate })} />
           </Field>
           {showOrderNumber(form.docType) && (
@@ -316,7 +318,7 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
                   label: 'Valider et créer',
                   icon: CheckCircle2,
                   variant: 'primary',
-                  disabled: !form.docType,
+                  disabled: !form.docType || Boolean(dueError),
                   onClick: () => void run('validate', () => validate.mutateAsync({ form, detail: d, mapped }), 'Document créé', 'La validation a échoué', true),
                 },
             ]}

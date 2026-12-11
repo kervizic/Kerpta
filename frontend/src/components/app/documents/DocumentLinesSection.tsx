@@ -24,6 +24,8 @@ export interface DocumentLinesSectionProps {
   zeroVatAction?: ReactNode
   /** Sans creation d'articles (documents d'execution) : pas de badge. */
   createsArticles?: boolean
+  /** Erreurs de remise par ligne (cle = EditorLine.key). */
+  errors?: Readonly<Record<string, string>>
 }
 
 export function DocumentLinesSection({
@@ -36,6 +38,7 @@ export function DocumentLinesSection({
   onRefreshProduct,
   zeroVatAction,
   createsArticles = true,
+  errors,
 }: DocumentLinesSectionProps) {
   const vatRates = useVatRates()
   const units = useUnits()
@@ -64,6 +67,7 @@ export function DocumentLinesSection({
         onEditProduct={onEditProduct}
         onRefreshProduct={onRefreshProduct}
         zeroVatAction={zeroVatAction}
+        errors={errors}
       />
     </Section>
   )

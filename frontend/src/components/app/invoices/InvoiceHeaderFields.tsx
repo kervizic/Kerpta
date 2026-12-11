@@ -28,6 +28,7 @@ export interface InvoiceHeaderFieldsProps {
   onNewClient: () => void
   onEditProfile: (profileId: string) => void
   onNewProfile: () => void
+  dueError?: string
 }
 
 export function InvoiceHeaderFields({
@@ -43,6 +44,7 @@ export function InvoiceHeaderFields({
   onNewClient,
   onEditProfile,
   onNewProfile,
+  dueError,
 }: InvoiceHeaderFieldsProps) {
   const methods = usePaymentMethods()
   const source = useExecution(executionId)
@@ -76,7 +78,7 @@ export function InvoiceHeaderFields({
         <Field label="Date d’émission">
           <DateInput value={form.issueDate} disabled={readOnly} onValueChange={onIssueDate} />
         </Field>
-        <Field label="Date d’échéance">
+        <Field label="Date d’échéance" error={dueError}>
           <DateInput
             value={form.dueDate}
             clearable={!readOnly}

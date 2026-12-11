@@ -33,6 +33,7 @@ import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
 import { isQuoteEditable } from '@/lib/quotes'
+import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
 import { useQuoteForm } from './useQuoteForm'
@@ -127,6 +128,17 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
   }
 
   const title = !quoteId ? 'Nouveau devis' : readOnly ? 'Consulter le devis' : 'Modifier le devis'
+  const errors =
+    form && !readOnly
+      ? documentErrors({
+          lines: form.lines,
+          discountType: form.discountType,
+          discountValue: form.discountValue,
+          issueDate: form.issueDate,
+          expiryDate: form.expiryDate,
+        })
+      : null
+  const blocked = !form?.clientId || hasDocumentErrors(errors)
 
   return (
     <Overlay
@@ -142,7 +154,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             label={readOnly ? 'Télécharger le PDF' : 'Enregistrer et télécharger le PDF'}
             icon={FileDown}
             loading={pending === 'pdf'}
-            disabled={pending !== null || (!readOnly && !form.clientId)}
+            disabled={pending !== null || (!readOnly && blocked)}
             onClick={() => {
               if (readOnly && quoteId) void downloadPdf(quoteId, 'devis.pdf')
               else void submit('pdf', { kind: 'pdf' })
@@ -160,10 +172,10 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               readOnly
                 ? [{ key: 'duplicate', label: 'Dupliquer', icon: Copy, variant: 'primary', onClick: () => void onDuplicate() }]
                 : [
-                    { key: 'accept', label: 'Accepter', icon: Check, disabled: !form.clientId, onClick: () => setDecision('accept') },
-                    { key: 'invoice', label: 'Facturer', icon: Receipt, disabled: !form.clientId, onClick: () => setDecision('invoice') },
-                    { key: 'send', label: 'Envoyer', icon: Send, disabled: !form.clientId, onClick: () => void submit('send', { kind: 'send' }) },
-                    { key: 'save', label: 'Enregistrer', variant: 'primary', disabled: !form.clientId, onClick: () => void submit('save', { kind: 'none' }) },
+                    { key: 'accept', label: 'Accepter', icon: Check, disabled: blocked, onClick: () => setDecision('accept') },
+                    { key: 'invoice', label: 'Facturer', icon: Receipt, disabled: blocked, onClick: () => setDecision('invoice') },
+                    { key: 'send', label: 'Envoyer', icon: Send, disabled: blocked, onClick: () => void submit('send', { kind: 'send' }) },
+                    { key: 'save', label: 'Enregistrer', variant: 'primary', disabled: blocked, onClick: () => void submit('save', { kind: 'none' }) },
                   ]
             }
           />
@@ -190,6 +202,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               onSelectProfile={selectProfile}
               onViewClient={panels.viewClient}
               onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
+              expiryError={errors?.date ?? undefined}
             />
           </Section>
 
@@ -201,6 +214,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
             onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
+            errors={errors?.lines}
           />
 
           <DocumentSummarySection
@@ -211,6 +225,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               values={{ discountType: form.discountType, discountValue: form.discountValue, notes: form.notes, footer: form.footer }}
               readOnly={readOnly}
               onPatch={patch}
+              discountError={errors?.discount ?? undefined}
             />
           </DocumentSummarySection>
 

@@ -20,6 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { DEFAULT_LINE_COLUMNS, emptyEditorLine, type EditorLine, type LineColumn } from '@/lib/documentLines'
 import { Button, IconButton } from './Button'
+import { Field } from './Field'
 import { ComboboxInput, MoneyInput, SelectInput, TextInput, TextareaInput, type Option } from './controls'
 import { Money } from './Money'
 import { TONE_CLASSES, WEIGHT } from './tokens'
@@ -47,6 +48,8 @@ export interface LineEditorProps {
   onRefreshProduct?: (lineKey: string) => void
   /** Action jointe a l'alerte TVA a 0 % (ex. ouvrir le profil de facturation). */
   zeroVatAction?: ReactNode
+  /** Erreurs de remise par ligne (cle = EditorLine.key), affichees sous le champ. */
+  errors?: Readonly<Record<string, string>>
 }
 
 const FREE = '__free__'
@@ -72,6 +75,7 @@ export function LineEditor({
   onEditProduct,
   onRefreshProduct,
   zeroVatAction,
+  errors,
 }: LineEditorProps) {
   const cols = { ...DEFAULT_LINE_COLUMNS, ...columns }
   const shape = useShape()
@@ -99,6 +103,7 @@ export function LineEditor({
     line,
     index,
     readOnly,
+    error: errors?.[line.key],
     products,
     onProductQuery,
     vatOptions,
@@ -177,7 +182,7 @@ export function LineEditor({
                     </Td>
                     {cols.discount_percent && (
                       <Td>
-                        <MoneyInput suffix="%" aria-label={`Remise, ligne ${i + 1}`} value={line.discount_percent} disabled={readOnly} onValueChange={(v) => c.update({ discount_percent: v })} />
+                        <DiscountCell {...c} />
                       </Td>
                     )}
                     {cols.vat_rate && (
@@ -237,7 +242,7 @@ export function LineEditor({
                   </MobileField>
                   {cols.discount_percent && (
                     <MobileField label="Remise">
-                      <MoneyInput suffix="%" aria-label={`Remise, ligne ${i + 1}`} value={line.discount_percent} disabled={readOnly} onValueChange={(v) => c.update({ discount_percent: v })} />
+                      <DiscountCell {...c} />
                     </MobileField>
                   )}
                   {cols.vat_rate && (
@@ -285,6 +290,7 @@ interface CellProps {
   line: EditorLine
   index: number
   readOnly: boolean
+  error?: string
   products: readonly ProductOption[]
   onProductQuery?: (query: string) => void
   vatOptions: Option[]
@@ -357,6 +363,20 @@ function UnitCell({ line, index, readOnly, unitOptions, update }: CellProps) {
       }}
       onValueChange={(v) => update({ unit: v })}
     />
+  )
+}
+
+function DiscountCell({ line, index, readOnly, error, update }: CellProps) {
+  return (
+    <Field label={`Remise, ligne ${index + 1}`} hideLabel error={error}>
+      <MoneyInput
+        suffix="%"
+        value={line.discount_percent}
+        disabled={readOnly}
+        aria-invalid={error ? true : undefined}
+        onValueChange={(v) => update({ discount_percent: v })}
+      />
+    </Field>
   )
 }
 

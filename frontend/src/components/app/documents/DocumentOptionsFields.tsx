@@ -27,9 +27,11 @@ export interface DocumentOptionsFieldsProps {
   onPatch: (changes: DocumentOptions) => void
   /** Libelle des notes (« Notes internes » par defaut). */
   notesLabel?: string
+  /** Erreur de la remise globale, sous le taux ou le montant. */
+  discountError?: string
 }
 
-export function DocumentOptionsFields({ values, readOnly, onPatch, notesLabel = 'Notes internes' }: DocumentOptionsFieldsProps) {
+export function DocumentOptionsFields({ values, readOnly, onPatch, notesLabel = 'Notes internes', discountError }: DocumentOptionsFieldsProps) {
   const { discountType, discountValue, notes, footer } = values
   return (
     <>
@@ -44,11 +46,12 @@ export function DocumentOptionsFields({ values, readOnly, onPatch, notesLabel = 
             />
           </Field>
           {discountType !== 'none' && (
-            <Field label={discountType === 'percent' ? 'Taux de remise' : 'Montant de la remise'}>
+            <Field label={discountType === 'percent' ? 'Taux de remise' : 'Montant de la remise'} error={discountError}>
               <MoneyInput
                 suffix={discountType === 'percent' ? '%' : '€'}
                 value={discountValue ?? ''}
                 disabled={readOnly}
+                aria-invalid={discountError ? true : undefined}
                 onValueChange={(v) => onPatch({ discountValue: v })}
               />
             </Field>
