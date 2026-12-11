@@ -140,7 +140,7 @@ l'environnement), ce qui le fait répondre sans appel réseau.
   à des valeurs repères ; `GOTRUE_INTERNAL_URL` retirée. Rend un objet qui expose ces
   enregistrements et les valeurs repères.
 - `setup_state` : fabrique asynchrone sur `db` qui prépare et **valide** (`commit`) l'un des
-  états `neuve`, `terminee`, `terminee_sans_admin`, `admin_sans_completed`, `illisible`.
+  états `neuve`, `neuve_etape_3`, `terminee`, `terminee_sans_admin`, `admin_sans_completed`, `illisible`.
   `illisible` = `ALTER TABLE platform_config RENAME TO platform_config_masquee` après `commit`,
   renommage inverse garanti au démontage (sinon les tests suivants de la session casseraient).
   Choix délibéré : il produit une vraie erreur de lecture (« table absente », cas de D1) sans
@@ -163,13 +163,14 @@ Table de correspondance (sert au relecteur pour chaque exécution intermédiaire
 
 | Tests (fichier, critère) | Rouges à T1 parce que | Verts à partir de |
 |---|---|---|
-| `test_setup_closed.py` CA3.1 (4 états x 11 chemins x GET/POST), avec CA3.4 dans les mêmes tests | 200, 302, 307, 405, 422, 500 au lieu de 404 | T2 |
-| `test_setup_closed.py` CA3.2 (4 états x `dbb` valide, `dbb` vide, `oauth`, `test-db`) | 303/422/200 au lieu de 404, `.env` et `platform_config` modifiés | T2 |
-| `test_setup_closed.py` CA3.3 (4 états x jetons a, b, c, d) | 200 au lieu de 404, super-admin créé | T2 |
-| `test_setup_fresh_install.py` CA4.6 fermeture après `finalize` (même jeton, `GET /setup/`) | 302 et 200 au lieu de 404 | T2 |
-| `test_setup_fresh_install.py` CA4.5 (second compte) | 200 au lieu de 404, second super-admin | T2 |
-| `test_setup_fresh_install.py` CA4.2 (5 jetons) | 200, ou 401 avec un autre message | T3 |
-| `test_setup_fresh_install.py` CA4.3 (secret vide) | 200 au lieu de 503 | T3 |
+| `test_setup_closed.py` CA3.1 (4 états x chemins x GET/POST, 80 tests, chemin inconnu exclu), avec CA3.4 dans les mêmes tests | 200, 302, 307, 401 (`finalize` sans jeton, 4 tests), 405, 422, 500 au lieu de 404 | T2 |
+| `test_setup_closed.py` CA3.1 `/setup/chemin-inconnu` (4 états x GET/POST, 8 tests) | non-régression : vert à T1 | - |
+| `test_setup_closed.py` CA3.2 (4 états x `dbb` valide, `dbb` vide, `oauth`, `test-db`) | 303/422/200, ou 500 (état illisible, `dbb` valide), au lieu de 404, `.env` et `platform_config` modifiés | T2 |
+| `test_setup_closed.py` CA3.3 (4 états x jetons a, b, c, d) | 200, ou 500 (état illisible, 4 tests), au lieu de 404, super-admin créé | T2 |
+| `test_setup_fresh_install.py` CA4.6 fermeture après `finalize` (état `neuve_etape_3`, même jeton, `GET /setup/`) | 302 (premier échec) au lieu de 404 | T2 |
+| `test_setup_fresh_install.py` CA4.5 (second compte, état `neuve_etape_3`) | 200 au lieu de 404, second super-admin | T2 |
+| `test_setup_fresh_install.py` CA4.2 (5 jetons, état `neuve_etape_3`) | 200, ou 401 avec un autre message | T3 |
+| `test_setup_fresh_install.py` CA4.3 (secret vide, état `neuve_etape_3`) | 200 au lieu de 503 | T3 |
 | `test_setup_fresh_install.py` CA4.4 (page et page d'erreur) | mot de passe repère et `/setup/api/test-db` trouvés | T4 |
 | `test_setup_fresh_install.py` CA5.1 (6 routes, état neuf) | 200 ou 302 au lieu de 404 | T4 |
 | `test_setup_closed.py` CA3.5 bootstrap refusé | 200 au lieu de 403, compte promu | T5 |
@@ -184,9 +185,10 @@ Table de correspondance (sert au relecteur pour chaque exécution intermédiaire
   `backend/app/`, `backend/templates/`, `frontend/`, `install.sh`.
 - Fait quand : CA1.2, CA2.1. Envoyé seul ; exécution `Verification` : job `backend` rouge, le
   journal nomme en échec chaque test des lignes « T2 » à « T5 » de la table, chacun sur son
-  assertion ; `PASSED` dans la même exécution pour CA4.1, CA3.5 « super-admin existant » et les
-  87 tests antérieurs (73 passés, 14 désactivés inchangés) ; `scripts/` vert ; job `frontend` vert.
-  SHA et numéro d'exécution notés dans la note de livraison : c'est le **SHA rouge**.
+  assertion ; 83 tests `PASSED` dans la même exécution (73 antérieurs, CA4.1, CA3.5 « super-admin
+  existant », 8 de CA3.1 `/setup/chemin-inconnu`), 14 désactivés inchangés ; `scripts/` vert ; job
+  `frontend` vert. SHA et numéro d'exécution notés dans la note de livraison : c'est le **SHA rouge**.
+  **SHA rouge de référence : `460ebb4`** (exécution 48842551523), T1 acceptée.
 - Tests à écrire (pytest, base jetable, `@pytest.mark.asyncio` comme les fichiers existants,
   noms en français) :
   - Un test par cas paramétré (état x chemin x méthode, état x jeton...) pour que chaque défaut
