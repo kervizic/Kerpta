@@ -20,19 +20,23 @@ Routes :
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
 from typing import Any
 
-import jwt
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.security import decode_supabase_jwt
 from app.setup import service
+
+_log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -404,28 +408,28 @@ async def api_finalize(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> JSONResponse:
-    """Finalise le setup : crée l'admin depuis le token JWT Supabase."""
+    """Finalise le setup : crée l'admin depuis le jeton Supabase vérifié."""
+    if not settings.SUPABASE_JWT_SECRET:
+        return JSONResponse(
+            {"ok": False, "error": "Secret d'authentification absent : compléter le .env"},
+            status_code=503,
+        )
+
+    invalid_token = JSONResponse(
+        {"ok": False, "error": "Jeton de connexion invalide"}, status_code=401,
+    )
     auth_header = request.headers.get("Authorization", "")
     if not auth_header.startswith("Bearer "):
-        return JSONResponse({"ok": False, "error": "Token manquant"}, status_code=401)
-
-    token = auth_header[7:]
+        return invalid_token
     try:
-        payload = jwt.decode(
-            token,
-            algorithms=["HS256", "RS256", "ES256"],
-            options={"verify_signature": False},
-        )
-    except Exception as exc:  # noqa: BLE001
-        return JSONResponse({"ok": False, "error": f"Token invalide : {exc}"}, status_code=401)
+        payload = decode_supabase_jwt(auth_header[7:])
+    except HTTPException:
+        return invalid_token
 
     user_id: str | None = payload.get("sub")
     email: str | None = payload.get("email")
     if not user_id or not email:
-        return JSONResponse(
-            {"ok": False, "error": "Token incomplet (sub/email manquants)"},
-            status_code=401,
-        )
+        return invalid_token
 
     user_meta: dict = payload.get("user_metadata", {})
     full_name: str | None = user_meta.get("full_name") or user_meta.get("name")
@@ -438,9 +442,10 @@ async def api_finalize(
         )
     except service.SetupClosedError:
         raise HTTPException(status_code=404) from None
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
+        _log.exception("Échec de la création de l'administrateur")
         return JSONResponse(
-            {"ok": False, "error": f"Erreur lors de la création de l'administrateur : {exc}"},
+            {"ok": False, "error": "Erreur lors de la création de l'administrateur"},
             status_code=500,
         )
 
