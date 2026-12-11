@@ -429,7 +429,8 @@ async def save_oauth_config(
 # ── Étape 3 — Premier administrateur ─────────────────────────────────────────
 
 
-# Hors de la plage des clés de verrou de numbering.py (0 à 2**31 - 1).
+# Forme à une clé bigint : espace distinct de la forme à deux clés de
+# numbering.lock_sequence.
 SETUP_LOCK_KEY = 2**31
 
 

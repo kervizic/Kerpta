@@ -15,8 +15,14 @@ Nomenclature :
   AV  — Avoir
   BL  — Bon de livraison
   CT  — Contrat
+  PJ  - Pièce jointe
+  AT, SA - Attachement, situation (numérotés par services/executions.py)
+
+Verrou : une séquence (organisation, préfixe, année) est numérotée une
+transaction à la fois, tous processus confondus, par lock_sequence.
 """
 
+import hashlib
 import uuid
 from datetime import date
 
@@ -34,6 +40,38 @@ _DOC_CONFIG: dict[str, dict] = {
     "delivery_note": {"prefix": "BL", "table": "delivery_notes"},
     "attachment": {"prefix": "PJ", "table": "attachments", "col": "reference"},
 }
+
+
+def sequence_lock_key(
+    organization_id: uuid.UUID | str, prefix: str, year: int
+) -> tuple[int, int]:
+    """Clé du verrou d'une séquence : deux entiers signés de 32 bits.
+
+    Identique dans tout processus. Interdit : hash() de Python, tiré au hasard
+    à chaque démarrage. La forme à deux clés occupe un espace de verrous
+    distinct de la forme à une clé bigint (SETUP_LOCK_KEY de /setup).
+    """
+    canonical = str(uuid.UUID(str(organization_id)))
+    digest = hashlib.sha256(
+        f"kerpta-numbering:{canonical}:{prefix}:{year}".encode()
+    ).digest()
+    return (
+        int.from_bytes(digest[0:4], "big", signed=True),
+        int.from_bytes(digest[4:8], "big", signed=True),
+    )
+
+
+async def lock_sequence(
+    db: AsyncSession, organization_id: uuid.UUID | str, prefix: str, year: int
+) -> None:
+    """Verrou transactionnel de la séquence, tenu jusqu'au commit ou rollback de db."""
+    key1, key2 = sequence_lock_key(organization_id, prefix, year)
+    await db.execute(
+        text(
+            "SELECT pg_advisory_xact_lock(CAST(:key1 AS integer), CAST(:key2 AS integer))"
+        ),
+        {"key1": key1, "key2": key2},
+    )
 
 
 async def generate_number(
@@ -66,10 +104,7 @@ async def generate_number(
     year = year or date.today().year
     pattern = f"{prefix}-{year}-%"
 
-    # Advisory lock par org + type pour garantir l'unicité en concurrent
-    # On utilise un hash stable du (org_id, doc_type) comme clé de lock
-    lock_key = abs(hash((str(organization_id), doc_type))) % (2**31)
-    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
+    await lock_sequence(db, organization_id, prefix, year)
 
     # Récupérer le dernier numéro séquentiel pour cette org + année
     result = await db.execute(

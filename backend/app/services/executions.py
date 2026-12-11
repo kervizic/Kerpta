@@ -21,6 +21,7 @@ from app.schemas.execution import (
     ExecutionLineIn,
     ExecutionUpdate,
 )
+from app.services.numbering import lock_sequence
 
 # Mapping exec_type -> prefixe de numerotation
 _TYPE_PREFIX = {
@@ -42,8 +43,7 @@ async def _next_number(
     year = date.today().year
     pattern = f"{prefix}-{year}-%"
 
-    lock_key = abs(hash((str(org_id), f"exec_{exec_type}"))) % (2**31)
-    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
+    await lock_sequence(db, org_id, prefix, year)
 
     result = await db.execute(
         text("""
