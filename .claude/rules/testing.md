@@ -1,14 +1,20 @@
 # Regles de test - Kerpta
 
 ## Execution des tests
-- Les tests tournent UNIQUEMENT sur le VPS (dans Docker) ou dans GitHub Actions (CI)
-- NE JAMAIS lancer pytest ou vitest en local - pas d'environnement installe
-- Pour lancer les tests : pusher le code, puis executer via SSH sur le VPS :
+- NE JAMAIS lancer pytest, vitest, tsc ni un build en local - pas d'environnement installe
+- Reference : GitHub Actions. Chaque push sur toute branche sauf `main` lance le workflow `Verification` (`.github/workflows/verification.yml`) :
+  - job `frontend` : `npm ci`, `npm run type-check` (tsc), `npm run test` (vitest), `npm run build` (`tsc -b && vite build`)
+  - job `backend` : `pip install -r backend/requirements.txt`, `pytest scripts/ -v`, puis `pytest tests/ -v -rs` dans `backend/` avec une base PostgreSQL 18 jetable (service de l'execution, `localhost`, detruit avec elle) et des valeurs factices ; aucun secret, aucun acces au serveur
+  - pas de ruff, mypy ni couverture sur ce workflow (decision D1 de `docs/usine/integration-continue/spec.md`) ; `ci.yml` les garde sur demande de fusion vers `main` / `develop`
+- Pour tester : committer, pusher, attendre la fin (`gh run watch`), lire le resultat :
   ```
-  ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr "cd /opt/kerpta && docker compose exec api pytest tests/ -v"
+  gh run list --branch beta --limit 3
+  gh run view <id> --log-failed
+  gh api "repos/{owner}/{repo}/commits/<sha>/check-runs" --jq '.check_runs[] | [.name,.status,.conclusion] | @tsv'
   ```
-- Backup Tailscale : `ssh -i ~/.ssh/kerpta_deploy claude@100.118.236.48 "..."`
-- Ou verifier les resultats dans GitHub Actions apres un push
+- Barriere de l'usine : `usine.py verif` lance `python3 scripts/ci_status.py`, qui n'accepte que des controles `frontend` et `backend` termines et verts sur le SHA exact de HEAD (non pousse, en cours, rouge, GitHub injoignable = refus)
+- Sur le VPS, `docker compose exec api pytest tests/ -v` reste possible (SSH : voir `git.md`), mais teste le code deja deploye : ce n'est plus la reference et cela ne compte pas pour la barriere
+- Le build Docker du frontend sur le VPS relance vitest et le build au deploiement (`frontend/Dockerfile`)
 
 ## Backend (pytest)
 - Coverage minimum 80% sur tous les fichiers `services/`
@@ -29,4 +35,4 @@
 - Nommer les tests en francais : `test_calcul_tva_taux_reduit`
 - Pas de `console.log` dans les tests - utiliser les assertions
 - Toujours tester les Decimal avec ROUND_HALF_UP, pas des comparaisons float
-- Tests d'integration (BDD) : documentes avec @pytest.mark.skip si pas de fixture dispo
+- Tests d'integration (BDD) : documentes avec @pytest.mark.skip si pas de fixture dispo. Aujourd'hui 14 tests desactives (`tests/test_executions.py`, classe `TestWorkflowsIntegration`, « Necessite une session BDD async ») ; la base jetable de la CI existe mais aucun test actif ne s'y connecte

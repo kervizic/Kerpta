@@ -39,7 +39,9 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 ## Deploiement
 
 - L'app ne tourne PAS en local - NE JAMAIS lancer de serveur dev, preview, build, npm install, pip install, ni tsc
-- Phase beta : git push origin beta -> deploy manuel sur VPS (`git pull` + `docker compose up -d --build`)
+- Controles automatiques chez GitHub : chaque push sur toute branche sauf `main` lance le workflow `Verification` (`.github/workflows/verification.yml`), job `frontend` (`npm ci`, `tsc --noEmit`, vitest, `npm run build`) et job `backend` (pytest de `scripts/` puis de `backend/tests/`, base PostgreSQL 18 jetable, valeurs factices, aucun secret). Lire le resultat par SHA : `gh run list --branch <branche>`, `gh run view <id>`. Ne lancent ni ruff, ni mypy, ni la couverture (restent dans `ci.yml`, sur demande de fusion vers `main` / `develop`)
+- Barriere de deploiement : `verification_cmd` = `python3 scripts/ci_status.py`. `usine.py verif` n'enregistre la verification que si les controles `frontend` et `backend` du SHA de HEAD existent, sont termines et verts, et qu'aucun autre controle de ce SHA n'est en echec ; commit non pousse, controles en cours ou rouges, GitHub injoignable ou `gh` non authentifie = refus. Ordre : push, attendre la fin des controles (`gh run watch`), `verif`, revue acceptee, puis deploiement
+- Phase beta : git push origin beta -> controles GitHub verts -> deploy manuel sur VPS (`git pull` + `docker compose up -d --build`)
 - Phase prod : git push origin main -> GitHub Actions -> VPS
 - Rebuild selectif : seuls les services modifies sont rebuildes (api, worker, frontend)
 
@@ -64,7 +66,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 
 ## Architecture frontend
 
-**Refonte UI : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 7 ecrites et relues sur `beta`. Le code de l'etape 7 (cloture, commits `1375374` a `f7c47aa`) n'est encore ni construit ni deploye : build, deploiement et verification a l'ecran en attente de l'autorisation d'Emmanuel (le serveur de test sert `e555cc9`).
+**Refonte UI : `docs/Agent/19 - Refonte UI.md` fait reference et prime sur cette section en cas d'ecart.** Etapes 0 a 7 ecrites et relues sur `beta`. Le code de l'etape 7 (cloture, commits `1375374` a `f7c47aa`) est compile et teste chez GitHub (`tsc`, vitest 24 fichiers / 300 tests, `npm run build` verts sur `c7d2e6a`, execution 48749575077) mais n'est pas deploye : deploiement sur le serveur de test et verification a l'ecran en attente de l'autorisation d'Emmanuel (le serveur de test sert `e555cc9`).
 
 - **Une page = un assemblage de blocs** de `src/components/blocks/` (import unique `@/components/blocks`) : Page, Section, DataList, Overlay, ConfirmDialog, Field, controles, LineEditor, Totals, StatusBadge, Money, DateText, SettingsList, EmptyState... Une page declare des donnees (colonnes, champs, actions) et les passe aux blocs. Cible : moins de 300 lignes par fichier
 - **Zero valeur en dur** dans les pages et les blocs : pas de hex, pas de `gray-*`, pas d'`orange-*`, pas de `text-[..]`. Tokens du theme uniquement. Si un besoin n'existe pas dans le kit, on l'ajoute au kit, jamais dans la page
@@ -121,6 +123,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 - Coverage >= 80% sur les services
 - Tests obligatoires pour tout calcul financier (TVA, cotisations, totaux)
 - Backend : pytest / Frontend : vitest
+- Les tests tournent chez GitHub a chaque push (workflow `Verification`, voir Deploiement) : c'est la reference. Jamais en local. `docker compose exec api pytest` sur le VPS reste possible mais teste le code deja deploye et ne compte pas pour la barriere
 
 ## Docs
 
@@ -150,6 +153,8 @@ frontend/src/
   pages/kit/         <- apercus /kit?ecran=... (adaptateur factice previewApi.ts)
   stores/            <- state Zustand (authStore, moduleStore, themeStore)
   lib/               <- logique pure testee (money, status, roles, session, quotes, documentLines, validation...), apiContext, orgApi
+scripts/ci_status.py <- commande de verification de l'usine (controles GitHub du SHA de HEAD), testee par scripts/test_ci_status.py
+.github/workflows/verification.yml <- controles frontend et backend sur tout push hors main (jobs nommes `frontend` et `backend`, lus par ci_status.py)
 ```
 
 ## Checklist avant toute modification de code
@@ -158,4 +163,4 @@ frontend/src/
 2. Classer la demande (question, voie courte, voie complete, incident, audit) selon le skill
 3. Comparer la demande aux specs de `docs/Agent/` (et au prompt `docs/Agent/PROMPT-CLAUDE-CODE-*.md` s'il existe) : si elle ajoute ou change un comportement, l'analyste met d'abord les specs a jour
 4. Faire passer la demande par la chaine d'agents ; le developpeur lit le code existant et identifie les fichiers a modifier
-5. Commits petits et testes par le developpeur, revue par le relecteur, push et deploiement par l'exploitant apres la revue
+5. Commits petits et testes par le developpeur, push, controles GitHub verts et `usine.py verif`, revue par le relecteur, deploiement par l'exploitant apres la revue et la verification

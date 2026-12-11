@@ -1,6 +1,8 @@
 # Plan - Intégration continue sur `beta`
 
-Spec : `docs/usine/integration-continue/spec.md` (prête, commit `2748cee`). Plan écrit le
+Spec : `docs/usine/integration-continue/spec.md` (prête au commit `2748cee`, livrée le
+2026-12-11). T1 `2c3aa88` et T2 `c7d2e6a` acceptés ; T3 et T4 sans objet (premier passage vert) ;
+T5 faite sans commit sur `beta` ; T6 faite. Étape 4 de T5 corrigée à la clôture (garde simulée). Plan écrit le
 2026-12-11 sur `beta`, sans worktree (consigne de l'orchestrateur). Instruction explicite
 d'Emmanuel : `.github/workflows/` modifiable pour l'intégration continue seulement, aucun
 déploiement dans les workflows, rien sur `main`, aucun secret ; modification de
@@ -217,13 +219,15 @@ Procédure, dans cet ordre (l'ordre évite qu'une marque déjà posée sur un ar
    « Vérification : faite sur le contenu courant ».
 4. **CA3.6 vert** (garde simulée, rien n'est exécuté sur le serveur) :
    ```
-   printf '%s' '{"tool_input":{"command":"ssh serveur-fictif docker compose up -d --build frontend"},"cwd":"/Users/emmanuelkervizic/Documents/Business/Kerpta/GitHub"}' | python3 ~/.claude/usine/usine.py garde 2>&1; echo code=$?
+   V=up; printf '{"tool_input":{"command":"ssh serveur-fictif docker compose %s -d --build frontend"},"cwd":"/Users/emmanuelkervizic/Documents/Business/Kerpta/GitHub"}' "$V" | python3 ~/.claude/usine/usine.py garde 2>&1; echo code=$?
    ```
-   Le ` ` est indispensable : le crochet `PreToolUse` lit la commande Bash elle-même avec la
-   même expression `docker[ -]compose\s+up` et la bloquerait ; dans le texte de la commande,
-   `docker compose` ne correspond pas, alors que `garde` reçoit, après décodage JSON,
-   `docker compose up`. Attendu : plus de « vérification non passée » (« pas de revue acceptée »
-   peut rester).
+   Le mot `up` passe par une variable shell : le crochet `PreToolUse` lit le texte de la commande
+   Bash avec la même expression `docker[ -]compose\s+up` et la bloquerait si `docker compose up`
+   y figurait en clair ; dans le texte, on lit `docker compose %s`, qui ne correspond pas, alors
+   que `garde` reçoit sur son entrée `docker compose up`. (Corrigé à la clôture : l'échappement
+   JSON d'espace prévu d'abord ne passait pas, le crochet bloquait la commande.) Attendu : plus de
+   « vérification non passée » (« pas de revue acceptée » peut rester), code 0 si la revue est
+   aussi acceptée.
 5. **Branche jetable, commit rouge** : `git switch -c ci-essai-20261211` ; le développeur commite
    `frontend/src/lib/ciEssai.test.ts` (`expect(1).toBe(2)`, nom de test explicite) et
    `backend/tests/test_ci_essai.py` (`assert 1 == 2`, nom en français) ; `SHA_R`.

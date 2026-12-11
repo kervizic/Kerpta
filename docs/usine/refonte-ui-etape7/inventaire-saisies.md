@@ -9,7 +9,8 @@ Chemins relatifs à `frontend/src/`. Ce relevé sert à écrire la règle de val
 comportement (rien n'a été essayé).
 
 **Mis à jour à la clôture (2026-12-11, `f7c47aa`)** : saisies Z1 à Z10 passées en code **L**
-(`lib/validation.ts`, branché par T7 à T10, relu, ni construit ni essayé à l'écran) ; email de
+(`lib/validation.ts`, branché par T7 à T10, relu, testé et construit chez GitHub sur `c7d2e6a`,
+pas essayé à l'écran) ; email de
 l'onboarding sur `emailError` (plus d'`EMAIL_PATTERN` dans `onboarding.ts`) ; `zod`,
 `react-hook-form` et `@hookform/resolvers` retirés de `package.json`.
 
@@ -166,7 +167,7 @@ envoyé en paramètre de recherche, T.
 ## Saisies contrôlées nulle part au relevé (code 0)
 
 Z1 à Z10 sont désormais en code L (fonctions de `lib/validation.ts`, tests écrits dans
-`validation.test.ts`, non exécutés tant que le build n'a pas tourné). Restent en code 0 : Z11,
+`validation.test.ts`, passés chez GitHub sur `c7d2e6a`, exécution 48749575077). Restent en code 0 : Z11,
 Z12, Z13.
 
 | # | Saisie | Effet d'une valeur fausse | Sort retenu par la spec |

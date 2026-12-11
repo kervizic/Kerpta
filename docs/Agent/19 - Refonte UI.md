@@ -11,9 +11,11 @@ Cette spec remplace la section "Architecture frontend" de CLAUDE.md et la spec 0
 divergent. `formStyles.ts` (pont des anciennes pages) a été supprimé à l'étape 7.
 
 **État au 2026-12-11** : les étapes 0 à 7 sont écrites et relues sur `beta`. Le code de
-l'étape 7 (commits `1375374` à `f7c47aa`) n'a jamais été construit (ni `tsc`, ni vitest, ni
-`vite build`) ni déployé ; le serveur de test sert `e555cc9` (fin de l'étape 6). Build,
-déploiement et vérification à l'écran attendent l'autorisation d'Emmanuel (section 14).
+l'étape 7 (commits `1375374` à `f7c47aa`) est compilé, testé et construit chez GitHub : sur
+`c7d2e6a`, qui le contient entier, `tsc --noEmit`, vitest (24 fichiers, 300 tests) et
+`npm run build` (`tsc -b && vite build`) sont verts (exécution 48749575077). Il n'est pas
+déployé : le serveur de test sert `e555cc9` (fin de l'étape 6). Déploiement (avec le build
+Docker du serveur) et vérification à l'écran attendent l'autorisation d'Emmanuel (section 14).
 
 ---
 
@@ -125,12 +127,14 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 | 4b | Ventes (référentiels) | **Livrée le 2026-12-10** (inventaire `19c` : 142 points, 0 en suspens ; détails section 10 et CHECKPOINT.md). Clients, Catalogue, Import IA ; fiche client, création de client et fiche article réécrites et empilées depuis les documents. `LegacyLayer` ne sert plus qu'au profil de facturation (Réglages, étape 5). Aperçus `/kit?ecran=clients`, `catalogue`, `imports` | idem |
 | 5 | Réglages | **Livrée le 2026-12-10** (inventaire `19d` : 130 points, 0 en suspens, 3 défauts backend signalés ; détails section 11 et CHECKPOINT.md). Ma structure, Documents, Vente, Stockage, Modules, Clés API, IA, sur `SettingsList` et `Section`, disposition commune `components/app/settings/`. Aperçus `/kit?ecran=reglages-structure`, `-documents`, `-vente`, `-stockage`, `-modules`, `-cles-api`, `-ia` | idem |
 | 6 | Entrée et vitrine | **Livrée le 2026-12-10 sur `beta`** (inventaire `19e` : 63 points, 0 en suspens ; spec `docs/usine/refonte-ui-etape6/spec.md` ; détails section 12). Connexion, retour de connexion et invitation dans un cadre centré commun (`components/app/entry/`) ; onboarding dans la coque (`components/app/onboarding/`), seul affiché sans organisation ; tableau de bord réel sans montant agrégé (`pages/app/DashboardPage.tsx`) ; vitrine réécrite sur les blocs, texte écrit dans le front (`components/landing/`). Plus aucun import de `formStyles.ts`. Aperçus `/kit?ecran=connexion`, `retour-connexion`, `invitation`, `onboarding`, `tableau-de-bord` | idem ; parcours connectés à vérifier (spec de l'étape) |
-| 7 | Clôture | **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à `f7c47aa`, spec `docs/usine/refonte-ui-etape7/spec.md` ; détails sections 13 et 14). Ancien code, CSS morte et 9 dépendances supprimés ; un seul titre d'écran, une seule largeur, une seule option vide, une seule liste de régimes de TVA ; focus et noms accessibles de la coque ; valeur absente sans tiret ; règles de saisie `lib/validation.ts` ; « Attachement » retiré de la saisie des devis ; CLAUDE.md, règles et specs à jour. `/kit` gardé à son adresse, sans aucun lien. **Build, déploiement et vérification à l'écran en attente de l'autorisation d'Emmanuel** | zéro valeur en dur hors `components/ui` (vérifié dans le code), rapport final (section 14) ; build VPS non fait |
+| 7 | Clôture | **Code livré sur `beta` et relu le 2026-12-11** (commits `1375374` à `f7c47aa`, spec `docs/usine/refonte-ui-etape7/spec.md` ; détails sections 13 et 14). Ancien code, CSS morte et 9 dépendances supprimés ; un seul titre d'écran, une seule largeur, une seule option vide, une seule liste de régimes de TVA ; focus et noms accessibles de la coque ; valeur absente sans tiret ; règles de saisie `lib/validation.ts` ; « Attachement » retiré de la saisie des devis ; CLAUDE.md, règles et specs à jour. `/kit` gardé à son adresse, sans aucun lien. `tsc`, vitest (300 tests) et build verts chez GitHub sur `c7d2e6a`. **Déploiement et vérification à l'écran en attente de l'autorisation d'Emmanuel** | zéro valeur en dur hors `components/ui` (vérifié dans le code), rapport final (section 14) ; build GitHub vert, build Docker du serveur non fait (au déploiement) |
 
 ## 5. Contraintes d'exécution
 
 - Rien ne tourne en local : pas de serveur de dev, pas de build, pas de `tsc`, pas de
-  `node_modules`. Le build de référence est celui du conteneur `frontend` sur le VPS.
+  `node_modules`. `tsc`, vitest et le build tournent chez GitHub à chaque envoi (workflow
+  `Verification`, spec 07) ; un déploiement exige ces contrôles verts. Le build Docker du
+  conteneur `frontend` sur le VPS reste celui de l'image servie.
 - Exception limitée aux générateurs de fichiers, sans installation : résolution du verrou par
   `npm install --package-lock-only`, et récupération des sources des composants @fluid et shadcn
   par leur URL de registre (les fichiers sont écrits dans `src/components/ui/`).
@@ -414,17 +418,22 @@ plan : `plan.md` ; inventaire des saisies : `inventaire-saisies.md`.
 **Livré** : sur `beta`, commits `1375374` (T1) à `f7c47aa` (T10), chacun relu et accepté. Aucun
 fichier `backend/` modifié par l'étape. Rien sur `main`.
 
-**Non fait, en attente de l'autorisation d'Emmanuel** : l'exploitant a refusé le build de
-contrôle et le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande
-d'Emmanuel. Donc : `tsc -b`, vitest et `vite build` n'ont jamais tourné sur ce code ; les tests
-écrits (`validation.test.ts`, `moduleStore.test.ts`, `session.test.ts`, `organization.test.ts`,
-`invoices.test.ts`, `imports.test.ts`, `quotes.test.ts`) ne sont pas exécutés ;
-https://kerpta.fr sert toujours `e555cc9`. Aucune mesure à l'écran de l'étape 7 n'est faite
+**Prouvé chez GitHub** (intégration continue, `docs/usine/integration-continue/spec.md`) : sur
+`c7d2e6a`, qui contient tout le code de l'étape, exécution 48749575077 verte : `tsc --noEmit`
+sans erreur, vitest 24 fichiers et 300 tests passés (dont `validation.test.ts`,
+`moduleStore.test.ts`, `session.test.ts`, `organization.test.ts`, `invoices.test.ts`,
+`imports.test.ts`, `quotes.test.ts`), `npm run build` terminé (avertissement : un morceau de plus
+de 500 kB). Aucune erreur révélée dans le code de l'étape, aucune correction faite.
+
+**Non fait, en attente de l'autorisation d'Emmanuel** : l'exploitant a refusé le déploiement
+faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande d'Emmanuel. Le build Docker du
+serveur (Node Alpine, `npm install`) n'a pas tourné ; https://kerpta.fr sert toujours `e555cc9`.
+Aucune mesure à l'écran de l'étape 7 n'est faite
 (titres, focus, noms accessibles, régimes affichés, bord gauche, `Section`, double clic,
 session expirée, Échap, liens externes, valeur absente à l'écran, saisies refusées, type
 attachement, clavier, contrastes, 390 px, clair / sombre, `impeccable` sur le rendu, console,
-réseau, captures). Ordre prévu : build et déploiement du seul service frontend sur le serveur de
-test, puis vérification T11 (plan).
+réseau, captures). Ordre prévu : déploiement (build compris) du seul service frontend sur le
+serveur de test, puis vérification T11 (plan).
 
 **Vérifié dans le code** (recherches de l'orchestrateur le 2026-12-11, `.captures/step7/statique/`,
 hors git) : plus de `formStyles` ni `formatting` ; aucun fichier orphelin hors `main.tsx` et
@@ -447,8 +456,8 @@ saisies contrôlées.
   et 35.
 - Kit `components/blocks/` : 34 fichiers (plus `index.ts`), 3 663 lignes ; plus gros
   `DataList` 596, `LineEditor` 421.
-- Tests vitest : 24 fichiers (11 le 2026-12-10), environ 300 cas (comptés par motif `it(` /
-  `test(`), non exécutés sur l'étape 7.
+- Tests vitest : 24 fichiers (11 le 2026-12-10), 300 tests, tous passés chez GitHub sur
+  `c7d2e6a`.
 - Dépendances : 9 retirées, aucune ajoutée ; restent 22 d'exécution et 14 de développement.
 - `frontend/src` : 289 fichiers, 47 353 lignes, dont 16 332 dans `components/ui/` (registres) et
   2 900 de tests.

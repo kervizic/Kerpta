@@ -4,7 +4,7 @@
 
 Depuis décembre 2026, l'interface de Kerpta est **réécrite à neuf**. L'application n'étant pas encore en service, on a choisi de repartir d'une base saine plutôt que de retoucher les écrans un par un. Ce qui change, c'est la façon dont l'interface est construite et présentée ; ce que l'application sait faire reste identique. La feuille de route détaillée est dans la spec 19 (« Refonte UI »).
 
-Tous les écrans sont réécrits : la coque (barre latérale, sélecteur d'organisation, thème), Devis, Factures, Suivi, Contrats, Clients, Catalogue, Import IA, les réglages, puis la connexion, l'invitation, l'onboarding, le tableau de bord et le site vitrine. Le grand ménage final (étape 7 : ancien code retiré, derniers écarts de cohérence corrigés, contrôle des saisies) est écrit et relu le 11 décembre 2026, mais **pas encore mis en ligne** : il attend l'autorisation d'Emmanuel pour être construit et déployé sur le serveur de test, puis vérifié à l'écran. D'ici là, le serveur de test montre l'état de l'étape 6.
+Tous les écrans sont réécrits : la coque (barre latérale, sélecteur d'organisation, thème), Devis, Factures, Suivi, Contrats, Clients, Catalogue, Import IA, les réglages, puis la connexion, l'invitation, l'onboarding, le tableau de bord et le site vitrine. Le grand ménage final (étape 7 : ancien code retiré, derniers écarts de cohérence corrigés, contrôle des saisies) est écrit et relu le 11 décembre 2026, et les contrôles automatiques de GitHub l'ont vérifié (types, 300 tests, construction de la version de production : tout est vert), mais il n'est **pas encore mis en ligne** : il attend l'autorisation d'Emmanuel pour être déployé sur le serveur de test, puis vérifié à l'écran. D'ici là, le serveur de test montre l'état de l'étape 6.
 
 ---
 

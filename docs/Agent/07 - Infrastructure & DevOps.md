@@ -192,7 +192,8 @@ sauvegarde de la base seule restaure donc des liens vers ce S3 : la protection d
 
 Plus aucun hook d'auto-déploiement : le hook local PostToolUse « git push -> docker compose up -d
 --build » a été retiré le 2026-12-09 (il avait démarré la stack en cascade et provoqué l'incident
-postgres). Chaque étape est déployée à la main, explicitement, après fusion sur `beta` :
+postgres). Chaque étape est déployée à la main, explicitement, après fusion sur `beta`, revue
+acceptée et contrôles GitHub verts sur le SHA déployé (voir « Contrôles automatiques ») :
 
 ```bash
 ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr \
@@ -210,22 +211,65 @@ ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr \
   de redémarrage en boucle. Si le cache Docker sert une ancienne version du frontend :
   `docker compose build --no-cache frontend`.
 
-### Tests dans le build
+### Contrôles automatiques (GitHub Actions, toute branche sauf `main`)
 
-- **Frontend** : `frontend/Dockerfile` exécute `npm run test` (vitest) **avant** `npm run build`
-  (`tsc -b && vite build`) : un test rouge ou une erreur TypeScript bloque l'image. 76 tests au
-  2026-12-09 (`lib/money`, `lib/status`, `lib/quotes`, `lib/documentLines`, `shell/nav`).
-- **Backend** : pytest n'est pas lancé au build. À la main :
-  `docker compose exec api pytest tests/ -v`. Tests présents : `tests/test_executions.py`,
-  `tests/services/test_auth_service.py`.
+Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest`, ni build).
+
+- **Déclenchement** : tout envoi (push) sur une branche autre que `main` lance le workflow
+  `Verification` (`.github/workflows/verification.yml`), sans action humaine. Droits du jeton en
+  lecture seule (`contents: read`), aucun secret du dépôt, déclenchement `push` seulement.
+- **Job `frontend`** (Node 22) : `npm ci` depuis `package-lock.json`, `npm run type-check`
+  (`tsc --noEmit`), `npm run test` (vitest), `npm run build` (`tsc -b && vite build`). Une étape
+  en échec n'empêche pas les suivantes de tourner (inventaire complet en un passage), mais le job
+  reste en échec.
+- **Job `backend`** (Python 3.12) : `pip install -r backend/requirements.txt`, tests de la
+  commande de vérification (`pytest scripts/`), puis `pytest tests/ -v -rs` dans `backend/`.
+  Base : service PostgreSQL 18 (`postgres:18-alpine`) créé pour l'exécution et détruit avec elle,
+  joint par `localhost` ; valeurs de configuration factices (`DATABASE_URL` vers cette base,
+  `SECRET_KEY`, `SUPABASE_JWT_SECRET`, `APP_ENV=test`). Aucune migration Alembic jouée. Aucun test
+  actif ne se connecte à cette base (les tests actifs simulent les services) ; elle ne peut pas
+  joindre la base du serveur.
+- **Non lancés ici** : ruff, mypy `--strict`, couverture (décision D1 de
+  `docs/usine/integration-continue/spec.md`) ; ESLint (inutilisable sans `eslint.config.*`) ;
+  construction des images Docker.
+- **Lire le résultat** (par SHA) : `gh run list --branch <branche>`, `gh run view <id>`
+  (`--log-failed` pour les échecs), ou
+  `gh api "repos/{owner}/{repo}/commits/<sha>/check-runs"`.
+- **Barrière de déploiement** : `.claude/usine/config.json`, `verification_cmd` =
+  `python3 scripts/ci_status.py`. Lancée par `usine.py verif`, elle interroge GitHub sur les
+  contrôles du SHA de `HEAD` et rend 0 seulement si `frontend` et `backend` existent, sont terminés
+  et ont réussi, et qu'aucun autre contrôle de ce SHA n'est en échec, annulé ou hors délai. Refus
+  (code 1, message avec le SHA) si le commit n'est pas envoyé, si un contrôle manque, est en cours
+  (pas d'attente) ou n'est pas vert, si GitHub est injoignable ou `gh` non authentifié. Sans cette
+  vérification, `usine.py garde` refuse toute commande `docker compose up`. Un envoi de plusieurs
+  commits n'a de contrôles que sur le dernier.
+- Mesuré le 2026-12-11 sur `c7d2e6a` (exécution 48749575077, 59 s) : vitest 24 fichiers, 300
+  tests passés ; `tsc` et build verts (avertissement de taille : un morceau de plus de 500 kB) ;
+  pytest 36 passés, 14 désactivés (`tests/test_executions.py`, classe `TestWorkflowsIntegration`,
+  « Necessite une session BDD async »), 0 échec ; `scripts/` 12 passés.
+
+### Tests dans le build Docker
+
+- **Frontend** : `frontend/Dockerfile` (Node 22 Alpine, `npm install`) exécute `npm run test`
+  (vitest) **avant** `npm run build` : un test rouge ou une erreur TypeScript bloque l'image au
+  déploiement. Ce n'est plus la première ligne de contrôle : les mêmes tests et le même build
+  tournent avant, chez GitHub.
+- **Backend** : pytest n'est pas lancé au build. Sur le serveur,
+  `docker compose exec api pytest tests/ -v` reste possible mais teste le code déjà déployé ; ce
+  n'est plus la référence et cela ne compte pas pour la barrière. Tests présents :
+  `tests/test_executions.py`, `tests/services/test_auth_service.py`,
+  `tests/services/test_invoices.py`.
 
 ### Phase prod (cible) : GitHub Actions
 
 Fichiers `.github/workflows/ci.yml` (sur PR vers `main` / `develop` : ruff, mypy `--strict`,
-pytest avec couverture >= 80 %, `npm ci`, `type-check`, vitest) et `deploy.yml` (sur push `main` :
-build et push des images API et frontend sur GHCR, puis SSH et `docker compose pull/up`).
-**Non opérationnel en l'état** (constaté, non modifié : on ne touche pas aux workflows sans
-instruction) :
+pytest avec couverture >= 80 %, `npm ci`, `type-check`, vitest ; pas de build) et `deploy.yml`
+(sur push `main` : build et push des images API et frontend sur GHCR, puis SSH et
+`docker compose pull/up`). Ils sont distincts de `verification.yml` (contrôles de `beta` et des
+branches de travail, ci-dessus) et n'ont pas été modifiés par lui. **`deploy.yml` est non
+opérationnel en l'état** (constaté, non modifié : on ne touche pas aux workflows sans
+instruction ; `ci.yml` ne reçoit volontairement pas `workflow_call`, cela rendrait `deploy.yml`
+exécutable et toucherait la production) :
 - `deploy.yml` appelle `ci.yml` comme workflow réutilisable, mais `ci.yml` ne déclare pas
   `workflow_call` ;
 - `deploy.yml` utilise `docker-compose.prod.yml`, qui n'existe pas, et l'utilisateur SSH `deploy`,

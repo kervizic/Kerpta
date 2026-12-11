@@ -151,9 +151,13 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
   `validation.ts`). L'ancien code (`formStyles.ts`, `formatting.ts`, composants @fluid
   inutilisés) et 9 dépendances inutilisées (dont `zod` et `react-hook-form`) sont supprimés.
   **État au 2026-12-11** : le code de l'étape 7 (commits `1375374` à `f7c47aa`) est sur `beta`
-  et relu, mais n'a jamais été construit (ni `tsc`, ni vitest, ni `vite build`) ni déployé ; le
-  serveur de test sert toujours `e555cc9` (fin de l'étape 6). Build, déploiement et vérification
-  à l'écran attendent l'autorisation d'Emmanuel.
+  et relu ; `tsc`, vitest (24 fichiers, 300 tests) et `npm run build` sont verts chez GitHub sur
+  `c7d2e6a`, qui le contient (exécution 48749575077). Il n'est pas déployé : le serveur de test
+  sert toujours `e555cc9` (fin de l'étape 6). Déploiement et vérification à l'écran attendent
+  l'autorisation d'Emmanuel.
+- Contrôles automatiques : tout envoi sur une branche autre que `main` lance chez GitHub le
+  workflow `Verification` (jobs `frontend` et `backend`) ; la barrière de déploiement de l'usine
+  exige ces contrôles verts sur le SHA (`scripts/ci_status.py`). Détail : spec 07.
 - Validation des saisies : le serveur (Pydantic) fait référence ; côté front, règles de format et
   de bornes dans `lib/validation.ts` (remises 0 à 100 %, taux de TVA 0 à 20, ordre des dates,
   email, adresse web, taux et capital positifs), message sous le champ, envoi désactivé.

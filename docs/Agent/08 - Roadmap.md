@@ -20,8 +20,8 @@ Décisions qui priment sur les anciennes versions de ce document :
 ## Refonte UI (spec 19) : code écrit, livraison de l'étape 7 en attente
 
 Le frontend est réécrit à neuf (`docs/Agent/19 - Refonte UI.md`). Toutes les étapes sont écrites
-et relues sur `beta` ; l'étape 7 n'est ni construite ni déployée (autorisation d'Emmanuel
-attendue).
+et relues sur `beta` ; l'étape 7 est compilée, testée et construite chez GitHub (`c7d2e6a`)
+mais pas déployée (autorisation d'Emmanuel attendue).
 
 - [x] Étape 0 : assainir (code mort, dépôt, état du VPS)
 - [x] Étape 1 : stack (Tailwind v4, shadcn Radix, motion, Inter, tokens)

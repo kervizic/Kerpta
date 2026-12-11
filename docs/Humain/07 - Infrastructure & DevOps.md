@@ -46,9 +46,13 @@ Pendant la phase beta, chaque modification est fusionnée sur la branche `beta`,
 
 Il n'y a plus de déploiement automatique déclenché à chaque envoi de code : ce mécanisme avait démarré tous les services en cascade et provoqué l'incident de la base de données. Il a été retiré.
 
-Les **tests de l'interface** (calculs de montants, statuts, filtres, menu) tournent à chaque construction du frontend : si un test échoue, la nouvelle version n'est pas construite et l'ancienne reste en ligne. Les tests du backend se lancent à la main sur le serveur.
+**Chaque envoi de code est contrôlé automatiquement chez GitHub**, sur `beta` comme sur toute branche de travail (seule `main` est à part). Deux contrôles tournent sans action humaine : l'interface (vérification des types, environ 300 tests, construction complète de la version de production) et le serveur (tests du backend, avec une base de données jetable créée pour l'occasion puis détruite, sans aucun accès aux vraies données). Le résultat est rattaché à chaque version du code et se consulte sur GitHub. Rien ne se lance sur l'ordinateur de travail.
 
-Pour la phase de production, des automatismes GitHub Actions sont écrits (tests sur chaque demande de fusion, construction et déploiement à chaque fusion sur `main`), mais ils ne fonctionnent pas encore en l'état : ils font référence à un fichier de configuration et à un utilisateur qui n'existent pas sur le serveur. Ils seront réparés avant la mise en service.
+**Pas de déploiement sans contrôles verts** : avant de mettre une version sur le serveur de test, l'usine demande à GitHub le résultat des contrôles de cette version exacte. Si un contrôle a échoué, est encore en cours, ou si la version n'a pas été envoyée, le déploiement est refusé. Dans le doute (GitHub injoignable), il est refusé aussi.
+
+Les tests de l'interface tournent encore une fois à la construction sur le serveur : si l'un échoue, la nouvelle version n'est pas construite et l'ancienne reste en ligne. Les tests du backend peuvent toujours être relancés sur le serveur, mais ce n'est plus la référence.
+
+Pour la phase de production, des automatismes GitHub Actions sont écrits (tests stricts sur chaque demande de fusion, construction et déploiement à chaque fusion sur `main`), mais le déploiement ne fonctionne pas encore en l'état : il fait référence à un fichier de configuration et à un utilisateur qui n'existent pas sur le serveur. Il sera réparé avant la mise en service.
 
 ---
 

@@ -1,14 +1,19 @@
 # Refonte UI étape 7 : clôture
 Statut : en attente du propriétaire
 
-**État au 2026-12-11 (clôture des specs)** : T1 à T10 écrites et acceptées par le relecteur
-(commits `1375374` à `f7c47aa` sur `beta`). **Rien n'est construit ni déployé** : l'exploitant a
-refusé le build de contrôle et le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE`
-dans la demande d'Emmanuel (règle de niveau 3 de son `CLAUDE.md` global ; un marqueur ajouté par
-l'orchestrateur ne vaut pas). `tsc`, vitest et `vite build` n'ont jamais tourné sur ce code ;
-https://kerpta.fr sert toujours `e555cc9`. En attente d'Emmanuel : l'autorisation de build et de
-déploiement sur le serveur de test, puis la vérification à l'écran T11. Les critères prouvés par
-recherche dans le code sont cochés avec leur preuve ; les autres restent `[ ]` avec leur raison.
+**État au 2026-12-11** : T1 à T10 écrites et acceptées par le relecteur (commits `1375374` à
+`f7c47aa` sur `beta`). **Compilé, testé et construit chez GitHub, pas déployé.** Les contrôles
+automatiques (`docs/usine/integration-continue/spec.md`) ont tourné sur `c7d2e6a`, qui contient
+tout le code de l'étape : exécution 48749575077 verte, `npm ci` passé, `tsc --noEmit` sans
+erreur, vitest 24 fichiers et 300 tests passés, `npm run build` (`tsc -b && vite build`) terminé
+(« built in 7.68s », avertissement : un morceau de plus de 500 kB). Aucune erreur révélée, aucune
+correction faite. Le déploiement (et le build Docker du serveur, Node Alpine avec `npm install`)
+n'a pas eu lieu : l'exploitant le refuse faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la
+demande d'Emmanuel (règle de niveau 3 de son `CLAUDE.md` global ; un marqueur ajouté par
+l'orchestrateur ne vaut pas). https://kerpta.fr sert toujours `e555cc9`. En attente d'Emmanuel :
+l'autorisation de déploiement sur le serveur de test, puis la vérification à l'écran T11. Les
+critères prouvés par recherche dans le code ou par un test exécuté sont cochés avec leur preuve ;
+les autres restent `[ ]` avec leur raison.
 
 **Avancé sans validation préalable, à la demande d'Emmanuel du 2026-12-11 (« Fini tout on fera
 les tests après !! »).** Les décisions marquées « déléguée » ont été tranchées par l'orchestrateur
@@ -181,11 +186,11 @@ code pour les critères qui portent sur le code lui-même, compte rendu de l'exp
 du code n'est jamais la preuve d'un comportement. Un critère qui demande une vraie session reste
 `[ ]` avec la mention « non vérifié connecté ».
 
-**Tests vitest** : ils tournent dans le build Docker du frontend sur le serveur de test
-(`frontend/Dockerfile` : `RUN npm run test` avant `RUN npm run build`, qui lance aussi
-`tsc -b` ; un échec bloque le build). L'image finale (nginx) ne contient pas node : on ne peut pas
-les relancer dans le conteneur en marche. Preuve = le journal du build, dont l'exploitant rapporte
-le nombre de fichiers et de tests passés.
+**Tests vitest** : ils tournent chez GitHub à chaque envoi (workflow `Verification`, job
+`frontend` : `tsc --noEmit`, `npm run test`, `npm run build`), et de nouveau dans le build Docker
+du frontend au déploiement (`frontend/Dockerfile` : `RUN npm run test` avant `RUN npm run build`).
+Preuve = le journal d'une exécution GitHub sur un SHA qui contient le code (nombre de fichiers et
+de tests passés), ou le journal du build Docker rapporté par l'exploitant.
 
 **Fichiers des registres** (exclus des recherches de valeurs en dur et de tirets) :
 `components/ui/`, `components/sidebar-app/` (sauf ses noms accessibles, critère B3),
@@ -199,7 +204,7 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 ### A. Ancienne interface (point 1)
 - [x] A1. `lib/formStyles.ts` et `lib/formatting.ts` n'existent plus ; `grep -rn "formStyles\|formatting'" frontend/src` ne renvoie rien. Preuve : `.captures/step7/statique/recherches.txt` (orchestrateur, 2026-12-11, recherche vide).
 - [x] A2. Chaque fichier de `frontend/src` hors `main.tsx`, `router.tsx`, `index.css`, `vite-env.d.ts`, des tests et des fichiers d'entrée des pages est importé par au moins un autre fichier (liste des fichiers orphelins vide, produite par l'architecte ou le relecteur et jointe à la preuve). Preuve : `.captures/scripts/orphans_step7.py` (orchestrateur, 2026-12-11) ne liste que `main.tsx` et `vite-env.d.ts`.
-- [x] A3. `package.json` ne contient plus `zod`, `react-hook-form`, `@hookform/resolvers`, `react-day-picker`, `date-fns`, `@testing-library/react`, `@testing-library/jest-dom`, `@tanstack/react-table`, `@base-ui/react` (sauf ceux que l'architecte montre importés) ; aucune dépendance ajoutée ; `package-lock.json` régénéré en cohérence ; `vite.config.ts` ne cite plus de paquet retiré. Preuve : `recherches.txt` (0 occurrence des 9 paquets dans `package.json` et `vite.config.ts`) ; lecture de l'analyste le 2026-12-11 : aucun des 7 paquets non hissés n'a d'entrée `node_modules/...` dans le verrou, `react-day-picker` et `date-fns` n'y figurent que comme dépendances de `@daypicker/react`. Cohérence du verrou avec `npm install` non éprouvée par un build.
+- [x] A3. `package.json` ne contient plus `zod`, `react-hook-form`, `@hookform/resolvers`, `react-day-picker`, `date-fns`, `@testing-library/react`, `@testing-library/jest-dom`, `@tanstack/react-table`, `@base-ui/react` (sauf ceux que l'architecte montre importés) ; aucune dépendance ajoutée ; `package-lock.json` régénéré en cohérence ; `vite.config.ts` ne cite plus de paquet retiré. Preuve : `recherches.txt` (0 occurrence des 9 paquets dans `package.json` et `vite.config.ts`) ; lecture de l'analyste le 2026-12-11 : aucun des 7 paquets non hissés n'a d'entrée `node_modules/...` dans le verrou, `react-day-picker` et `date-fns` n'y figurent que comme dépendances de `@daypicker/react`. Cohérence du verrou éprouvée : `npm ci` (qui refuse un verrou incohérent avec `package.json`) puis `npm run build` passés chez GitHub sur `c7d2e6a` (exécution 48749575077).
 - [x] A4. Chaque dépendance d'exécution restante de `package.json` est importée dans `src/`, `index.css` ou `vite.config.ts` ; chaque dépendance de développement restante est importée, ou citée par un fichier de configuration (`vite.config.ts`, `tsconfig*.json`...) ou par un script de `package.json` (recherche jointe à la preuve). Les outils de développement (TypeScript, `@types/*`, Vite, Vitest, ESLint...) ne sont jamais importés : seul compte qu'une config ou un script s'en serve. Constat à porter au tableau à la clôture : `npm run lint` est inutilisable (ESLint 9 sans fichier `eslint.config.*`), `eslint` et `@typescript-eslint/*` ne servent donc à rien aujourd'hui ; non retirés dans cette étape. Preuve : recherche du développeur et du relecteur de T1 (`1375374`, accepté) ; constat ESLint porté au tableau.
 - [x] A5. `index.css` ne contient plus de classe utilisée par aucun fichier (`.reveal-*`, `.typeset` et leurs `@keyframes`). Preuve : `recherches.txt` (recherche vide).
 - [x] A6. Aucun identifiant ni nom de fichier de `frontend/src` hors fichiers des registres ne contient `Legacy` ou `legacy` (par exemple `legacySizeAliases` de `components/ui/button.tsx` reste). Preuve : `recherches.txt` (vide hors registres).
@@ -210,13 +215,13 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 - [ ] B2. Au clavier dans la coque (aperçu `tableau-de-bord`), le sélecteur d'organisation et chaque entrée de la barre latérale atteints par Tab ont un contour de focus visible : `outline` ou `box-shadow` non nul sur l'élément focalisé, ou calque de focus visible qui recouvre l'élément focalisé (position et taille du calque mesurées, capture). Les entrées sans contour au relevé du 2026-12-11 (sélecteur d'organisation, Tableau de bord, Clients, Fournisseurs, Salariés, Journal, Ma structure) figurent nommément dans la mesure. En attente du déploiement (autorisation d'Emmanuel requise). Cause trouvée en T4 (voir Écarts) : lignes des groupes repliés atteignables par Tab ; corrigée par `inert`.
 - [ ] B3. Aucun nom accessible anglais dans la coque, hors liste explicite des noms portés par `components/ui/` qui n'acceptent pas de propriété (relevé de l'arbre d'accessibilité Playwright de l'aperçu `tableau-de-bord`, desktop et 390 px, barre latérale ouverte, menu du compte et sélecteur ouverts). En attente du déploiement (autorisation d'Emmanuel requise). Noms de `sidebar-app` passés en français (T4) ; noms anglais restants de `components/ui/` listés dans les écarts.
 - [x] B4. `'__none__'` (ou la constante qui le remplace) n'est défini qu'une fois dans `frontend/src` (recherche par motif). Preuve : `recherches.txt` (une occurrence, `NO_VALUE` de `components/blocks/controls.tsx`).
-- [ ] B5. Une seule liste de régimes de TVA dans `src/lib/` ; l'onboarding (aperçu `onboarding`, étape créer) et Ma structure (aperçu `reglages-structure`) affichent les mêmes quatre libellés, « Franchise en base de TVA » compris. Partie code faite (`VAT_REGIMES` de `lib/organization.ts` seule liste, importée par `CreateStep` ; libellés figés par `organization.test.ts`, test écrit, non exécuté) ; affichage : en attente du déploiement (autorisation d'Emmanuel requise).
+- [ ] B5. Une seule liste de régimes de TVA dans `src/lib/` ; l'onboarding (aperçu `onboarding`, étape créer) et Ma structure (aperçu `reglages-structure`) affichent les mêmes quatre libellés, « Franchise en base de TVA » compris. Partie code faite (`VAT_REGIMES` de `lib/organization.ts` seule liste, importée par `CreateStep` ; libellés figés par `organization.test.ts`, passé chez GitHub sur `c7d2e6a`, exécution 48749575077) ; affichage : en attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] B6. `max-w-6xl` (ou la largeur qui le remplace) n'est écrit qu'à un endroit de `frontend/src` (recherche) ; la barre du haut de la vitrine et le contenu de la page ont le même bord gauche à 1440 px (mesure). Partie code faite (`recherches.txt` : `max-w-6xl` une fois, `PAGE_MAX_WIDTH` de `tokens.ts`) ; mesure : en attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] B7. Une `Section` avec une description et sans titre ni actions affiche la description (démonstration sur `/kit`, capture). En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] B8. Dans l'aperçu `onboarding` (créer), un double clic rapide sur « Créer ma structure » ne déclenche qu'une création (compteur de l'adaptateur factice ou message de l'aperçu) et le bouton reste inactif jusqu'à la fin. Création réelle : non vérifiée connecté. Aperçu : en attente du déploiement (autorisation d'Emmanuel requise).
-- [ ] B9. Règle du délai d'acceptation (2 s après le message, ou à la fin du rechargement des organisations si plus long) couverte par un test vitest ou par l'aperçu `invitation&etat=acceptee` mesuré ; parcours réel non vérifié connecté (aucune route ne crée d'invitation). Test `atLeast` écrit dans `lib/session.test.ts`, non exécuté (pas de build).
+- [x] B9. Règle du délai d'acceptation (2 s après le message, ou à la fin du rechargement des organisations si plus long) couverte par un test vitest ou par l'aperçu `invitation&etat=acceptee` mesuré ; parcours réel non vérifié connecté (aucune route ne crée d'invitation). Preuve : test `atLeast` de `lib/session.test.ts`, passé chez GitHub sur `c7d2e6a` (exécution 48749575077, vitest 300/300). Parcours réel : non vérifié connecté.
 - [ ] B10. Sans vraie session : avec `supabase_access_token=jeton-faux` dans le stockage local, ouvrir `https://kerpta.fr/invite/jeton-fictif_0123456789AB` mène à `/login` et `sessionStorage.pending_invite_token` vaut `jeton-fictif_0123456789AB` (mesure Playwright). Reprise après reconnexion : non vérifiée connecté. Mesure : en attente du déploiement (autorisation d'Emmanuel requise).
-- [ ] B11. Test vitest : deux chargements de modules lancés pour A puis B, la réponse de A arrivant en dernier ; l'état final est celui de B. Test écrit (`stores/moduleStore.test.ts`), non exécuté (pas de build).
+- [x] B11. Test vitest : deux chargements de modules lancés pour A puis B, la réponse de A arrivant en dernier ; l'état final est celui de B. Preuve : `stores/moduleStore.test.ts`, passé chez GitHub sur `c7d2e6a` (exécution 48749575077, vitest 300/300).
 - [ ] B12. Aperçu `tableau-de-bord` : largeur de la barre latérale mesurée avant ouverture d'une fenêtre et après Échap identique (mesure Playwright, desktop). Défaut non reproduit le 2026-12-11 (256 px avant et après, `.captures/step7/avant/rapport.json`) : le critère est satisfait par la même mesure refaite après livraison ; s'il réapparaît, cause écrite dans les écarts. Mesure « après » : en attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] B13. Le pied de la vitrine n'a plus de lien « Documentation » ; chaque lien externe de la vitrine répond 200 ou 30x (`curl` de l'orchestrateur, liste jointe). Lien retiré dans le code (T3) ; `curl` : en attente du déploiement (autorisation d'Emmanuel requise).
 
@@ -225,11 +230,11 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 - [ ] C2. Sur les 19 aperçus et la vitrine, en desktop et à 390 px, le texte affiché (`document.body.innerText`, fenêtres ouvertes comprises pour au moins un document par aperçu de vente) ne contient ni « — » ni « – » (mesure Playwright). En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] C3. Dans une fiche, une valeur absente s'affiche « Non renseigné » (aperçu `imports`, détail d'un import sans référence ; aperçu `reglages-structure`, champ vide en lecture) ; règle couverte par un test vitest si elle passe par une fonction de `src/lib/`. En attente du déploiement (autorisation d'Emmanuel requise) ; règle portée par le bloc `DescriptionList` (`NOT_PROVIDED`), pas par `src/lib/`.
 - [ ] C4. Dans une liste, une valeur absente laisse la cellule vide (aperçu `clients` : client sans email ; aperçu `catalogue` : article sans référence) ; en carte mobile à 390 px, pas de « · » en tête, en fin ou doublé. En attente du déploiement (autorisation d'Emmanuel requise). Écart relevé à la clôture hors listes : `LineMapper` laisse un « · » final quand `issue_date` manque (voir Écarts).
-- [ ] C5. Aucun nom accessible ne contient « Non renseigné », un tiret seul ou un « de » orphelin (relevé de l'arbre d'accessibilité de l'aperçu `factures`). En attente du déploiement (autorisation d'Emmanuel requise) ; `invoicePdfLabel` testé dans `invoices.test.ts` (écrit, non exécuté).
+- [ ] C5. Aucun nom accessible ne contient « Non renseigné », un tiret seul ou un « de » orphelin (relevé de l'arbre d'accessibilité de l'aperçu `factures`). En attente du déploiement (autorisation d'Emmanuel requise) ; `invoicePdfLabel` testé dans `invoices.test.ts` (passé chez GitHub sur `c7d2e6a`) ; le relevé de l'arbre d'accessibilité reste à faire.
 
 ### D. Validation des saisies (point 4)
 - [x] D1. `inventaire-saisies.md` est à jour du code livré (saisies Z1 à Z10 passées en code L). Fait à la clôture (analyste, 2026-12-11), d'après le code de `f7c47aa`.
-- [ ] D2. Chaque règle Z1 à Z10 est une fonction pure de `src/lib/` couverte par des tests vitest qui passent dans le build : cas nominal, bornes (0, 100, 20, même date), une valeur hors borne, vide. Fonctions écrites dans `lib/validation.ts`, tests écrits dans `validation.test.ts` ; non exécutés (pas de build, autorisation d'Emmanuel requise).
+- [x] D2. Chaque règle Z1 à Z10 est une fonction pure de `src/lib/` couverte par des tests vitest qui passent dans le build : cas nominal, bornes (0, 100, 20, même date), une valeur hors borne, vide. Preuve : fonctions de `lib/validation.ts`, tests de `validation.test.ts` (un `describe` par règle Z1 à Z10, vide, bornes et hors borne ; lu par l'analyste), passés chez GitHub sur `c7d2e6a` (exécution 48749575077, vitest 300/300, suivi de `npm run build` vert). Le build Docker du serveur, qui les relance, n'a pas eu lieu.
 - [ ] D3. Aperçu `devis` : une remise de ligne à 150 affiche « La remise doit être comprise entre 0 et 100 % » et le devis ne s'enregistre pas ; à 100, pas de message. En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] D4. Aperçu `devis` : une date d'expiration la veille de la date d'émission affiche le message de Z4 ; aperçu `factures` : même essai sur l'échéance (Z5). En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] D5. Aperçu `reglages-vente` : taux 25, taux « abc » et taux déjà présent refusés avec leur message ; taux 2,1 accepté. En attente du déploiement (autorisation d'Emmanuel requise).
@@ -242,7 +247,7 @@ et le bloc @fluid généré de `index.css`. L'architecte corrige cette liste s'i
 ### E. Type attachement (point 5)
 - [ ] E1. Aperçu `devis` : « Nouveau devis », la liste « Type de document » ne propose pas « Attachement » ; le filtre Type de la liste non plus (capture). En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] E2. Aperçu `devis` : un devis fictif de type `attachement` (ajouté aux données de l'aperçu) s'ouvre, son type affiche « Attachement », il s'enregistre sans changer de type. Devis fictif `q8` passé en `attachement` (T9) ; mesure : en attente du déploiement (autorisation d'Emmanuel requise).
-- [ ] E3. Règle de filtrage des types couverte par un test vitest (type `attachement` absent des choix, présent seulement si c'est le type du devis ouvert). Test `quoteTypeOptions` écrit dans `quotes.test.ts`, non exécuté (pas de build).
+- [x] E3. Règle de filtrage des types couverte par un test vitest (type `attachement` absent des choix, présent seulement si c'est le type du devis ouvert). Preuve : test `quoteTypeOptions` de `quotes.test.ts`, passé chez GitHub sur `c7d2e6a` (exécution 48749575077, vitest 300/300).
 - [x] E4. Aucun fichier de `backend/` modifié par l'étape (diff de l'étape). Preuve : `recherches.txt` (diff `94ff193..f7c47aa` : aucun fichier `backend/`).
 
 ### F. Vérification d'ensemble (point 7)
@@ -257,13 +262,13 @@ Sur les 19 aperçus, la vitrine `/` et `/kit` :
 - [ ] F8. Aucun appel à `/api/` depuis les aperçus et la vitrine (mesure réseau Playwright). En attente du déploiement (autorisation d'Emmanuel requise).
 
 ### G. Specs, fiche, tableau (points 8 et 9)
-- [x] G1. Les specs de référence de la liste plus bas décrivent l'état livré ; plus aucune ne dit « refonte en cours », ni ne demande ou n'interdit `formStyles.ts` comme s'il existait, ni ne cite Zod pour le frontend. Fait à la clôture : 00, 01, 03, 08, 19, 19b, 19c, 19d, 19e, `docs/00 - AGENT.md`, `docs/Humain/` 00, 01, 03, 08, `CLAUDE.md`, `.claude/rules/architecture.md` et `agents.md`, ligne d'avertissement du prompt EXECUTIONS. Recherche de l'analyste (« refonte en cours », `formStyles`, `Zod`) : ne restent que des mentions historiques (suppression faite, étapes passées) et le corps du prompt EXECUTIONS, couvert par son avertissement. Chaque spec dit que le code de l'étape 7 n'est ni construit ni déployé. Hors liste et non modifié : `CHECKPOINT.md` (journal historique), mémoire de l'orchestrateur.
+- [x] G1. Les specs de référence de la liste plus bas décrivent l'état livré ; plus aucune ne dit « refonte en cours », ni ne demande ou n'interdit `formStyles.ts` comme s'il existait, ni ne cite Zod pour le frontend. Fait à la clôture : 00, 01, 03, 08, 19, 19b, 19c, 19d, 19e, `docs/00 - AGENT.md`, `docs/Humain/` 00, 01, 03, 08, `CLAUDE.md`, `.claude/rules/architecture.md` et `agents.md`, ligne d'avertissement du prompt EXECUTIONS. Recherche de l'analyste (« refonte en cours », `formStyles`, `Zod`) : ne restent que des mentions historiques (suppression faite, étapes passées) et le corps du prompt EXECUTIONS, couvert par son avertissement. Chaque spec dit que le code de l'étape 7 est vérifié chez GitHub (`c7d2e6a`) mais pas déployé (mis à jour le 2026-12-11 à la clôture de l'intégration continue). Hors liste et non modifié : `CHECKPOINT.md` (journal historique), mémoire de l'orchestrateur.
 - [x] G2. `docs/Agent/19 - Refonte UI.md` : étape 7 cochée, section « Écarts décidés pendant l'étape 7 » et rapport final (ce qui est livré, ce qui reste à vérifier connecté, renvois). Fait (sections 4, 13, 14) ; la ligne de l'étape 7 dit « code livré sur `beta` et relu, build, déploiement et vérification à l'écran en attente de l'autorisation d'Emmanuel » au lieu d'une coche pleine.
 - [ ] G3. `.claude/usine/fiche.md` : section 6 (état des lieux) remesurée à la date de la clôture (lignes backend et frontend, tests, fichiers les plus gros, commits) ; les mentions devenues fausses de la refonte en cours (section 2, ligne « Moins de 300 lignes » de la section 7) corrigées ; section 5 (zones critiques) et `config.json` non modifiés (diff). Fait : sections 2, 6 et 7 réécrites, section 5 et `config.json` non touchés par l'analyste. Reste ouvert : les commits sur 30 jours ne sont pas remesurés (l'analyste n'a pas d'accès à `git log` ; valeur du 2026-12-10 laissée et signalée comme telle).
 - [x] G4. `docs/usine/TABLEAU.md`, colonne « À faire » : chaque défaut de la section « Défauts backend à porter au tableau » y figure, et les relevés de l'étape 6 traités sont retirés de la liste (les renvoyés y restent avec leur raison). Fait à la clôture : les 12 défauts (dont `users.last_login_at` en tête, correction demandée par Emmanuel), Z11 à Z13, relevés des revues de l'étape 7 ; tous les relevés de l'étape 6 sont traités par l'étape et retirés (ceux qui attendent une mesure à l'écran sont dans les critères `[ ]` de cette spec et dans la carte « En attente du propriétaire »).
 
 ### H. Livraison (point 10)
-- [ ] H1. Build Docker du frontend vert sur le serveur de test (journal : vitest et `tsc -b` passés, nombre de tests rapporté) ; déploiement sur `beta` du seul service frontend ; rien sur `main`. Non fait : l'exploitant a refusé le build et le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande d'Emmanuel. Rien sur `main` (vrai).
+- [ ] H1. Build Docker du frontend vert sur le serveur de test (journal : vitest et `tsc -b` passés, nombre de tests rapporté) ; déploiement sur `beta` du seul service frontend ; rien sur `main`. Non fait : l'exploitant refuse le déploiement faute du marqueur `AUTORISATION-HORS-PERIMETRE` dans la demande d'Emmanuel. Déjà prouvé chez GitHub sur `c7d2e6a` (exécution 48749575077) : `npm ci`, `tsc --noEmit`, vitest 24 fichiers / 300 tests, `npm run build` verts ; reste le build Docker du serveur (Node Alpine, `npm install`), qui n'est pas le même environnement. Rien sur `main` (vrai).
 - [ ] H2. `curl` 200 sur `/`, `/login`, `/callback`, `/kit` et les 19 aperçus ; aucun conteneur en redémarrage. En attente du déploiement (autorisation d'Emmanuel requise).
 - [ ] H3. Captures desktop et 390 px, clair et sombre, des 19 aperçus et de la vitrine, hors git. En attente du déploiement (autorisation d'Emmanuel requise) ; seules les captures « avant » existent (`.captures/step7/avant/`).
 
@@ -360,11 +365,12 @@ ici.
 ## Questions
 
 ### Bloquantes
-- **Q1 (clôture, 2026-12-11)** : Emmanuel autorise-t-il le build et le déploiement du seul
-  service frontend sur le serveur de test ? L'exploitant ne le fera qu'avec, dans la demande
+- **Q1 (clôture, 2026-12-11)** : Emmanuel autorise-t-il le déploiement (build Docker compris) du
+  seul service frontend sur le serveur de test ? `tsc`, vitest et le build sont déjà verts chez
+  GitHub sur `c7d2e6a` ; la barrière de l'usine exige ces contrôles verts sur le SHA déployé. L'exploitant ne le fera qu'avec, dans la demande
   d'Emmanuel, le marqueur littéral `AUTORISATION-HORS-PERIMETRE: serveur de test kerpta.fr
   (/opt/kerpta, service frontend)`. Réponse par défaut : aucune (sans marqueur, rien ne part).
-  Ensuite : vérification à l'écran T11, et correction en voie courte si le build échoue.
+  Ensuite : vérification à l'écran T11, et correction en voie courte si le build Docker échoue.
 
 À la rédaction : aucune. Rien d'irréversible : suppressions de fichiers et de dépendances, libellés, contrôles de
 saisie se défont par un retour au commit précédent ; aucune donnée ni aucun contrat d'API ne
@@ -421,7 +427,8 @@ vu à l'écran.
   sidebar », titre masqué « Sidebar » du tiroir mobile, infobulles « Expand » / « Collapse »,
   « Toggle Sidebar » (masqué aux lecteurs d'écran) ; « Peek sidebar » non utilisé. À signaler au
   registre @fluid.
-- Toute la vérification à l'écran, le build et le déploiement (voir l'état en tête).
+- Toute la vérification à l'écran, le build Docker du serveur et le déploiement (voir l'état en
+  tête). `tsc`, vitest et `npm run build` sont faits chez GitHub.
 
 **Ajouté**
 - Devis fictif `q8` de `pages/kit/previewApi.ts` passé en `attachement` (prévu par E2, dans un
@@ -471,3 +478,11 @@ vu à l'écran.
   exécuté » pour B9, B11, D2, E3), A7, B1, B5, B6 (partie code faite), F5 (sources faites),
   G3 (commits non remesurés), H1 à H3. Section « Écarts entre prévu et livré » ajoutée ;
   `inventaire-saisies.md`, specs de référence, fiche et tableau mis à jour.
+- 2026-12-11 : report des preuves de l'intégration continue (analyste, mode 2, à la clôture de
+  `docs/usine/integration-continue/`). Exécution GitHub 48749575077 sur `c7d2e6a` (contient
+  `1375374` à `f7c47aa`) : `npm ci`, `tsc --noEmit`, vitest 24 fichiers / 300 tests, `npm run build`
+  verts ; aucune erreur révélée. Preuves admises élargies au journal d'une exécution GitHub.
+  Critères passés à `[x]` : B9, B11, D2, E3 (tests exécutés). Notes mises à jour sans changement
+  de case : A3 (verrou éprouvé par `npm ci`), B5, C5, H1. Statut inchangé (« en attente du
+  propriétaire ») : déploiement et vérification à l'écran attendent toujours le marqueur
+  d'Emmanuel ; Q1 ne porte plus que sur le déploiement.

@@ -6,9 +6,10 @@ Philosophie : aussi simple que Google Search ou un iPhone. Une action, un écran
 
 > **Refonte terminée côté code** : le détail (règles, kit de blocs, étapes, décisions) est dans
 > `docs/Agent/19 - Refonte UI.md`. Ce document décrit le code de la branche `beta` au
-> 2026-12-11 (étapes 0 à 7). **Le code de l'étape 7 (commits `1375374` à `f7c47aa`) n'a encore
-> été ni construit ni déployé** : le serveur de test sert la fin de l'étape 6 (`e555cc9`) tant
-> qu'Emmanuel n'a pas autorisé le build et le déploiement.
+> 2026-12-11 (étapes 0 à 7). **Le code de l'étape 7 (commits `1375374` à `f7c47aa`) est compilé,
+> testé (vitest, 300 tests) et construit chez GitHub sur `c7d2e6a`, mais pas déployé** : le
+> serveur de test sert la fin de l'étape 6 (`e555cc9`) tant qu'Emmanuel n'a pas autorisé le
+> déploiement.
 
 ---
 

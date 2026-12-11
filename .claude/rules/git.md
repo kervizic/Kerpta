@@ -13,8 +13,9 @@
 - Jamais de push direct sur main ou develop
 
 ## Deploiement VPS
-- Le deploy est gere par l'agent `usine-exploitant`, apres revue acceptee par `usine-relecteur` (barriere de l'usine)
-- Apres chaque push sur beta d'un contenu relu : l'exploitant se connecte au VPS et deploie
+- Le deploy est gere par l'agent `usine-exploitant`, apres revue acceptee par `usine-relecteur` ET verification reussie sur ce contenu exact (barriere de l'usine)
+- La verification (`python3 ~/.claude/usine/usine.py verif`, commande `python3 scripts/ci_status.py`) exige que les controles GitHub `frontend` et `backend` du SHA de HEAD soient termines et verts : pousser d'abord, attendre la fin (`gh run watch`), puis `verif`. Commit non pousse, controles en cours ou rouges, GitHub injoignable = refus, et `usine.py garde` refuse alors tout `docker compose up`
+- Apres chaque push sur beta d'un contenu relu et aux controles verts : l'exploitant se connecte au VPS et deploie
 - Connexion SSH :
   - Priorite : `ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr`
   - Backup (Tailscale) : `ssh -i ~/.ssh/kerpta_deploy claude@100.118.236.48`

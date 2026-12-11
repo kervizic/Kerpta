@@ -1,6 +1,6 @@
 # Fiche usine - Kerpta
 
-Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
+Rédigée le 2026-12-10 à partir du dépôt (branche `beta`, commit `b42ba51`) ; sections 2, 6 et 7 remises à jour le 2026-12-11 (`f7c47aa`) ; sections 2, 3, 6, 7 et 8 remises à jour le 2026-12-11 (`c7d2e6a`, intégration continue). Les conventions du projet restent dans `CLAUDE.md` et `.claude/rules/` : cette fiche ne les répète pas, elle dit comment l'usine s'y applique.
 
 ## 1. Projet
 
@@ -10,20 +10,22 @@ SaaS français de facturation et de comptabilité pour TPE, indépendants et art
 
 - Backend : Python 3.12, FastAPI, SQLAlchemy 2 asynchrone en `text()`, PostgreSQL 18 avec isolation par `organization_id`, Celery. Logique métier dans `backend/app/services/` uniquement.
 - Frontend : React 19, TypeScript strict, Tailwind v4, kit de blocs `frontend/src/components/blocks/`, logique pure dans `frontend/src/lib/`.
-- **Specs de référence** par module : `docs/Agent/` (01 à 19), avec `00 - Contexte Implémenté.md` pour l'état réel du code. L'analyste les met à jour à la clôture de chaque fonctionnalité. Refonte de l'interface : `docs/Agent/19 - Refonte UI.md` (étapes 0 à 7 écrites ; l'étape 7 attend build, déploiement et vérification à l'écran, autorisation d'Emmanuel requise).
+- **Specs de référence** par module : `docs/Agent/` (01 à 19), avec `00 - Contexte Implémenté.md` pour l'état réel du code. L'analyste les met à jour à la clôture de chaque fonctionnalité. Refonte de l'interface : `docs/Agent/19 - Refonte UI.md` (étapes 0 à 7 écrites ; l'étape 7 est compilée, testée et construite chez GitHub sur `c7d2e6a`, et attend le déploiement sur le serveur de test et la vérification à l'écran, autorisation d'Emmanuel requise).
 - Documents de travail de l'usine (spec et plan d'une fonctionnalité, tableau, incidents) : `docs/usine/`.
 
 ## 3. Vérifier
 
-- Rien ne tourne en local : pas de serveur, pas d'installation, pas de `tsc`, pas de tests (règle du projet).
-- Les tests backend tournent dans le conteneur du serveur de test, donc **sur le code déjà déployé**.
-- L'intégration continue (`.github/workflows/ci.yml` : ruff, mypy, pytest avec couverture à 80 %, tsc, vitest) ne se déclenche que sur une demande de fusion vers `main` ou `develop`. Le travail se fait par envoi direct sur `beta` : elle ne tourne donc pas.
-- Conséquence : `verification_cmd` est vide. Aujourd'hui, seule la revue protège un déploiement. C'est le chantier n°1.
+- Rien ne tourne en local : pas de serveur, pas d'installation, pas de `tsc`, pas de build, pas de tests (règle du projet). Les contrôles tournent chez GitHub.
+- Tout envoi sur une branche autre que `main` lance `.github/workflows/verification.yml` : job `frontend` (`npm ci`, `tsc --noEmit`, vitest, `npm run build`) et job `backend` (pytest de `scripts/`, puis de `backend/tests/` avec une base PostgreSQL 18 jetable, valeurs factices, aucun secret). Pas de ruff, mypy ni couverture (décision D1, au tableau). Exécution complète : environ 1 minute.
+- `verification_cmd` = `python3 scripts/ci_status.py` : `usine.py verif` ne pose sa marque que si `frontend` et `backend` sont terminés et verts sur le SHA exact de `HEAD` et qu'aucun autre contrôle de ce SHA n'est en échec. Commit non envoyé, contrôles absents, en cours ou rouges, GitHub injoignable ou `gh` non authentifié : refus, sans attente.
+- Pratique : committer, envoyer, attendre la fin des contrôles (`gh run watch`), puis `verif`. Un envoi groupé n'a de contrôles que sur son dernier commit. Une branche de travail est contrôlée comme `beta`.
+- Les tests backend peuvent encore être lancés dans le conteneur du serveur de test, mais sur le code déjà déployé : ce n'est plus la référence.
+- `ci.yml` (ruff, mypy, couverture, tsc, vitest) reste réservé aux demandes de fusion vers `main` ou `develop`.
 
 ## 4. Livrer
 
 - Un worktree par sujet (`../kerpta-<sujet>`), fusion vers `beta`, envoi immédiat.
-- Test : `beta` puis déploiement sur le serveur par SSH (`git pull` + `docker compose up -d --build` des seuls services modifiés). Procédure et contrôles : `.claude/rules/git.md`.
+- Test : `beta`, contrôles GitHub verts et `usine.py verif` sur le SHA, revue acceptée, puis déploiement sur le serveur par SSH (`git pull` + `docker compose up -d --build` des seuls services modifiés). Procédure et contrôles : `.claude/rules/git.md`.
 - Production : `main`, par GitHub Actions. Accord explicite d'Emmanuel requis.
 - Retour arrière : redéployer le commit précédent de `beta`. Une migration Alembic doit avoir son `downgrade`, sinon décision du propriétaire.
 
@@ -54,7 +56,7 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 | Frontend `src/` | 289 fichiers, 47 353 lignes, dont 2 900 de tests et 16 332 dans `components/ui/` (registres) ; 44 453 hors tests (57 637 le 2026-12-10) |
 | Tests backend | 3 fichiers, 662 lignes, 50 tests dont 14 désactivés (`pytest.mark.skip`) |
 | Services avec un fichier de test | 3 sur 19 (`executions`, `auth_service`, `invoices`) |
-| Tests frontend | 24 fichiers (22 dans `src/lib/`, `shell/nav.test.ts`, `stores/moduleStore.test.ts`), environ 300 cas ; ceux ajoutés par l'étape 7 jamais exécutés (pas de build) |
+| Tests frontend | 24 fichiers (22 dans `src/lib/`, `shell/nav.test.ts`, `stores/moduleStore.test.ts`), 300 cas, tous passés chez GitHub sur `c7d2e6a` (exécution 48749575077) |
 | `float(` dans les services | 22 occurrences (`document_import` 13, `import_to_catalog` 5, `catalog` 2, `mail_service` 1, `pdf` 1) |
 | Plus gros fichiers backend | `billing.py` 1 593, `document_import.py` 1 328, `pdf.py` 1 269, `executions.py` 1 199, `mail_service.py` 1 137 |
 | Plus gros fichiers frontend écrits pour Kerpta | `lib/imports.ts` 631, `blocks/DataList.tsx` 596, `index.css` 572, `pages/KitPage.tsx` 549, `imports/LineMapper.tsx` 473 ; pages applicatives : 16 fichiers, la plus longue 209 (`DashboardPage.tsx`) |
@@ -68,13 +70,13 @@ les lignes fichier par fichier (recherche par motif) : méthode un peu différen
 | Tests obligatoires pour tout calcul financier | Aucun test backend sur les calculs de `billing`, `invoices`, `quotes`, ni sur `numbering` (le seul test de `invoices` porte sur « Marquer payée ») |
 | Un fichier de test par service | 3 sur 19 |
 | Montants en `Decimal`, jamais `float` | `float(` sur des prix dans `catalog.py` et des totaux dans `document_import.py` (à examiner un par un : une conversion pour l'affichage peut être légitime) |
-| Contrôles avant fusion | L'intégration continue ne tourne pas sur `beta` |
-| Spec 19 : « on ne passe à la suivante que si le build Docker du frontend passe sur le VPS » | L'étape 7 de la refonte UI est sur `beta` sans avoir jamais été construite : le build n'a lieu qu'au déploiement, qui demande l'autorisation d'Emmanuel |
+| Contrôles avant fusion | Les contrôles de `beta` ne lancent ni ruff, ni mypy, ni la couverture (décision D1, au tableau) ; les 14 tests désactivés ne tournent pas et aucun test actif n'utilise la base jetable |
+| Spec 19 : « on ne passe à la suivante que si le build Docker du frontend passe sur le VPS » | L'étape 7 est construite chez GitHub (`npm run build` vert sur `c7d2e6a`), mais le build Docker sur le serveur n'a pas eu lieu : il vient au déploiement, qui demande l'autorisation d'Emmanuel |
 | `npm run lint` (ESLint) | Inutilisable : ESLint 9 sans fichier `eslint.config.*` |
 
 ## 8. Premiers chantiers
 
-1. **Faire tourner l'intégration continue à chaque envoi sur `beta` et sur les branches de travail**, puis régler `verification_cmd` pour qu'elle lise son résultat. Demande une instruction explicite d'Emmanuel (règle : ne pas modifier `.github/workflows/`). Tant que ce n'est pas fait, aucun test ne protège un déploiement.
+1. **Intégration continue et `verification_cmd`** : en place depuis le 2026-12-11 (`2c3aa88`, `c7d2e6a` ; `docs/usine/integration-continue/spec.md`). Suites au tableau : ruff, mypy et couverture bloquants, import de toute l'application backend, activation des 14 tests sur la base jetable.
 2. **Tests de `numbering.py`** : petit, légal, et facile à casser sans le voir.
 3. **Tests des calculs de `billing.py`, `invoices.py`, `quotes.py`** : TVA par taux, arrondis, remises, totaux, cas limites. Caractériser le comportement actuel avant toute modification.
 4. **Examiner les 22 `float(`** et corriger ceux qui portent sur des montants stockés ou calculés.
