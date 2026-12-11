@@ -76,7 +76,7 @@ connecté sans appartenance à l'organisation concernée.
 | 4 | `POST /organizations` | 409 « Une organisation avec ce SIRET existe déjà sur Kerpta » | Non : oracle d'existence sur un SIRET exact, de même portée que la recherche exacte retenue (D6) | Conservée, risque résiduel noté (D6) |
 | 5 | `GET /invitations/{token}`, `POST /invitations/{token}/accept` | Nom de l'organisation, rôle, expiration, adresse attendue | Non : jeton secret de 32 octets, porteur légitime de l'invitation | Conservées |
 | 6 | `POST /ai/ocr`, `/ai/ocr-vlm`, `/ai/extract-document` | Rien : `require_permission("imports:write")` contrôle l'appartenance | Non | Sans objet |
-| 7 | `GET/PATCH /organizations/{id}`, `/enrich`, `/logo`, `/modules`, `/shareholders…`, `GET /join-requests`, `/review` | Rien : appartenance (et rôle ou permission) contrôlée | Non | Sans objet |
+| 7 | `GET/PATCH /organizations/{id}`, `/enrich`, `/logo`, `/modules`, `/shareholders…`, `GET /join-requests`, `/review` | Rien : appartenance (et rôle ou permission) contrôlée avant toute lecture ou écriture ; 403 « Vous n'êtes pas membre de cette organisation », sauf `GET /organizations/{id}` : 404 « Organisation introuvable ou accès refusé » (jointure sur `organization_memberships`, même réponse qu'un identifiant inconnu) | Non | Sans objet |
 | 8 | Routes métier `api/routes/` (clients, catalogue, devis, suivi, contrats, factures, réglages de facturation, stockage, pièces jointes, imports) | Rien d'après le décompte : chaque route passe par `get_org_context` ou `require_permission` | Non | Sans objet. L'accès par identifiant de ressource d'une autre organisation (IDOR) n'est pas audité ici |
 | 9 | `GET /companies/search`, `GET /companies/{siren}` | Données publiques SIRENE / data.gouv, pas les organisations Kerpta | Non | Sans objet |
 | 10 | `GET /config/me`, `GET /config/providers`, `GET /platform/content…` | L'utilisateur lui-même, la liste des fournisseurs OAuth, le contenu de la vitrine ; aucune lecture de `organizations` | Non | Sans objet |
@@ -93,9 +93,9 @@ Le schéma est celui que produisent les migrations du dépôt, sans modification
 
 Preuves : sauf mention contraire, exécution `Verification` 48780871867 sur `2e0af14` (frontend et
 backend verts) ; fichiers `backend/tests/test_organization_search.py` (« recherche ») et
-`backend/tests/test_ai_membership.py` (« IA »). Les SHA et exécutions viennent des notes de
-livraison relues ; l'analyste n'a pas relancé `git` ni `gh` (pas d'accès shell), il a lu le code
-et les tests à `2e0af14`.
+`backend/tests/test_ai_membership.py` (« IA »). Les SHA, exécutions et nombres de tests cités
+viennent des notes de livraison et ont été confirmés par le relecteur à la revue de clôture ;
+l'analyste a lu le code et les tests à `2e0af14`.
 
 ### CA1 - Le défaut est reproduit avant d'être corrigé
 
@@ -214,8 +214,9 @@ compte connecté sans aucune appartenance. (Fixture `orgs` de « recherche » : 
   `backend/app/setup/` et `backend/app/main.py`) et figurent en tête de « À faire » du tableau
   comme sujet séparé prioritaire (D11). Preuve : les six commits du sujet, relus, ne touchent que
   `backend/tests/`, `frontend/src/` (onboarding, aperçu du kit), `backend/app/organizations/` et
-  `backend/app/api/routes/ai.py` ; `git diff 2fa8446 2e0af14 --stat` non relancé par l'analyste,
-  à confirmer par le relecteur à la fusion (T7). Sujet `/setup/*` en tête de « À faire ».
+  `backend/app/api/routes/ai.py` ; `git diff 2fa8446 2e0af14 --stat` ne liste rien sous
+  `backend/app/setup/` ni `backend/app/main.py` (confirmé par le relecteur à la revue de
+  clôture). Sujet `/setup/*` en tête de « À faire ».
 
 ### CA5 - Contrôles verts
 
@@ -232,8 +233,10 @@ compte connecté sans aucune appartenance. (Fixture `orgs` de « recherche » : 
 - [x] 6.1 `docs/Agent/05 - Utilisateurs & Droits.md` : parcours « Rejoindre une structure » et
   « Demande de rattachement à une organisation supplémentaire » (recherche par SIREN ou SIRET
   exact) ; règle écrite : ce qu'un compte non membre peut obtenir d'une organisation (nom, SIREN,
-  identifiant, sur SIREN exact, et rien d'autre) ; la phrase « Il ne peut accéder à aucune donnée
-  tant que… » rendue exacte. Miroir `docs/Humain/05` mis à jour.
+  identifiant, sur SIREN exact, et rien d'autre ; 403, ou 404 pour `GET /organizations/{id}` ;
+  exception super-admin, lignes 11 et 12 du recensement, avec renvoi au défaut `/setup/*` en
+  attente) ; la phrase « Il ne peut accéder à aucune donnée tant que… » rendue exacte. Miroir
+  `docs/Humain/05` mis à jour.
 - [x] 6.2 `docs/Agent/19e - Inventaire fonctionnel Entree et vitrine.md` : points 46, 47 et 48
   (textes, règle de saisie, fichiers qui les portent) ; constat H5 marqué corrigé, avec le commit.
 - [x] 6.3 `docs/Agent/17 - Intelligence Artificielle.md` (routes IA réservées aux membres) et
@@ -412,3 +415,11 @@ de la même zone, n'est pas touché (D11, CA4.4).
   CA5.1 (fusion à venir) ; écarts notés ; comportement de l'écran et contrats décrits dans leur
   état livré ; specs de référence 01, 05, 07, 17, 19e, `docs/Humain/` 01, 05, 07, fiche,
   `testing.md` et tableau mis à jour ; sujet au tableau en « En attente du propriétaire ».
+- 2026-12-11 : correction de la clôture après refus du relecteur (`b5f8c21`). Spec 05 (et miroir
+  humain) : la règle « ce qu'un compte non membre peut obtenir » disait 403 partout et « rien
+  d'autre » sans exception ; elle dit maintenant 403, ou 404 pour `GET /organizations/{id}`,
+  l'exception super-admin (`/api/admin/ai/usage`, `/usage/{org_id}`, `enrich-orgs`) et renvoie au
+  défaut `/setup/*` (D11). Vérifié dans le code : les autres routes `/organizations/{org_id}/…`
+  répondent 403 à un non-membre. Recensement ligne 7 précisée (404). CA6.1 précisé ; preuves et
+  CA4.4 : mentions « à confirmer par le relecteur » levées, confirmées par lui. Aucun critère
+  d'acceptation du code ne change.
