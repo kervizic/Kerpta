@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Onboarding, rejoindre : recherche d'une structure par nom ou SIREN, choix,
+// Onboarding, rejoindre : recherche d'une structure par SIREN ou SIRET exact, choix,
 // message facultatif (limite du serveur), envoi de la demande. Aucune
 // notification n'est envoyee : les textes n'en promettent pas (P10).
 
@@ -57,7 +57,7 @@ export function JoinStep({ onBack, onSent }: JoinStepProps) {
   return (
     <Section
       title="Rejoindre une structure"
-      description="Recherchez par nom ou SIREN, puis envoyez votre demande à la structure."
+      description="Saisissez le SIREN (9 chiffres) ou le SIRET (14 chiffres) de la structure, puis envoyez votre demande."
       actions={
         <Button variant="ghost" leadingIcon={ArrowLeft} onClick={onBack}>
           Retour
@@ -67,7 +67,7 @@ export function JoinStep({ onBack, onSent }: JoinStepProps) {
       {selected ? (
         <Section
           title={selected.org_name}
-          description={selected.org_siren ? `SIREN ${selected.org_siren}` : undefined}
+          description={`SIREN ${selected.org_siren}`}
           actions={
             <Button variant="tertiary" onClick={() => setSelected(null)}>
               Changer
@@ -96,12 +96,12 @@ export function JoinStep({ onBack, onSent }: JoinStepProps) {
         </Section>
       ) : (
         <div className="flex flex-col gap-4">
-          <Field label="Nom ou SIREN de la structure" hideLabel error={searchError || undefined}>
+          <Field label="SIREN (9 chiffres) ou SIRET (14 chiffres) de la structure" hideLabel error={searchError || undefined}>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <TextInput
                   value={query}
-                  placeholder="Nom de l'entreprise ou SIREN…"
+                  placeholder="SIREN (9 chiffres) ou SIRET (14 chiffres)"
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -126,7 +126,7 @@ export function JoinStep({ onBack, onSent }: JoinStepProps) {
                   options: results.map((r) => ({
                     key: r.org_id,
                     label: r.org_name,
-                    detail: r.org_siren ? `SIREN ${r.org_siren}` : undefined,
+                    detail: `SIREN ${r.org_siren}`,
                     aside: 'Sélectionner',
                     onSelect: () => setSelected(r),
                   })),
