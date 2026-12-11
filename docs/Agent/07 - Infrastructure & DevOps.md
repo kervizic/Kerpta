@@ -115,6 +115,59 @@ Sauvegarde logique à chaud (alternative) :
 docker exec kerpta-postgres pg_dump -U postgres -d kerpta | gzip > /opt/kerpta/backups/kerpta-$(date +%Y%m%d).sql.gz
 ```
 
+### Sauvegarde automatique vers S3 (prévue : plus tard, sur accord d'Emmanuel)
+
+Demande d'Emmanuel du 2026-12-11, notée pour plus tard. **Rien n'est construit** : pas de
+sauvegarde automatique, Celery Beat ne tourne pas (voir « Services Docker Compose »), crontab de
+`claude` vide. Le moyen de planification sera choisi par l'architecte le moment venu.
+
+**Besoin** : une sauvegarde automatique et régulière des données de Kerpta, envoyée hors du VPS
+sur un stockage S3, avec une restauration réellement essayée.
+
+**À sauvegarder** (vérifié dans `docker-compose.yml` et le code le 2026-12-11) :
+- la base `kerpta` : données de l'application **et** comptes de l'authentification. GoTrue se
+  connecte à la même base (`GOTRUE_DB_DATABASE_URL` = `.../${POSTGRES_DB:-kerpta}?search_path=auth`),
+  ses tables sont dans le schéma `auth`. Elle contient aussi des secrets en clair : identifiants
+  S3 de plateforme (`platform_config.api_keys`), connexions de stockage des organisations
+  (`organization_storage_configs`), clés des fournisseurs IA. Les logos sont en base
+  (`organization_logos.logo_b64`) ;
+- la base `litellm` du même serveur PostgreSQL (configuration du proxy IA, `STORE_MODEL_IN_DB`) ;
+- les rôles PostgreSQL (objets globaux, hors des bases) ;
+- hors PostgreSQL, **à trancher par Emmanuel** : le fichier `/opt/kerpta/.env` (secrets du serveur,
+  identifiants OAuth écrits par l'assistant `/setup`), qui ne peut partir que chiffré ;
+- non concernés : Redis (file d'attente et résultats Celery, pas de donnée de référence ; à
+  confirmer par l'architecte) ; le code (dépôt git).
+
+**Fichiers produits et importés** : ils ne sont pas sur le VPS. PDF générés (`services/pdf.py`,
+`billing.py`), pièces jointes, RIB et fichiers d'import sont envoyés par `upload_document`
+(`services/storage.py`) sur le **S3 unique de plateforme** ; la base n'en garde que l'URL. Sans S3
+de plateforme configuré, `upload_document` rend `None` et le fichier n'est pas conservé. Une
+sauvegarde de la base seule restaure donc des liens vers ce S3 : la protection des fichiers
+(versionnement ou copie du compartiment) est une question pour Emmanuel, ci-dessous.
+
+**Critères proposés** :
+- une sauvegarde par jour, sans intervention ;
+- chiffrée avant de quitter le VPS (obligatoire, ne serait-ce que pour les secrets contenus dans la
+  base) ;
+- espace S3 dédié, avec des identifiants qui ne servent qu'à cela, jamais dans le dépôt ;
+- règle de conservation appliquée automatiquement ;
+- un échec se voit : alerte envoyée à Emmanuel (moyen à choisir), pas seulement une ligne de
+  journal ;
+- restauration complète essayée dans une base temporaire (bases `kerpta` et `litellm`, rôles),
+  avec un contrôle de contenu (par exemple version Alembic et nombre de lignes de tables clés), et
+  rejouée régulièrement ;
+- procédure de sauvegarde et de restauration écrite ici et dans `docs/Humain/07`.
+
+**Questions ouvertes pour Emmanuel** (réponse par défaut entre parenthèses) :
+- quel S3 : celui de la plateforme ou un espace séparé, par exemple OVH Object Storage (un espace
+  séparé, chez un autre fournisseur ou au moins un autre compte que le S3 des fichiers) ;
+- durée de conservation (7 sauvegardes quotidiennes, 4 hebdomadaires, 12 mensuelles) ;
+- où garder la clé de chiffrement (hors du VPS et hors du S3 de sauvegarde, dans le gestionnaire
+  de mots de passe d'Emmanuel ; sans elle, aucune restauration possible) ;
+- le `.env` fait-il partie de la sauvegarde (oui, chiffré) ;
+- les fichiers du S3 de plateforme demandent-ils leur propre protection (activer le versionnement
+  du compartiment chez son fournisseur, sans copie par Kerpta).
+
 ### Restauration (procédure du 2026-12-09)
 
 1. Arrêter : `cd /opt/kerpta && docker compose stop api worker frontend supabase-auth postgres`.

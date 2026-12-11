@@ -5,15 +5,21 @@ Une seule fonctionnalité en cours à la fois.
 ## À faire
 
 - **`users.last_login_at` pas mis à jour à chaque connexion** (constaté en base le 2026-12-10 ; Emmanuel demande la correction). Seul l'upsert de `core/security.py` `get_current_user_info` l'écrit, et il ne sert qu'à la création d'organisation, à l'acceptation d'invitation et à la demande de rattachement. Zone critique « isolation et droits » : test obligatoire
-- Faire tourner l'intégration continue sur `beta` et régler `verification_cmd` (fiche, point 1) - demande une instruction explicite d'Emmanuel
+- **Sauvegarde automatique vers S3** - plus tard, **sur accord d'Emmanuel** (demande du 2026-12-11, spec seulement, aucun code). Besoin, périmètre et critères proposés : `docs/Agent/07 - Infrastructure & DevOps.md`, section « Sauvegarde automatique vers S3 ». À sauvegarder : base `kerpta` (application et comptes GoTrue, schéma `auth`, vérifié dans le compose), base `litellm`, rôles PostgreSQL ; `.env` à trancher. Les fichiers (PDF, pièces jointes, imports) sont sur le S3 de plateforme, pas sur le VPS. Questions ouvertes pour Emmanuel : quel S3 (plateforme ou espace séparé, par exemple OVH Object Storage) ; conservation (proposition 7 jours, 4 semaines, 12 mois) ; où garder la clé de chiffrement ; le `.env` en fait-il partie ; protection propre des fichiers du S3 de plateforme. Aujourd'hui : aucune sauvegarde automatique, Celery Beat ne tourne pas, moyen de planification à choisir par l'architecte
+- Rendre bloquants sur `beta` ruff, mypy `--strict` et la couverture à 80 % (écartés du vert par la décision D1 de `docs/usine/integration-continue/spec.md`)
+- Décisions d'Emmanuel du 2026-12-11, à réaliser (chacune passe d'abord par l'analyste, elles changent un comportement) :
+  - Remise globale : déduite des totaux enregistrés, du PDF et du Factur-X (zones critiques montants et facture électronique)
+  - Import IA : bloquer « Valider et créer » tant qu'aucune ligne n'est mappée
+  - Stockage : masquer Google Drive, OneDrive et Dropbox tant qu'ils ne fonctionnent pas
+  - Garder le parcours « Rejoindre une structure » (les demandes de rattachement restent donc à rendre traitables, pas à retirer)
 - Défauts backend (aucun corrigé par la refonte UI) :
-  - Relevés de l'inventaire 19e : statuts expiré/en retard/partiel jamais posés, aucune route de création d'invitation, demandes de rattachement non traitables, liste des organisations visible par tout compte connecté, inscription ouverte (`GOTRUE_DISABLE_SIGNUP=false`), `total_pages` absent des listes, remise globale non déduite des totaux
+  - Relevés de l'inventaire 19e : statuts expiré/en retard/partiel jamais posés, aucune route de création d'invitation, demandes de rattachement non traitables, liste des organisations visible par tout compte connecté, `total_pages` absent des listes, remise globale non déduite des totaux (décision du 2026-12-11 ci-dessus). L'inscription ouverte (`GOTRUE_DISABLE_SIGNUP=false`) n'est pas un défaut : c'est un choix d'Emmanuel (2026-12-11)
   - Situations : `total_vat` enregistré à 0 (`executions.py`, `_calc_document_totals`), TTC = HT dans la liste du Suivi et les exports, alors que la facture issue applique la TVA
   - Situations : un `PATCH` des lignes perdrait « % précédent » et « déjà facturé » (`ExecutionLineIn`) ; les lignes d'une situation existante sont en lecture seule côté front
   - Import IA : valider en « commande » appelle `import_as_order`, qui écrit dans la table `orders` supprimée en 0030 ; même constat pour les factures récurrentes (à revérifier)
-  - Import IA : sans ligne mappée, le document est créé sans lignes (`corrected_json` seul) ; averti à l'écran
+  - Import IA : sans ligne mappée, le document est créé sans lignes (`corrected_json` seul) ; averti à l'écran (décision du 2026-12-11 : bloquer, voir ci-dessus)
   - Factures : `InvoiceOut` n'expose pas `execution_document_id` (point 110 de `19b`)
-  - Stockage : `POST /storage/connect` ne renvoie jamais `auth_url` (Google Drive, OneDrive, Dropbox) et enregistre une connexion vide ; `use_sftp` ignoré
+  - Stockage : `POST /storage/connect` ne renvoie jamais `auth_url` (Google Drive, OneDrive, Dropbox) et enregistre une connexion vide ; `use_sftp` ignoré (décision du 2026-12-11 : masquer ces trois fournisseurs, voir ci-dessus)
   - Clés API : `PUT /config/external-keys` remplace toute la configuration S3, un secret vide l'efface
   - IA : `PUT /ai/providers/{id}` écrit `api_key` même vide (contourné côté front)
   - Devis (Z13) : le schéma limite `document_type` à `devis`, `bpu`, `attachement`, alors que les Réglages permettent de créer d'autres types (422 à l'enregistrement ; lu dans le code, non essayé)
@@ -37,7 +43,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-(aucune)
+- **Intégration continue sur `beta`** (`docs/usine/integration-continue/spec.md`, statut : prête) - contrôles frontend (`tsc`, vitest, build) et backend (pytest sur base jetable) à chaque envoi sur toute branche sauf `main`, et `verification_cmd` qui refuse si les contrôles du SHA de `HEAD` ne sont pas tous verts (absent ou en cours = refus). Instruction explicite d'Emmanuel du 2026-12-11 : modification de `.github/workflows/` autorisée pour cela seulement ; rien sur `main`, la production ni le serveur de test. Les erreurs révélées sur l'étape 7 seront corrigées en voie courte puis reportées dans sa spec
 
 ## En attente du propriétaire
 
