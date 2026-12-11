@@ -291,7 +291,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | id | UUID PK | |
 | organization_id | UUID FK | |
 | client_id | UUID FK clients | |
-| number | VARCHAR(50) UNIQUE | DV-YYYY-NNNN selon document_type |
+| number | VARCHAR(50) | DV-YYYY-NNNN ; unique par organisation, et aussi unique toutes organisations confondues (voir « Numérotation : unicité et verrou ») |
 | document_type | VARCHAR(100) DEFAULT 'Devis' | intitulé choisi parmi organizations.quote_document_types (Devis, BPU, Attachement…) |
 | show_quantity | BOOLEAN DEFAULT true | false = quantité masquée + totaux masqués (BPU) |
 | contract_id | UUID FK contracts | nullable — contrat parent auquel ce devis/attachement/avenant est rattaché |
@@ -347,7 +347,8 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | situation_id | UUID FK situations | nullable — si générée depuis une situation d'avancement |
 | is_situation | BOOLEAN DEFAULT false | true = facture de situation (avancement) |
 | situation_number | INTEGER | nullable — numéro de situation (1, 2, 3…) relatif au contrat |
-| number | VARCHAR(50) UNIQUE | PF-YYYY-NNNN (proforma, à la création) puis FA-YYYY-NNNN (à la validation) / AV-YYYY-NNNN (avoir, à la validation) |
+| number | VARCHAR(50) | nullable ; FA-YYYY-NNNN (facture) ou AV-YYYY-NNNN (avoir), attribué à la validation ; unique par organisation, et aussi unique toutes organisations confondues (voir « Numérotation : unicité et verrou ») |
+| proforma_number | VARCHAR(50) | nullable ; PF-YYYY-NNNN, attribué à la création du brouillon ; aucune contrainte d'unicité |
 | is_credit_note | BOOLEAN DEFAULT false | avoir |
 | credit_note_for | UUID FK invoices | nullable |
 | status | ENUM | draft/sent/partial/paid/overdue/cancelled |
@@ -781,7 +782,7 @@ Demande de signature DocuSeal — table centrale polymorphique, partagée par to
 | organization_id | UUID FK organizations | |
 | client_id | UUID FK clients | nullable |
 | supplier_id | UUID FK suppliers | nullable |
-| number | VARCHAR(50) UNIQUE | CT-YYYY-NNNN |
+| reference | VARCHAR(50) | CT-YYYY-NNNN ; unique toutes organisations confondues, sans contrainte par organisation (voir « Numérotation : unicité et verrou ») |
 | title | VARCHAR(255) | intitulé libre du contrat |
 | type | ENUM | client/supplier/employment/nda/other |
 | status | ENUM | draft/active/awaiting_signature/signed/terminated/expired |
@@ -1162,6 +1163,7 @@ CREATE INDEX idx_memberships_user      ON organization_memberships(user_id);
 CREATE INDEX idx_memberships_org       ON organization_memberships(organization_id);
 CREATE UNIQUE INDEX idx_invoice_number ON invoices(organization_id, number);
 CREATE UNIQUE INDEX idx_quote_number   ON quotes(organization_id, number);
+-- Voir aussi « Numérotation : unicité et verrou » ci-dessous (uniques globales créées par 0001)
 -- Signature électronique
 CREATE INDEX idx_signature_requests_doc     ON signature_requests(document_type, document_id);
 CREATE INDEX idx_signature_requests_org     ON signature_requests(organization_id, status);
@@ -1212,6 +1214,50 @@ CREATE INDEX idx_suppliers_company_siren ON suppliers(company_siren) WHERE compa
 CREATE INDEX idx_clients_country ON clients(country_code);
 CREATE INDEX idx_suppliers_country ON suppliers(country_code);
 ```
+
+### Numérotation : unicité et verrou
+
+Règle métier : spec 01, « Numérotation des documents ». Code : `services/numbering.py` (`generate_number`,
+`lock_sequence`, `sequence_lock_key`), et `services/executions.py` (`_next_number`) pour BC, BL, AT, SA.
+
+**Attribution.** Le numéro suivant d'une séquence (organisation, préfixe, année) est
+`MAX(4 derniers caractères) + 1` sur les numéros de l'organisation qui commencent par `<préfixe>-<année>-`,
+au format `NNNN` (4 chiffres). La lecture du `MAX` se fait sous un verrou de la séquence.
+
+**Verrou de séquence.** `pg_advisory_xact_lock(key1, key2)`, forme à deux clés `integer`, pris dans la
+transaction de l'appelant et tenu jusqu'à son `COMMIT` ou `ROLLBACK` : l'appelant écrit le document dans
+la même transaction, avant de la valider. Clés : les 8 premiers octets du SHA-256 du texte
+`kerpta-numbering:<organization_id en UUID minuscule>:<préfixe>:<année>`, lus en deux entiers signés de
+32 bits (octets 0 à 3, puis 4 à 7). Le calcul est le même dans tout processus et sur toute machine,
+indépendant de `PYTHONHASHSEED` : deux processus qui numérotent la même séquence prennent le même verrou.
+Interdit : `hash()` de Python pour une clé de verrou (tiré au hasard à chaque démarrage de processus).
+Une seule règle de calcul, dans `numbering.py`, utilisée aussi par `executions.py`. Deux séquences
+différentes qui tomberaient sur les mêmes clés s'attendraient inutilement, sans erreur.
+La forme à deux clés occupe un espace de verrous distinct de la forme à une clé `bigint` : aucune clé de
+numérotation ne peut se confondre avec `SETUP_LOCK_KEY = 2**31` de l'assistant `/setup` (spec 07).
+Vérifié par `backend/tests/test_numbering.py` (clés, verrous lus dans `pg_locks`) et
+`backend/tests/test_numbering_concurrency.py` (deux processus du système avec deux `PYTHONHASHSEED`).
+
+**Contraintes d'unicité en base** (d'après les migrations du dépôt ; base du serveur non lue) :
+
+| Séquence | Colonne | Contrainte |
+|---|---|---|
+| FA, AV | `invoices.number` | unique par `(organization_id, number)` (`idx_invoice_number`) et unique sur `number` seul, toutes organisations confondues (0001) |
+| PF | `invoices.proforma_number` | aucune |
+| DV | `quotes.number` | unique par `(organization_id, number)` (`idx_quote_number`) et unique sur `number` seul (0001) |
+| CT | `contracts.reference` | unique sur `reference` seul, sans contrainte par organisation (0001) |
+| BC, BL, AT, SA | `execution_documents.number` | unique par `(organization_id, number)` (0030) |
+| PJ | `attachments.reference` | aucune (0012) |
+
+Les uniques globales sur `invoices.number`, `quotes.number` et `contracts.reference` empêchent une
+organisation d'enregistrer un numéro déjà pris par une autre (par exemple deux `FA-2026-0001`) ; leur
+remplacement par des uniques par organisation, et l'ajout d'uniques sur PF et PJ, attendent une décision
+d'Emmanuel (tableau de l'usine).
+
+**Limites connues** (au tableau) : au-delà de `9999` dans une séquence, le calcul ne relit que les 4 derniers
+caractères et redonne `10000` ; l'année vient de l'horloge du serveur au moment de l'attribution, pas de la
+date d'émission ; supprimer un contrat ou un brouillon d'exécution libère son numéro (réattribué s'il était
+le dernier, sinon un trou) ; pour les pièces jointes, le verrou PJ est tenu pendant l'envoi du fichier au stockage.
 
 ## RLS (Row Level Security)
 

@@ -105,7 +105,7 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Création, envoi PDF/email, suivi statut
 - Statuts : `draft → sent → accepted / refused / expired`
 - Conversion devis → facture en 1 clic
-- Numérotation : `DV-YYYY-NNNN` — automatique, non modifiable
+- Numérotation : `DV-YYYY-NNNN` - automatique, non modifiable (règle commune : section Factures, « Numérotation des documents »)
 - Validité par défaut : 30 jours (paramétrable)
 - Un devis converti est verrouillé (immuable)
 
@@ -137,13 +137,27 @@ Document commercial adressé à un client avant toute commande ou contrat.
 
 ### Factures
 - Création depuis devis ou directe
-- Numérotation proforma : `PF-YYYY-NNNN` — attribué automatiquement à la création (brouillon)
-- Numérotation définitive : `FA-YYYY-NNNN` — attribué à la validation, séquentielle, sans trou, immuable
+- Numérotation proforma : `PF-YYYY-NNNN` - attribué automatiquement à la création (brouillon)
+- Numérotation définitive : `FA-YYYY-NNNN` - attribué à la validation, séquentielle, sans trou, immuable, unique même quand plusieurs processus du serveur valident en même temps (règle commune ci-dessous)
 - Format de sortie : **Factur-X EN 16931** (pas un simple PDF)
 - Statuts : `draft → validated → sent → partial / paid / overdue / cancelled`
 - Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
-- Avoir : `AV-YYYY-NNNN` — attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine
+- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine
 - Relances automatiques configurables
+
+**Numérotation des documents (règle commune).** Un numéro a la forme `<préfixe>-AAAA-NNNN`. Préfixes :
+FA, AV, PF (factures, avoirs, proformas), DV (devis), CT (contrats), PJ (pièces jointes), BC, BL, AT, SA
+(documents d'exécution, spec 18). Une **séquence** est définie par l'organisation, le préfixe et l'année :
+- chaque séquence a son propre compteur (une facture ne fait pas avancer les avoirs, une commande ne fait pas
+  avancer les bons de livraison) ; le premier numéro de l'année est `0001`, le suivant est le plus grand
+  numéro existant de la séquence plus un ;
+- deux documents d'une même séquence demandés au même instant ne reçoivent jamais le même numéro, qu'ils
+  viennent de la même instance de l'api, de plusieurs processus de l'api ou d'une tâche Celery : le second
+  attend que le premier soit enregistré, puis reçoit le numéro suivant. Deux séquences différentes ne
+  s'attendent pas, sauf rarement (attente inutile, jamais un numéro faux). Mécanisme : spec 02, « Numérotation :
+  unicité et verrou » ;
+- une transaction annulée ne consomme pas de numéro ; l'année est celle du jour où le numéro est attribué
+  (horloge du serveur), pas la date d'émission saisie.
 
 **Mentions obligatoires (art. L441-9 Code de commerce) :** numéro unique, date émission, date prestation, identité vendeur (SIRET + TVA), identité acheteur, description, quantité, PU HT, taux TVA, total HT/TVA/TTC, échéance, pénalités de retard, indemnité forfaitaire 40€.
 
@@ -372,7 +386,7 @@ Disponible sur les **factures clients** et les **fiches de paie**.
 
 Un contrat dans Kerpta est une **enveloppe légère** qui regroupe des devis et des avenants. Il n'a pas de lignes propres — sa valeur découle des documents qui lui sont rattachés. Les documents d'exécution (commandes, BL, attachements, situations) sont dans la page **Suivi** (voir section ci-dessus) et liés au contrat via `contract_id`.
 
-**Numérotation :** `CT-YYYY-NNNN`
+**Numérotation :** `CT-YYYY-NNNN` (règle commune : section Factures, « Numérotation des documents »)
 
 **Statuts :** `draft → active → completed / terminated / cancelled`
 

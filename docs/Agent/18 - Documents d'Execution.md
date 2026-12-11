@@ -306,7 +306,7 @@ L'utilisateur peut aussi configurer manuellement.
 
 1. **Un document d'execution n'est modifiable qu'en draft.** Une fois `validated` ou `invoiced`, il est fige.
 
-2. **Numerotation sequentielle par type et par organisation.** BC-2026-0001, BL-2026-0001, AT-2026-0001, SA-2026-0001 — chaque type a son propre compteur.
+2. **Numerotation sequentielle par type, par organisation et par annee.** BC-2026-0001, BL-2026-0001, AT-2026-0001, SA-2026-0001 - chaque type a son propre compteur, qui repart a 0001 chaque annee. Deux documents du meme type crees au meme instant dans une organisation ne recoivent jamais le meme numero, meme depuis deux processus du serveur : le second attend le premier puis recoit le numero suivant. Meme regle et meme verrou que les autres documents (spec 01, « Numérotation des documents » ; spec 02, « Numérotation : unicité et verrou »), appliques par `_next_number` de `services/executions.py` avec `lock_sequence` de `services/numbering.py`. La suppression d'un brouillon libere son numero : reattribue s'il etait le dernier de la sequence, sinon il reste un trou.
 
 3. **Situations sequentielles par contrat.** Une nouvelle situation ne peut etre creee que si la precedente est `invoiced`. Le `situation_number` est auto-incremente par contrat.
 

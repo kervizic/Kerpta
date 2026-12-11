@@ -419,7 +419,9 @@ HS256, `SUPABASE_JWT_SECRET`, expiration si le jeton la porte). Réponses :
 - succès : 200 `{"ok": true, "redirect": "/"}` ; le compte est créé ou mis à jour avec
   `is_platform_admin = true`, et `setup_completed = true` sur la ligne `platform_config`.
 Le contrôle « installation neuve » et l'écriture se font dans une même transaction, sous
-`pg_advisory_xact_lock` (clé `SETUP_LOCK_KEY = 2**31`, hors de la plage de `numbering.py`) : de
+`pg_advisory_xact_lock` (clé `SETUP_LOCK_KEY = 2**31`, forme à une clé `bigint` ; la numérotation
+prend la forme à deux clés `integer`, que PostgreSQL range dans un espace de verrous distinct : aucune
+collision possible, spec 02, « Numérotation : unicité et verrou ») : de
 deux appels simultanés, le second voit le super-admin du premier et n'écrit rien (vérifié à la
 lecture, pas en concurrence réelle). Dès la requête suivante, tout `/setup*` répond 404.
 
