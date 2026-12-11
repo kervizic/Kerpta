@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils'
 import { useInOverlay } from './Overlay'
 import { WEIGHT } from './tokens'
 
+/** Description bornee a ~75 caracteres en text-body (13 px) : 65ch en logeait ~88 en Inter. */
+const DESCRIPTION = 'mt-0.5 max-w-md text-body text-muted-foreground'
+
 /** Vrai dans une Section : une Section imbriquee se rend a plat (pas de carte dans la carte). */
 const InSectionContext = createContext(false)
 
@@ -40,7 +43,7 @@ export function Section({ title, description, actions, flush = false, className,
                   {title}
                 </h2>
               )}
-              {description && <p className="mt-0.5 max-w-prose text-body text-muted-foreground">{description}</p>}
+              {description && <p className={DESCRIPTION}>{description}</p>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>
@@ -59,7 +62,7 @@ export function Section({ title, description, actions, flush = false, className,
                 {title}
               </h2>
             )}
-            {description && <p className="mt-0.5 max-w-prose text-body text-muted-foreground">{description}</p>}
+            {description && <p className={DESCRIPTION}>{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
