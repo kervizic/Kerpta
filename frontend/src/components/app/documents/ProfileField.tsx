@@ -6,10 +6,8 @@
 // et, si fournis, « Modifier le profil » et « Nouveau profil ».
 
 import { Pencil, Plus } from 'lucide-react'
-import { Field, IconButton, SelectInput } from '@/components/blocks'
+import { Field, IconButton, NO_VALUE, SelectInput } from '@/components/blocks'
 import type { BillingProfile } from '@/hooks/useBilling'
-
-const NO_PROFILE = '__none__'
 
 export interface ProfileFieldProps {
   value: string
@@ -22,7 +20,7 @@ export interface ProfileFieldProps {
 
 export function ProfileField({ value, profiles, readOnly, onSelect, onEdit, onCreate }: ProfileFieldProps) {
   const options = [
-    { value: NO_PROFILE, label: 'Aucun' },
+    { value: NO_VALUE, label: 'Aucun' },
     ...profiles.map((p) => ({ value: p.id, label: p.is_default ? `${p.name} (défaut)` : p.name })),
   ]
   return (
@@ -31,9 +29,9 @@ export function ProfileField({ value, profiles, readOnly, onSelect, onEdit, onCr
         <div className="min-w-0 flex-1">
           <SelectInput
             options={options}
-            value={value || NO_PROFILE}
+            value={value || NO_VALUE}
             disabled={readOnly}
-            onValueChange={(id) => onSelect(id === NO_PROFILE ? '' : id)}
+            onValueChange={(id) => onSelect(id === NO_VALUE ? '' : id)}
           />
         </div>
         {!readOnly && value && onEdit && <IconButton label="Modifier le profil" icon={Pencil} onClick={() => onEdit(value)} />}

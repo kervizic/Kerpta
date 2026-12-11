@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Info } from 'lucide-react'
-import { Button, Field, FieldGrid, MoneyInput, Notice, NumberInput, Section, SelectInput, Skeleton, SwitchInput, TextInput, TextLink, TextareaInput } from '@/components/blocks'
+import { Button, Field, FieldGrid, MoneyInput, NO_VALUE, Notice, NumberInput, Section, SelectInput, Skeleton, SwitchInput, TextInput, TextLink, TextareaInput } from '@/components/blocks'
 import { SettingsFormOverlay } from '@/components/app/settings'
 import { useBankAccounts, useBillingProfileMutations, useOrgVatRegime, usePaymentMethods } from '@/hooks/useBilling'
 import {
@@ -23,8 +23,6 @@ import {
   type BillingProfileInput,
   type BillingProfileForm,
 } from '@/lib/billing'
-
-const NONE = '__none__'
 
 export interface BillingProfileOverlayProps {
   open: boolean
@@ -82,9 +80,9 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
               </Field>
               <Field label="Compte bancaire">
                 <SelectInput
-                  options={[{ value: NONE, label: 'Aucun' }, ...(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.label} (${a.iban.slice(-4)})` }))]}
-                  value={form.bankAccountId || NONE}
-                  onValueChange={(v) => set('bankAccountId', v === NONE ? '' : v)}
+                  options={[{ value: NO_VALUE, label: 'Aucun' }, ...(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.label} (${a.iban.slice(-4)})` }))]}
+                  value={form.bankAccountId || NO_VALUE}
+                  onValueChange={(v) => set('bankAccountId', v === NO_VALUE ? '' : v)}
                 />
               </Field>
             </FieldGrid>
@@ -106,9 +104,9 @@ export function BillingProfileOverlay({ open, onOpenChange, profile }: BillingPr
             </FieldGrid>
             <Field label="Mode de règlement">
               <SelectInput
-                options={[{ value: NONE, label: 'Aucun' }, ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label }))]}
-                value={form.paymentMethod || NONE}
-                onValueChange={(v) => set('paymentMethod', v === NONE ? '' : v)}
+                options={[{ value: NO_VALUE, label: 'Aucun' }, ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label }))]}
+                value={form.paymentMethod || NO_VALUE}
+                onValueChange={(v) => set('paymentMethod', v === NO_VALUE ? '' : v)}
               />
             </Field>
           </Section>

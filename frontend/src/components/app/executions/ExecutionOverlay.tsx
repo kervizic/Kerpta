@@ -26,7 +26,7 @@ import {
   DocumentOptionsFields,
   DocumentSummarySection,
   ReadOnlyScope,
-  useLegacyPanels,
+  useDocumentPanels,
 } from '@/components/app/documents'
 import { useVatRates } from '@/hooks/useBilling'
 import { ExecutionFollowUpError, useExecution, useExecutionActions, useSaveExecution } from '@/hooks/useExecutions'
@@ -60,7 +60,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
   const save = useSaveExecution()
   const actions = useExecutionActions()
   const vatRates = useVatRates()
-  const legacy = useLegacyPanels()
+  const panels = useDocumentPanels()
   const [form, setForm] = useState<ExecutionForm | null>(() => (executionId ? null : emptyExecutionForm(defaultType)))
   const [pending, setPending] = useState<Pending>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -189,8 +189,8 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
               readOnly={readOnly}
               creating={creating}
               onPatch={patch}
-              onViewClient={legacy.viewClient}
-              onNewClient={() => legacy.newClient((clientId) => patch({ clientId }))}
+              onViewClient={panels.viewClient}
+              onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
             />
           </Section>
 
@@ -222,7 +222,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
               readOnly={readOnly}
               clientId={form.clientId}
               createsArticles={false}
-              onEditProduct={legacy.editProduct}
+              onEditProduct={panels.editProduct}
             />
           )}
 
@@ -244,7 +244,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
         onConfirm={() => void run('delete', true)}
       />
 
-      {legacy.element}
+      {panels.element}
     </Overlay>
   )
 }

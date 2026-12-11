@@ -5,16 +5,14 @@
 // Sections « Rôles » (modele actif par role, enregistre au choix) et
 // « Fonctionnalités » (bascule enregistree au clic, inactive sans modele de role).
 
-import { Field, Section, SelectInput, SwitchList, toast } from '@/components/blocks'
+import { Field, NO_VALUE, Section, SelectInput, SwitchList, toast } from '@/components/blocks'
 import { useAiMutations } from '@/hooks/useAiConfig'
 import { AI_FEATURES, AI_ROLES, featureState, featuresPayload, rolesPayload, type AiConfig, type AiModel } from '@/lib/ai'
-
-const NONE = '__none__'
 
 export function AiRolesSection({ config, models }: { config: AiConfig | null; models: readonly AiModel[] }) {
   const { updateRoles, updateConfig } = useAiMutations()
   const options = [
-    { value: NONE, label: 'Non configuré' },
+    { value: NO_VALUE, label: 'Non configuré' },
     ...models.filter((m) => m.is_active).map((m) => ({ value: m.id, label: `${m.display_name} (${m.provider_name})` })),
   ]
 
@@ -26,10 +24,10 @@ export function AiRolesSection({ config, models }: { config: AiConfig | null; mo
             <Field key={r.role} label={r.label} description={r.description}>
               <SelectInput
                 options={options}
-                value={config?.roles?.[r.role]?.id || NONE}
+                value={config?.roles?.[r.role]?.id || NO_VALUE}
                 disabled={updateRoles.isPending}
                 onValueChange={(value) =>
-                  updateRoles.mutate(rolesPayload(config, r.role, value === NONE ? '' : value), {
+                  updateRoles.mutate(rolesPayload(config, r.role, value === NO_VALUE ? '' : value), {
                     onSuccess: () => toast.success(`Rôle ${r.role.toUpperCase()} mis à jour`),
                     onError: () => toast.error('Erreur lors de la sauvegarde du rôle'),
                   })

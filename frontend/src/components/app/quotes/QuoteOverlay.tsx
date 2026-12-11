@@ -17,7 +17,7 @@ import {
   DocumentOptionsFields,
   DocumentSummarySection,
   ReadOnlyScope,
-  useLegacyPanels,
+  useDocumentPanels,
 } from '@/components/app/documents'
 import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useFetchProduct } from '@/hooks/useProducts'
@@ -74,7 +74,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
   const downloadPdf = useQuotePdf()
   const [pending, setPending] = useState<QuoteAction>(null)
   const [decision, setDecision] = useState<QuoteDecision | null>(null)
-  const legacy = useLegacyPanels()
+  const panels = useDocumentPanels()
 
   const status = detail.data?.status
   const readOnly = Boolean(quoteId) && !isQuoteEditable(status)
@@ -188,8 +188,8 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               onPatch={patch}
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
-              onViewClient={legacy.viewClient}
-              onNewClient={() => legacy.newClient((clientId) => patch({ clientId }))}
+              onViewClient={panels.viewClient}
+              onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
             />
           </Section>
 
@@ -199,7 +199,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
             readOnly={readOnly}
             clientId={form.clientId}
             columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
-            onEditProduct={legacy.editProduct}
+            onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
           />
 
@@ -228,7 +228,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
         }
       />
 
-      {legacy.element}
+      {panels.element}
     </Overlay>
   )
 }

@@ -21,7 +21,7 @@ type Panel =
   | { kind: 'profile'; profile: BillingProfileInput | null }
   | null
 
-export function useLegacyPanels() {
+export function useDocumentPanels() {
   const qc = useQueryClient()
   const [panel, setPanel] = useState<Panel>(null)
   // Overlays reecrits : l'etat d'ouverture est separe pour laisser jouer la fermeture.

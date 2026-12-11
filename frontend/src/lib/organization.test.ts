@@ -22,6 +22,7 @@ import {
   type EtablissementOut,
   type OrgDetail,
   type Shareholder,
+  VAT_REGIMES,
 } from './organization'
 
 const ORG: OrgDetail = { org_id: 'o1', org_name: 'Exemple', org_siren: '000000000', capital: '1000' }
@@ -85,5 +86,14 @@ describe('ma structure', () => {
     expect(parseShareholderAddress('1 place, Lyon')).toEqual({ voie: '1 place', commune: 'Lyon' })
     expect(parseShareholderAddress('  ')).toBeNull()
     expect(formatShareholderAddress({ voie: '1 place', commune: 'Lyon' })).toBe('1 place, Lyon')
+  })
+
+  it('test_regimes_de_tva_seule_liste', () => {
+    expect(VAT_REGIMES).toEqual([
+      { value: 'none', label: 'Franchise en base de TVA' },
+      { value: 'quarterly', label: 'Trimestriel' },
+      { value: 'monthly', label: 'Mensuel' },
+      { value: 'annual', label: 'Annuel' },
+    ])
   })
 })

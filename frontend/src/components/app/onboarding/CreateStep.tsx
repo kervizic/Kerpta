@@ -8,21 +8,18 @@
 
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, CheckCircle2, CircleAlert, Search } from 'lucide-react'
-import { Button, Field, FieldGrid, Notice, Section, SelectInput, TextInput, TextLink } from '@/components/blocks'
+import { Button, Field, FieldGrid, NO_VALUE, Notice, Section, SelectInput, TextInput, TextLink } from '@/components/blocks'
 import { useCompanySearch, useCreateOrganization } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
 import type { CompanySearchResult } from '@/lib/clients'
 import {
   buildCreateOrgPayload,
   createOrgErrors,
-  ONBOARDING_VAT_REGIMES,
   prefillFromCompany,
   sirenInputError,
   type CreateOrgForm,
 } from '@/lib/onboarding'
-
-// Option vide du regime de TVA : Radix refuse la valeur "", vat_regime part a null.
-const NONE = '__none__'
+import { VAT_REGIMES } from '@/lib/organization'
 
 const EMPTY_FORM: CreateOrgForm = { name: '', legalForm: '', vatRegime: '', email: '', phone: '' }
 
@@ -143,9 +140,9 @@ export function CreateStep({ onBack, onCreated }: CreateStepProps) {
               </Field>
               <Field label="Régime TVA">
                 <SelectInput
-                  options={[{ value: NONE, label: 'Sélectionner' }, ...ONBOARDING_VAT_REGIMES]}
-                  value={form.vatRegime || NONE}
-                  onValueChange={(v) => set('vatRegime')(v === NONE ? '' : v)}
+                  options={[{ value: NO_VALUE, label: 'Sélectionner' }, ...VAT_REGIMES]}
+                  value={form.vatRegime || NO_VALUE}
+                  onValueChange={(v) => set('vatRegime')(v === NO_VALUE ? '' : v)}
                 />
               </Field>
               <FieldGrid>

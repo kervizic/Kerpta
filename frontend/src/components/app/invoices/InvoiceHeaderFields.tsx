@@ -5,7 +5,7 @@
 // En-tete de la facture : client, profil, dates, reglement, references, et
 // document d'execution source quand l'API le fournit.
 
-import { DateInput, DescriptionList, Field, FieldGrid, SelectInput, TextInput } from '@/components/blocks'
+import { DateInput, DescriptionList, Field, FieldGrid, NO_VALUE, SelectInput, TextInput } from '@/components/blocks'
 import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile } from '@/hooks/useBilling'
 import { usePaymentMethods } from '@/hooks/useBilling'
@@ -13,8 +13,6 @@ import type { ClientOption } from '@/hooks/useClients'
 import { useExecution } from '@/hooks/useExecutions'
 import { execTypeLabel } from '@/lib/executions'
 import type { InvoiceForm } from '@/lib/invoices'
-
-const NO_METHOD = '__none__'
 
 export interface InvoiceHeaderFieldsProps {
   form: InvoiceForm
@@ -49,7 +47,7 @@ export function InvoiceHeaderFields({
   const methods = usePaymentMethods()
   const source = useExecution(executionId)
   const methodOptions = [
-    { value: NO_METHOD, label: 'Non spécifié' },
+    { value: NO_VALUE, label: 'Non spécifié' },
     ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label })),
   ]
   if (form.paymentMethod && !methodOptions.some((o) => o.value === form.paymentMethod)) {
@@ -90,9 +88,9 @@ export function InvoiceHeaderFields({
         <Field label="Mode de règlement">
           <SelectInput
             options={methodOptions}
-            value={form.paymentMethod || NO_METHOD}
+            value={form.paymentMethod || NO_VALUE}
             disabled={readOnly}
-            onValueChange={(v) => onPatch({ paymentMethod: v === NO_METHOD ? '' : v })}
+            onValueChange={(v) => onPatch({ paymentMethod: v === NO_VALUE ? '' : v })}
           />
         </Field>
       </FieldGrid>

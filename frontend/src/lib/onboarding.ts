@@ -39,13 +39,6 @@ export const LEGAL_FORM_FROM_LABEL: Readonly<Record<string, string>> = {
   'Association loi 1901': 'Association',
 }
 
-export const ONBOARDING_VAT_REGIMES: readonly { value: string; label: string }[] = [
-  { value: 'none', label: 'Franchise de base (sans TVA)' },
-  { value: 'quarterly', label: 'Trimestrielle' },
-  { value: 'monthly', label: 'Mensuelle' },
-  { value: 'annual', label: 'Annuelle' },
-]
-
 export interface CreateOrgForm {
   name: string
   legalForm: string

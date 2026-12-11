@@ -94,7 +94,7 @@ export const LEGAL_FORMS = [
 ] as const
 
 export const VAT_REGIMES = [
-  { value: 'none', label: 'Franchise en base (non assujetti)' },
+  { value: 'none', label: 'Franchise en base de TVA' },
   { value: 'quarterly', label: 'Trimestriel' },
   { value: 'monthly', label: 'Mensuel' },
   { value: 'annual', label: 'Annuel' },

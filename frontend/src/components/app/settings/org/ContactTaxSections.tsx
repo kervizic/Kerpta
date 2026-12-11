@@ -6,11 +6,9 @@
 // et regimes fiscaux (TVA, comptabilite, exigibilite ; enregistres au choix).
 
 import { Info } from 'lucide-react'
-import { CommitInput, Disclosure, Field, FieldGrid, Notice, Section, SelectInput } from '@/components/blocks'
+import { CommitInput, Disclosure, Field, FieldGrid, NO_VALUE, Notice, Section, SelectInput } from '@/components/blocks'
 import { ACCOUNTING_REGIMES, VAT_EXIGIBILITIES, VAT_REGIMES, orNull } from '@/lib/organization'
 import type { OrgSectionProps } from './types'
-
-const NONE = '__none__'
 
 export function ContactSection({ org, save }: OrgSectionProps) {
   return (
@@ -38,16 +36,16 @@ export function TaxSection({ org, save }: OrgSectionProps) {
         <FieldGrid>
           <Field label="Régime de déclaration de TVA">
             <SelectInput
-              options={[{ value: NONE, label: 'Non renseigné' }, ...VAT_REGIMES]}
-              value={regime || NONE}
-              onValueChange={(v) => save({ vat_regime: v === NONE ? null : v })}
+              options={[{ value: NO_VALUE, label: 'Non renseigné' }, ...VAT_REGIMES]}
+              value={regime || NO_VALUE}
+              onValueChange={(v) => save({ vat_regime: v === NO_VALUE ? null : v })}
             />
           </Field>
           <Field label="Régime comptable">
             <SelectInput
-              options={[{ value: NONE, label: 'Non renseigné' }, ...ACCOUNTING_REGIMES]}
-              value={org.accounting_regime || NONE}
-              onValueChange={(v) => save({ accounting_regime: v === NONE ? null : v })}
+              options={[{ value: NO_VALUE, label: 'Non renseigné' }, ...ACCOUNTING_REGIMES]}
+              value={org.accounting_regime || NO_VALUE}
+              onValueChange={(v) => save({ accounting_regime: v === NO_VALUE ? null : v })}
             />
           </Field>
           {regime && regime !== 'none' && (

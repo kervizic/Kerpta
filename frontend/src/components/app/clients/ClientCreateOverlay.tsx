@@ -16,6 +16,7 @@ import {
   DescriptionList,
   Field,
   FieldGrid,
+  NO_VALUE,
   Notice,
   Overlay,
   Section,
@@ -44,7 +45,6 @@ import { ClientIdentificationFields } from './ClientIdentificationFields'
 import { CreateAddressFields } from './CreateAddressFields'
 import { EtablissementChoice } from './EtablissementChoice'
 
-const NO_PROFILE = '__none__'
 const TYPE_OPTIONS = [
   { value: 'company', label: 'Entreprise' },
   { value: 'individual', label: 'Particulier' },
@@ -219,13 +219,13 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
             <Field label="Profil de facturation">
               <SelectInput
                 options={[
-                  { value: NO_PROFILE, label: 'Aucun profil' },
+                  { value: NO_VALUE, label: 'Aucun profil' },
                   ...(profiles.data ?? []).map((p) => ({ value: p.id, label: profileLabel(p) })),
                 ]}
-                value={profileId || NO_PROFILE}
+                value={profileId || NO_VALUE}
                 onValueChange={(id) => {
                   setProfileTouched(true)
-                  patch({ billingProfileId: id === NO_PROFILE ? '' : id })
+                  patch({ billingProfileId: id === NO_VALUE ? '' : id })
                 }}
               />
             </Field>

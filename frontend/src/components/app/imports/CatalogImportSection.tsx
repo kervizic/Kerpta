@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { Check, CheckCircle2, ChevronDown, ChevronUp, Package, UserRound } from 'lucide-react'
 import { Button, ComboboxInput, Field, Section, SelectInput, toast } from '@/components/blocks'
-import { ClientField, useLegacyPanels } from '@/components/app/documents'
+import { ClientField, useDocumentPanels } from '@/components/app/documents'
 import { useCatalogSuggestions, useImportMutations } from '@/hooks/useImports'
 import { useProductSearch } from '@/hooks/useProducts'
 import { httpError } from '@/lib/api'
@@ -38,7 +38,7 @@ export function CatalogImportSection({ importId, lines, initialClientId }: Catal
   const [actions, setActions] = useState<LineAction[]>(() => initLineActions(lines))
   const suggestions = useCatalogSuggestions(importId, clientId, open)
   const { toCatalog } = useImportMutations(importId)
-  const panels = useLegacyPanels()
+  const panels = useDocumentPanels()
 
   const update = (lineId: string, patch: Partial<LineAction>) =>
     setActions((prev) => prev.map((la) => (la.lineId === lineId ? { ...la, ...patch } : la)))

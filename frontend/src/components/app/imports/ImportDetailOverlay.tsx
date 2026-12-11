@@ -35,7 +35,7 @@ import {
   toast,
   useSaveStatus,
 } from '@/components/blocks'
-import { ClientField, DocumentFooter, useLegacyPanels } from '@/components/app/documents'
+import { ClientField, DocumentFooter, useDocumentPanels } from '@/components/app/documents'
 import { useImport, useImportFile, useImportMutations } from '@/hooks/useImports'
 import { useApi } from '@/lib/apiContext'
 import { httpError } from '@/lib/api'
@@ -90,7 +90,7 @@ export function ImportDetailOverlay({ importId, open, onOpenChange }: ImportDeta
   const { save, validate, reject, remove } = useImportMutations(importId)
   const saveStatus = useSaveStatus()
   const isAdmin = useAuthStore((s) => s.isAdmin) === true
-  const panels = useLegacyPanels()
+  const panels = useDocumentPanels()
   const [form, setForm] = useState<ImportForm | null>(null)
   const [mappings, setMappings] = useState<Mappings>({})
   const [showFile, setShowFile] = useState(false)

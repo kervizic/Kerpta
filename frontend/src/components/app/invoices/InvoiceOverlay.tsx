@@ -28,7 +28,7 @@ import {
   DocumentOptionsFields,
   DocumentSummarySection,
   ReadOnlyScope,
-  useLegacyPanels,
+  useDocumentPanels,
 } from '@/components/app/documents'
 import { useBillingProfiles, useDocumentColumns } from '@/hooks/useBilling'
 import { InvoiceFollowUpError, useInvoice, useInvoiceAction, useInvoicePdf, useSaveInvoice, type InvoiceAction } from '@/hooks/useInvoices'
@@ -64,7 +64,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   const action = useInvoiceAction()
   const downloadPdf = useInvoicePdf()
   const fetchProduct = useFetchProduct()
-  const legacy = useLegacyPanels()
+  const panels = useDocumentPanels()
   const [pending, setPending] = useState<Pending>(null)
   const [confirmCredit, setConfirmCredit] = useState(false)
 
@@ -74,7 +74,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   const close = () => onOpenChange(false)
   const editProfile = (id: string) => {
     const p = profiles.data?.find((x) => x.id === id)
-    if (p) legacy.editProfile(p)
+    if (p) panels.editProfile(p)
   }
 
   async function submit(validate: boolean) {
@@ -202,10 +202,10 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
               onIssueDate={setIssueDate}
-              onViewClient={legacy.viewClient}
-              onNewClient={() => legacy.newClient((clientId) => patch({ clientId }))}
+              onViewClient={panels.viewClient}
+              onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
               onEditProfile={editProfile}
-              onNewProfile={() => legacy.editProfile(null)}
+              onNewProfile={() => panels.editProfile(null)}
             />
           </Section>
 
@@ -215,7 +215,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
             readOnly={readOnly}
             clientId={form.clientId}
             columns={resolveLineColumns(globalColumns.data, undefined)}
-            onEditProduct={legacy.editProduct}
+            onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
             zeroVatAction={
               !readOnly &&
@@ -254,7 +254,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
         onConfirm={() => void run('credit-note')}
       />
 
-      {legacy.element}
+      {panels.element}
     </Overlay>
   )
 }

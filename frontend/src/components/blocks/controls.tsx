@@ -119,6 +119,9 @@ export function DateInput({ value, onValueChange, placeholder = 'Choisir une dat
 
 // ── Listes ───────────────────────────────────────────────────────────────────
 
+/** Valeur de l'option vide d'un SelectInput (Radix refuse ""). Seule definition. */
+export const NO_VALUE = '__none__'
+
 export interface SelectInputProps {
   options: readonly Option[]
   value: string

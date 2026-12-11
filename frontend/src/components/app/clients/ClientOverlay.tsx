@@ -16,6 +16,7 @@ import {
   Field,
   FieldGrid,
   Money,
+  NO_VALUE,
   Overlay,
   SaveIndicator,
   Section,
@@ -30,8 +31,6 @@ import { toAmount } from '@/lib/money'
 import { ClientAddressSection } from './ClientAddressSection'
 import { ClientContactsSection } from './ClientContactsSection'
 import { CompanyInfoSections } from './CompanyInfoSections'
-
-const NO_PROFILE = '__none__'
 
 export interface ClientOverlayProps {
   clientId: string
@@ -48,7 +47,7 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
 
   const saveField = (patch: Record<string, unknown>) => void save.track(update.mutateAsync(patch))
   const profileOptions = [
-    { value: NO_PROFILE, label: 'Aucun profil' },
+    { value: NO_VALUE, label: 'Aucun profil' },
     ...(profiles.data ?? []).map((p) => ({ value: p.id, label: profileLabel(p) })),
   ]
 
@@ -85,8 +84,8 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
                 <Field label="Profil de facturation">
                   <SelectInput
                     options={profileOptions}
-                    value={c.billing_profile_id || NO_PROFILE}
-                    onValueChange={(id) => saveField({ billing_profile_id: id === NO_PROFILE ? null : id })}
+                    value={c.billing_profile_id || NO_VALUE}
+                    onValueChange={(id) => saveField({ billing_profile_id: id === NO_VALUE ? null : id })}
                   />
                 </Field>
                 <Field label="Email">

@@ -8,15 +8,13 @@
 
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { Button, CommitInput, DateText, Disclosure, Section, SelectInput, SettingRow, TextInput, toast } from '@/components/blocks'
+import { Button, CommitInput, DateText, Disclosure, NO_VALUE, Section, SelectInput, SettingRow, TextInput, toast } from '@/components/blocks'
 import { useOrganizationMutations } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
 import { formatAddress } from '@/lib/clients'
 import { LEGAL_FORMS, addressPayload, clotureLabel, digitsOnly, hasCapital, orNull, toggleManual, type SyncableField } from '@/lib/organization'
 import { SyncRow } from './SyncRow'
 import type { OrgSectionProps } from './types'
-
-const NONE = '__none__'
 
 export function LegalSection({ org, save }: OrgSectionProps) {
   const { enrich } = useOrganizationMutations()
@@ -71,9 +69,9 @@ export function LegalSection({ org, save }: OrgSectionProps) {
           editor={
             <SelectInput
               aria-label="Forme juridique"
-              options={[{ value: NONE, label: 'Non renseignée' }, ...LEGAL_FORMS]}
-              value={org.legal_form || NONE}
-              onValueChange={(v) => save({ legal_form: v === NONE ? null : v })}
+              options={[{ value: NO_VALUE, label: 'Non renseignée' }, ...LEGAL_FORMS]}
+              value={org.legal_form || NO_VALUE}
+              onValueChange={(v) => save({ legal_form: v === NO_VALUE ? null : v })}
             />
           }
         />
