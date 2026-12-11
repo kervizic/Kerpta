@@ -58,7 +58,6 @@ export interface UnitOption {
 export const FALLBACK_QUOTE_TYPES: readonly QuoteDocumentType[] = [
   { key: 'devis', title: 'Devis', columns: {} },
   { key: 'bpu', title: 'BPU', columns: {} },
-  { key: 'attachement', title: 'Attachement', columns: {} },
 ]
 
 export function useQuoteDocumentTypes() {

@@ -48,7 +48,8 @@ function toDetail(i: number): QuoteDetail {
     number: q.number,
     client_id: client?.id ?? 'c1',
     client_name: q.client,
-    document_type: q.type,
+    // q8 (brouillon) : devis existant de type retire, reste ouvrable et enregistrable (spec etape 7, E2).
+    document_type: i === 7 ? 'attachement' : q.type,
     is_avenant: i === 9,
     avenant_number: i === 9 ? 1 : null,
     status: q.status,

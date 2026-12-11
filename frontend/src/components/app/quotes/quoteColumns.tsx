@@ -9,11 +9,10 @@ import { statusOptions } from '@/lib/status'
 import { quoteTypeLabel, type Quote, type QuoteFilters } from '@/lib/quotes'
 import type { QuoteDocumentType } from '@/hooks/useBilling'
 
-/** Filtres de type proposes : ceux de l'ancienne page (devis, BPU, attachement). */
+/** Filtres de type proposes : devis et BPU (« attachement » retire, spec etape 7 section E). */
 const TYPE_FILTER_OPTIONS = [
   { value: 'devis', label: 'Devis' },
   { value: 'bpu', label: 'BPU' },
-  { value: 'attachement', label: 'Attachement' },
 ]
 
 export function quoteColumns(types: readonly QuoteDocumentType[]): DataColumn<Quote>[] {

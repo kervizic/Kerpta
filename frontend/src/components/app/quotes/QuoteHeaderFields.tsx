@@ -8,12 +8,14 @@ import { DateInput, Field, FieldGrid, SelectInput } from '@/components/blocks'
 import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
-import type { QuoteForm } from '@/lib/quotes'
+import { quoteTypeOptions, type QuoteForm } from '@/lib/quotes'
 
 export interface QuoteHeaderFieldsProps {
   form: QuoteForm
   readOnly: boolean
   types: readonly QuoteDocumentType[]
+  /** Type enregistre du devis ouvert (null : nouveau devis). */
+  savedType: string | null
   profiles: readonly BillingProfile[]
   onPatch: (changes: Partial<QuoteForm>) => void
   onSelectClient: (clientId: string, client: ClientOption | undefined) => void
@@ -27,6 +29,7 @@ export function QuoteHeaderFields({
   form,
   readOnly,
   types,
+  savedType,
   profiles,
   onPatch,
   onSelectClient,
@@ -41,7 +44,7 @@ export function QuoteHeaderFields({
         <ClientField value={form.clientId} readOnly={readOnly} onSelect={onSelectClient} onView={onViewClient} onCreate={onNewClient} />
         <Field label="Type de document">
           <SelectInput
-            options={types.map((t) => ({ value: t.key, label: t.title }))}
+            options={quoteTypeOptions(types, savedType)}
             value={form.documentType}
             disabled={readOnly}
             onValueChange={(documentType) => onPatch({ documentType })}

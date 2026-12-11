@@ -106,20 +106,28 @@ export function filterByStatuses(items: readonly Quote[], statuses: readonly str
 /** Libelle de type : « Avenant n°X » ou titre du type de document. */
 export function quoteTypeLabel(quote: Pick<Quote, 'is_avenant' | 'avenant_number' | 'document_type'>, labels: Record<string, string>): string {
   if (quote.is_avenant) return `Avenant n°${quote.avenant_number}`
-  return labels[quote.document_type] || quote.document_type
+  return labels[quote.document_type] || (quote.document_type === RETIRED_QUOTE_TYPE ? RETIRED_QUOTE_TYPE_TITLE : quote.document_type)
 }
 
 /** Type de devis retire de la saisie (spec etape 7, section E). */
 export const RETIRED_QUOTE_TYPE = 'attachement'
+const RETIRED_QUOTE_TYPE_TITLE = 'Attachement'
 
-/** Types proposes a la saisie : sans « attachement », sauf si c'est le type enregistre du devis ouvert. */
+/**
+ * Types proposes a la saisie : sans « attachement », sauf si c'est le type enregistre du devis ouvert
+ * (ajoute en fin de liste si l'organisation ne l'a pas, pour que le devis garde sa valeur).
+ */
 export function quoteTypeOptions(
   types: readonly { key: string; title: string }[],
   savedType: string | null,
 ): { value: string; label: string }[] {
-  return types
+  const options = types
     .filter((t) => t.key !== RETIRED_QUOTE_TYPE || t.key === savedType)
     .map((t) => ({ value: t.key, label: t.title }))
+  if (savedType === RETIRED_QUOTE_TYPE && !options.some((o) => o.value === savedType)) {
+    options.push({ value: RETIRED_QUOTE_TYPE, label: RETIRED_QUOTE_TYPE_TITLE })
+  }
+  return options
 }
 
 /** Nom du fichier d'un export PDF groupe selon le type renvoye. */

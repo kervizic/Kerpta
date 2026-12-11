@@ -243,4 +243,15 @@ describe('devis - types proposes a la saisie', () => {
   it('test_devis_enregistre_en_attachement_garde_son_type_a_sa_place', () => {
     expect(quoteTypeOptions(TYPES, 'attachement').map((o) => o.value)).toEqual(['devis', 'attachement', 'bpu'])
   })
+
+  it('test_devis_en_attachement_garde_son_type_absent_des_types_recus', () => {
+    expect(quoteTypeOptions([{ key: 'devis', title: 'Devis' }], 'attachement')).toEqual([
+      { value: 'devis', label: 'Devis' },
+      { value: 'attachement', label: 'Attachement' },
+    ])
+  })
+
+  it('test_libelle_attachement_sans_type_configure', () => {
+    expect(quoteTypeLabel({ is_avenant: false, avenant_number: null, document_type: 'attachement' }, {})).toBe('Attachement')
+  })
 })

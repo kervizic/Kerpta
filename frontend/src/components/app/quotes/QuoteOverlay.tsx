@@ -196,6 +196,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               form={form}
               readOnly={readOnly}
               types={types}
+              savedType={detail.data?.document_type ?? null}
               profiles={profiles.data ?? []}
               onPatch={patch}
               onSelectClient={selectClient}
