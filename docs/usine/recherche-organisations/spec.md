@@ -65,28 +65,37 @@ connecté sans appartenance à l'organisation concernée.
 | 7 | `GET/PATCH /organizations/{id}`, `/enrich`, `/logo`, `/modules`, `/shareholders…`, `GET /join-requests`, `/review` | Rien : appartenance (et rôle ou permission) contrôlée | Non | Sans objet |
 | 8 | Routes métier `api/routes/` (clients, catalogue, devis, suivi, contrats, factures, réglages de facturation, stockage, pièces jointes, imports) | Rien d'après le décompte : chaque route passe par `get_org_context` ou `require_permission` | Non | Sans objet. L'accès par identifiant de ressource d'une autre organisation (IDOR) n'est pas audité ici |
 | 9 | `GET /companies/search`, `GET /companies/{siren}` | Données publiques SIRENE / data.gouv, pas les organisations Kerpta | Non | Sans objet |
-| 10 | `GET /config/me`, `GET /config/providers`, `GET /platform/content…`, `/setup/*` | L'utilisateur lui-même, la liste des fournisseurs OAuth, le contenu de la vitrine ; aucune lecture de `organizations` | Non | Sans objet |
+| 10 | `GET /config/me`, `GET /config/providers`, `GET /platform/content…` | L'utilisateur lui-même, la liste des fournisseurs OAuth, le contenu de la vitrine ; aucune lecture de `organizations` | Non | Sans objet |
 | 11 | Super-admin : `/api/admin/ai/*` (dont `usage` : noms des 5 organisations les plus consommatrices, `usage/{org_id}`), `/config/api-keys`, `/oauth`, `/external-keys`, `/enrich-orgs` | Réservées à `require_platform_admin` | Hors périmètre : le super-admin voit les organisations par fonction | Sans objet |
+| 12 | Assistant d'installation `backend/app/setup/router.py` : `POST /setup/api/finalize`, `GET /setup/api/debug-auth`, `POST /setup/api/test-db`, `POST /setup/dbb`, `POST /setup/oauth` | Sans aucune authentification ni compte : `SetupRedirectMiddleware` (`main.py`) laisse toujours passer `/setup`, `frontend/nginx.conf` le publie. `finalize` décode le JWT avec `verify_signature: False` et ne vérifie pas que l'installation est terminée ; `service.finalize_setup` passe `is_platform_admin = true` pour le `sub` du jeton : un jeton forgé donne le rôle super-admin, donc la ligne 11 (toutes les organisations). `debug-auth` renvoie les variables `GOTRUE_EXTERNAL_*` (secrets masqués) par le socket Docker. `test-db` ouvre une connexion PostgreSQL vers un hôte quelconque. `dbb` et `oauth` réécrivent `.env` (`DATABASE_URL`, `SECRET_KEY`, configuration OAuth) et relancent l'authentification, sans vérifier non plus que l'installation est terminée. Lu dans le code le 2026-12-11, rien n'a été essayé | Non : élévation de privilège et prise de contrôle de l'installation, plus grave que la recherche | **Non corrigées ici (D11)** : sujet séparé prioritaire, au tableau |
 
 ## Critères d'acceptation
 
 Les tests backend de ce sujet s'exécutent réellement contre la base PostgreSQL jetable du job
 `backend` de `verification.yml` (schéma réel de l'application, aucune base simulée pour les
 requêtes de recherche et d'appartenance). Ils ne sont ni désactivés ni sautés quand la base manque.
+Le schéma est celui que produisent les migrations du dépôt, sans modification de `migrations/`.
 `.github/workflows/` n'est pas modifié. Aucune migration.
 
 ### CA1 - Le défaut est reproduit avant d'être corrigé
 
-- [ ] 1.1 Un premier commit ne contient que des tests (et ce qu'il faut pour qu'ils parlent à la
-  base : fixture, création du schéma), aucun changement sous `backend/app/` ni `frontend/src/`.
-  Envoyé seul, il produit une exécution `Verification` dont le job `backend` est **rouge** ; le
-  journal nomme en échec les tests de défaut de CA2 (au moins 2.2, 2.3 et 2.9) et montre en succès,
-  dans la même exécution, les tests nominaux de CA3.1 (preuve que la base et la fixture
-  fonctionnent). SHA et numéro d'exécution notés dans le journal de cette spec.
+- [ ] 1.1 Les commits qui précèdent la correction ne contiennent que des tests et leur
+  infrastructure (fixture, création du schéma, garde contre une base non jetable), sans aucun
+  changement sous `backend/app/` ni sous `frontend/src/` (`git show --stat` de chacun). Ils sont
+  deux, envoyés et contrôlés chacun seul :
+  - le premier branche les tests sur la base jetable : son exécution `Verification` a un job
+    `backend` **vert**, les tests de la fixture `PASSED`, les 36 tests existants toujours passés ;
+  - le second ajoute les tests du défaut et du parcours : son exécution a un job `backend`
+    **rouge**. Le journal nomme en échec au moins les tests de 2.2, 2.3 et 2.9, chacun sur
+    l'assertion attendue (code reçu 200 au lieu de 422 ou de 403, pas une erreur d'environnement),
+    et montre `PASSED` dans **la même exécution** les tests du parcours normal (3.1 et 2.10).
+
+  SHA et numéro d'exécution des deux commits notés dans le journal de cette spec.
 - [ ] 1.2 Après les commits de correction, les mêmes tests passent : job `backend` **vert**, SHA et
-  numéro d'exécution notés. Les fichiers de test ne sont pas modifiés entre l'exécution rouge et
-  l'exécution verte ; si un ajustement est inévitable, il est signalé au relecteur et la séquence
-  rouge puis vert est refaite.
+  numéro d'exécution notés. Les fichiers de test et leur infrastructure (`backend/tests/`) ne sont
+  pas modifiés entre l'exécution rouge et la fin du sujet (`git diff` vide sur `backend/tests/`
+  entre le SHA rouge et le SHA vert) ; si un ajustement est inévitable, il est signalé au relecteur
+  et la séquence rouge puis vert est refaite.
 - [ ] 1.3 Dans le journal de l'exécution verte (`pytest -rs`), chacun de ces tests apparaît
   `PASSED`, aucun `SKIPPED`.
 
@@ -121,7 +130,7 @@ compte connecté sans aucune appartenance.
 - [ ] 3.1 Test backend de bout en bout sur la base jetable : compte sans organisation, recherche
   par SIREN exact, `org_id` du résultat, `POST /organizations/{org_id}/join-requests` avec un
   message : 201, une ligne `organization_join_requests` en `pending` pour ce compte et cette
-  organisation. Ce test passe aussi avant la correction (CA1.1).
+  organisation. Ce test passe aussi avant la correction, dans l'exécution rouge (CA1.1).
 - [ ] 3.2 `frontend/src/lib/` porte une fonction pure, testée par vitest, qui dit si une saisie est
   recherchable et la normalise : `"362521879"`, `"362 521 879"`, `"36252187900034"` acceptées
   (espaces retirés) ; `""`, `"36252187"`, `"3625218790"`, `"3625218790003"`,
@@ -146,7 +155,10 @@ compte connecté sans aucune appartenance.
   oubliée est ajoutée par l'analyste avant le code.
 - [ ] 4.2 Les routes de la ligne 2 sont corrigées dans ce sujet (CA2.9, CA2.10).
 - [ ] 4.3 Les points conservés avec risque (lignes 3 et 4, D6) et les relevés hors périmètre sont
-  portés au tableau à la clôture, chacun avec sa raison.
+  au tableau, chacun avec sa raison (portés le 2026-12-11, revus à la clôture).
+- [ ] 4.4 Les routes de la ligne 12 ne sont pas modifiées par ce sujet (`git diff` vide sur
+  `backend/app/setup/` et `backend/app/main.py`) et figurent en tête de « À faire » du tableau
+  comme sujet séparé prioritaire (D11).
 
 ### CA5 - Contrôles verts
 
@@ -166,9 +178,13 @@ compte connecté sans aucune appartenance.
   (textes, règle de saisie, fichiers qui les portent) ; constat H5 marqué corrigé, avec le commit.
 - [ ] 6.3 `docs/Agent/17 - Intelligence Artificielle.md` (routes IA réservées aux membres) et
   `docs/Agent/00 - Contexte Implémenté.md` si une ligne y devient fausse.
-- [ ] 6.4 `docs/usine/TABLEAU.md` : sujet passé en « Fait » avec ses preuves (exécutions rouge et
-  verte) ; « liste des organisations visible par tout compte connecté » retirée des défauts ;
-  relevés de ce sujet ajoutés.
+- [ ] 6.4 `docs/usine/TABLEAU.md` : sujet passé en « Fait » avec ses preuves (exécutions verte de la
+  fixture, rouge et verte des tests) ; le renvoi « liste des organisations visible par tout compte
+  connecté » des défauts backend retiré ; relevés de ce sujet présents (D11, D12 et hors
+  périmètre).
+- [ ] 6.5 `.claude/usine/fiche.md` (§6 et §7) et `.claude/rules/testing.md` : la phrase « la base
+  jetable existe mais aucun test actif ne s'y connecte » rendue exacte ; règle écrite : les tests
+  qui demandent la base refusent de s'exécuter ailleurs que sur une base jetable.
 
 ## Décisions prises pour vous
 
@@ -202,10 +218,26 @@ compte connecté sans aucune appartenance.
   routes aujourd'hui.
 - **D8. La demande de rattachement et la création d'organisation sont conservées telles quelles**
   (recensement, lignes 3 et 4).
-- **D9. Ordre des commits imposé** : les tests seuls d'abord, rouges chez GitHub, puis la
-  correction (CA1). La branche `recherche-organisations` aura donc une exécution rouge assumée.
+- **D9. Ordre des commits imposé** : la fixture de base seule d'abord (verte), puis les tests du
+  défaut et du parcours seuls (rouges chez GitHub), puis la correction (CA1). Séparer les deux
+  premiers empêche de prendre un échec de schéma pour le défaut. La branche
+  `recherche-organisations` aura donc des exécutions rouges assumées.
 - **D10. Arrêt à « relu, contrôles verts sur `beta`, non déployé ».** Rien n'est vérifié à l'écran
   (CA3.7).
+- **D11. L'assistant d'installation `/setup/*` n'est pas corrigé ici** (recensement, ligne 12).
+  C'est un défaut d'une autre nature et plus grave : n'importe qui, sans compte, pourrait devenir
+  super-administrateur et voir toutes les organisations, ou réécrire la configuration de la base et
+  de l'authentification. Le traiter ici doublerait le périmètre et toucherait au démarrage de
+  l'application. Il est porté au tableau comme **sujet séparé prioritaire, à ouvrir juste après
+  celui-ci et avant tout prochain déploiement**, quel qu'il soit. Constat par lecture du code,
+  aucun essai fait (décision du chef d'orchestre du 2026-12-11, réponse par défaut de l'architecte,
+  Emmanuel ayant demandé d'avancer).
+- **D12. La chaîne de migrations n'est pas réparée ici.** Les migrations `0002` à `0005` refont ce
+  que `0001` contient déjà ; `alembic upgrade head` échouerait donc sur une base neuve, c'est-à-dire
+  sur une nouvelle installation auto-hébergée (`install.sh`, `entrypoint.sh`). La production, déjà
+  en `0030`, n'est pas concernée. Les tests de ce sujet construisent leur schéma avec les
+  migrations du dépôt sans les modifier ; le premier commit de tests confirmera ou infirmera le
+  diagnostic. Au tableau (décision du chef d'orchestre du 2026-12-11).
 
 ## Hors périmètre
 
@@ -216,9 +248,12 @@ compte connecté sans aucune appartenance.
 - `POST …/join-requests/{id}/review` accepte un `role` libre, non validé (un membre avec
   `members:manage` pourrait attribuer `owner`) : ne concerne pas les non-membres, au tableau.
 - Audit des accès par identifiant de ressource d'une autre organisation dans les routes métier, RLS
-  contournée par la connexion superutilisateur (déjà au tableau).
+  contournée par la connexion superutilisateur (au tableau).
 - Activation des 14 tests désactivés : la fixture de base écrite ici pourra servir, mais ce sujet
   ne les traite pas.
+- Assistant d'installation `/setup/*` sans authentification (D11) : sujet séparé prioritaire, au
+  tableau.
+- Migrations `0002` à `0005` en double de `0001` (D12) : au tableau.
 
 ## Contrats touchés
 
@@ -238,7 +273,8 @@ compte connecté sans aucune appartenance.
 (`backend/app/organizations/`, `backend/app/api/routes/ai.py`) ne sont pas dans la liste de la
 barrière automatique (`core/security.py`, `permissions.py`, `dependencies.py`, `database.py`) :
 le test est imposé par la demande d'Emmanuel et par CA1, pas par la barrière. Si `core/` est
-touché, la barrière s'applique en plus.
+touché, la barrière s'applique en plus. `backend/app/setup/`, qui relève de la même zone, n'est pas
+touché (D11, CA4.4).
 
 ## Specs de référence concernées
 
@@ -249,6 +285,8 @@ touché, la barrière s'applique en plus.
 - `docs/Agent/17 - Intelligence Artificielle.md` (tableau des routes IA).
 - `docs/Agent/00 - Contexte Implémenté.md` (lignes 107 et 119, à relire).
 - `docs/usine/TABLEAU.md`.
+- `.claude/usine/fiche.md` (§6 et §7) et `.claude/rules/testing.md` : « aucun test actif ne se
+  connecte à la base jetable » devient faux (CA6.5).
 
 ## Questions
 
@@ -264,3 +302,11 @@ touché, la barrière s'applique en plus.
 
 - 2026-12-11 : création (analyste), d'après la demande d'Emmanuel et la lecture du code sur
   `recherche-organisations` (`aa5547f`).
+- 2026-12-11 : correction après le plan de l'architecte (`plan.md`), décidée par le chef
+  d'orchestre en appliquant les réponses par défaut (Emmanuel a demandé d'avancer). CA1.1
+  réécrit : deux commits avant correction (fixture verte, puis tests rouges), parcours normal vert
+  dans l'exécution rouge ; CA1.2 précisé (`backend/tests/` inchangé jusqu'à la fin). Recensement :
+  ligne 10 sans `/setup/*`, ligne 12 ajoutée (vérifiée par l'analyste dans
+  `backend/app/setup/router.py`, `service.py` et `main.py`). D9 précisé, D11 et D12 ajoutés, CA4.3
+  et CA6.4 ajustés, CA4.4 et CA6.5 ajoutés. Tableau mis à jour (sujet `/setup` prioritaire en
+  tête, relevés de cette spec).
