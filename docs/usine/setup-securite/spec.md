@@ -50,7 +50,7 @@ effets marqués « déduction » ne sont pas testables sans le vrai serveur et n
 | # | Route | Ce qu'elle permet aujourd'hui, sans authentification | Neuve / terminée | À confirmer par test | Sort retenu |
 |---|---|---|---|---|---|
 | 1 | `GET /setup/` | Page HTML de l'assistant. Le champ « Mot de passe » de la base est **prérempli en clair** avec `POSTGRES_PASSWORD` (`_env_prefill`, `value="{{ prefill.db_password }}"`), avec l'hôte, la base, l'utilisateur, `APP_BASE_URL`, `AUTH_BASE_URL`, les `client_id` OAuth (secrets remplacés par `has_secret`) et l'étape | Neuve : page. Terminée avec super-admin : 302 vers `/`. Terminée **sans** super-admin, ou base illisible : la page, mot de passe compris | Mot de passe présent dans la page ; 302 sur une installation terminée | Gardée, gardée par D1 ; mot de passe jamais prérempli (D6) |
-| 2 | `GET /setup/dbb`, `GET /setup/oauth`, `GET /setup/admin` | 302 vers `/setup/` | Tout état | 302 sur une installation terminée | `GET /setup/dbb` gardée (cible du middleware), gardée par D1. `/oauth` et `/admin` retirées (D5) |
+| 2 | `GET /setup/dbb`, `GET /setup/oauth`, `GET /setup/admin` | 302 vers `/setup/` | Tout état | 302 sur une installation terminée | `GET /setup/dbb` gardée (cible du middleware), gardée par D1. `GET /setup/oauth` et `GET /setup/admin` retirées (D5) : 404, et non 405, même pendant l'installation neuve où `POST /setup/oauth` existe encore (D9) |
 | 3 | `POST /setup/dbb` | Connexion PostgreSQL vers l'hôte et le port fournis (le message d'erreur du pilote est rendu dans la page), puis réécriture complète de `.env` (`DATABASE_URL`, `SECRET_KEY`, commentaires perdus), `alembic upgrade head`, création ou mise à jour de `platform_config` sur l'URL fournie. En erreur, le texte de l'exception est rendu dans la page (500). La page d'erreur contient aussi le mot de passe prérempli (ligne 1) | Tout état | Sur une installation terminée : connexion tentée, `.env` réécrit | Gardée pour l'installation neuve seulement (D1) |
 | 4 | `POST /setup/oauth` | Réécrit `.env` (`APP_BASE_URL`, `AUTH_BASE_URL`, `SUPABASE_URL`, `GOTRUE_EXTERNAL_*` dont un fournisseur OIDC libre), met à jour `platform_config.oauth_config`, `base_url`, `auth_url`, `setup_step = 3`, puis recrée le conteneur `kerpta-auth` par le socket Docker (coupure de la connexion pendant le redémarrage). Les boutons de la page de connexion (`GET /api/v1/config/providers`) lisent `oauth_config`. Déduction : au prochain `docker compose up`, `APP_BASE_URL` réécrit change `GOTRUE_SITE_URL` et `GOTRUE_URI_ALLOW_LIST` (liste des redirections autorisées après connexion) | Tout état | Sur une installation terminée : `.env` réécrit, `platform_config` modifiée, redémarrage de l'authentification demandé | Gardée pour l'installation neuve seulement (D1). Après l'installation, le super-admin garde `PUT /api/v1/config/oauth` |
 | 5 | `GET /setup/api/status` | JSON `setup_completed`, `setup_step`, `has_admin`, `db_reachable` | Tout état | Réponse 200 sur une installation terminée | Retirée (D5) ; `install.sh` sonde `/health` à la place |
@@ -112,13 +112,18 @@ premier compte venu (inscription ouverte). Traité par D4.
    écrit.
 5. Pendant cette fenêtre, un tiers peut toujours utiliser l'assistant (comme aujourd'hui) ; il ne
    peut plus y lire le mot de passe de la base, ni désigner un super-admin avec un jeton forgé.
+6. Une route retirée (D5), un chemin inconnu sous `/setup`, ou une méthode non permise sur un
+   chemin `/setup*` qui existe pour une autre méthode (par exemple `GET /setup/oauth`, alors que
+   `POST /setup/oauth` reste) répondent **404** `{"detail": "Not Found"}`, jamais 405 (D9).
 
 ## Critères d'acceptation
 
 Les tests sont des tests backend (pytest) sur la base PostgreSQL jetable du job `backend` de
 `verification.yml`, par les fixtures `db` et `client` de `backend/tests/conftest.py` (le
 développeur peut monter en plus le routeur `setup` et le routeur `config` dans une application de
-test, dans le commit de tests). Ils ne sont ni désactivés ni sautés quand la base manque. Les
+test, dans le commit de tests). Ils peuvent aussi utiliser, à côté de `db`, une fixture
+`main_client` construite sur l'application réelle de `main.py` (prévue par le plan), ajoutée dans
+le commit de tests. Ils ne sont ni désactivés ni sautés quand la base manque. Les
 tests appellent les routes avec la protection telle qu'elle est en production : si elle est posée
 ailleurs que dans le routeur (middleware de `main.py`), les tests l'exercent.
 
@@ -147,20 +152,31 @@ job (`settings.DATABASE_URL`), jamais écrits en dur.
 
 ### CA2 - Les défauts sont reproduits avant d'être corrigés
 
-- [ ] 2.1 Le premier commit du sujet ne contient que des tests et leur infrastructure (fixtures,
-  doublures), sans aucun changement sous `backend/app/`, `backend/templates/`, `frontend/`,
-  `install.sh`. Envoyé et contrôlé seul, son exécution `Verification` a un job `backend`
-  **rouge** ; le journal nomme en échec chacun des tests des défauts (CA3, CA4.2 à CA4.5,
-  CA5.1), chacun **sur son assertion** (code reçu 200, 302, 307 ou 422 au lieu de 404 ; 200 au lieu
-  de 401 ; mot de passe trouvé dans la page ; `.env` modifié ; super-admin créé), pas sur une
-  erreur d'environnement, et montre `PASSED` dans **la même exécution** le test du parcours neuf
-  de bout en bout (CA4.1) et les tests antérieurs au sujet.
+- [ ] 2.1 Le sujet commence par un ou plusieurs commits qui ne contiennent que des tests et leur
+  infrastructure (fixtures, doublures), sans aucun changement sous `backend/app/`,
+  `backend/templates/`, `frontend/`, `install.sh` ; aucun commit applicatif n'est intervenu avant
+  le dernier d'entre eux. Le **commit rouge de référence (SHA rouge)** est le dernier de ces
+  commits de tests seuls, envoyé et contrôlé seul, dont l'exécution remplit ce critère. Un premier
+  commit de tests seuls dont l'exécution échoue sur l'environnement (import, fixture) n'est pas le
+  SHA rouge : l'infrastructure est corrigée dans un nouveau commit de tests seuls, qui est contrôlé
+  à son tour. L'exécution `Verification` du SHA rouge a un job `backend` **rouge** ; le journal
+  nomme en échec chacun des tests des défauts (CA3.1 à CA3.3, CA3.5 « bootstrap refusé »,
+  CA4.2 à CA4.6, CA5.1), chacun **sur son assertion** (code reçu 200, 302, 307, 405, 422 ou 500 au
+  lieu de 404, le 500 venant de certains appels à corps vide de CA3.1 ; 200 au lieu de 401 ou 403 ;
+  200 au lieu de 503 pour CA4.3 ; pour CA4.2, jeton sans `sub` ou sans `email` : code déjà 401,
+  l'échec porte sur le corps, dont le message diffère de « Jeton de connexion invalide » ; mot de
+  passe trouvé dans la page ; `.env` modifié ; super-admin créé), pas sur une erreur
+  d'environnement, et montre `PASSED` dans **la même
+  exécution** le test du parcours neuf de bout en bout (CA4.1), le test CA3.5 « super-admin
+  existant » et les tests antérieurs au sujet (les 14 tests déjà désactivés de
+  `tests/test_executions.py` restent `SKIPPED`, inchangés). CA3.4 n'a pas de test propre : il est
+  vérifié dans les tests de CA3.1 et CA3.2 (voir CA3.4).
 - [ ] 2.2 Après les commits de correction, les mêmes tests passent : job `backend` **vert**, SHA et
   numéro d'exécution notés. `git diff <SHA rouge> <SHA vert> -- backend/tests/` est vide. Si un
   ajustement de test est inévitable, il est signalé au relecteur et la séquence rouge puis verte
   est refaite.
-- [ ] 2.3 Dans le journal vert (`pytest -rs`), chacun de ces tests apparaît `PASSED`, aucun
-  `SKIPPED`.
+- [ ] 2.3 Dans le journal vert (`pytest -rs`), chacun des tests du sujet apparaît `PASSED`, aucun
+  n'est `SKIPPED` ; les seuls `SKIPPED` sont les 14 tests désactivés antérieurs au sujet.
 
 ### CA3 - Installation terminée : tout est refusé, rien n'est révélé ni écrit
 
@@ -169,7 +185,7 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
 
 - [ ] 3.1 `GET` et `POST` sur chacun des 11 chemins du recensement, sur `/setup`, sur `/setup/` et
   sur `/setup/chemin-inconnu` : 404, corps identique à celui d'un chemin inexistant hors `/setup`
-  de la même application de test. Aucun 302, 307, 401, 422 ou 500.
+  de la même application de test. Aucun 302, 307, 401, 405, 422 ou 500.
 - [ ] 3.2 `POST /setup/dbb` (champs valides vers la base jetable, puis corps vide),
   `POST /setup/oauth` (un fournisseur activé avec un `client_id` et un secret), et
   `POST /setup/api/test-db` : 404, le fichier `.env` du test est identique octet pour octet,
@@ -181,6 +197,10 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   et `full_name` des comptes existants inchangés ; `setup_completed` inchangé.
 - [ ] 3.4 Aucune réponse de ces routes ne contient une valeur de la configuration du test
   (`POSTGRES_PASSWORD`, `DATABASE_URL`, un `client_id` OAuth préparé, `GOTRUE_EXTERNAL_`).
+  Vérifié **dans chacun des tests de CA3.1 et de CA3.2**, après l'assertion du code de statut,
+  et non par des tests à part : un test séparé réussirait dès l'exécution rouge là où la réponse
+  actuelle est vide (302 de `GET /setup/` sur une installation terminée), sans reproduire de
+  défaut, et brouillerait la lecture de CA2.1.
 - [ ] 3.5 Bootstrap (D4) : base avec `setup_completed = true` et **aucun** super-admin, compte
   connecté par un jeton valide, `GET /api/v1/config/api-keys` : 403 « Accès réservé aux
   administrateurs plateforme », le compte n'est pas devenu super-admin, aucune ligne `users` créée.
@@ -194,8 +214,8 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   avec un fournisseur 303, étape 3, `.env` du test contenant les variables du fournisseur,
   redémarrage de l'authentification demandé une fois ; `POST /setup/api/finalize` avec un jeton
   valide (`auth_header` de `conftest.py`) 200 `{"ok": true, "redirect": "/"}`, le compte est
-  super-admin, `setup_completed = true` ; puis `GET /setup/` et `POST /setup/api/finalize` (même
-  jeton) : 404.
+  super-admin, `setup_completed = true`. Le test s'arrête là : il doit réussir dès l'exécution
+  rouge (CA2.1). La fermeture qui suit est vérifiée par CA4.6.
 - [ ] 4.2 État neuf, `POST /setup/api/finalize` avec un jeton signé avec une autre clé, un jeton
   `alg: none`, un jeton expiré, un jeton sans `sub` ou sans `email` : 401
   `{"ok": false, "error": "Jeton de connexion invalide"}` ; aucun super-admin, `setup_completed`
@@ -211,12 +231,18 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   et installation non terminée » et la promotion se font dans une même transaction verrouillée,
   de sorte que deux appels simultanés ne puissent pas désigner deux super-admins (non testé en
   concurrence réelle).
+- [ ] 4.6 Fermeture après `finalize`, test séparé, état neuf : `POST /setup/api/finalize` avec un
+  jeton valide (200), puis `GET /setup/` et `POST /setup/api/finalize` avec le **même** jeton :
+  404, corps `{"detail": "Not Found"}`. Défaut reproduit : rouge à l'exécution rouge (302 et 200
+  aujourd'hui), vert après correction.
 
 ### CA5 - Routes de diagnostic
 
 - [ ] 5.1 État neuf : `GET /setup/api/debug-auth`, `POST /setup/api/test-db`,
   `GET /setup/api/status`, `GET /setup/api/auth-health`, `GET /setup/oauth`, `GET /setup/admin` :
-  404 (routes retirées). Aucune route de diagnostic ne reste, à aucun moment.
+  404 (routes retirées), corps `{"detail": "Not Found"}`, aucun 405 : `GET /setup/oauth` établit
+  la règle D9 (méthode non permise sur un chemin qui existe pour `POST`). Aucune route de
+  diagnostic ne reste, à aucun moment.
 - [ ] 5.2 `install.sh` attend l'api par `/health` et non plus par `/setup/api/status` (vérifié à la
   lecture par le relecteur ; `install.sh` n'est pas exécuté).
 
@@ -258,6 +284,8 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
   `POST /setup/api/test-db`, `GET /setup/api/debug-auth`, `GET /setup/oauth`, `GET /setup/admin`.
   Seul utilisateur connu hors de la page : `install.sh` (`/setup/api/status`), qui passe à
   `/health`.
+- Installation neuve : une méthode non permise sur un chemin `/setup*` répond 404
+  `{"detail": "Not Found"}` au lieu de 405 (D9).
 - Installation terminée : toutes les réponses `/setup*` deviennent 404 (dont `GET /setup/`, qui
   rendait 302 vers `/`).
 - `POST /setup/api/finalize` : jeton vérifié ; codes 401, 503, 500 et 404 ci-dessus ; messages
@@ -270,8 +298,13 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
 
 ## Zones critiques concernées
 
-- « Isolation et droits » : `core/security.py` (D4). Un test dans le même commit est obligatoire
-  (barrière).
+- « Isolation et droits » : `core/security.py` (D4). La barrière exige un test dans le même commit.
+  **Dérogation prévue** pour le commit qui retire la promotion automatique (tâche T5 du plan) :
+  il ne contient pas de test, parce que CA2.2 interdit de modifier `backend/tests/` entre le SHA
+  rouge et le SHA vert. Le test qui le couvre (CA3.5, refus du bootstrap et super-admin existant)
+  est dans le commit rouge, inchangé depuis. Le commit porte la ligne `Derogation-usine:` qui le
+  dit. Seule autre voie : ajouter un test dans ce commit, ce qui casse la preuve CA2.2. Dérogation
+  à remonter à Emmanuel ; elle ne s'applique qu'à ce commit.
 - `backend/app/setup/` n'est pas listé dans la fiche (section 5) mais touche aux droits : le
   relecteur le traite comme zone critique. Proposition à Emmanuel de l'ajouter à la configuration
   (modification de `.claude/usine/config.json` : son accord est requis), au tableau.
@@ -279,7 +312,9 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
 ## Specs de référence concernées (mises à jour à la clôture)
 
 - `docs/Agent/07 - Infrastructure & DevOps.md` : « Premier démarrage » (définition de
-  « terminée », routes, 404, mot de passe non prérempli, plus de test séparé), « Sécurité »,
+  « terminée », routes, 404 de tout `/setup*` une fois terminée, 404 et non 405 pour une méthode
+  non permise pendant l'installation neuve, mot de passe non prérempli, plus de test séparé),
+  « Sécurité »,
   « Installation initiale » (`install.sh` sonde `/health`).
 - `docs/Agent/05 - Utilisateurs & Droits.md` : ligne « Défaut connu » retirée ; création du
   super-admin par l'assistant seulement.
@@ -344,6 +379,11 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
 - **D8. Messages d'erreur de `finalize` sans texte d'exception** (401, 500), pour ne rien
   apprendre à un attaquant même pendant l'installation. L'erreur de connexion de
   `POST /setup/dbb` reste affichée pendant l'installation neuve : l'installateur en a besoin.
+- **D9. Méthode non permise sous `/setup` pendant l'installation neuve = 404, pas 405** (proposé
+  par l'architecte, retenu par l'analyste le 2026-12-11). Sans cela, `GET /setup/oauth`, retirée
+  par D5, répondrait 405 tant que `POST /setup/oauth` existe, ce qui contredit CA5.1 et
+  signalerait l'existence de la route. Aucun effet sur l'installation terminée, où tout
+  `/setup*` répond déjà 404 (D3).
 
 ## Questions
 
@@ -353,6 +393,9 @@ Pour chacun des quatre états « terminée », « terminée sans super-admin »,
     écrans super-admin ; à lire avant le déploiement, voir ci-dessus.)
   - Ajouter `backend/app/setup/` aux zones critiques de la configuration ? (Oui ; accord
     d'Emmanuel requis, au tableau.)
+  - Dérogation de barrière pour le commit T5 sur `core/security.py` (voir « Zones critiques
+    concernées ») : acceptée ? (Oui, supposé : c'est la voie qui garde la preuve rouge puis
+    verte ; remontée à Emmanuel pour information.)
 
 ## Report des décisions sur la sauvegarde (2026-12-11, spec seule)
 
@@ -371,3 +414,17 @@ destinataire de l'alerte. Réalisation : plus tard, sur accord d'Emmanuel. Aucun
   vrai jeton suffit (inscription ouverte), portée exacte du rôle super-admin, mot de passe de la
   base dans la page, seconde porte par `require_platform_admin`. Décisions sur la sauvegarde
   reportées dans la spec 07 et le tableau.
+- 2026-12-11 : corrections après le plan de l'architecte (points A1 à A4), retenues par l'analyste
+  avec les réponses par défaut de l'architecte. A1 : CA4.1 s'arrête au `finalize` réussi, nouveau
+  CA4.6 (fermeture après `finalize`) compté parmi les défauts. A2 : CA2.1, le SHA rouge est le
+  dernier commit de tests seuls conforme. A3 : nouvelle D9 (404 et non 405 pendant l'installation
+  neuve), reportée dans le comportement, le recensement, CA5.1, les contrats et la spec 07 à la
+  clôture. A4 : CA3.4 vérifié dans les tests de CA3.1 et CA3.2. Précisions de cohérence : CA2.1
+  sépare CA3.5 « bootstrap refusé » (défaut) de CA3.5 « super-admin existant » (vert au rouge) et
+  cite les 14 tests désactivés antérieurs ; CA2.3 limité aux tests du sujet ; 405 ajouté aux codes
+  interdits de CA3.1. Dérogation de barrière prévue pour le commit T5, à remonter à Emmanuel.
+- 2026-12-11 : CA2.1 complété sur signalement de l'architecte (vérifié dans le code actuel),
+  retenu par l'analyste : échecs attendus au rouge ajoutés pour CA4.3 (200 au lieu de 503), CA4.2
+  jeton sans `sub` ou sans `email` (401 déjà, échec sur le corps) et CA3.1 (500 sur certains
+  appels à corps vide). Fixture `main_client` sur l'application réelle de `main.py` citée parmi
+  les fixtures permises. Aucun autre changement.
