@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.quotes import QuoteCreate, QuoteLineIn, QuoteUpdate
+from app.services.display_status import QUOTE_DISPLAY_STATUS
 from app.services.numbering import generate_number
 
 
@@ -51,11 +52,11 @@ async def search_quote_lines(
         # Support multi-statut separe par virgules (ex: "accepted,sent")
         statuses = [s.strip() for s in status.split(",") if s.strip()]
         if len(statuses) == 1:
-            conditions.append("q.status = :status")
+            conditions.append(f"{QUOTE_DISPLAY_STATUS} = :status")
             params["status"] = statuses[0]
         elif statuses:
             placeholders = ", ".join(f":st_{i}" for i in range(len(statuses)))
-            conditions.append(f"q.status IN ({placeholders})")
+            conditions.append(f"{QUOTE_DISPLAY_STATUS} IN ({placeholders})")
             for i, s in enumerate(statuses):
                 params[f"st_{i}"] = s
 
@@ -76,7 +77,7 @@ async def search_quote_lines(
                    ql.unit_price, ql.vat_rate, ql.discount_percent,
                    ql.total_ht, ql.product_id::text,
                    q.id::text AS quote_id, q.number AS quote_number,
-                   q.status AS quote_status
+                   {QUOTE_DISPLAY_STATUS} AS quote_status
             FROM quote_lines ql
             JOIN quotes q ON q.id = ql.quote_id
             WHERE {where}
@@ -117,7 +118,7 @@ async def list_quotes(
         conditions.append("q.is_archived = false")
 
     if status:
-        conditions.append("q.status = :status")
+        conditions.append(f"{QUOTE_DISPLAY_STATUS} = :status")
         params["status"] = status
     if document_type:
         conditions.append("q.document_type = :doc_type")
@@ -158,7 +159,7 @@ async def list_quotes(
                    q.document_type, q.show_quantity, q.contract_id::text,
                    q.is_avenant, q.avenant_number, q.bpu_source_id::text,
                    q.billing_profile_id::text,
-                   q.status, q.issue_date, q.expiry_date,
+                   {QUOTE_DISPLAY_STATUS} AS status, q.issue_date, q.expiry_date,
                    q.subtotal_ht, q.total_vat, q.total_ttc,
                    q.discount_type, q.discount_value,
                    q.notes, q.footer, q.pdf_url,
@@ -303,12 +304,12 @@ async def get_quote(
 ) -> dict:
     """Détail d'un devis avec ses lignes."""
     result = await db.execute(
-        text("""
+        text(f"""
             SELECT q.id::text, q.number, q.client_id::text, c.name AS client_name,
                    q.document_type, q.show_quantity, q.contract_id::text,
                    q.is_avenant, q.avenant_number, q.bpu_source_id::text,
                    q.billing_profile_id::text,
-                   q.status, q.issue_date, q.expiry_date,
+                   {QUOTE_DISPLAY_STATUS} AS status, q.issue_date, q.expiry_date,
                    q.subtotal_ht, q.total_vat, q.total_ttc,
                    q.discount_type, q.discount_value,
                    q.notes, q.footer, q.pdf_url,

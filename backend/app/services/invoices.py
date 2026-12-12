@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.invoices import InvoiceCreate, InvoiceLineIn, InvoiceUpdate
+from app.services.display_status import INVOICE_DISPLAY_STATUS
 from app.services.numbering import generate_number
 
 
@@ -58,7 +59,7 @@ async def list_invoices(
         conditions.append("i.is_archived = false")
 
     if status:
-        conditions.append("i.status = :status")
+        conditions.append(f"{INVOICE_DISPLAY_STATUS} = :status")
         params["status"] = status
     if client_id:
         conditions.append("i.client_id = :client_id")
@@ -105,7 +106,7 @@ async def list_invoices(
                    i.quote_id::text,                    i.contract_id::text, i.execution_document_id::text,
                    i.is_situation, i.situation_number,
                    i.is_credit_note, i.credit_note_for::text,
-                   i.status, i.issue_date, i.due_date,
+                   {INVOICE_DISPLAY_STATUS} AS status, i.issue_date, i.due_date,
                    i.subtotal_ht, i.total_vat, i.total_ttc,
                    i.amount_paid, i.discount_type, i.discount_value,
                    i.payment_terms, i.payment_method,
@@ -293,7 +294,7 @@ async def get_invoice(
 ) -> dict:
     """Détail d'une facture avec ses lignes."""
     result = await db.execute(
-        text("""
+        text(f"""
             SELECT i.id::text, i.number, i.proforma_number,
                    i.client_id::text,
                    COALESCE(i.client_name, c.name) AS client_name,
@@ -302,7 +303,7 @@ async def get_invoice(
                    i.billing_profile_name,
                    i.is_situation, i.situation_number,
                    i.is_credit_note, i.credit_note_for::text,
-                   i.status, i.issue_date, i.due_date,
+                   {INVOICE_DISPLAY_STATUS} AS status, i.issue_date, i.due_date,
                    i.subtotal_ht, i.total_vat, i.total_ttc,
                    i.amount_paid, i.discount_type, i.discount_value,
                    i.payment_terms, i.payment_method,

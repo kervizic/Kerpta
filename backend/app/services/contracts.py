@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.contracts import ContractCreate, ContractUpdate
+from app.services.display_status import QUOTE_DISPLAY_STATUS
 from app.services.numbering import generate_number
 
 
@@ -212,9 +213,9 @@ async def get_contract_quotes(
 ) -> list[dict]:
     """Devis rattachés au contrat."""
     result = await db.execute(
-        text("""
+        text(f"""
             SELECT q.id::text, q.number, q.document_type, q.is_avenant,
-                   q.avenant_number, q.status, q.subtotal_ht, q.total_ttc,
+                   q.avenant_number, {QUOTE_DISPLAY_STATUS} AS status, q.subtotal_ht, q.total_ttc,
                    q.issue_date, q.accepted_at, q.created_at
             FROM quotes q
             WHERE q.contract_id = :cid AND q.organization_id = :org_id
