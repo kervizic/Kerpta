@@ -15,6 +15,8 @@ Aujourd'hui une situation est enregistrée avec une TVA à 0 et un TTC égal au 
 - **Écran** : le front calcule déjà les totaux d'une situation selon cette règle de facture (`frontend/src/lib/money.ts`, `calcProgressTotals`, lignes 196 à 213, utilisée par `components/app/executions/ExecutionOverlay.tsx` lignes 132 à 136), sans remise de ligne ni remise globale.
 - **Écart avec le constat de la demande** : la liste du Suivi n'affiche que le HT (`executionColumns.tsx`, colonne « Montant HT »), l'overlay recalcule les totaux depuis les lignes, et aucun export des documents d'exécution n'existe dans le code. Le TTC faux n'est donc visible aujourd'hui sur aucun écran : il l'est par l'API (`GET /executions`, `GET /executions/{id}`, `/chain`, `/links`, `GET /contracts/{id}/executions`) et en base. Le besoin reste entier : la donnée enregistrée est fausse.
 - **Défaut bloquant pour vérifier le besoin (déduction, non exécutée)** : `invoice_execution` appelle `create_invoice(org_id, uuid.UUID(int=0), ...)` (ligne 1032), qui écrit cet identifiant nul dans `invoices.assigned_to` ; la migration `0027` y pose une clé étrangère vers `users`. Sauf utilisateur d'identifiant nul, « Facturer » un document d'exécution échouerait donc en erreur 500. Sans facture, la moitié du besoin (« identique à la facture ») n'est pas vérifiable : la correction de cet appel est incluse dans le sujet (décision P4).
+- **Second défaut bloquant (relevé par l'architecte, vérifié)** : `create_invoice` rend `{"id", "proforma_number"}` (`invoices.py` ligne 288), sans clé `number` ; `invoice_execution` lit `inv["number"]` (`executions.py` ligne 1058) après le `commit` (ligne 1054). Même sans la clé étrangère, « Facturer » répondrait donc 500 (`KeyError`) alors que la facture est créée et la situation passée à `invoiced` en base. Corrigé dans le sujet : la réponse rend `invoice_number: null` (le numéro FA n'existe qu'à la validation de la facture ; le front l'accepte déjà, `useExecutions.ts` ligne 102, `ExecutionOverlay.tsx` ligne 109).
+- **`invoice_quote`** (`services/quotes.py` ligne 531) appelle `invoice_execution` : le changement de signature de P4 le touche. Il lui passe explicitement l'identifiant nul, comportement inchangé (relevé R2).
 
 ## Comportement attendu
 
@@ -25,7 +27,7 @@ Aujourd'hui une situation est enregistrée avec une TVA à 0 et un TTC égal au 
    - TVA ligne = arrondi(HT ligne × `vat_rate` / 100) ;
    - HT, TVA, TTC du document = sommes des lignes, sans nouvel arrondi ; TTC = HT + TVA ;
    - par taux : base = somme des HT ligne du taux, TVA = somme des TVA ligne du taux.
-3. La situation est validée puis facturée : la ou les factures créées ont exactement ces montants (en mode `by_origin`, la somme des factures). La facture enregistre comme utilisateur assigné celui qui a demandé la facturation.
+3. La situation est validée puis facturée : la ou les factures créées ont exactement ces montants (en mode `by_origin`, la somme des factures). La facture enregistre comme utilisateur assigné celui qui a demandé la facturation. La réponse de `POST /executions/{id}/invoice` donne pour chaque facture `invoice_id` et `invoice_number: null` (facture brouillon, numéro FA attribué à sa validation).
 4. À l'écran, rien ne change : l'overlay affichait déjà ces montants ; ils sont désormais aussi ceux de la base.
 
 ## Critères d'acceptation
@@ -37,13 +39,14 @@ Aujourd'hui une situation est enregistrée avec une TVA à 0 et un TTC égal au 
 - [ ] **CA1.3** Par taux, la somme des `total_ht` et des `total_vat` des lignes enregistrées vaut la ventilation du tableau CA3 (20 : 1000.00 / 200.00 ; 10 : 333.33 / 33.33 ; 5.5 : 89.00 / 4.90 ; 2.1 : 2.50 / 0.05 ; 0 : 500.00 / 0.00).
 - [ ] **CA1.4** Une situation créée par `POST /executions/from-contract/{id}` (contrat avec BPU, lignes à plusieurs taux) enregistre des totaux et des montants de ligne qui suivent la même règle (TVA non nulle dès qu'une ligne a un taux et un montant non nuls).
 - [ ] **CA1.5** Quand on envoie par `PATCH /executions/{id}` de nouvelles lignes à une situation brouillon, les totaux et les montants de ligne enregistrés sont recalculés par la même règle.
-- [ ] **CA1.6** Les documents `order`, `delivery` et `work_report` gardent exactement leurs totaux actuels (les tests existants de `TestCalcDocumentTotals` et `TestCalcLine` passent sans modification).
+- [ ] **CA1.6** Les documents `order`, `delivery` et `work_report` gardent exactement leurs totaux actuels : `backend/tests/test_executions.py` est inchangé par le sujet et vert (classes `TestCalcLigneQuantite`, `TestCalcLigneAvancement`, `TestCalcTotauxDocument`, `TestNumerotation`, `TestReglesMetier` ; `TestWorkflowsIntegration` reste désactivée comme avant).
 
 ### CA2. Identique à la facture qui en sort
 
 - [ ] **CA2.1** Une situation du cas « plusieurs taux », validée puis facturée en mode `global`, donne une facture dont `subtotal_ht`, `total_vat` et `total_ttc` sont égaux à ceux de la situation, et dont les sommes par taux des lignes de facture sont égales à celles des lignes de la situation.
 - [ ] **CA2.2** Une situation dont les lignes viennent de deux devis différents (`source_quote_id` distincts), facturée en mode `by_origin`, donne deux factures dont les sommes de HT, de TVA et de TTC, au total et par taux, sont égales à celles de la situation.
-- [ ] **CA2.3** Facturer une situation validée crée la facture sans erreur, et la facture enregistre dans `assigned_to` l'utilisateur qui a demandé la facturation (jamais l'identifiant nul).
+- [ ] **CA2.3** Facturer une situation validée par `POST /executions/{id}/invoice` répond 200 et crée la facture ; la facture enregistre dans `assigned_to` l'utilisateur qui a demandé la facturation (jamais l'identifiant nul) ; la réponse contient `{"invoices": [{"invoice_id": <id>, "invoice_number": null}]}`.
+- [ ] **CA2.5** `invoice_quote` (`services/quotes.py`) garde son comportement : il passe explicitement l'identifiant nul à `invoice_execution` (relevé R2, non corrigé ici).
 - [ ] **CA2.4** Le calcul de la facture n'est pas modifié : `services/invoices.py` (`_calc_invoice_line`, `create_invoice`, `update_invoice`) est identique avant et après le sujet.
 
 ### CA3. Cas limites (tests backend et vitest sur les mêmes valeurs)
@@ -68,7 +71,7 @@ Chaque cas est une situation créée avec `previously_invoiced = 0` (création),
 
 ### CA4. Preuve du défaut
 
-- [ ] **CA4.1** Un commit qui ne contient que des tests (backend, sur la base jetable par la fixture `db` ou `main_client`) est poussé sur `beta` avant toute correction : l'exécution `Verification` de ce SHA est rouge, et les seuls tests en échec sont ceux de ce sujet, en échec sur les assertions de montants de CA1 à CA3 (et sur la création de facture de CA2.3 si la clé étrangère s'y oppose comme prévu). Les cas qui passaient déjà (montant nul, TVA à 0 %, sans ligne) peuvent être verts.
+- [ ] **CA4.1** Un commit qui ne contient que des tests (backend, sur la base jetable par la fixture `db` ou `main_client`) est poussé sur `beta` avant toute correction : l'exécution `Verification` de ce SHA est rouge, et les seuls tests en échec sont ceux de ce sujet, en échec sur les assertions de montants de CA1 à CA3, et sur la facturation de CA2 et CA3.2 (clé étrangère de `assigned_to` ou `KeyError: 'number'`, réponse 500). Rouges attendus : tout cas qui a au moins une ligne à montant à facturer non nul, y compris « TVA à 0 % » (ligne enregistrée avec `total_ht = 0` au lieu de 1000.00) et les cas de facturation. Peuvent être verts avant correction : « Montant nul » et « Sans ligne » (assertions de montants et 422 de facturation), et CA1.6, CA2.4, CA2.5, CA6.
 - [ ] **CA4.2** Après la correction, l'exécution `Verification` du SHA final est verte, et `git diff <SHA rouge> <SHA final> -- <fichiers de test du sujet>` est vide.
 - [ ] **CA4.3** La note de livraison donne les deux numéros d'exécution GitHub (rouge, vert) et le nombre de tests en échec dans la rouge.
 
@@ -101,12 +104,13 @@ Chaque cas est une situation créée avec `previously_invoiced = 0` (création),
 
 - `execution_documents.total_vat` et `total_ttc` d'une situation : non nuls dès qu'une ligne a un taux et un montant non nuls. Même colonnes, même schéma.
 - `execution_lines.total_ht` et `total_vat` d'une ligne `progress` : remplis (0 aujourd'hui). Déjà présents dans `ExecutionLineOut`.
-- `invoices.assigned_to` d'une facture créée depuis un document d'exécution : l'utilisateur qui facture. La signature interne de `invoice_execution` reçoit l'utilisateur (route `POST /executions/{id}/invoice` inchangée côté client).
+- `invoices.assigned_to` d'une facture créée depuis un document d'exécution : l'utilisateur qui facture. La signature interne de `invoice_execution` reçoit l'utilisateur (requête de `POST /executions/{id}/invoice` inchangée côté client) ; son seul autre appelant, `invoice_quote` (`services/quotes.py`), passe l'identifiant nul comme aujourd'hui.
+- Réponse de `POST /executions/{id}/invoice` : `invoice_number` vaut `null` (aujourd'hui la route répond 500).
 - `contracts.total_invoiced` (somme des `subtotal_ht` des situations facturées) : inchangé, sauf pour une situation créée par l'API avec une remise de ligne, dont le HT devient celui de la facture.
 
 ## Zones critiques concernées
 
-Montants et TVA : `services/executions.py` (et `frontend/src/lib/money.ts` si son commentaire change : test vitest dans le même commit). `services/invoices.py` n'est pas modifié (CA2.4).
+Montants et TVA : `services/executions.py`, `services/quotes.py` (appel de `invoice_execution` seulement, comportement inchangé), et `frontend/src/lib/money.ts` si son commentaire change (test vitest dans le même commit). `services/invoices.py` n'est pas modifié (CA2.4). Hors zone critique : la route `api/routes/executions.py` (transmet l'utilisateur).
 
 ## Specs de référence concernées (clôture)
 
@@ -175,7 +179,7 @@ Non bloquantes, à porter au tableau pour Emmanuel :
 ## Relevés hors périmètre (pour le tableau)
 
 - **R1. Situation n° 2 et suivantes : le déjà facturé est perdu dès la création, pas seulement à la modification (montant légal, prioritaire).** `ExecutionLineIn` n'a ni `previous_pct` ni `previously_invoiced` ; `create_execution` force `previous_pct = 0` (ligne 281) ; `create_from_contract` et `create_from_quote` pré-remplissent `current_pct` avec le pourcentage de la dernière situation validée mais ne transmettent jamais son cumul (`prev_lines` lu lignes 875 à 891 et 650 à 666, `cumulative_amount` jamais utilisé). Une nouvelle situation enregistre donc `previously_invoiced = 0` et `line_invoice_amount = cumul total`, et ses pourcentages ne sont pas modifiables à l'écran (19b, point 107) : la facturer refacturerait tout le cumul précédent. Le sujet D doit couvrir la création autant que la modification. Lu dans le code, non essayé.
-- **R2. Utilisateur nul ailleurs** : `quotes.py` lignes 490, 528 (`validate_execution`, colonne `validated_by`) et 719 (`create_invoice`), `tasks/recurring_invoices.py` ligne 164. Même clé étrangère probable : facturer un devis échouerait aussi. Déduction, non essayée.
+- **R2. Utilisateur nul ailleurs** : `quotes.py` lignes 490, 528 (`validate_execution`, colonne `validated_by`), 531 (`invoice_quote` appelle `invoice_execution` : après ce sujet il lui passe explicitement l'identifiant nul, donc la facture d'un devis garde `assigned_to` nul) et 719 (`create_invoice`), `tasks/recurring_invoices.py` ligne 164. Même clé étrangère probable : facturer un devis échouerait aussi. Déduction, non essayée.
 - **R3. Règle 3 de la spec 18 non appliquée** : une nouvelle situation n'exige pas que la précédente soit `invoiced` ; `create_from_contract` refuse seulement s'il existe un brouillon.
 - **R4. Remise de ligne du BPU ignorée** : `create_from_contract` et `create_from_quote` (situations) calculent `total_contract = quantité × prix` sans la remise de ligne du devis (lignes 670 et 895) ; un BPU avec remise de ligne donne un marché surévalué.
 - **R5. Pour le sujet B** : règle EN 16931 de TVA par taux (base du taux × taux, arrondie) contre somme des TVA de ligne arrondies : écart possible d'un centime par taux dans le Factur-X ; `update_execution` ne recalcule pas les totaux quand seule la remise globale change.
@@ -183,3 +187,4 @@ Non bloquantes, à porter au tableau pour Emmanuel :
 
 ## Journal
 - 2026-12-12 : création (usine-analyste), d'après la demande d'Emmanuel du 2026-12-12 transmise par l'orchestrateur et le code de `beta` à `3dd8085`. Décisions P1 à P7 prises sans validation préalable, selon le cadre de la demande.
+- 2026-12-12 : écarts relevés par l'architecte dans `plan.md`, vérifiés dans le code et reportés (usine-analyste). Constat : second défaut de facturation (`KeyError: 'number'`, réponse `invoice_number: null`) et appelant `invoice_quote`. Critères modifiés : CA2.3 (réponse 200 et forme de la réponse), CA2.5 (nouveau, `invoice_quote` inchangé), CA1.6 (vrais noms de classes, fichier inchangé et vert), CA4.1 (liste des rouges attendus, « TVA à 0 % » rouge). Contrats, zones critiques et R2 complétés.
