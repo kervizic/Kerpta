@@ -98,6 +98,8 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
+- **A. TVA des situations d'avancement** (`docs/usine/tva-situations/`, demande d'Emmanuel du 2026-12-12, voie complète, zone critique « montants et TVA », spec prête, avancée sans validation préalable à la demande d'Emmanuel). Suivent dans l'ordre de la demande : B remise globale, C statuts expiré / en retard / partiel, D lignes d'une situation existante (l'analyste conseille de l'élargir à la création et de le passer juste après A), E document d'exécution source d'une facture
+
 ## En attente du propriétaire
 
 - **Numérotation : contraintes d'unicité en base** (nées de `docs/usine/numerotation-verrou/spec.md`, questions Q1 et Q2 ; d'après les migrations du dépôt, base du serveur non lue). Les uniques sur `invoices.number`, `quotes.number` et `contracts.reference` portent sur toutes les organisations : si la base du serveur les a, une deuxième organisation ne peut pas valider sa `FA-2026-0001`, ni créer son `DV-2026-0001` ou son `CT-2026-0001`, quand une autre organisation a déjà ce numéro (erreur à l'écran). `invoices.proforma_number` (PF) et `attachments.reference` (PJ) n'ont aucune contrainte : un doublon y serait enregistré sans erreur.
