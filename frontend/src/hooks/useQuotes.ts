@@ -6,9 +6,9 @@
 // acceptation, facturation, duplication, actions groupees) en TanStack Query.
 // Memes routes et memes charges utiles que l'ancienne QuotesPage.
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
-import { DASHBOARD_LIST_SIZE } from '@/lib/dashboard'
+import { DASHBOARD_LIST_SIZE, mergeStatusLists, PENDING_QUOTE_STATUSES } from '@/lib/dashboard'
 import {
   batchPdfFilename,
   buildQuoteListParams,
@@ -50,16 +50,21 @@ export function useQuote(id: string | null) {
   })
 }
 
-/** Tableau de bord : devis envoyes en attente de reponse. Cle sous 'quotes' : toute mutation de devis la rafraichit. */
+/**
+ * Tableau de bord : devis en attente de reponse (envoyes ou expires), une requete par statut.
+ * Cle sous 'quotes' : toute mutation de devis la rafraichit.
+ */
 export function usePendingQuotes(enabled: boolean) {
   const api = useApi()
   const org = useOrgScope()
-  const result = useQuery({
-    queryKey: [QUOTES, org, 'summary', 'pending'],
-    queryFn: () => api.get<QuoteListResponse>('/quotes', { status: 'sent', page_size: DASHBOARD_LIST_SIZE }),
-    enabled,
+  const results = useQueries({
+    queries: PENDING_QUOTE_STATUSES.map((status) => ({
+      queryKey: [QUOTES, org, 'summary', 'pending', status],
+      queryFn: () => api.get<QuoteListResponse>('/quotes', { status, page_size: DASHBOARD_LIST_SIZE }),
+      enabled,
+    })),
   })
-  return { ...result, rows: result.data?.items ?? [], count: result.data?.total ?? 0 }
+  return mergeStatusLists(results, DASHBOARD_LIST_SIZE)
 }
 
 /** Tableau de bord : nombre de devis d'un statut. */

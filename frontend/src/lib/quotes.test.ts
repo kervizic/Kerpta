@@ -107,7 +107,8 @@ describe('devis - liste', () => {
     expect(isQuoteEditable(undefined)).toBe(true)
     expect(isQuoteEditable('draft')).toBe(true)
     expect(isQuoteEditable('sent')).toBe(true)
-    for (const s of ['accepted', 'refused', 'expired']) expect(isQuoteEditable(s)).toBe(false)
+    expect(isQuoteEditable('expired')).toBe(true)
+    for (const s of ['accepted', 'refused']) expect(isQuoteEditable(s)).toBe(false)
   })
 })
 

@@ -17,7 +17,6 @@ import {
   Page,
   Section,
   Skeleton,
-  toISODate,
 } from '@/components/blocks'
 import { pendingQuoteColumns, receivableColumns } from '@/components/app/dashboard/columns'
 import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
@@ -66,7 +65,6 @@ export default function DashboardPage() {
     setOverlayOpen(true)
   }
 
-  const today = toISODate(new Date())
   const toDo: ToDo[] = [
     ...(quotesOn ? [{ label: 'Devis en brouillon', href: '/app/devis', count: draftQuotes, singular: 'devis', plural: 'devis' }] : []),
     ...(invoicesOn
@@ -117,7 +115,7 @@ export default function DashboardPage() {
           >
             <DataList
               label="Factures à encaisser"
-              columns={receivableColumns(today)}
+              columns={receivableColumns()}
               rows={receivables.rows}
               rowKey={(inv: Invoice) => inv.id}
               onRowClick={(inv) => open('invoice', inv.id)}
@@ -131,7 +129,9 @@ export default function DashboardPage() {
         {showQuotes && (
           <Section
             title="Devis en attente de réponse"
-            description={pending.isSuccess ? countLabel(pending.count, 'devis en attente', 'devis en attente') : undefined}
+            description={
+              !pending.isLoading && !pending.isError ? countLabel(pending.count, 'devis en attente', 'devis en attente') : undefined
+            }
             actions={
               <Button variant="tertiary" onClick={() => access.navigate('/app/devis')}>
                 Voir les devis
@@ -140,13 +140,13 @@ export default function DashboardPage() {
           >
             <DataList
               label="Devis en attente de réponse"
-              columns={pendingQuoteColumns(today)}
+              columns={pendingQuoteColumns()}
               rows={pending.rows}
               rowKey={(q: Quote) => q.id}
               onRowClick={(q) => open('quote', q.id)}
               loading={pending.isLoading}
               error={pending.isError ? 'Les devis en attente n’ont pas pu être chargés.' : null}
-              onRetry={() => void pending.refetch()}
+              onRetry={pending.refetch}
               empty={{ title: 'Aucun devis en attente', description: 'Les devis envoyés au client apparaîtront ici.' }}
             />
           </Section>

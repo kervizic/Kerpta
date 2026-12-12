@@ -444,6 +444,9 @@ export function matchScore(il: ImportLine, ql: QuoteDetailLine): number {
   return score
 }
 
+/** Statuts affiches des devis proposes au mapping (un devis expire reste proposable). */
+export const IMPORT_QUOTE_STATUSES = 'draft,sent,expired,accepted'
+
 /** Seuil d'association automatique d'une ligne de devis. */
 export const MATCH_THRESHOLD = 20
 

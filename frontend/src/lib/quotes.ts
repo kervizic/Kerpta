@@ -65,9 +65,9 @@ export interface QuoteListResponse {
 /** Taille de page du serveur pour /quotes (valeur par defaut de l'API). */
 export const QUOTE_PAGE_SIZE = 25
 
-/** Statuts ou le devis reste modifiable. */
+/** Statuts ou le devis reste modifiable (un devis expire reste modifiable, comme un devis envoye). */
 export function isQuoteEditable(status: string | undefined): boolean {
-  return status === undefined || status === 'draft' || status === 'sent'
+  return status === undefined || status === 'draft' || status === 'sent' || status === 'expired'
 }
 
 // ── Liste ────────────────────────────────────────────────────────────────────

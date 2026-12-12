@@ -18,6 +18,7 @@ import {
   buildImportPatch,
   buildValidatePayload,
   filterImportsByStatus,
+  IMPORT_QUOTE_STATUSES,
   isExtracting,
   type CatalogSuggestionEntry,
   type ImportForm,
@@ -38,8 +39,6 @@ const IMPORTS = 'imports'
 const EXTRACTING_REFRESH_MS = 5000
 /** Delai de saisie avant les recherches du mapping. */
 const SEARCH_DEBOUNCE_MS = 300
-/** Statuts des devis proposes au mapping. */
-const QUOTE_STATUSES = 'draft,sent,accepted'
 
 export function useExtractDocument() {
   const api = useApi()
@@ -178,7 +177,7 @@ export function useLineSearch(query: string, clientId: string | null, enabled: b
   const quoteLines = useQuery({
     queryKey: ['quotes', org, 'lines', q, clientId],
     queryFn: async () => {
-      const params: Record<string, string> = { client_id: clientId as string, status: QUOTE_STATUSES, page_size: '20' }
+      const params: Record<string, string> = { client_id: clientId as string, status: IMPORT_QUOTE_STATUSES, page_size: '20' }
       if (q) params.search = q
       return (await api.get<{ items: QuoteLineResult[] }>('/quotes/lines', params)).items ?? []
     },
@@ -200,7 +199,7 @@ export function useQuotesWithLines(search: string, clientId: string | null, enab
   return useQuery({
     queryKey: ['quotes', org, 'mapper', q, clientId],
     queryFn: async (): Promise<QuoteWithLines[]> => {
-      const params: Record<string, string> = { page_size: '10', status: QUOTE_STATUSES }
+      const params: Record<string, string> = { page_size: '10', status: IMPORT_QUOTE_STATUSES }
       if (clientId) params.client_id = clientId
       if (q) params.search = q
       const res = await api.get<{ items: Omit<QuoteWithLines, 'lines'>[] }>('/quotes', params)

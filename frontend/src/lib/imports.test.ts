@@ -19,6 +19,7 @@ import {
   flattenMappings,
   freeMappings,
   groupQuoteLines,
+  IMPORT_QUOTE_STATUSES,
   importState,
   importToForm,
   initLineActions,
@@ -150,6 +151,10 @@ describe('import IA - liste et etats', () => {
 })
 
 describe('import IA - correspondances avec un devis', () => {
+  it('devis proposes : brouillons, envoyes, expires et acceptes', () => {
+    expect(IMPORT_QUOTE_STATUSES).toBe('draft,sent,expired,accepted')
+  })
+
   const lines = [
     iaLine(0, { extracted_reference: 'REF-1', extracted_designation: 'Peinture murale', extracted_unit_price: 18 }),
     iaLine(1, { extracted_designation: 'Pose de plinthes bois', extracted_unit_price: '12.40', extracted_quantity: '10' }),

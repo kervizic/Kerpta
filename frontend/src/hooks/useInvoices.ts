@@ -8,7 +8,7 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
-import { DASHBOARD_LIST_SIZE, mostRecent, RECEIVABLE_STATUSES } from '@/lib/dashboard'
+import { DASHBOARD_LIST_SIZE, mergeStatusLists, RECEIVABLE_STATUSES } from '@/lib/dashboard'
 import {
   buildInvoiceListParams,
   buildInvoicePayload,
@@ -65,13 +65,7 @@ export function useReceivables(enabled: boolean) {
       enabled,
     })),
   })
-  return {
-    rows: mostRecent(results.map((r) => r.data?.items ?? []), DASHBOARD_LIST_SIZE),
-    count: results.reduce((n, r) => n + (r.data?.total ?? 0), 0),
-    isLoading: results.some((r) => r.isLoading),
-    isError: results.some((r) => r.isError),
-    refetch: () => results.forEach((r) => void r.refetch()),
-  }
+  return mergeStatusLists(results, DASHBOARD_LIST_SIZE)
 }
 
 /** Tableau de bord : nombre de factures d'un statut, avoirs compris (comme la page Factures). */
