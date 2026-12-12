@@ -35,7 +35,7 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 5. [x] Retour en page 1 à chaque changement de filtre ou de bascule. - `pages/app/InvoicesPage.tsx`
 6. [x] Pagination par 25, Précédent / Suivant, « page x sur y ». - `pages/app/InvoicesPage.tsx` + bloc `DataList`
 7. [x] Colonnes : case à cocher, N° (numéro, sinon numéro de proforma, sinon tiret), Type (Facture / Avoir), Client (tiret si absent), Date, Échéance (tiret si absente), Total TTC, Payé (montant), Statut, action PDF. - `components/app/invoices/invoiceColumns.tsx`
-8. [x] Statuts : Brouillon, Validée, Envoyée, Partiel, Payée, En retard, Annulée. - `lib/status.ts` (registre unique)
+8. [x] Statuts : Brouillon, Validée, Envoyée, Partiel, Payée, En retard, Annulée. - `lib/status.ts` (registre unique). « En retard » et « Partiel » sont le statut affiché calculé par le serveur à la lecture (sujet `statuts-derives`, règle en spec 01, Factures) : le filtre `status` et le `total` portent sur lui
 9. [x] Nombre de filtres actifs visible. - bloc `DataList`
 10. [~] Bascule « Mes docs / Tous », par défaut « Mes docs » pour le rôle `commercial`. - `pages/app/InvoicesPage.tsx`. Écart : onglets « Toutes / Mes factures » comme les devis (l'ancien bouton basculait « Mes docs / Tous »)
 11. [x] Bascule « Archivées ». - `pages/app/InvoicesPage.tsx` (interrupteur)

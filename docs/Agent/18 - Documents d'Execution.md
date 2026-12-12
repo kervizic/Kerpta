@@ -330,7 +330,7 @@ L'utilisateur peut aussi configurer manuellement.
 
 8. **Chaque requete filtre par organization_id.** Aucune exception.
 
-9. **Les totaux enregistres d'une situation sont ceux de la facture qui en sortira.** A chaque creation (`POST /executions`, `from-quote`, `from-contract`, `duplicate`) et a chaque modification des lignes d'un brouillon (`PATCH`), chaque ligne `progress` est chiffree comme sa future ligne de facture, en `Decimal`, ROUND_HALF_UP a 2 decimales (`_calc_progress_line`, `_progress_invoice_amounts` de `services/executions.py`, meme formule que `_calc_invoice_line` de `services/invoices.py`) :
+9. **Les totaux enregistres d'une situation sont ceux de la facture qui en sortira.** A chaque creation (`POST /executions`, `from-quote`, `from-execution`, `from-contract`, `duplicate`) et a chaque modification des lignes d'un brouillon (`PATCH`), chaque ligne `progress` est chiffree comme sa future ligne de facture, en `Decimal`, ROUND_HALF_UP a 2 decimales (`_calc_progress_line`, `_progress_invoice_amounts` de `services/executions.py`, meme formule que `_calc_invoice_line` de `services/invoices.py`) :
    - `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100) ; `line_invoice_amount` = arrondi(`cumulative_amount` - `previously_invoiced`) ;
    - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ;
    - `total_vat` = arrondi(`total_ht` x `vat_rate` / 100), TVA arrondie par ligne ;

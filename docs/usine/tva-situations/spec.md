@@ -93,7 +93,7 @@ Chaque cas est une situation créée avec `previously_invoiced = 0` (création),
 
 ### CA7. Fin
 
-- [x] **CA7.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta`. Preuve : jobs `frontend` et `backend` verts sur `5ece5a1` (49023294759), condition exacte de `ci_status.py`. Le résultat de `usine.py verif` sur ce SHA n'a pas été transmis à l'analyste : à confirmer par l'orchestrateur avant tout déploiement.
+- [x] **CA7.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta`. Preuve : jobs `frontend` et `backend` verts sur `5ece5a1` (49023294759), condition exacte de `ci_status.py`. `usine.py verif` réussie sur `aa9d628` (exécution 49024178937), confirmé par l'orchestrateur.
 - [x] **CA7.2** Specs de référence à jour à la clôture (liste ci-dessous). Rien n'est déployé : le sujet s'arrête à « relu, contrôles verts sur `beta`, non déployé ». Preuve : clôture du 2026-12-12 (spec 18, spec 19 §10, fiche, tableau) ; aucun déploiement demandé ni fait.
 
 ## Livré
@@ -114,7 +114,7 @@ Commits sur `beta` : `528389a` et `20f7b15` (T1, tests seuls), `3811abe` (T2, co
 3. **CA1.4, seconde situation** : seule la règle de calcul est exigée, pas une TVA non nulle, parce que son montant à facturer dépend du défaut R1 (sujet D). La première situation, elle, exige une TVA non nulle. Conforme à l'intention de CA1.4 et au risque noté par le plan.
 4. **CA6.2** : la situation « ancienne » est insérée en brouillon puis validée par l'API (le critère disait « insérée telle quelle, validée puis lue ») ; c'est le même chemin. La variante « validée puis facturée » est testée en plus.
 5. **CA2.4, CA4.2, CA6.1, CA6.3** : les `git diff` exigés sont cités par la note de livraison et la revue ; l'analyste, sans accès à `git`, ne les a pas relancés. Lu à `5ece5a1` : aucune migration après `0030`, `invoice_execution` n'écrit des factures que par `create_invoice`.
-6. **CA7.1** : contrôles verts constatés sur `5ece5a1` ; le passage de `usine.py verif` n'a pas été rapporté à l'analyste.
+6. **CA7.1** : contrôles verts constatés sur `5ece5a1` ; `usine.py verif` réussie sur `aa9d628` (exécution 49024178937).
 
 Aucun comportement non demandé trouvé dans le diff lu (`executions.py` lignes 68 à 133 et 971 à 1076, route, `quotes.py` lignes 527 à 533, tests, commentaires du front).
 
@@ -223,3 +223,4 @@ Non bloquantes, à porter au tableau pour Emmanuel :
 - 2026-12-12 : création (usine-analyste), d'après la demande d'Emmanuel du 2026-12-12 transmise par l'orchestrateur et le code de `beta` à `3dd8085`. Décisions P1 à P7 prises sans validation préalable, selon le cadre de la demande.
 - 2026-12-12 : écarts relevés par l'architecte dans `plan.md`, vérifiés dans le code et reportés (usine-analyste). Constat : second défaut de facturation (`KeyError: 'number'`, réponse `invoice_number: null`) et appelant `invoice_quote`. Critères modifiés : CA2.3 (réponse 200 et forme de la réponse), CA2.5 (nouveau, `invoice_quote` inchangé), CA1.6 (vrais noms de classes, fichier inchangé et vert), CA4.1 (liste des rouges attendus, « TVA à 0 % » rouge). Contrats, zones critiques et R2 complétés.
 - 2026-12-12 : clôture (usine-analyste), d'après le code lu à `5ece5a1` et les exécutions transmises par l'orchestrateur (49022307742 rouge, 22 échecs ; 49022831515 verte, backend 249 passés, 14 sautés ; 49023294759 verte, vitest 312). Statut « livrée », non déployée. Tous les critères cochés avec leur preuve ; écarts 1 à 6 et points de revue notés dans « Livré ». Specs de référence : 18 et 19 §10 ; fiche sections 6 et 7 ; tableau (carte A en « Fait », Q1 en attente du propriétaire, R1 à R6 et points de revue en « À faire »).
+- 2026-12-12 : correction de clôture (usine-analyste, à la clôture du sujet C, sur information de l'orchestrateur) : `usine.py verif` confirmée sur `aa9d628` (exécution 49024178937), CA7.1 et écart 6 mis à jour ; spec 18 règle 9 complétée par le chemin `from-execution`.

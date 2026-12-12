@@ -1,7 +1,9 @@
 # Statuts « Expiré », « En retard » et « Partiel » calculés à la lecture
-Statut : prête
+Statut : livrée (sur `beta` à `6db8d09`, relue, contrôles verts, `usine.py verif` réussie ; **non déployée**)
 
 Sujet C de la demande d'Emmanuel du 2026-12-12, voie complète, zones critiques « Montants et TVA » (`services/quotes.py`, `invoices.py`, `contracts.py` touchés en lecture seule de leurs montants). Spec écrite pour avancer sans validation préalable (cadre de la demande). Aucune question bloquante : la solution retenue n'écrit aucune donnée, ne change aucun montant et ne demande ni migration ni tâche planifiée.
+
+Les sections « Constat avant correction » et « Solutions comparées » décrivent l'état d'avant le sujet ; l'état livré est dans « Comportement attendu » et « Livré ». Règles de référence reportées dans la spec 01 (Devis, Factures, Tableau de bord).
 
 ## Besoin
 L'utilisateur qui suit ses devis et ses factures (listes Devis et Factures, tableau de bord) a besoin de voir, et de filtrer, les devis dont la validité est passée, les factures dont l'échéance est passée sans être payées, et les factures payées en partie.
@@ -70,7 +72,7 @@ Tout autre statut enregistré (`draft`, `validated`, `paid`, `cancelled`) et tou
    - « À finaliser » : inchangé.
 6. **Import IA** (recherche d'une ligne de devis) : les devis expirés restent proposés, avec le libellé « Expiré ».
 7. **Contrat** (onglet des devis du contrat) : badge du statut affiché.
-8. **Aperçus `/kit`** : l'adaptateur factice suit les mêmes règles (un devis envoyé à validité passée y est `expired`), pour que les aperçus du tableau de bord et des listes restent cohérents. Le devis factice de statut `expired` (`KitPageData.ts`), qui n'a aujourd'hui pas de date de validité, reçoit une date de validité passée pour rester « Expiré » sous la règle.
+8. **Aperçus `/kit`** : l'adaptateur factice suit les mêmes règles (un devis envoyé à validité passée y est `expired`), pour que les aperçus du tableau de bord et des listes restent cohérents. Le devis factice de statut `expired` (déclaré sans date de validité dans `KitPageData.ts`, inchangé) reçoit une date de validité passée quand l'adaptateur construit son détail (`toDetail` de `pages/kit/previewApi.ts`), pour rester « Expiré » sous la règle.
 9. **PDF et Factur-X** : inchangés (ils ne lisent le statut que pour le filigrane du brouillon).
 
 ## Critères d'acceptation
@@ -78,52 +80,54 @@ Tout autre statut enregistré (`draft`, `validated`, `paid`, `cancelled`) et tou
 Notations : A = date du jour à Paris, lue par le test à la même source et par la même expression que le service (`SELECT (now() AT TIME ZONE 'Europe/Paris')::date` sur la base) ; A-1 = hier, A+n = dans n jours. Montants en `Decimal`. Tests backend sur la base jetable (fixtures de `backend/tests/conftest.py`), par les routes HTTP de l'application réelle, documents préparés en base pour les états que l'application ne sait pas produire (paiement partiel).
 
 ### CA1. Devis (backend)
-- [ ] **CA1.1** Devis `sent`, validité A-1 : `GET /quotes` et `GET /quotes/{id}` renvoient `expired`.
-- [ ] **CA1.2** Devis `sent`, validité A : `sent`. Validité A+1 : `sent`. Sans date de validité : `sent`.
-- [ ] **CA1.3** Devis `sent` sans ligne (totaux à 0), validité A-1 : `expired`.
-- [ ] **CA1.4** Devis `draft`, `accepted`, `refused` à validité A-10 : statut renvoyé identique à la colonne.
-- [ ] **CA1.5** `GET /quotes?status=expired` rend exactement les devis de CA1.1 et CA1.3, `total` égal à leur nombre ; `GET /quotes?status=sent` ne contient aucun d'eux ; la somme des `total` de `status=sent` et `status=expired` est égale au nombre de devis dont la colonne vaut `sent`.
-- [ ] **CA1.6** `GET /contracts/{id}/quotes` et `GET /quotes/lines?status=sent,expired` renvoient le statut affiché ; `GET /quotes/lines?status=sent` exclut les lignes d'un devis expiré.
-- [ ] **CA1.7** Sur un devis expiré : `PATCH` qui reporte la validité à A+10 répond 200 et `GET` renvoie ensuite `sent` ; `POST /quotes/{id}/accept` répond 200 et le devis est `accepted` ; `POST /quotes/{id}/refuse` (autre devis expiré) répond 200 et le devis est `refused`. Devis préparés avec la colonne `sent` et `assigned_to` renseigné (sans lui, l'acceptation répond 500 pour une autre raison, voir Relevés).
-- [ ] **CA1.8** Indépendance du fuseau (section « Date du jour ») : test paramétré sur deux fuseaux extrêmes, `Pacific/Kiritimati` (UTC+14) et `Etc/GMT+12` (UTC-12), appliqués à la fois au processus de l'application et comme fuseau par défaut de la base jetable. Dans chacun : devis `sent` validité A-1 `expired`, validité A `sent` ; facture `sent` T = 120.00, P = 0, échéance A-1 `overdue`, échéance A `sent`. À toute heure l'un des deux fuseaux donne un autre jour que Paris : une « date du jour » prise au fuseau du conteneur ou de la session échoue sur l'un des deux.
+Preuves : `backend/tests/test_display_status.py` (commit `0e2f03b`, inchangé ensuite), rouge sur `0e2f03b` (exécution 49027231061), vert sur `e5519e5` (exécution 49027858933 : 290 passés, 14 sautés) et sur chaque commit suivant (49028368833, 49028902021).
+
+- [x] **CA1.1** Devis `sent`, validité A-1 : `GET /quotes` et `GET /quotes/{id}` renvoient `expired`. Preuve : `test_statut_affiche_du_devis` (paramétré, `QUOTE_CASES`).
+- [x] **CA1.2** Devis `sent`, validité A : `sent`. Validité A+1 : `sent`. Sans date de validité : `sent`. Preuve : idem.
+- [x] **CA1.3** Devis `sent` sans ligne (totaux à 0), validité A-1 : `expired`. Preuve : idem (`with_line` faux).
+- [x] **CA1.4** Devis `draft`, `accepted`, `refused` à validité A-10 : statut renvoyé identique à la colonne. Preuve : idem.
+- [x] **CA1.5** `GET /quotes?status=expired` rend exactement les devis de CA1.1 et CA1.3, `total` égal à leur nombre ; `GET /quotes?status=sent` ne contient aucun d'eux ; la somme des `total` de `status=sent` et `status=expired` est égale au nombre de devis dont la colonne vaut `sent`. Preuve : `test_filtre_des_devis_sur_le_statut_affiche`.
+- [x] **CA1.6** `GET /contracts/{id}/quotes` et `GET /quotes/lines?status=sent,expired` renvoient le statut affiché ; `GET /quotes/lines?status=sent` exclut les lignes d'un devis expiré. Preuve : `test_devis_du_contrat_avec_le_statut_affiche`, `test_lignes_de_devis_envoyes_et_expires_avec_le_statut_affiche`, `test_lignes_de_devis_envoyes_excluent_le_devis_expire`.
+- [x] **CA1.7** Sur un devis expiré : `PATCH` qui reporte la validité à A+10 répond 200 et `GET` renvoie ensuite `sent` ; `POST /quotes/{id}/accept` répond 200 et le devis est `accepted` ; `POST /quotes/{id}/refuse` (autre devis expiré) répond 200 et le devis est `refused`. Devis préparés avec la colonne `sent` et `assigned_to` renseigné (sans lui, l'acceptation répond 500 pour une autre raison, voir Relevés). Preuve : `test_devis_expire_reporte_redevient_envoye`, `test_devis_expire_accepte`, `test_devis_expire_refuse`.
+- [x] **CA1.8** Indépendance du fuseau (section « Date du jour ») : test paramétré sur deux fuseaux extrêmes, `Pacific/Kiritimati` (UTC+14) et `Etc/GMT+12` (UTC-12), appliqués à la fois au processus de l'application et comme fuseau par défaut de la base jetable. Dans chacun : devis `sent` validité A-1 `expired`, validité A `sent` ; facture `sent` T = 120.00, P = 0, échéance A-1 `overdue`, échéance A `sent`. À toute heure l'un des deux fuseaux donne un autre jour que Paris : une « date du jour » prise au fuseau du conteneur ou de la session échoue sur l'un des deux. Preuve : `test_date_du_jour_a_paris_quel_que_soit_le_fuseau` (`utc_plus_14`, `utc_moins_12`).
 
 ### CA2. Factures (backend)
-Facture de référence : non-avoir, colonne `sent`, T = 120.00, sauf mention.
-- [ ] **CA2.1** Échéance A-1, P = 0 : `overdue` (liste et détail).
-- [ ] **CA2.2** Échéance A, P = 0 : `sent`. Sans échéance, P = 0 : `sent`. Échéance A+5, P = 0 : `sent`.
-- [ ] **CA2.3** Échéance A+5, P = 0.01 : `partial`. P = 119.99 : `partial`. P = 120.00 : `sent`. P = 130.00 : `sent`.
-- [ ] **CA2.4** Échéance A-1, P = 50.00 : `overdue`. Échéance A-1, P = 120.00 : `sent`.
-- [ ] **CA2.5** T = 0.00 (facture sans ligne), échéance A-1, P = 0 : `sent`.
-- [ ] **CA2.6** Échéance A-1 : colonne `draft`, `validated`, `paid`, `cancelled` renvoyées telles quelles ; avoir (`is_credit_note = true`, T = -120.00) colonne `sent` : `sent`.
-- [ ] **CA2.7** Colonne `overdue`, échéance A+5, P = 0 : `sent` ; colonne `partial`, P = 0, échéance A+5 : `sent` (valeurs qu'aucun code n'écrit, recalculées par la même règle).
-- [ ] **CA2.8** `GET /invoices?status=overdue`, `?status=partial`, `?status=sent` rendent exactement les factures de ce statut affiché, `total` compris ; avec `is_credit_note=false`, la somme des `total` des trois est égale au nombre de non-avoirs dont la colonne vaut `sent`, `partial` ou `overdue` (le nombre « à encaisser » du tableau de bord ne change pas du fait du correctif). Même règle avec `archived=true`.
-- [ ] **CA2.9** `POST /invoices/{id}/mark-paid` sur une facture de colonne `sent` échue A-1 avec P = 0 (la situation de CA2.1), puis sur une facture de colonne `sent` échéance A+5 avec P = 50.00 (la situation de CA2.3) : 200, colonne `paid`, `amount_paid = total_ttc`. Le test n'affirme pas le statut affiché avant l'action (prouvé par CA2.1 et CA2.3) : il est donc vert dès le commit rouge (CA5.1).
+Facture de référence : non-avoir, colonne `sent`, T = 120.00, sauf mention. Preuve de CA2.1 à CA2.7 : `test_statut_affiche_de_la_facture` (paramétré, `INVOICE_CASES`, liste et détail).
+- [x] **CA2.1** Échéance A-1, P = 0 : `overdue` (liste et détail).
+- [x] **CA2.2** Échéance A, P = 0 : `sent`. Sans échéance, P = 0 : `sent`. Échéance A+5, P = 0 : `sent`.
+- [x] **CA2.3** Échéance A+5, P = 0.01 : `partial`. P = 119.99 : `partial`. P = 120.00 : `sent`. P = 130.00 : `sent`.
+- [x] **CA2.4** Échéance A-1, P = 50.00 : `overdue`. Échéance A-1, P = 120.00 : `sent`.
+- [x] **CA2.5** T = 0.00 (facture sans ligne), échéance A-1, P = 0 : `sent`.
+- [x] **CA2.6** Échéance A-1 : colonne `draft`, `validated`, `paid`, `cancelled` renvoyées telles quelles ; avoir (`is_credit_note = true`, T = -120.00) colonne `sent` : `sent`.
+- [x] **CA2.7** Colonne `overdue`, échéance A+5, P = 0 : `sent` ; colonne `partial`, P = 0, échéance A+5 : `sent` (valeurs qu'aucun code n'écrit, recalculées par la même règle).
+- [x] **CA2.8** `GET /invoices?status=overdue`, `?status=partial`, `?status=sent` rendent exactement les factures de ce statut affiché, `total` compris ; avec `is_credit_note=false`, la somme des `total` des trois est égale au nombre de non-avoirs dont la colonne vaut `sent`, `partial` ou `overdue` (le nombre « à encaisser » du tableau de bord ne change pas du fait du correctif). Même règle avec `archived=true`. Preuve : `test_filtre_des_factures_sur_le_statut_affiche` (`non_archivees`, `archivees`).
+- [x] **CA2.9** `POST /invoices/{id}/mark-paid` sur une facture de colonne `sent` échue A-1 avec P = 0 (la situation de CA2.1), puis sur une facture de colonne `sent` échéance A+5 avec P = 50.00 (la situation de CA2.3) : 200, colonne `paid`, `amount_paid = total_ttc`. Le test n'affirme pas le statut affiché avant l'action (prouvé par CA2.1 et CA2.3) : il est donc vert dès le commit rouge (CA5.1). Preuve : `test_marquer_payee_une_facture_en_retard_ou_partielle` (`echue_hier`, `payee_en_partie`).
 
 ### CA3. Rien n'est écrit, rien n'est recalculé
-- [ ] **CA3.1** Après les `GET` de CA1 et CA2, pour chaque document : `status`, `updated_at`, `subtotal_ht`, `total_vat`, `total_ttc`, `amount_paid`, `number` et les lignes sont identiques en base à leurs valeurs d'avant les `GET` (une facture validée, envoyée ou en retard n'est jamais recalculée).
-- [ ] **CA3.2** Le diff du sujet ne contient aucune migration, aucun `UPDATE` ni `INSERT` nouveau sur `quotes`, `invoices`, `payments`, aucun fichier de `.github/workflows/`, et ne change ni `_calc_line`, ni `_calc_invoice_line`, ni `services/pdf.py`.
+- [x] **CA3.1** Après les `GET` de CA1 et CA2, pour chaque document : `status`, `updated_at`, `subtotal_ht`, `total_vat`, `total_ttc`, `amount_paid`, `number` et les lignes sont identiques en base à leurs valeurs d'avant les `GET` (une facture validée, envoyée ou en retard n'est jamais recalculée). Preuve : `test_les_lectures_ne_modifient_aucun_document`.
+- [x] **CA3.2** Le diff du sujet ne contient aucune migration, aucun `UPDATE` ni `INSERT` nouveau sur `quotes`, `invoices`, `payments`, aucun fichier de `.github/workflows/`, et ne change ni `_calc_line`, ni `_calc_invoice_line`, ni `services/pdf.py`. Preuve : diff de `e5519e5` vérifié par le relecteur (ni migration ni `UPDATE`/`INSERT` ajouté) ; lu à `6db8d09` : `display_status.py` (trois constantes) n'est employé que dans les `SELECT`/`WHERE` de `list_quotes`, `get_quote`, `search_quote_lines`, `get_contract_quotes`, `list_invoices`, `get_invoice`. L'analyste, sans `git`, n'a pas relancé le diff lui-même.
 
 ### CA4. Isolation
-- [ ] **CA4.1** Seule une autre organisation détient une facture en retard (colonne `sent`, échéance A-1, P = 0) et un devis expiré (colonne `sent`, validité A-1) ; l'organisation qui interroge n'en a aucun. Pour elle : `GET /quotes?status=expired` et `GET /invoices?status=overdue` rendent `total = 0` et aucun de ces identifiants, les listes sans filtre ne les contiennent pas, et `GET` de leur détail répond 404. Vert dès le commit rouge (aucun document de l'organisation qui interroge n'a ces statuts avant ni après le correctif), significatif après : il échouerait si l'expression du statut affiché perdait le filtre `organization_id`.
+- [x] **CA4.1** Seule une autre organisation détient une facture en retard (colonne `sent`, échéance A-1, P = 0) et un devis expiré (colonne `sent`, validité A-1) ; l'organisation qui interroge n'en a aucun. Pour elle : `GET /quotes?status=expired` et `GET /invoices?status=overdue` rendent `total = 0` et aucun de ces identifiants, les listes sans filtre ne les contiennent pas, et `GET` de leur détail répond 404. Vert dès le commit rouge (aucun document de l'organisation qui interroge n'a ces statuts avant ni après le correctif), significatif après : il échouerait si l'expression du statut affiché perdait le filtre `organization_id`. Preuve : `test_documents_d_une_autre_organisation_jamais_visibles` ; chaque requête modifiée garde son filtre `organization_id` (relu).
 
 ### CA5. Preuve rouge puis verte
-- [ ] **CA5.1** Les tests backend de CA1 à CA4 sont dans un commit qui ne contient qu'eux ; ses contrôles GitHub (job `backend`, base jetable) sont rouges, et chaque échec est une assertion sur un statut ou un `total` attendu (`expired`, `overdue`, `partial`, filtres), pas une erreur d'import, de fixture, de signature, ni une réponse 302 ou 500.
+- [x] **CA5.1** Preuve : `0e2f03b` (seul `backend/tests/test_display_status.py`), exécution 49027231061 rouge : 19 échecs, 271 passés, 14 sautés, échecs sur les assertions attendues (revue acceptée). Les tests backend de CA1 à CA4 sont dans un commit qui ne contient qu'eux ; ses contrôles GitHub (job `backend`, base jetable) sont rouges, et chaque échec est une assertion sur un statut ou un `total` attendu (`expired`, `overdue`, `partial`, filtres), pas une erreur d'import, de fixture, de signature, ni une réponse 302 ou 500.
   - Rouges attendus : CA1.1, CA1.3, CA1.5, CA1.6, CA1.7 (précondition `expired`), CA1.8 (les deux fuseaux), CA2.1, CA2.3 (P = 0.01 et 119.99), CA2.4 (P = 50.00), CA2.7, CA2.8.
   - Verts dès ce commit : CA1.2, CA1.4, CA2.2, CA2.3 (P = 120.00 et 130.00), CA2.4 (P = 120.00), CA2.5, CA2.6, CA2.9, CA3.1, CA4.1, et le reste de la suite.
   Un rouge pour une autre raison se corrige par un nouveau commit de tests seul ; le commit rouge de référence est le dernier de ces commits.
-- [ ] **CA5.2** Les commits suivants les font passer sans les modifier : `git diff <commit rouge> <commit final> -- backend/tests/` est vide. Ce critère ne vise que les tests backend : le test vitest existant `frontend/src/lib/quotes.test.ts`, qui attend qu'un devis `expired` soit en lecture seule, est réécrit (CA6.1), la règle changeant par D5.
+- [x] **CA5.2** Preuve : `git diff 0e2f03b e5519e5 -- backend/tests/` vide (vérifié par le relecteur) ; `7ec7c28` et `6db8d09` ne touchent que `frontend/` (notes de livraison et revues). Les commits suivants les font passer sans les modifier : `git diff <commit rouge> <commit final> -- backend/tests/` est vide. Ce critère ne vise que les tests backend : le test vitest existant `frontend/src/lib/quotes.test.ts`, qui attend qu'un devis `expired` soit en lecture seule, est réécrit (CA6.1), la règle changeant par D5.
 
 ### CA6. Écran (vitest et lecture)
-- [ ] **CA6.1** `isQuoteEditable('expired')` est vrai (test vitest) ; `accepted` et `refused` restent faux. L'assertion actuelle de `frontend/src/lib/quotes.test.ts` (`expired` en lecture seule, ligne 110) est remplacée par celle-ci, pas supprimée.
-- [ ] **CA6.2** Les statuts demandés par « Devis en attente de réponse » sont `sent` et `expired`, ceux de « Factures à encaisser » restent `sent`, `partial`, `overdue` (constantes de `lib/` testées par vitest) ; le nombre affiché est la somme des `total` des requêtes.
-- [ ] **CA6.3** La recherche de lignes de devis de l'import demande `draft,sent,expired,accepted` (testé par vitest si la constante est dans `lib/`, sinon vérifié à la relecture).
-- [ ] **CA6.4** Les colonnes du tableau de bord n'affichent plus « Échéance dépassée » ni « Validité dépassée » ; « Devis en attente de réponse » a une colonne Statut (badge) ; vérifié à la relecture et dans l'aperçu `/kit` du tableau de bord.
-- [ ] **CA6.5** Aperçus `/kit` : un devis envoyé à validité passée y est `expired`, le devis factice de statut `expired` a une validité passée et reste affiché `expired`, et filtrer sur `expired` les retrouve (test vitest de l'adaptateur s'il existe déjà un fichier de test pour lui, sinon vérification à l'écran de l'aperçu).
-- [ ] **CA6.6** Job `frontend` vert (tsc, vitest, build) sur le commit final.
+- [x] **CA6.1** `isQuoteEditable('expired')` est vrai (test vitest) ; `accepted` et `refused` restent faux. L'assertion actuelle de `frontend/src/lib/quotes.test.ts` (`expired` en lecture seule, ligne 110) est remplacée par celle-ci, pas supprimée. Preuve : `lib/quotes.ts` ligne 70, `lib/quotes.test.ts` lignes 107 à 111 (`7ec7c28`, exécution 49028368833).
+- [x] **CA6.2** Les statuts demandés par « Devis en attente de réponse » sont `sent` et `expired`, ceux de « Factures à encaisser » restent `sent`, `partial`, `overdue` (constantes de `lib/` testées par vitest) ; le nombre affiché est la somme des `total` des requêtes. Preuve : `PENDING_QUOTE_STATUSES`, `RECEIVABLE_STATUSES` et `mergeStatusLists` de `lib/dashboard.ts`, testés dans `lib/dashboard.test.ts` (nombre = somme des `total`, fusion, chargement, erreur, relance) ; `useReceivables` et `usePendingQuotes` les emploient.
+- [x] **CA6.3** La recherche de lignes de devis de l'import demande `draft,sent,expired,accepted` (testé par vitest si la constante est dans `lib/`, sinon vérifié à la relecture). Preuve : `IMPORT_QUOTE_STATUSES` de `lib/imports.ts`, testé dans `lib/imports.test.ts`, employé par `hooks/useImports.ts`.
+- [ ] **CA6.4** Les colonnes du tableau de bord n'affichent plus « Échéance dépassée » ni « Validité dépassée » ; « Devis en attente de réponse » a une colonne Statut (badge) ; vérifié à la relecture et dans l'aperçu `/kit` du tableau de bord. **En partie** : relecture faite (`components/app/dashboard/columns.tsx` à `6db8d09` : dates en `DateText` seul, colonne Statut en `StatusBadge` sur les deux listes, plus aucun `isPastDate` ni « dépassée » dans `frontend/src/` hors une notification de démonstration du kit) ; **aperçu `/kit` non vu à l'écran** (non déployé).
+- [x] **CA6.5** Aperçus `/kit` : un devis envoyé à validité passée y est `expired`, le devis factice de statut `expired` a une validité passée et reste affiché `expired`, et filtrer sur `expired` les retrouve (test vitest de l'adaptateur s'il existe déjà un fichier de test pour lui, sinon vérification à l'écran de l'aperçu). Preuve : `pages/kit/preview.test.ts` (nouveau, `6db8d09`, exécution 49028902021), `test_filtre_expired_retrouve_les_devis_expires` (q5 de colonne `expired`, q6 envoyé à validité passée, liste filtrée et détail). Non vu à l'écran (non déployé). Voir l'écart 2 sur le test des factures `overdue`.
+- [x] **CA6.6** Job `frontend` vert (tsc, vitest, build) sur le commit final. Preuve : exécution 49028902021 sur `6db8d09`, vitest 26 fichiers / 325 tests.
 
 ### CA7. Fin
-- [ ] **CA7.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta`, `usine.py verif` réussie.
-- [ ] **CA7.2** Specs de référence à jour (liste ci-dessous) et carte du sujet au tableau, avec la question Q1 et ses requêtes.
+- [x] **CA7.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta`, `usine.py verif` réussie. Preuve : 49028902021 verte sur `6db8d09` (backend 290 passés, 14 sautés), `usine.py verif` réussie sur `e5519e5`, `7ec7c28` et `6db8d09`.
+- [x] **CA7.2** Specs de référence à jour (liste ci-dessous) et carte du sujet au tableau, avec la question Q1 et ses requêtes. Preuve : clôture du 2026-12-12 (journal) ; Q1 au tableau renvoie aux requêtes de cette spec.
 
 ## Hors périmètre
 - **Saisie de paiements partiels** (table `payments` inutilisée, aucune route) : nouvelle fonctionnalité, pas un statut à poser. Sans elle, « Partiel » ne s'affiche que pour une facture dont `amount_paid` a été posé autrement (aucun chemin aujourd'hui). Question Q2.
@@ -211,6 +215,29 @@ Facture de référence : non-avoir, colonne `sent`, T = 120.00, sauf mention.
 - `accept_quote` sur un devis sans `assigned_to` (import, données anciennes) crée le document d'exécution avec l'identifiant nul `00000000-...` : la clé étrangère `execution_documents.created_by` doit le refuser, 500 (lu, non essayé ; même famille que R2 de tva-situations).
 - Les listes ne rendent pas `total_pages`, contrairement à la règle de pagination du projet (`{items, total, page, page_size, total_pages}`) : existant.
 
+## Livré
+
+Commits sur `beta` (base `25aa411`), chacun relu et accepté :
+- `0e2f03b` (T1) : `backend/tests/test_display_status.py` seul ; exécution 49027231061 rouge, 19 échecs, 271 passés, 14 sautés.
+- `e5519e5` (T2) : `services/display_status.py` (nouveau : `PARIS_TODAY`, `QUOTE_DISPLAY_STATUS`, `INVOICE_DISPLAY_STATUS`), `quotes.py` (`search_quote_lines`, `list_quotes`, `get_quote`), `invoices.py` (`list_invoices`, `get_invoice`), `contracts.py` (`get_contract_quotes`) ; exécution 49027858933 verte, 290 passés, 14 sautés. **Dérogation à la barrière « zone critique »** (`quotes.py`, `invoices.py`, `contracts.py` sans test dans le même commit), motivée par CA5.2 : la preuve est le commit rouge, inchangé. Ni migration, ni `UPDATE`/`INSERT` ajouté.
+- `7ec7c28` (T3) : `lib/dashboard.ts` (`PENDING_QUOTE_STATUSES`, `mergeStatusLists`, `isPastDate` retiré), `lib/quotes.ts` (`isQuoteEditable`), `lib/imports.ts` (`IMPORT_QUOTE_STATUSES`), hooks `useQuotes`, `useInvoices`, `useImports`, `components/app/dashboard/columns.tsx`, `pages/app/DashboardPage.tsx`, et leurs tests ; exécution 49028368833 verte, vitest 313.
+- `6db8d09` (T4) : `pages/kit/preview.ts` (`previewQuoteStatus`, `previewInvoiceStatus`), `preview.test.ts` (nouveau), `previewApi.ts`, `previewDocuments.ts` ; exécution 49028902021 verte, vitest 26 fichiers / 325 tests, backend 290 passés / 14 sautés.
+
+`usine.py verif` réussie sur `e5519e5`, `7ec7c28` et `6db8d09`. **Non déployé.**
+
+### Écarts entre prévu et livré
+1. **`KitPageData.ts` non modifié** (point 8 et CA6.5 prévoyaient d'y donner une validité passée au devis factice `expired`) : la validité passée est posée par `toDetail` de `pages/kit/previewApi.ts` (devis de colonne `expired`, et un devis envoyé sur huit). Même résultat à l'écran et au test ; jugé acceptable par le relecteur. Point 8 réécrit en conséquence.
+2. **Test des factures `overdue` de l'adaptateur factice peu probant** (relevé i4 du relecteur) : `test_filtre_overdue_retrouve_les_factures_echues` retrouve `i6`, dont la colonne factice vaut déjà `overdue` avec une échéance passée ; il passerait même si l'adaptateur n'appliquait pas la règle. Les deux fonctions de règle, elles, sont testées sur tous les cas de CA1 et CA2. Au tableau.
+3. **CA6.4 et CA6.5 non vus à l'écran** : l'aperçu `/kit` n'est pas déployé ; CA6.4 reste en partie non vérifié, CA6.5 est couvert par vitest seulement.
+4. **CA3.2 et CA5.2** : les `git diff` exigés ont été lancés par le relecteur, pas par l'analyste (sans accès à `git`).
+
+### Comportements trouvés dans le code, non demandés ni décrits
+Aucun introduit par le sujet. Existant, relevé à la clôture : `useQuotesWithLines` (`hooks/useImports.ts`, « Importer un devis ») envoie `status=draft,sent,expired,accepted` à `GET /quotes`, qui compare ce paramètre à un seul statut (`= :status`) : la liste ne doit rien rendre (lu, non essayé ; même défaut avant le sujet avec `draft,sent,accepted`). Le docstring de `services/display_status.py` renvoie à cette spec de travail plutôt qu'à la spec 01, qui porte désormais la règle de référence. Les deux au tableau.
+
+### Specs de référence mises à jour à la clôture
+`docs/Agent/01` (Devis, Factures, Tableau de bord), `02` (`quotes.status`, `expiry_date`, `invoices.status`, `due_date`, `amount_paid`), `03` (tableau de bord), `08` (statuts automatiques), `00` (statuts affichés, `display_status.py`), `19` (§ tableau de bord), `19a` (point 84), `19b` (point 8), `19e` (point 53, constat H.2) ; fiche sections 6 et 7 ; tableau.
+
 ## Journal
 - 2026-12-12 : création (sujet C de la demande d'Emmanuel du 2026-12-12), instruite sur `beta` à `7a1262a`. Solution (a) retenue, aucune question bloquante.
 - 2026-12-12 : report des écarts relevés par le plan de l'architecte (`plan.md`), vérifiés dans le code (analyste, à la demande de l'orchestrateur). Ajout de CA1.8 (fuseaux UTC+14 / UTC-12, A = `(now() AT TIME ZONE 'Europe/Paris')::date`) ; CA2.9 reformulé sans assertion préalable du statut affiché ; CA4.1 précisé (documents expirés ou en retard réservés à l'autre organisation) ; CA5.1 avec la liste des rouges et des verts attendus ; CA5.2 et CA6.1 : réécriture du test vitest `quotes.test.ts` ; CA6.5 et point 8 : validité passée du devis factice `expired` ; limite connue sur la colonne `expired` enregistrée (409 des actions, D5, Q1), non traitée : changement de gardes en zone critique pour des données non établies ; trois relevés ajoutés (comptage sans jointure clients, acceptation sans `assigned_to`, `total_pages` absent).
+- 2026-12-12 : clôture (usine-analyste), d'après le code lu à `6db8d09` et les exécutions transmises par l'orchestrateur (49027231061 rouge ; 49027858933, 49028368833, 49028902021 vertes). Statut « livrée », non déployée. Critères cochés avec leur preuve, sauf CA6.4 (aperçu `/kit` non vu à l'écran). Point 8 réécrit (validité passée posée par `toDetail`, `KitPageData.ts` inchangé). Écarts 1 à 4 et comportements existants relevés dans « Livré ». Specs de référence, fiche et tableau mis à jour.

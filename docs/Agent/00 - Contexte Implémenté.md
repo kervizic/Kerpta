@@ -119,6 +119,13 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 | `/api/v1/ai` | `api/routes/ai.py` | `ocr` (PaddleX), `ocr-vlm` (LiteLLM), `extract-document`, `categorize`, `chat`, `generate`, `status` |
 | `/api/admin/ai` | `api/routes/admin_ai.py` | super-admin : providers, modèles, rôles, configuration, test PaddleX, usage |
 
+Statuts affichés : `GET /quotes`, `GET /quotes/{id}`, `GET /quotes/lines` (`quote_status`),
+`GET /contracts/{id}/quotes`, `GET /invoices` et `GET /invoices/{id}` rendent, et filtrent par
+`status` (`total` compris), un statut calculé à la lecture (`expired` pour les devis, `overdue` et
+`partial` pour les factures) à la date du jour à Paris, par les expressions SQL de
+`services/display_status.py`. Rien n'est écrit en base, aucune tâche planifiée. Les routes d'action
+lisent la colonne. Règles : spec 01, sections Devis et Factures.
+
 Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import par le modèle VL),
 `generate_recurring_invoices` (voir bugs connus).
 

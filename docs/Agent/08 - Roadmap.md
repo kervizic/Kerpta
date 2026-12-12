@@ -62,7 +62,9 @@ essayer.
 - [ ] Envoi email avec Factur-X en pièce jointe (`/send` ne fait que passer le statut à « envoyé »)
 - [ ] Enregistrement des paiements : partiel. « Marquer payée » (`/mark-paid`, depuis `sent`,
       `partial` ou `overdue`) fonctionne ; pas de paiement partiel ni de rapprochement
-- [ ] Statuts automatiques (paid / overdue via Celery Beat) : aucun service Beat, aucune tâche overdue
+- [x] Statuts « Expiré » (devis), « En retard » et « Partiel » (factures) : calculés à la lecture par
+      le serveur à la date du jour à Paris, sans tâche planifiée ni écriture en base (spec 01) ;
+      « Partiel » reste sans effet tant qu'aucun paiement partiel ne peut être saisi
 - [x] Liste factures avec filtres et recherche, archivage et PDF groupés
 - [x] Colonnes PDP en base (nullables)
 

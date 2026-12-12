@@ -328,7 +328,14 @@ Spec de l'étape : `docs/usine/refonte-ui-etape6/spec.md` (écarts détaillés e
   coque (`useAccess`) expose aussi `navigate` et `modulesReady`.
 - **Tableau de bord** (option A de la spec) : factures à encaisser, devis en attente, à finaliser,
   sans montant agrégé ; routes de liste existantes, clés de cache sous `quotes` / `invoices` pour
-  que les mutations existantes le rafraîchissent. « À finaliser » compte les avoirs.
+  que les mutations existantes le rafraîchissent. « À finaliser » compte les avoirs. Depuis le
+  sujet `statuts-derives` (`7ec7c28`) : une requête par statut (`RECEIVABLE_STATUSES` = `sent`,
+  `partial`, `overdue` ; `PENDING_QUOTE_STATUSES` = `sent`, `expired`, `lib/dashboard.ts`),
+  fusionnées par `mergeStatusLists` (nombre = somme des `total`) ; colonne Statut sur les deux
+  listes, plus aucune comparaison de date dans le navigateur (`isPastDate` et les marques
+  « Échéance dépassée » / « Validité dépassée » retirés). Les aperçus `/kit` imitent la règle du
+  serveur (`pages/kit/preview.ts`, `previewQuoteStatus`, `previewInvoiceStatus`), réservée à
+  l'adaptateur factice.
 - **Vitrine** : texte dans `components/landing/content.ts`, plus aucun appel à
   `/api/v1/platform/content` ; ni tarifs ni statistiques ; en-tête porté par le bloc `Page`
   (titre, sous-titre, actions), donc encadré bêta après le titre et pas de badge de héros.

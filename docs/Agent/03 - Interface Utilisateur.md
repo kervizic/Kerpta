@@ -236,7 +236,8 @@ section 8).
 `Page` « Tableau de bord », actions « Nouveau devis » et « Nouvelle facture » (fenêtres de
 création ouvertes par-dessus), puis trois `Section` : « Factures à encaisser » et « Devis en
 attente de réponse » (nombre en description, 5 documents en `DataList`, lien « Voir les… »,
-marque « Échéance dépassée » / « Validité dépassée » en `ToneBadge`), « À finaliser » (trois
+colonne Statut en `StatusBadge` portant le statut affiché rendu par le serveur, « En retard » ou
+« Expiré » compris ; aucune comparaison de date dans le navigateur), « À finaliser » (trois
 nombres en `DescriptionList`, chacun menant à sa page). Aucun montant agrégé : chaque montant est
 le TTC enregistré d'un document. Une ligne ouvre la fenêtre du document. Chaque section suit la
 visibilité de son entrée dans la barre latérale ; `EmptyState` si aucune n'est visible. Règle

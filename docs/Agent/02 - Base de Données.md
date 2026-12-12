@@ -298,9 +298,9 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | is_avenant | BOOLEAN DEFAULT false | true = avenant d'un contrat existant |
 | avenant_number | INTEGER | nullable — numéro d'ordre de l'avenant (1, 2, 3…) relatif au contrat parent |
 | bpu_source_id | UUID FK quotes | nullable — pour un Attachement : BPU de référence dont les prix sont hérités |
-| status | ENUM | draft/sent/accepted/refused/expired |
+| status | ENUM | draft/sent/accepted/refused/expired ; en base `String(20)` sans contrainte CHECK. Valeurs écrites par l'application : draft/sent/accepted/refused ; `expired` n'est jamais écrit, il est calculé à la lecture (statut affiché, `services/display_status.py`, règle en spec 01, Devis) |
 | issue_date | DATE | |
-| expiry_date | DATE | |
+| expiry_date | DATE | nullable ; date de validité, comparée à la date du jour à Paris pour le statut affiché `expired` |
 | currency | CHAR(3) DEFAULT 'EUR' | |
 | subtotal_ht | DECIMAL(15,2) | |
 | total_vat | DECIMAL(15,2) | |
@@ -351,14 +351,14 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | proforma_number | VARCHAR(50) | nullable ; PF-YYYY-NNNN, attribué à la création du brouillon ; aucune contrainte d'unicité |
 | is_credit_note | BOOLEAN DEFAULT false | avoir |
 | credit_note_for | UUID FK invoices | nullable |
-| status | ENUM | draft/sent/partial/paid/overdue/cancelled |
+| status | ENUM | draft/validated/sent/partial/paid/overdue/cancelled ; en base `String(20)` sans contrainte CHECK. Valeurs écrites par l'application : draft/validated/sent/paid/cancelled ; `partial` et `overdue` ne sont jamais écrits, ils sont calculés à la lecture (statut affiché, `services/display_status.py`, règle en spec 01, Factures) |
 | issue_date | DATE | |
-| due_date | DATE | |
+| due_date | DATE | nullable (absente des factures créées par « Facturer » un document d'exécution) ; comparée à la date du jour à Paris pour le statut affiché `overdue` |
 | currency | CHAR(3) DEFAULT 'EUR' | |
 | subtotal_ht | DECIMAL(15,2) | |
 | total_vat | DECIMAL(15,2) | |
 | total_ttc | DECIMAL(15,2) | |
-| amount_paid | DECIMAL(15,2) DEFAULT 0 | |
+| amount_paid | DECIMAL(15,2) DEFAULT 0 | 0, ou `total_ttc` posé par « Marquer payée » ; aucune saisie de paiement partiel (table `payments` lue ni écrite par aucun service) |
 | discount_type | ENUM | percent/fixed/none |
 | discount_value | DECIMAL(15,2) | |
 | payment_terms | INTEGER DEFAULT 30 | |

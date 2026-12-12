@@ -104,6 +104,8 @@ Document commercial adressé à un client avant toute commande ou contrat.
 
 - Création, envoi PDF/email, suivi statut
 - Statuts : `draft → sent → accepted / refused / expired`
+- **Statut affiché, calculé à la lecture** : la colonne `status` ne contient que ce que les actions y posent (`draft`, `sent`, `accepted`, `refused`) ; aucun code n'écrit `expired`. L'API (`GET /quotes`, `GET /quotes/{id}`, `GET /quotes/lines` champ `quote_status`, `GET /contracts/{id}/quotes`) rend un statut affiché qui en dérive : un devis dont la colonne vaut `sent` (ou `expired`, traitée comme `sent`) est `expired` si sa date de validité est renseignée et strictement antérieure à aujourd'hui, `sent` sinon (date absente, du jour ou future) ; tout autre statut est rendu tel quel (un brouillon à validité passée reste « Brouillon »). « Aujourd'hui » est la date calendaire à Paris au moment de la requête, calculée par PostgreSQL (`(now() AT TIME ZONE 'Europe/Paris')::date`), indépendante du fuseau du conteneur et de la session. Le paramètre `status` de ces listes filtre sur le statut affiché, `total` compris. Rien n'est écrit en base (pas de tâche planifiée). Expressions SQL uniques : `services/display_status.py`. `GET /clients/{id}/quotes` et la chaîne documentaire (`executions.get_chain`) rendent encore la colonne (aucun écran ne les affiche)
+- Devis expiré : modifiable, acceptable et refusable comme un devis envoyé (mêmes actions à l'écran) ; reporter sa validité à aujourd'hui ou plus tard le rend de nouveau « Envoyé ». **Limite connue** : un devis dont la colonne vaut déjà `expired` (valeur qu'aucun code n'écrit) s'affiche modifiable, mais l'enregistrer, l'accepter ou le refuser répond 409, car ces actions lisent la colonne et n'acceptent que `draft` ou `sent` (question au propriétaire, `docs/usine/TABLEAU.md`)
 - Conversion devis → facture en 1 clic
 - Numérotation : `DV-YYYY-NNNN` - automatique, non modifiable (règle commune : section Factures, « Numérotation des documents »)
 - Validité par défaut : 30 jours (paramétrable)
@@ -141,6 +143,8 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Numérotation définitive : `FA-YYYY-NNNN` - attribué à la validation, séquentielle, sans trou, immuable, unique même quand plusieurs processus du serveur valident en même temps (règle commune ci-dessous)
 - Format de sortie : **Factur-X EN 16931** (pas un simple PDF)
 - Statuts : `draft → validated → sent → partial / paid / overdue / cancelled`
+- **Statut affiché, calculé à la lecture** : la colonne `status` ne contient que ce que les actions y posent (`draft`, `validated`, `sent`, `paid`, `cancelled`) ; aucun code n'écrit `partial` ni `overdue`. `GET /invoices` et `GET /invoices/{id}` rendent un statut affiché. Pour une facture qui n'est pas un avoir et dont la colonne vaut `sent` (ou `partial`, `overdue`, traitées comme `sent`), avec D l'échéance, P `amount_paid` et T `total_ttc` enregistrés, comparés au centime : (1) T > 0, P < T et D renseignée et strictement antérieure à aujourd'hui : `overdue` (prime sur « partiel ») ; (2) sinon 0 < P < T : `partial` ; (3) sinon `sent`. Échéance du jour ou absente : jamais en retard ; facture à montant nul : ni en retard ni partielle. Tout autre statut (une facture `validated` non envoyée n'est jamais en retard) et tout avoir sont rendus tels quels. « Aujourd'hui » : même règle que pour les devis (date calendaire à Paris, calculée par PostgreSQL). Le paramètre `status` de la liste filtre sur le statut affiché, `total` compris. Rien n'est écrit en base. `GET /clients/{id}/invoices` et la chaîne documentaire rendent encore la colonne
+- Aucune saisie de paiement partiel n'existe (table `payments` inutilisée, `amount_paid` ne vaut que 0 ou `total_ttc`) : « Partiel » ne s'affiche donc aujourd'hui pour aucune facture créée par l'application. Les factures créées par « Facturer » un document d'exécution n'ont pas d'échéance : elles ne sont jamais « En retard » (questions au propriétaire, `docs/usine/TABLEAU.md`)
 - Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
 - Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine
 - Relances automatiques configurables
@@ -234,11 +238,14 @@ Gestion complète du cycle achat en trois étapes.
 documents et leur nombre, tirés des routes de liste existantes ; aucun montant agrégé.
 - Actions « Nouveau devis » et « Nouvelle facture » : même fenêtre de création que les pages Devis
   et Factures, ouverte par-dessus le tableau de bord.
-- « Factures à encaisser » : nombre de factures (hors avoirs) au statut `sent`, `partial` ou
-  `overdue`, et les 5 plus récentes (numéro, client, échéance, total TTC enregistré, statut) ;
-  une échéance antérieure à aujourd'hui est marquée « Échéance dépassée ».
-- « Devis en attente de réponse » : nombre de devis `sent` et les 5 plus récents (numéro, client,
-  validité, total TTC enregistré) ; « Validité dépassée » si la date est passée.
+- « Factures à encaisser » : nombre de factures (hors avoirs) au statut affiché `sent`, `partial`
+  ou `overdue` (somme des `total` des trois listes, statuts disjoints), et les 5 plus récentes
+  (numéro, client, échéance, total TTC enregistré, statut) ; le retard se lit au badge « En retard »
+  rendu par le serveur.
+- « Devis en attente de réponse » : nombre de devis au statut affiché `sent` ou `expired` (un devis
+  expiré peut encore être accepté) et les 5 plus récents (numéro, client, validité, total TTC
+  enregistré, statut).
+- Aucune comparaison de date dans le navigateur : les statuts affichés sont ceux du serveur.
 - « À finaliser » : devis en brouillon, factures en brouillon, factures validées non envoyées ;
   les nombres de factures comptent les avoirs (comme la page Factures vers laquelle ils mènent).
 - Une ligne s'ouvre dans la fenêtre du document ; les sections se mettent à jour après une

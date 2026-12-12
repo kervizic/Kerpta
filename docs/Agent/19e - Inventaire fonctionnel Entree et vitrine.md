@@ -100,7 +100,7 @@ depuis (commit `7bbf560`, avant l'étape).
 
 ## F. Tableau de bord (`/app`)
 
-53. [x] `/app` avec une organisation : page « Tableau de bord », état vide « Les modules comptables arrivent bientôt. ». **Cible : changé (P12)**, remplacé par le tableau de bord de la spec (question Q1). - `pages/app/DashboardPage.tsx` (sections factures à encaisser, devis en attente, à finaliser ; fenêtres de création et de document), `components/app/dashboard/columns.tsx` (marques « Échéance dépassée » / « Validité dépassée »), `components/app/shell/routes.tsx` (état vide retiré)
+53. [x] `/app` avec une organisation : page « Tableau de bord », état vide « Les modules comptables arrivent bientôt. ». **Cible : changé (P12)**, remplacé par le tableau de bord de la spec (question Q1). - `pages/app/DashboardPage.tsx` (sections factures à encaisser, devis en attente, à finaliser ; fenêtres de création et de document), `components/app/dashboard/columns.tsx` (colonne Statut du serveur ; les marques « Échéance dépassée » / « Validité dépassée » calculées dans le navigateur sont retirées par le sujet `statuts-derives`, commit `7ec7c28`), `components/app/shell/routes.tsx` (état vide retiré)
 54. [x] Entrée « Tableau de bord » en tête de la barre latérale, active sur `/app` exactement, visible dès qu'une organisation existe. **Cible : conservé.** - `components/app/shell/Sidebar.tsx` (`hasActiveOrg`, inchangé), `nav.ts` (`isActivePath`)
 
 ## G. Vitrine (`/`)
@@ -126,7 +126,7 @@ pas. Ce qui est réellement servi contredit la beta privée (voir points 57 à 5
 ## H. Constats backend (lecture seule, rien corrigé dans cette étape)
 
 1. `POST /invoices/{id}/mark-paid` échouait (lisait `invoices.situation_id`, colonne supprimée en 0030) : aucune facture ne pouvait passer à « payée ». **Corrigé** avant l'étape 6 (commit `7bbf560`, règle décrite dans la spec 01, section Factures).
-2. Aucun code ne pose les statuts `expired` (devis), `overdue` ou `partial` (factures) : pas de Celery Beat, pas de route de paiement partiel.
+2. Aucun code ne pose les statuts `expired` (devis), `overdue` ou `partial` (factures) : pas de Celery Beat, pas de route de paiement partiel. **Corrigé en partie** (sujet `statuts-derives`, commits `e5519e5` à `6db8d09`) : ces statuts sont calculés à la lecture par le serveur, sans écriture (règle dans la spec 01, sections Devis et Factures) ; « Partiel » reste sans effet tant qu'aucun paiement partiel ne peut être saisi.
 3. Aucune route ne crée d'invitation et aucun écran ne gère les membres : `/invite/{jeton}` ne sert qu'avec un jeton créé à la main en base.
 4. Demandes de rattachement : aucune notification ni email n'est envoyé ; les routes de lecture et de décision existent (`GET /organizations/{id}/join-requests`, `POST …/review`) mais aucun écran ne les appelle.
 5. `GET /organizations/search` : tout compte connecté, même sans organisation, pouvait lister les organisations clientes de l'instance par morceau de nom ou par jokers (`%`, `_`), et obtenait aussi leur SIRET. **Corrigé** (sujet `recherche-organisations`, commit `34462d9`) : recherche sur SIREN ou SIRET exact seulement, 422 sinon, réponse réduite à `org_id`, `org_name`, `org_siren` (règle dans la spec 05). Reste visible : l'existence d'une structure à qui connaît son SIREN exact, inhérent au parcours. Les routes IA `categorize`, `chat`, `generate` et `status`, qui ne contrôlaient pas l'appartenance, l'exigent depuis le commit `2e0af14` (spec 17).
