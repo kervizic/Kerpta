@@ -246,6 +246,72 @@ describe('money - situations', () => {
   })
 })
 
+// Cas du tableau CA3 de docs/usine/tva-situations/spec.md sans remise de ligne :
+// memes valeurs que celles enregistrees par le backend (situation et facture issue).
+describe('money - situations egales au backend (CA5.1)', () => {
+  const sa = (total_contract: string, vat_rate: string, current_pct = '100') => ({
+    total_contract,
+    current_pct,
+    previously_invoiced: '0',
+    vat_rate,
+  })
+  const totals = (ht: number, vat: number, ttc: number, vatByRate: Record<string, { base: number; vat: number }>) => ({
+    subtotalHT: ht,
+    totalVAT: vat,
+    totalTTC: ttc,
+    discountAmount: 0,
+    vatByRate,
+  })
+
+  it('test_situation_plusieurs_taux', () => {
+    const t = calcProgressTotals([
+      sa('1000.00', '20'),
+      sa('333.33', '10'),
+      sa('89.00', '5.5'),
+      sa('2.50', '2.1'),
+      sa('500.00', '0'),
+    ])
+    expect(t).toEqual(
+      totals(1924.83, 238.28, 2163.11, {
+        '20': { base: 1000, vat: 200 },
+        '10': { base: 333.33, vat: 33.33 },
+        '5.5': { base: 89, vat: 4.9 },
+        '2.1': { base: 2.5, vat: 0.05 },
+        '0': { base: 500, vat: 0 },
+      }),
+    )
+  })
+
+  it('test_situation_demi_centime_sur_la_tva', () => {
+    // 0,05 x 10 % = 0,005 -> 0,01
+    expect(calcProgressTotals([sa('0.05', '10')])).toEqual(totals(0.05, 0.01, 0.06, { '10': { base: 0.05, vat: 0.01 } }))
+  })
+
+  it('test_situation_demi_centime_sur_le_cumul', () => {
+    // 10,01 x 50 % = 5,005 -> 5,01 ; 5,01 x 20 % = 1,002 -> 1,00
+    expect(calcProgressTotals([sa('10.01', '20', '50')])).toEqual(totals(5.01, 1, 6.01, { '20': { base: 5.01, vat: 1 } }))
+  })
+
+  it('test_situation_montant_nul', () => {
+    expect(calcProgressTotals([sa('1000.00', '20', '0')])).toEqual(totals(0, 0, 0, { '20': { base: 0, vat: 0 } }))
+  })
+
+  it('test_situation_tva_a_zero', () => {
+    expect(calcProgressTotals([sa('1000.00', '0')])).toEqual(totals(1000, 0, 1000, { '0': { base: 1000, vat: 0 } }))
+  })
+
+  it('test_situation_montant_negatif', () => {
+    // -0,05 x 10 % = -0,005 -> -0,01 (arrondi en s'eloignant de zero)
+    expect(calcProgressTotals([sa('-0.05', '10')])).toEqual(
+      totals(-0.05, -0.01, -0.06, { '10': { base: -0.05, vat: -0.01 } }),
+    )
+  })
+
+  it('test_situation_sans_ligne', () => {
+    expect(calcProgressTotals([])).toEqual(totals(0, 0, 0, {}))
+  })
+})
+
 describe('money - decimaux de l api', () => {
   it('test_decimal_json_en_nombre', () => {
     expect(toAmount('1234.50')).toBe(1234.5)

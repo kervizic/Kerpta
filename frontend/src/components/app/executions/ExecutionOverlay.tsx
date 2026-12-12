@@ -129,8 +129,8 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
 
   const d = detail.data
   const title = creating ? 'Nouveau document d’exécution' : d ? execTypeLabel(d.exec_type) : 'Document d’exécution'
-  // Situation : totaux recalcules depuis les lignes (TVA comprise), le backend
-  // enregistre une TVA nulle alors que la facture issue l'applique.
+  // Situation : totaux recalcules depuis les lignes (TVA comprise), egaux a ceux
+  // que le backend enregistre et a ceux de la facture issue.
   const totals =
     form && progress
       ? calcProgressTotals(form.progressLines)

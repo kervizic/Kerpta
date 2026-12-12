@@ -197,7 +197,8 @@ export function calcProgressLine(line: ProgressLineInput): ProgressLineAmounts {
  * Totaux d'une situation, tels que la facture qui en sera issue les calculera
  * (executions.py, invoice_execution : une ligne de facture par ligne, quantite 1,
  * prix = montant a facturer, TVA de la ligne). Le backend enregistre la
- * situation avec une TVA nulle (_calc_document_totals) : ecart signale.
+ * situation avec ces memes totaux (_calc_progress_line, _calc_document_totals),
+ * egaux a ceux de la facture issue.
  */
 export function calcProgressTotals(lines: readonly ProgressLineInput[]): DocumentTotals {
   return calcTotals(
