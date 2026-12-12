@@ -45,9 +45,9 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | observation_date | DATE | Date du releve / livraison / commande |
 | notes | TEXT | Observations, commentaires |
 | billing_profile_id | UUID FK billing_profiles NULL | Profil de facturation |
-| subtotal_ht | NUMERIC(15,2) DEFAULT 0 | Total HT calcule |
-| total_vat | NUMERIC(15,2) DEFAULT 0 | Total TVA calcule |
-| total_ttc | NUMERIC(15,2) DEFAULT 0 | Total TTC calcule |
+| subtotal_ht | NUMERIC(15,2) DEFAULT 0 | Total HT calcule = somme des `total_ht` des lignes (tous types, situations comprises) |
+| total_vat | NUMERIC(15,2) DEFAULT 0 | Total TVA calcule = somme des `total_vat` des lignes |
+| total_ttc | NUMERIC(15,2) DEFAULT 0 | subtotal_ht + total_vat |
 | discount_type | VARCHAR(10) DEFAULT 'none' | `none` / `percent` / `fixed` |
 | discount_value | NUMERIC(15,2) DEFAULT 0 | Valeur de la remise |
 | validated_at | TIMESTAMP NULL | Date de validation |
@@ -80,10 +80,10 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | unit_price | NUMERIC(15,4) NOT NULL | Prix unitaire HT |
 | vat_rate | NUMERIC(5,2) NOT NULL | Taux TVA (0, 2.1, 5.5, 10, 20) |
 | discount_percent | NUMERIC(5,2) DEFAULT 0 | Remise ligne en % |
+| total_ht | NUMERIC(15,2) DEFAULT 0 | Quantite : qty x unit_price x (1 - discount%). Situation : line_invoice_amount x (1 - discount%). Arrondi a 2 decimales |
+| total_vat | NUMERIC(15,2) DEFAULT 0 | total_ht x vat_rate / 100, arrondi a 2 decimales (tous types) |
 | **Champs quantite** (order, delivery, work_report) | | |
 | quantity | NUMERIC(15,4) DEFAULT 0 | Quantite commandee / livree / mesuree |
-| total_ht | NUMERIC(15,2) DEFAULT 0 | qty x unit_price x (1 - discount%) |
-| total_vat | NUMERIC(15,2) DEFAULT 0 | total_ht x vat_rate / 100 |
 | **Champs avancement** (progress) | | |
 | total_contract | NUMERIC(15,2) DEFAULT 0 | Montant total du marche pour cette ligne |
 | previous_pct | NUMERIC(5,2) DEFAULT 0 | % cumule a la situation precedente |
@@ -237,6 +237,16 @@ Le choix se fait au moment de facturer (pas avant). Le document d'execution rest
 
 **Implementation :** le service de facturation regroupe les `execution_lines` par `source_quote_id` (mode by_origin) ou par un champ `lot_label` sur les lignes (mode by_lot). En mode global, toutes les lignes vont dans une seule facture.
 
+### Facturation d'un document d'execution (`invoice_execution`)
+
+- Une ligne de facture par ligne du document. Ligne a quantite : quantite, prix, taux et remise de la ligne (lignes a quantite nulle ignorees). Ligne de situation : quantite 1, prix unitaire = `line_invoice_amount`, taux et remise de la ligne, libelle « description (x% -> y%) ».
+- La facture est creee en brouillon par `create_invoice` (`services/invoices.py`), qui calcule elle-meme ses montants. La remise globale du document (`discount_type`, `discount_value`) est recopiee sur chaque facture, sans etre deduite des totaux (spec de la remise globale a venir).
+- `invoices.assigned_to` = l'utilisateur qui demande la facturation (`POST /executions/{id}/invoice`). Exception : « Accepter et facturer » un devis (`invoice_quote`, `services/quotes.py`) passe encore l'identifiant nul `00000000-0000-0000-0000-000000000000`, qui viole probablement la cle etrangere `fk_invoices_assigned_to` (defaut connu, non corrige).
+- Le document passe a `invoiced`, `invoice_id` = premiere facture creee ; pour une situation rattachee a un contrat, `contracts.total_invoiced` est recalcule.
+- Reponse : `{"invoices": [{"invoice_id": "<id>", "invoice_number": null}, ...]}`. `invoice_number` vaut toujours `null` : la facture est un brouillon (numero PF), le numero FA n'est attribue qu'a sa validation ; il se lit ensuite par `GET /executions/{id}` (`invoice_number`).
+- Aucune ligne facturable (document sans ligne, ou lignes a quantite nulle) : 422 « Aucune ligne facturable », aucune facture creee. Document non `validated` : 409.
+- Le document facture n'est jamais recalcule : ses totaux et ses lignes restent ceux enregistres (regle 1).
+
 ---
 
 ## Pre-remplissage "Creer depuis..."
@@ -308,7 +318,7 @@ L'utilisateur peut aussi configurer manuellement.
 
 2. **Numerotation sequentielle par type, par organisation et par annee.** BC-2026-0001, BL-2026-0001, AT-2026-0001, SA-2026-0001 - chaque type a son propre compteur, qui repart a 0001 chaque annee. Deux documents du meme type crees au meme instant dans une organisation ne recoivent jamais le meme numero, meme depuis deux processus du serveur : le second attend le premier puis recoit le numero suivant. Meme regle et meme verrou que les autres documents (spec 01, « Numérotation des documents » ; spec 02, « Numérotation : unicité et verrou »), appliques par `_next_number` de `services/executions.py` avec `lock_sequence` de `services/numbering.py`. La suppression d'un brouillon libere son numero : reattribue s'il etait le dernier de la sequence, sinon il reste un trou.
 
-3. **Situations sequentielles par contrat.** Une nouvelle situation ne peut etre creee que si la precedente est `invoiced`. Le `situation_number` est auto-incremente par contrat.
+3. **Situations sequentielles par contrat.** Une nouvelle situation ne peut etre creee que si la precedente est `invoiced`. Le `situation_number` est auto-incremente par contrat. **Non applique par le code** : `create_from_contract` refuse seulement s'il existe deja une situation brouillon (ecart au tableau de l'usine).
 
 4. **Completion % cumule et non-decroissant.** Pour les situations, `current_pct >= previous_pct` est impose. Maximum 100%.
 
@@ -319,6 +329,14 @@ L'utilisateur peut aussi configurer manuellement.
 7. **Montants en Decimal, ROUND_HALF_UP a 2 decimales.** Pas de float, jamais.
 
 8. **Chaque requete filtre par organization_id.** Aucune exception.
+
+9. **Les totaux enregistres d'une situation sont ceux de la facture qui en sortira.** A chaque creation (`POST /executions`, `from-quote`, `from-contract`, `duplicate`) et a chaque modification des lignes d'un brouillon (`PATCH`), chaque ligne `progress` est chiffree comme sa future ligne de facture, en `Decimal`, ROUND_HALF_UP a 2 decimales (`_calc_progress_line`, `_progress_invoice_amounts` de `services/executions.py`, meme formule que `_calc_invoice_line` de `services/invoices.py`) :
+   - `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100) ; `line_invoice_amount` = arrondi(`cumulative_amount` - `previously_invoiced`) ;
+   - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ;
+   - `total_vat` = arrondi(`total_ht` x `vat_rate` / 100), TVA arrondie par ligne ;
+   - document : `subtotal_ht` et `total_vat` = sommes des lignes, sans nouvel arrondi ; `total_ttc` = `subtotal_ht` + `total_vat` ; ventilation par taux = sommes des `total_ht` et `total_vat` des lignes de chaque taux.
+   Facturee (mode `global` ou `by_origin`), la situation donne une ou des factures dont les totaux, au total et par taux, sont egaux aux siens (tests `backend/tests/test_progress_vat.py`). L'ecran calcule les memes totaux (`calcProgressTotals` de `frontend/src/lib/money.ts`, croise sur les memes valeurs par vitest). La remise globale n'est deduite ni des totaux de la situation ni de ceux de la facture. Les situations enregistrees avant la mise en service de cette regle (commit `3811abe` sur `beta`, non deploye au 2026-12-12) gardent `total_vat = 0`, `total_ttc = subtotal_ht` et des lignes a 0 : elles ne sont jamais recalculees (regle 1), un brouillon ne l'est que si ses lignes sont renvoyees par `PATCH`.
+   Limite connue : `previously_invoiced` n'est pas transmis a la creation d'une situation n.2 et suivantes (il vaut 0), son `line_invoice_amount` reprend donc tout le cumul ; defaut ouvert, au tableau de l'usine.
 
 ---
 

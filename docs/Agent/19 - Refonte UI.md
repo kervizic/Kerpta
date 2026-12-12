@@ -254,11 +254,12 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 
 ## 10. Écarts décidés pendant l'étape 4b (2026-12-10, sans validation, réversibles)
 
-- **TVA des situations** : une situation enregistre `total_vat = 0` côté backend
-  (`_calc_document_totals`), alors que la facture qui en est issue applique la TVA de chaque ligne
-  (`invoice_execution` : quantité 1, prix = montant à facturer). Le front calcule désormais les
-  totaux d'une situation comme la future facture (`calcProgressTotals` sur `calcTotals`) ; la liste
-  du Suivi affiche toujours le TTC enregistré par le backend (TTC = HT) : correctif backend à valider.
+- **TVA des situations** : le front calcule les totaux d'une situation comme la future facture
+  (`calcProgressTotals` sur `calcTotals`). Écart clos côté code le 2026-12-12 (sujet
+  `docs/usine/tva-situations/`, `3811abe` et `5ece5a1` sur `beta`, non déployés) : le backend
+  enregistre désormais les mêmes totaux, TVA comprise (spec 18, règle métier 9), croisés par
+  vitest sur les mêmes valeurs. Les situations enregistrées avant gardent `total_vat = 0` et
+  TTC = HT (aucune correction de données, décision d'Emmanuel en attente).
 - **Kit enrichi** : `AutoSave` (`useSaveStatus`, `SaveIndicator`, `CommitInput`, `CommitTextarea`,
   `CommitMoneyInput` : enregistrement à la sortie du champ), `ChoiceList` (choix en cartes, groupe
   radio), `SuggestInput` (suggestions d'adresse), `TextLink`, `PickList` (résultats groupés et
