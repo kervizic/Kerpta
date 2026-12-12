@@ -104,6 +104,8 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
+- **C. Statuts « expiré », « en retard » et « partiel » calculés à la lecture** (`docs/usine/statuts-derives/`, demande d'Emmanuel du 2026-12-12, voie complète, spec prête, avancée sans validation préalable à sa demande ; aucune écriture en base, aucune tâche planifiée, aucune migration)
+
 Aucune fonctionnalité en cours (sujet A livré le 2026-12-12, voir « Fait »). Prochain sujet : B dans l'ordre de la demande, ou D d'abord selon la réponse par défaut de Q2 (carte A).
 
 ## En attente du propriétaire
