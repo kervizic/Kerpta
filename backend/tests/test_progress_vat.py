@@ -141,22 +141,18 @@ async def org(db) -> dict:
     }
 
 
-def _line_body(spec: tuple, position: int, source_quote_id: str | None = None) -> dict:
-    total_contract, pct, rate, discount = spec
-    return {
-        "position": position,
-        "description": f"Lot {position}",
-        "vat_rate": rate,
-        "discount_percent": discount,
-        "total_contract": total_contract,
-        "current_pct": pct,
-        "source_quote_id": source_quote_id,
-    }
-
-
 def _lines_body(specs: list, quotes: list | None = None) -> list[dict]:
     return [
-        _line_body(spec, i, quotes[i] if quotes else None) for i, spec in enumerate(specs)
+        {
+            "position": i,
+            "description": f"Lot {i}",
+            "vat_rate": rate,
+            "discount_percent": discount,
+            "total_contract": total_contract,
+            "current_pct": pct,
+            "source_quote_id": quotes[i] if quotes else None,
+        }
+        for i, (total_contract, pct, rate, discount) in enumerate(specs)
     ]
 
 
@@ -297,8 +293,9 @@ async def test_modification_des_lignes_d_un_brouillon_recalcule_les_montants(mai
     )
 
 
-async def _assert_invoice_rule(db, exec_id: str) -> None:
-    """Chaque ligne suit la règle de la facture sur son montant à facturer enregistré ; totaux = sommes."""
+async def _assert_invoice_rule(db, exec_id: str, require_vat: bool) -> None:
+    """Chaque ligne suit la règle de la facture sur son montant à facturer enregistré ; totaux = sommes.
+    `require_vat` : exiger une TVA non nulle (situation à montant à facturer et taux non nuls connus)."""
     lines = await _rows(
         db,
         "SELECT line_invoice_amount, COALESCE(discount_percent, 0), vat_rate, total_ht, total_vat "
@@ -316,7 +313,8 @@ async def _assert_invoice_rule(db, exec_id: str) -> None:
         expected,
         (ht_sum, vat_sum, ht_sum + vat_sum),
     )
-    assert vat_sum != 0
+    if require_vat:
+        assert vat_sum != 0
 
 
 @pytest.mark.asyncio
@@ -374,11 +372,15 @@ async def test_situation_creee_depuis_un_contrat_suit_la_regle_de_la_facture(mai
     patched = await main_client.patch(f"{EXECUTIONS}/{first_id}", json={"lines": lines}, headers=org["headers"])
     assert patched.status_code == 200, patched.text
     await _validate(main_client, org, first_id)
+    await _assert_invoice_rule(db, first_id, require_vat=True)
+    invoiced = await _invoice(main_client, org, first_id)
+    assert invoiced.status_code == 200, invoiced.text
     second = await main_client.post(from_contract, json={"exec_type": "progress"}, headers=org["headers"])
     assert second.status_code == 201, second.text
 
-    await _assert_invoice_rule(db, first_id)
-    await _assert_invoice_rule(db, second.json()["id"])
+    # La 2e situation est pré-remplie à 50 % : son montant à facturer dépend du déjà facturé
+    # (défaut R1, sujet D) ; seule la règle de la facture est exigée, pas une TVA non nulle.
+    await _assert_invoice_rule(db, second.json()["id"], require_vat=False)
 
 
 # ── CA2 et CA3.2 : identique à la facture issue ─────────────────────────────
