@@ -101,7 +101,7 @@ async def invoice_execution(
     ctx: OrgContext = Depends(get_org_context),
     db: AsyncSession = Depends(get_db),
 ):
-    return await exec_svc.invoice_execution(ctx.org_id, exec_id, data, db)
+    return await exec_svc.invoice_execution(ctx.org_id, exec_id, ctx.user_id, data, db)
 
 
 @router.post("/{exec_id}/duplicate", status_code=201)

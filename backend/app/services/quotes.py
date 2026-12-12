@@ -529,7 +529,7 @@ async def invoice_quote(
 
     # 3. Facturer le document d'execution
     invoice_result = await invoice_execution(
-        org_id, execution_id, ExecutionInvoiceRequest(), db
+        org_id, execution_id, uuid.UUID(int=0), ExecutionInvoiceRequest(), db
     )
 
     return {

@@ -80,6 +80,17 @@ def _calc_line(line: dict) -> dict:
     return {"total_ht": total_ht, "total_vat": total_vat}
 
 
+def _progress_invoice_amounts(line: dict) -> dict:
+    """HT et TVA de la ligne de facture issue d'une ligne de situation :
+    quantite 1, prix = line_invoice_amount, taux et remise de la ligne (regle de la facture)."""
+    return _calc_line({
+        "quantity": 1,
+        "unit_price": line.get("line_invoice_amount", 0),
+        "vat_rate": line.get("vat_rate", 0),
+        "discount_percent": line.get("discount_percent", 0),
+    })
+
+
 def _calc_progress_line(line: dict) -> dict:
     """Calcul des montants pour une ligne de situation."""
     total_contract = Decimal(str(line.get("total_contract", 0) or 0))
@@ -97,6 +108,7 @@ def _calc_progress_line(line: dict) -> dict:
         "cumulative_amount": cumulative_amount,
         "previously_invoiced": previously_invoiced,
         "line_invoice_amount": line_invoice_amount,
+        **_progress_invoice_amounts({**line, "line_invoice_amount": line_invoice_amount}),
     }
 
 
@@ -106,7 +118,9 @@ def _calc_document_totals(lines: list[dict], exec_type: str) -> dict:
     total_vat = Decimal("0")
     if exec_type == "progress":
         for line in lines:
-            subtotal_ht += Decimal(str(line.get("line_invoice_amount", 0) or 0))
+            amounts = _progress_invoice_amounts(line)
+            subtotal_ht += amounts["total_ht"]
+            total_vat += amounts["total_vat"]
     else:
         for line in lines:
             subtotal_ht += Decimal(str(line.get("total_ht", 0) or 0))
@@ -957,6 +971,7 @@ async def create_from_contract(
 async def invoice_execution(
     org_id: uuid.UUID,
     exec_id: str,
+    user_id: uuid.UUID,
     data: ExecutionInvoiceRequest,
     db: AsyncSession,
 ) -> dict:
@@ -1029,7 +1044,7 @@ async def invoice_execution(
             discount_value=Decimal(str(doc.get("discount_value", 0))),
             lines=invoice_lines,
         )
-        inv_result = await create_invoice(org_id, uuid.UUID(int=0), invoice_data, db)
+        inv_result = await create_invoice(org_id, user_id, invoice_data, db)
         invoices_created.append(inv_result)
 
     if not invoices_created:
@@ -1055,7 +1070,7 @@ async def invoice_execution(
 
     return {
         "invoices": [
-            {"invoice_id": inv["id"], "invoice_number": inv["number"]}
+            {"invoice_id": inv["id"], "invoice_number": None}
             for inv in invoices_created
         ]
     }
