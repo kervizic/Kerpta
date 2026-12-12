@@ -13,7 +13,7 @@ import type { ExecutionDetail, ExecutionLine } from '@/lib/executions'
 import type { InvoiceDetail, InvoicePayload } from '@/lib/invoices'
 import { calcLineHT, calcLineVAT, calcProgressLine, calcProgressTotals, calcTotals } from '@/lib/money'
 import { KIT_CLIENT_OPTIONS, kitQuoteLines } from '../KitPageData'
-import { fromToday } from './preview'
+import { fromToday, previewInvoiceStatus } from './preview'
 
 const CLIENTS = KIT_CLIENT_OPTIONS
 const INVOICE_STATUSES = ['draft', 'validated', 'sent', 'partial', 'paid', 'overdue', 'paid', 'sent', 'cancelled']
@@ -186,10 +186,13 @@ export function createDocumentsPreview(notice: (title: string) => void) {
   let seq = 100
 
   const s = (p: Params, k: string) => (p?.[k] == null ? '' : String(p[k]).toLowerCase())
+  /** Facture telle que le serveur la rend : statut affiche, calcule a la lecture. */
+  const shown = (x: InvoiceDetail): InvoiceDetail => ({ ...x, status: previewInvoiceStatus(x, fromToday(0)) })
 
   function get(url: string, params: Params): unknown {
     if (url === '/invoices') {
       const rows = [...invoices.values()]
+        .map(shown)
         .filter((x) => (s(params, 'archived') === 'true') === archivedInvoices.has(x.id))
         .filter((x) => !s(params, 'search') || (x.number ?? x.proforma_number ?? '').toLowerCase().includes(s(params, 'search')))
         .filter((x) => !s(params, 'client_search') || (x.client_name ?? '').toLowerCase().includes(s(params, 'client_search')))
@@ -199,7 +202,8 @@ export function createDocumentsPreview(notice: (title: string) => void) {
       return paginate(rows, params)
     }
     const invoice = /^\/invoices\/([^/]+)$/.exec(url)
-    if (invoice) return invoices.get(invoice[1]) ?? Promise.reject(new Error('introuvable'))
+    const found = invoice && invoices.get(invoice[1])
+    if (invoice) return found ? shown(found) : Promise.reject(new Error('introuvable'))
     if (url === '/billing/payment-methods') return ['Virement', 'Chèque', 'Carte bancaire', 'Espèces'].map((label, i) => ({ id: `m${i}`, label, position: i }))
     if (url === '/executions' || /^\/contracts\/[^/]+\/executions$/.test(url)) {
       const contract = /^\/contracts\/([^/]+)\/executions$/.exec(url)?.[1]

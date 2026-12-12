@@ -14,7 +14,7 @@ import type { BillingProfile, QuoteDocumentType } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import { QUOTE_PAGE_SIZE, quoteToForm, type QuoteDetail, type QuotePayload } from '@/lib/quotes'
 import { createCatalogPreview } from './previewCatalog'
-import { fromToday } from './preview'
+import { fromToday, previewQuoteStatus } from './preview'
 import { createClientsPreview } from './previewClients'
 import { createImportsPreview } from './previewImports'
 import { createDocumentsPreview } from './previewDocuments'
@@ -54,8 +54,9 @@ function toDetail(i: number): QuoteDetail {
     avenant_number: i === 9 ? 1 : null,
     status: q.status,
     issue_date: q.issue_date,
-    // Devis envoyes : validite autour d'aujourd'hui (tableau de bord), deux depassees.
-    expiry_date: q.status === 'sent' ? fromToday(i % 8 === 5 ? -i : 30 - i) : null,
+    // Devis envoyes : validite autour d'aujourd'hui (tableau de bord), deux depassees ;
+    // devis expires : validite depassee, sinon la regle du serveur les rendrait envoyes.
+    expiry_date: q.status === 'sent' || q.status === 'expired' ? fromToday(q.status === 'expired' || i % 8 === 5 ? -i : 30 - i) : null,
     created_at: q.issue_date,
     show_quantity: true,
     contract_id: null,
@@ -126,9 +127,13 @@ export function createPreviewApi(): ApiAdapter {
     })
   }
 
+  /** Devis tel que le serveur le rend : statut affiche, calcule a la lecture. */
+  const shown = (q: QuoteDetail): QuoteDetail => ({ ...q, status: previewQuoteStatus(q, fromToday(0)) })
+
   function list(params: Record<string, unknown> = {}) {
     const s = (k: string) => (params[k] == null ? '' : String(params[k]).toLowerCase())
     const rows = [...quotes.values()]
+      .map(shown)
       .filter((q) => (s('archived') === 'true') === archived.has(q.id))
       .filter((q) => !s('search') || q.number.toLowerCase().includes(s('search')))
       .filter((q) => !s('document_type') || q.document_type === s('document_type'))
@@ -166,7 +171,8 @@ export function createPreviewApi(): ApiAdapter {
       return { items: items.slice(0, Number(params?.page_size ?? 20)) }
     }
     const quote = /^\/quotes\/([^/]+)$/.exec(url)
-    if (quote) return quotes.get(quote[1]) ?? Promise.reject(new Error('introuvable'))
+    const found = quote && quotes.get(quote[1])
+    if (quote) return found ? shown(found) : Promise.reject(new Error('introuvable'))
     if (url === '/billing/profiles') return PROFILES
     if (url === '/billing/quote-document-types') return TYPES
     if (url === '/billing/vat-rates') return ['20', '10', '5.5', '2.1', '0'].map((rate) => ({ rate, label: `TVA ${rate} %` }))
