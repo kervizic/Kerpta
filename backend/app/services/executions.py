@@ -133,6 +133,132 @@ def _calc_document_totals(lines: list[dict], exec_type: str) -> dict:
     }
 
 
+# ── Cumul des situations ────────────────────────────────────────────────────
+
+_NO_PREVIOUS = (Decimal("0"), Decimal("0"))
+
+
+def _fr_pct(value: Decimal) -> str:
+    return f"{value.normalize():f}".replace(".", ",")
+
+
+def _fr_amount(value: Decimal) -> str:
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",")
+
+
+async def _previous_by_line(
+    org_id: uuid.UUID,
+    contract_id: str | None,
+    quote_id: str | None,
+    db: AsyncSession,
+    *,
+    exclude_id: str | None = None,
+    validated_before: datetime | None = None,
+) -> dict[str, tuple[Decimal, Decimal]] | None:
+    """source_line_id -> (% precedent = MAX(current_pct), deja facture = SUM(line_invoice_amount))
+    des situations validees ou facturees de l'engagement (contrat, sinon devis).
+    None si la situation est autonome (ni contrat ni devis)."""
+    params: dict = {"org_id": str(org_id)}
+    if contract_id:
+        conditions = ["ed.contract_id = :engagement"]
+        params["engagement"] = contract_id
+    elif quote_id:
+        conditions = ["ed.contract_id IS NULL", "ed.source_quote_id = :engagement"]
+        params["engagement"] = quote_id
+    else:
+        return None
+    if exclude_id:
+        conditions.append("ed.id <> :exclude_id")
+        params["exclude_id"] = exclude_id
+    if validated_before:
+        conditions.append("ed.validated_at < :validated_before")
+        params["validated_before"] = validated_before
+
+    result = await db.execute(
+        text(f"""
+            SELECT el.source_line_id::text, MAX(el.current_pct), SUM(el.line_invoice_amount)
+            FROM execution_lines el
+            JOIN execution_documents ed ON ed.id = el.execution_document_id
+            WHERE ed.organization_id = :org_id
+              AND ed.exec_type = 'progress'
+              AND ed.status IN ('validated', 'invoiced')
+              AND el.source_line_id IS NOT NULL
+              AND {" AND ".join(conditions)}
+            GROUP BY el.source_line_id
+        """),
+        params,
+    )
+    return {row[0]: (row[1], row[2]) for row in result.fetchall()}
+
+
+def _line_dicts(
+    exec_type: str,
+    lines: list[ExecutionLineIn],
+    previous: dict[str, tuple[Decimal, Decimal]] | None,
+) -> list[dict]:
+    """Lignes calculees, pretes a inserer. Le precedent d'une situation vient du serveur seul
+    (`previous`) ; leve HTTPException(422) au premier refus, avant toute ecriture."""
+    line_dicts = []
+    seen: set[str] = set()
+    for i, line in enumerate(lines):
+        n = i + 1
+        ld = line.model_dump()
+        ld["position"] = line.position or i
+        if line.current_pct is not None and line.current_pct > 100:
+            raise HTTPException(422, f"Ligne {n} : le pourcentage cumulé ne peut pas dépasser 100 %.")
+        if exec_type != "progress":
+            ld.update(_calc_line(ld))
+            line_dicts.append(ld)
+            continue
+
+        if previous is not None and line.source_line_id:
+            if line.source_line_id in seen:
+                raise HTTPException(422, f"Ligne {n} : cette ligne du marché figure déjà dans la situation.")
+            seen.add(line.source_line_id)
+        previous_pct, previously_invoiced = (previous or {}).get(line.source_line_id, _NO_PREVIOUS)
+        ld["previous_pct"] = previous_pct
+        ld["previously_invoiced"] = previously_invoiced
+        ld.update(_calc_progress_line(ld))
+
+        current_pct = line.current_pct or Decimal("0")
+        if current_pct < previous_pct:
+            raise HTTPException(
+                422,
+                f"Ligne {n} : le pourcentage cumulé ({_fr_pct(current_pct)} %) ne peut pas être inférieur "
+                f"à celui des situations précédentes ({_fr_pct(previous_pct)} %).",
+            )
+        total_contract = line.total_contract or Decimal("0")
+        to_invoice = ld["line_invoice_amount"]
+        if to_invoice * total_contract < 0 or (total_contract == 0 and to_invoice != 0):
+            raise HTTPException(
+                422,
+                f"Ligne {n} : le montant cumulé ({_fr_amount(ld['cumulative_amount'])} €) est inférieur "
+                f"au déjà facturé ({_fr_amount(previously_invoiced)} €).",
+            )
+        line_dicts.append(ld)
+    return line_dicts
+
+
+async def _assert_previous_unchanged(
+    org_id: uuid.UUID,
+    doc: dict,
+    db: AsyncSession,
+    *,
+    validated_before: datetime | None,
+    message: str,
+) -> None:
+    """409 `message` si le precedent enregistre d'une ligne de `doc` (resultat de get_execution)
+    differe de celui que les situations precedentes donnent aujourd'hui. N'ecrit rien."""
+    previous = await _previous_by_line(
+        org_id, doc["contract_id"], doc["source_quote_id"], db,
+        exclude_id=doc["id"], validated_before=validated_before,
+    ) or {}
+    for ln in doc["lines"]:
+        recorded = (Decimal(ln["previous_pct"] or 0), Decimal(ln["previously_invoiced"] or 0))
+        if recorded != previous.get(ln["source_line_id"], _NO_PREVIOUS):
+            raise HTTPException(409, message)
+
+
 # ── CRUD ────────────────────────────────────────────────────────────────────
 
 
@@ -283,22 +409,15 @@ async def create_execution(
     org_id: uuid.UUID, user_id: uuid.UUID, data: ExecutionCreate, db: AsyncSession
 ) -> dict:
     """Creation manuelle avec calcul des totaux."""
+    # Calculer les lignes (refus avant toute ecriture et tout numero)
+    previous = (
+        await _previous_by_line(org_id, data.contract_id, data.source_quote_id, db)
+        if data.exec_type == "progress" else None
+    )
+    line_dicts = _line_dicts(data.exec_type, data.lines, previous)
+
     exec_id = uuid.uuid4()
     number = await _next_number(org_id, data.exec_type, db)
-
-    # Calculer les lignes
-    line_dicts = []
-    for i, line in enumerate(data.lines):
-        ld = line.model_dump()
-        ld["position"] = line.position or i
-        if data.exec_type == "progress":
-            ld["previous_pct"] = 0
-            calc = _calc_progress_line(ld)
-            ld.update(calc)
-        else:
-            calc = _calc_line(ld)
-            ld.update(calc)
-        line_dicts.append(ld)
 
     totals = _calc_document_totals(line_dicts, data.exec_type)
 
@@ -413,7 +532,10 @@ async def update_execution(
     """Modification (draft uniquement)."""
     # Verifier statut
     status_result = await db.execute(
-        text("SELECT status, exec_type FROM execution_documents WHERE id = :eid AND organization_id = :org_id"),
+        text("""
+            SELECT status, exec_type, contract_id::text, source_quote_id::text
+            FROM execution_documents WHERE id = :eid AND organization_id = :org_id
+        """),
         {"eid": exec_id, "org_id": str(org_id)},
     )
     row = status_result.fetchone()
@@ -422,6 +544,13 @@ async def update_execution(
     if row[0] != "draft":
         raise HTTPException(409, "Seuls les brouillons peuvent etre modifies")
     exec_type = row[1]
+
+    # Calculer les lignes avant toute ecriture (un refus ne change rien)
+    if data.lines is not None:
+        previous = (
+            await _previous_by_line(org_id, row[2], row[3], db) if exec_type == "progress" else None
+        )
+        line_dicts = _line_dicts(exec_type, data.lines, previous)
 
     updates = data.model_dump(exclude_unset=True, exclude={"lines"})
     if updates:
@@ -442,18 +571,6 @@ async def update_execution(
             text("DELETE FROM execution_lines WHERE execution_document_id = :eid"),
             {"eid": exec_id},
         )
-        line_dicts = []
-        for i, line in enumerate(data.lines):
-            ld = line.model_dump()
-            ld["position"] = line.position or i
-            if exec_type == "progress":
-                calc = _calc_progress_line(ld)
-                ld.update(calc)
-            else:
-                calc = _calc_line(ld)
-                ld.update(calc)
-            line_dicts.append(ld)
-
         totals = _calc_document_totals(line_dicts, exec_type)
 
         for ld in line_dicts:
@@ -525,6 +642,19 @@ async def validate_execution(
     org_id: uuid.UUID, exec_id: str, user_id: uuid.UUID, db: AsyncSession
 ) -> dict:
     """Passage draft -> validated."""
+    current = await db.execute(
+        text("SELECT exec_type, status FROM execution_documents WHERE id = :eid AND organization_id = :org_id"),
+        {"eid": exec_id, "org_id": str(org_id)},
+    )
+    if tuple(current.fetchone() or ()) == ("progress", "draft"):
+        await _assert_previous_unchanged(
+            org_id, await get_execution(org_id, exec_id, db), db,
+            validated_before=None,
+            message=(
+                "Une situation précédente a été validée depuis le dernier enregistrement de celle-ci : "
+                "enregistrez de nouveau ses lignes avant de la valider."
+            ),
+        )
     result = await db.execute(
         text("""
             UPDATE execution_documents
@@ -561,6 +691,8 @@ async def duplicate_execution(
 ) -> dict:
     """Duplique un document d'execution en brouillon."""
     doc = await get_execution(org_id, exec_id, db)
+    # Une situation garde l'origine de ses lignes, sinon la copie refacturerait tout le cumul
+    is_progress = doc["exec_type"] == "progress"
     lines = [
         ExecutionLineIn(
             position=ln["position"],
@@ -574,6 +706,8 @@ async def duplicate_execution(
             quantity=Decimal(str(ln.get("quantity", 0) or 0)) if ln.get("quantity") else None,
             total_contract=Decimal(str(ln.get("total_contract", 0) or 0)) if ln.get("total_contract") else None,
             current_pct=Decimal(str(ln.get("current_pct", 0) or 0)) if ln.get("current_pct") else None,
+            source_line_id=ln.get("source_line_id") if is_progress else None,
+            source_quote_id=ln.get("source_quote_id") if is_progress else None,
         )
         for ln in doc.get("lines", [])
     ]
@@ -654,33 +788,11 @@ async def create_from_quote(
     )
     quote_lines = [dict(r._mapping) for r in lines_result.fetchall()]
 
-    # Pour les situations : calculer total_contract et previous_pct
+    # Pour les situations : total_contract, pre-rempli au % des situations precedentes
     lines = []
     if data.exec_type == "progress":
-        # Chercher la derniere situation validee du contrat
-        contract_id = quote_data.get("contract_id")
-        prev_lines = {}
-        if contract_id:
-            prev_result = await db.execute(
-                text("""
-                    SELECT el.source_line_id::text, el.current_pct, el.cumulative_amount
-                    FROM execution_lines el
-                    JOIN execution_documents ed ON ed.id = el.execution_document_id
-                    WHERE ed.contract_id = :cid
-                      AND ed.exec_type = 'progress'
-                      AND ed.status IN ('validated', 'invoiced')
-                    ORDER BY ed.situation_number DESC
-                """),
-                {"cid": contract_id},
-            )
-            for row in prev_result.fetchall():
-                r = dict(row._mapping)
-                lid = r["source_line_id"]
-                if lid and lid not in prev_lines:
-                    prev_lines[lid] = r
-
+        previous = await _previous_by_line(org_id, quote_data.get("contract_id"), quote_id, db) or {}
         for ql in quote_lines:
-            prev = prev_lines.get(ql["line_id"], {})
             total_contract = Decimal(str(ql["quantity"])) * Decimal(str(ql["unit_price"]))
             total_contract = total_contract.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             lines.append(ExecutionLineIn(
@@ -693,7 +805,7 @@ async def create_from_quote(
                 vat_rate=Decimal(str(ql["vat_rate"])),
                 discount_percent=Decimal("0"),
                 total_contract=total_contract,
-                current_pct=Decimal(str(prev.get("current_pct", 0) or 0)),
+                current_pct=previous.get(ql["line_id"], _NO_PREVIOUS)[0],
                 source_line_id=ql["line_id"],
                 source_quote_id=quote_id,
             ))
@@ -883,26 +995,10 @@ async def create_from_contract(
         )
         situation_number = sn_result.scalar()
 
-    # Chercher la derniere situation validee pour pre-remplir
-    prev_lines = {}
+    # Pre-remplir au % des situations precedentes du contrat
+    previous: dict[str, tuple[Decimal, Decimal]] = {}
     if data.exec_type == "progress":
-        prev_result = await db.execute(
-            text("""
-                SELECT el.source_line_id::text, el.current_pct, el.cumulative_amount
-                FROM execution_lines el
-                JOIN execution_documents ed ON ed.id = el.execution_document_id
-                WHERE ed.contract_id = :cid
-                  AND ed.exec_type = 'progress'
-                  AND ed.status IN ('validated', 'invoiced')
-                ORDER BY ed.situation_number DESC
-            """),
-            {"cid": contract_id},
-        )
-        for row in prev_result.fetchall():
-            r = dict(row._mapping)
-            lid = r["source_line_id"]
-            if lid and lid not in prev_lines:
-                prev_lines[lid] = r
+        previous = await _previous_by_line(org_id, contract_id, None, db) or {}
 
     lines = []
     for bl in bpu_lines:
@@ -910,8 +1006,7 @@ async def create_from_contract(
         total_contract = total_contract.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         if data.exec_type == "progress":
-            prev = prev_lines.get(bl["line_id"], {})
-            prev_pct = Decimal(str(prev.get("current_pct", 0) or 0))
+            prev_pct = previous.get(bl["line_id"], _NO_PREVIOUS)[0]
             lines.append(ExecutionLineIn(
                 position=bl["position"],
                 reference=bl.get("reference"),
@@ -986,6 +1081,15 @@ async def invoice_execution(
 
     exec_type = doc["exec_type"]
     is_situation = exec_type == "progress"
+    if is_situation:
+        await _assert_previous_unchanged(
+            org_id, doc, db,
+            validated_before=doc["validated_at"],
+            message=(
+                "Le déjà facturé de cette situation ne correspond pas aux situations précédentes : "
+                "elle ne peut pas être facturée."
+            ),
+        )
 
     # Regrouper les lignes selon grouping_mode
     if data.grouping_mode == "by_origin":

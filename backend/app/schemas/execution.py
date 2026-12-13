@@ -26,7 +26,7 @@ class ExecutionLineIn(BaseModel):
     quantity: Decimal | None = None
     # Champs avancement (progress)
     total_contract: Decimal | None = None
-    current_pct: Decimal | None = Field(None, ge=0, le=100)
+    current_pct: Decimal | None = Field(None, ge=0)
     source_line_id: str | None = None
     source_quote_id: str | None = None
 
