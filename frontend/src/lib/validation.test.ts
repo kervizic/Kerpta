@@ -13,6 +13,8 @@ import {
   globalDiscountError,
   hasDocumentErrors,
   nonNegativeRateError,
+  progressLineErrors,
+  progressPercentError,
   vatRateError,
   websiteError,
 } from './validation'
@@ -23,6 +25,8 @@ const VAT = 'Le taux doit être un nombre entre 0 et 20'
 const VAT_DUP = 'Ce taux existe déjà'
 const EXPIRY = 'La date d’expiration ne peut pas précéder la date d’émission'
 const DUE = 'La date d’échéance ne peut pas précéder la date d’émission'
+const OVER_100 = 'Ne peut pas dépasser 100 %'
+const UNDER_PREVIOUS_30 = 'Ne peut pas être inférieur au % précédent (30 %)'
 
 describe('emailError (Z6, Z8, onboarding)', () => {
   it('test_email_vide_accepte', () => {
@@ -222,5 +226,52 @@ describe('documentErrors', () => {
     expect(errors).toEqual({ lines: {}, discount: null, date: null })
     expect(hasDocumentErrors(errors)).toBe(false)
     expect(hasDocumentErrors(null)).toBe(false)
+  })
+})
+
+// CA6.2 de docs/usine/cumul-situations/spec.md
+describe('progressPercentError', () => {
+  it('test_au_dessus_de_100_refuse', () => {
+    expect(progressPercentError('100.01', '0')).toBe(OVER_100)
+  })
+
+  it('test_100_accepte', () => {
+    expect(progressPercentError('100', '0')).toBeNull()
+    expect(progressPercentError('100.00', '100.00')).toBeNull()
+  })
+
+  it('test_sous_le_pourcentage_precedent_refuse', () => {
+    expect(progressPercentError('29.99', '30.00')).toBe(UNDER_PREVIOUS_30)
+  })
+
+  it('test_egal_au_pourcentage_precedent_accepte', () => {
+    expect(progressPercentError('30', '30.00')).toBeNull()
+    expect(progressPercentError('66.67', '66.67')).toBeNull()
+  })
+
+  it('test_vide_lu_comme_zero', () => {
+    expect(progressPercentError('', '0')).toBeNull()
+    expect(progressPercentError('', '30.00')).toBe(UNDER_PREVIOUS_30)
+  })
+
+  it('test_precedent_decimal_au_format_fr', () => {
+    expect(progressPercentError('33', '33.33')).toBe('Ne peut pas être inférieur au % précédent (33,33 %)')
+  })
+})
+
+describe('progressLineErrors', () => {
+  it('test_seules_les_lignes_fautives_par_cle', () => {
+    const errors = progressLineErrors([
+      { key: 'a', current_pct: '65', previous_pct: '30.00' },
+      { key: 'b', current_pct: '120', previous_pct: '0' },
+      { key: 'c', current_pct: '20', previous_pct: '30.00' },
+      { key: 'd', current_pct: '100', previous_pct: '100.00' },
+    ])
+    expect(errors).toEqual({ b: OVER_100, c: UNDER_PREVIOUS_30 })
+  })
+
+  it('test_situation_correcte_sans_erreur', () => {
+    expect(progressLineErrors([])).toEqual({})
+    expect(progressLineErrors([{ key: 'a', current_pct: '50', previous_pct: '50.00' }])).toEqual({})
   })
 })

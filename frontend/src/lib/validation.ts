@@ -6,7 +6,7 @@
 // fonction rend le message affiche sous le champ, ou null. Le serveur reste
 // la reference de validation.
 
-import type { GlobalDiscountType } from './money'
+import { formatRate, type GlobalDiscountType } from './money'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const WEBSITE_PATTERN = /^https?:\/\/[^\s/?#.]+(?:\.[^\s/?#.]+)+(?:[/?#]\S*)?$/i
@@ -109,4 +109,28 @@ export function documentErrors(input: {
 
 export function hasDocumentErrors(errors: DocumentErrors | null): boolean {
   return errors !== null && (Object.keys(errors.lines).length > 0 || errors.discount !== null || errors.date !== null)
+}
+
+/** Pourcentage d'une ligne de situation lu comme la charge utile : vide ou illisible = 0. */
+const progressPercent = (value: NumericInput) => parseFloat(String(value ?? '')) || 0
+
+/** Pourcentage cumule d'une ligne de situation : au plus 100, au moins le % precedent renvoye par le serveur. */
+export function progressPercentError(current: NumericInput, previous: NumericInput): string | null {
+  const value = progressPercent(current)
+  const floor = progressPercent(previous)
+  if (value > 100) return 'Ne peut pas dépasser 100 %'
+  if (value < floor) return `Ne peut pas être inférieur au % précédent (${formatRate(floor)})`
+  return null
+}
+
+/** Erreurs des lignes d'une situation, cle = ProgressFormLine.key de la ligne fautive. */
+export function progressLineErrors(
+  lines: readonly { key: string; current_pct: string; previous_pct: string }[],
+): Readonly<Record<string, string>> {
+  const errors: Record<string, string> = {}
+  for (const line of lines) {
+    const error = progressPercentError(line.current_pct, line.previous_pct)
+    if (error) errors[line.key] = error
+  }
+  return errors
 }

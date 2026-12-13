@@ -312,6 +312,72 @@ describe('money - situations egales au backend (CA5.1)', () => {
   })
 })
 
+// CA6.3 de docs/usine/cumul-situations/spec.md : lignes de S2 et S3 du CA1 telles
+// que le serveur les renvoie, a facturer et totaux egaux a ceux du backend.
+describe('money - situations successives egales au backend (cumul, CA6.3)', () => {
+  const sa = (total_contract: string, vat_rate: string, current_pct: string, previously_invoiced: string) => ({
+    total_contract,
+    current_pct,
+    previously_invoiced,
+    vat_rate,
+  })
+  const s2 = [
+    sa('10000.00', '20.00', '65.00', '3000.00'),
+    sa('3333.33', '10.00', '66.67', '1111.00'),
+    sa('1234.57', '5.50', '50.00', '617.29'),
+  ]
+  const s3 = [
+    sa('10000.00', '20.00', '100.00', '6500.00'),
+    sa('3333.33', '10.00', '100.00', '2222.33'),
+    sa('1234.57', '5.50', '100.00', '617.29'),
+  ]
+
+  it('test_situation_2_a_facturer_par_ligne', () => {
+    expect(s2.map(calcProgressLine)).toEqual([
+      { cumulative: 6500, previouslyInvoiced: 3000, amount: 3500 },
+      { cumulative: 2222.33, previouslyInvoiced: 1111, amount: 1111.33 },
+      { cumulative: 617.29, previouslyInvoiced: 617.29, amount: 0 },
+    ])
+  })
+
+  it('test_situation_2_totaux', () => {
+    expect(calcProgressTotals(s2)).toEqual({
+      subtotalHT: 4611.33,
+      totalVAT: 811.13,
+      totalTTC: 5422.46,
+      discountAmount: 0,
+      vatByRate: {
+        '20': { base: 3500, vat: 700 },
+        '10': { base: 1111.33, vat: 111.13 },
+        '5.5': { base: 0, vat: 0 },
+      },
+    })
+  })
+
+  it('test_situation_3_a_facturer_par_ligne', () => {
+    // L3 : 1 234,57 - 617,29 = 617,28 (et non 617,29 : le cumul est arrondi une fois)
+    expect(s3.map(calcProgressLine)).toEqual([
+      { cumulative: 10000, previouslyInvoiced: 6500, amount: 3500 },
+      { cumulative: 3333.33, previouslyInvoiced: 2222.33, amount: 1111 },
+      { cumulative: 1234.57, previouslyInvoiced: 617.29, amount: 617.28 },
+    ])
+  })
+
+  it('test_situation_3_totaux', () => {
+    expect(calcProgressTotals(s3)).toEqual({
+      subtotalHT: 5228.28,
+      totalVAT: 845.05,
+      totalTTC: 6073.33,
+      discountAmount: 0,
+      vatByRate: {
+        '20': { base: 3500, vat: 700 },
+        '10': { base: 1111, vat: 111.1 },
+        '5.5': { base: 617.28, vat: 33.95 },
+      },
+    })
+  })
+})
+
 describe('money - decimaux de l api', () => {
   it('test_decimal_json_en_nombre', () => {
     expect(toAmount('1234.50')).toBe(1234.5)
