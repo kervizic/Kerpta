@@ -119,7 +119,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-Aucune fonctionnalité en cours (sujet D livré le 2026-12-13, A et C le 2026-12-12, voir « Fait »). Prochain sujet selon l'ordre de la demande d'Emmanuel : E (document d'exécution source d'une facture) ; B attend la réponse à sa Q1.
+- **E. Document d'exécution source d'une facture** (`docs/usine/source-facture/spec.md`, statut : prête, demande d'Emmanuel du 2026-12-13, voie complète, avancée sans validation préalable de la spec à sa demande). `GET /invoices` et `GET /invoices/{id}` rendent `execution_document_id`, `execution_document_type` et `execution_document_number`, tous `null` sans source, source supprimée ou source d'une autre organisation (rien n'en est révélé) ; la fiche d'une facture affiche « Document d'exécution source » (type du registre `EXEC_TYPES` + numéro) depuis la réponse de la facture, sans second appel ; liste inchangée. Lecture seule : aucune migration (colonne présente depuis `0030`), aucune donnée corrigée, aucune route d'écriture modifiée. Aucune question bloquante ; Q1 (refus à l'écriture d'identifiants d'une autre organisation dans `POST /invoices`) à Q4 non bloquantes, réponses par défaut appliquées. Couvre la ligne « Factures : `InvoiceOut` n'expose pas `execution_document_id` » des défauts backend. Prochaine étape : plan de l'architecte. B attend la réponse à sa Q1.
 
 ## En attente du propriétaire
 
