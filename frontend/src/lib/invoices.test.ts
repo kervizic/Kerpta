@@ -17,16 +17,19 @@ import {
   invoicePdfLabel,
   invoicePdfName,
   invoiceRef,
+  invoiceSourceLabel,
   invoiceToForm,
   isInvoiceEditable,
   type Invoice,
   type InvoiceDetail,
 } from './invoices'
+import { EXEC_TYPES } from './executions'
 
 function inv(id: string, status: string, total_ttc: string, amount_paid: string): Invoice {
   return {
     id, number: null, proforma_number: null, client_name: null, is_credit_note: false, is_situation: false,
     situation_number: null, status, issue_date: '2026-12-01', due_date: null, subtotal_ht: '0', total_ttc, amount_paid, created_at: null,
+    execution_document_id: null, execution_document_type: null, execution_document_number: null,
   }
 }
 
@@ -70,6 +73,23 @@ describe('factures - liste', () => {
     expect(invoicePdfName({ number: null, proforma_number: null })).toBe('facture.pdf')
     expect(invoiceBatchPdfFilename('application/zip')).toBe('factures.zip')
     expect(invoiceBatchPdfFilename('application/pdf')).toBe('facture.pdf')
+  })
+})
+
+describe('factures - document d execution source (CA5.1)', () => {
+  it('test_libelle_du_registre_suivi_du_numero', () => {
+    const numbers: Record<string, string> = { order: 'BC-2026-0001', delivery: 'BL-2026-0002', work_report: 'AT-2026-0003', progress: 'SA-2026-0004' }
+    for (const t of EXEC_TYPES) {
+      const number = numbers[t.value]
+      expect(invoiceSourceLabel({ execution_document_type: t.value, execution_document_number: number })).toBe(`${t.label} ${number}`)
+    }
+  })
+
+  it('test_rien_sans_type_ou_sans_numero', () => {
+    expect(invoiceSourceLabel({ execution_document_type: null, execution_document_number: null })).toBeNull()
+    expect(invoiceSourceLabel({} as Pick<Invoice, 'execution_document_type' | 'execution_document_number'>)).toBeNull()
+    expect(invoiceSourceLabel({ execution_document_type: 'order', execution_document_number: null })).toBeNull()
+    expect(invoiceSourceLabel({ execution_document_type: null, execution_document_number: 'BC-2026-0001' })).toBeNull()
   })
 })
 

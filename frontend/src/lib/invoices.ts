@@ -14,6 +14,7 @@ import {
   type ApiDocumentLine,
   type EditorLine,
 } from './documentLines'
+import { execTypeLabel } from './executions'
 import { toAmount, type GlobalDiscountType } from './money'
 
 // ── Types de l'API ───────────────────────────────────────────────────────────
@@ -36,6 +37,10 @@ export interface Invoice {
   total_ttc: ApiAmount
   amount_paid: ApiAmount
   created_at: string | null
+  /** Document d'execution source : null ensemble sans source lisible (absente, supprimee, autre organisation). */
+  execution_document_id: string | null
+  execution_document_type: string | null
+  execution_document_number: string | null
 }
 
 export interface BankDetails {
@@ -48,11 +53,6 @@ export interface InvoiceDetail extends Invoice {
   client_id: string
   quote_id: string | null
   contract_id: string | null
-  /**
-   * Document d'execution source. Selectionne par le service mais ABSENT du
-   * schema InvoiceOut : l'API ne le renvoie pas aujourd'hui (signale).
-   */
-  execution_document_id?: string | null
   billing_profile_id: string | null
   total_vat: ApiAmount
   discount_type: string
@@ -107,6 +107,14 @@ export function invoicePdfLabel(inv: Pick<Invoice, 'number' | 'proforma_number'>
 /** Nom du PDF d'une ligne de la liste. */
 export function invoicePdfName(inv: Pick<Invoice, 'number' | 'proforma_number'>): string {
   return `${inv.number || inv.proforma_number || 'facture'}.pdf`
+}
+
+/** « Situation SA-2026-0004 » ; null sans type ou sans numero. Libelle du registre EXEC_TYPES. */
+export function invoiceSourceLabel(
+  invoice: Pick<Invoice, 'execution_document_type' | 'execution_document_number'>,
+): string | null {
+  const { execution_document_type: type, execution_document_number: number } = invoice
+  return type && number ? `${execTypeLabel(type)} ${number}` : null
 }
 
 export function invoiceTypeLabel(inv: Pick<Invoice, 'is_credit_note'>): string {

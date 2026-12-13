@@ -56,6 +56,8 @@ function makeInvoice(i: number): InvoiceDetail {
   const paid = status === 'paid' ? ttc : status === 'partial' ? Math.round(ttc * 40) / 100 : 0
   const credit = i === 7
   const client = CLIENTS[i % CLIENTS.length]
+  // i5 : facture de l'attachement factice e3 (facture, invoice_id i5) ; les autres sans source.
+  const source = i === 4
   return {
     id: `i${i + 1}`,
     number: status === 'draft' ? null : `${credit ? 'AV' : 'FA'}-2026-${pad(i + 1)}`,
@@ -84,6 +86,9 @@ function makeInvoice(i: number): InvoiceDetail {
     footer: 'Paiement à 30 jours fin de mois. Pénalités de retard : 3 fois le taux légal.',
     bank_details: { iban: 'FR76 3000 6000 0112 3456 7890 189', bic: 'AGRIFRPP', bank_name: 'Banque fictive' },
     created_at: date(i),
+    execution_document_id: source ? 'e3' : null,
+    execution_document_type: source ? 'work_report' : null,
+    execution_document_number: source ? 'AT-2026-0003' : null,
     lines: apiLines(`i${i + 1}`, lines),
   }
 }

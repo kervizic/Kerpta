@@ -89,4 +89,16 @@ describe('adaptateur factice des apercus (CA6.5)', () => {
     expect(overdue.items.map((x) => x.id)).toContain('i6')
     expect(overdue.items.every((x) => x.status === 'overdue')).toBe(true)
   })
+
+  it('test_facture_factice_avec_document_source_les_autres_sans', () => {
+    const docs = createDocumentsPreview(() => {})
+    const fields = (id: string) => {
+      const x = docs.get(`/invoices/${id}`, undefined) as Record<string, unknown>
+      return [x.execution_document_id, x.execution_document_type, x.execution_document_number]
+    }
+    expect(fields('i5')).toEqual(['e3', 'work_report', 'AT-2026-0003'])
+    expect(docs.get('/executions/e3', undefined)).toMatchObject({ exec_type: 'work_report', number: 'AT-2026-0003', invoice_id: 'i5' })
+    expect(fields('i1')).toEqual([null, null, null])
+    expect(fields('i8')).toEqual([null, null, null])
+  })
 })

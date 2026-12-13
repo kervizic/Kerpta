@@ -3,23 +3,21 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // En-tete de la facture : client, profil, dates, reglement, references, et
-// document d'execution source quand l'API le fournit.
+// document d'execution source quand la facture en a un.
 
 import { DateInput, DescriptionList, Field, FieldGrid, NO_VALUE, SelectInput, TextInput } from '@/components/blocks'
 import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile } from '@/hooks/useBilling'
 import { usePaymentMethods } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
-import { useExecution } from '@/hooks/useExecutions'
-import { execTypeLabel } from '@/lib/executions'
 import type { InvoiceForm } from '@/lib/invoices'
 
 export interface InvoiceHeaderFieldsProps {
   form: InvoiceForm
   readOnly: boolean
   profiles: readonly BillingProfile[]
-  /** Document d'execution source (absent de la reponse de l'API a ce jour). */
-  executionId?: string | null
+  /** Libelle du document d'execution source (invoiceSourceLabel) ; ligne absente sans source. */
+  sourceLabel?: string | null
   onPatch: (changes: Partial<InvoiceForm>) => void
   onSelectClient: (clientId: string, client: ClientOption | undefined) => void
   onSelectProfile: (profileId: string) => void
@@ -35,7 +33,7 @@ export function InvoiceHeaderFields({
   form,
   readOnly,
   profiles,
-  executionId,
+  sourceLabel,
   onPatch,
   onSelectClient,
   onSelectProfile,
@@ -47,7 +45,6 @@ export function InvoiceHeaderFields({
   dueError,
 }: InvoiceHeaderFieldsProps) {
   const methods = usePaymentMethods()
-  const source = useExecution(executionId)
   const methodOptions = [
     { value: NO_VALUE, label: 'Non spécifié' },
     ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label })),
@@ -57,12 +54,7 @@ export function InvoiceHeaderFields({
   }
   return (
     <div className="flex flex-col gap-4">
-      {source.data && (
-        <DescriptionList
-          columns={2}
-          items={[{ label: 'Document d’exécution source', value: `${execTypeLabel(source.data.exec_type)} ${source.data.number}` }]}
-        />
-      )}
+      {sourceLabel && <DescriptionList columns={2} items={[{ label: 'Document d’exécution source', value: sourceLabel }]} />}
       <FieldGrid>
         <ClientField value={form.clientId} readOnly={readOnly} onSelect={onSelectClient} onView={onViewClient} onCreate={onNewClient} />
         <ProfileField

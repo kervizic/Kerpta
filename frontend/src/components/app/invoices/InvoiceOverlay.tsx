@@ -35,7 +35,7 @@ import { InvoiceFollowUpError, useInvoice, useInvoiceAction, useInvoicePdf, useS
 import { useFetchProduct } from '@/hooks/useProducts'
 import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
-import { invoiceActions, isInvoiceEditable } from '@/lib/invoices'
+import { invoiceActions, invoiceSourceLabel, isInvoiceEditable } from '@/lib/invoices'
 import { calcTotals } from '@/lib/money'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { InvoiceHeaderFields } from './InvoiceHeaderFields'
@@ -208,7 +208,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
               form={form}
               readOnly={readOnly}
               profiles={profiles.data ?? []}
-              executionId={detail.data?.execution_document_id}
+              sourceLabel={detail.data ? invoiceSourceLabel(detail.data) : null}
               onPatch={patch}
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
