@@ -112,6 +112,8 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
+- **D. Cumul des situations d'avancement** (`docs/usine/cumul-situations/`, demande d'Emmanuel du 2026-12-13, voie complète, zone critique « montants et TVA », avancée sans validation préalable de la spec à la demande d'Emmanuel). Spec prête, aucune migration
+
 Aucune fonctionnalité en cours (sujets A et C livrés le 2026-12-12, voir « Fait »). Prochain sujet : B dans l'ordre de la demande (en attente de la réponse à sa Q1), ou D d'abord selon la réponse par défaut de Q2 (carte A).
 
 ## En attente du propriétaire
