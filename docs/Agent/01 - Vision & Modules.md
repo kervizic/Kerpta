@@ -453,8 +453,10 @@ BPU accepté → Contrat créé → Nouvelle situation
 **Exemple sur une ligne :**
 - Montant total BPU ligne : 10 000 €
 - Situation 1 : 30% cumulé → facturé 3 000 €
-- Situation 2 : 70% cumulé → delta = (70% - 30%) × 10 000 = 4 000 € facturés
-- Situation 3 : 100% cumulé → delta = 3 000 € facturés → clôture de la ligne
+- Situation 2 : 70% cumulé → cumulé 7 000 € - déjà facturé 3 000 € = 4 000 € facturés
+- Situation 3 : 100% cumulé → 10 000 € - 7 000 € = 3 000 € facturés → clôture de la ligne
+
+Le cumulé est arrondi au centime, puis on retranche ce qui a déjà été facturé : la somme des factures d'une ligne égale exactement son cumulé final (règle complète : spec 18, règle 4).
 
 **Tables BDD :** `situations` (en-tête par période) + `situation_lines` (détail par ligne de BPU).
 

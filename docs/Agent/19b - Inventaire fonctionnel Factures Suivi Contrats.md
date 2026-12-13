@@ -124,7 +124,7 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 85. [~] « Supprimer » (brouillon) avec confirmation native : `DELETE /executions/{id}`, fermeture. - `components/app/executions/ExecutionOverlay.tsx`. Écart : `ConfirmDialog` au lieu de `confirm()`
 86. [~] Erreurs : ignorées en silence. - Toasts d'erreur (ignorées à l'origine)
 87. [~] Création : type, client (obligatoire), référence client, période, lignes (description, quantité ou % actuel, PU ou total contrat, TVA 0 / 2,1 / 5,5 / 10 / 20), ajout et suppression de ligne, notes. - `components/app/executions/ExecutionHeaderFields.tsx`, `components/app/documents/DocumentLinesSection.tsx`, bloc `ProgressLineEditor`. Écart : éditeur de lignes complet (réf., unité, remise, recherche d'articles) ; nouveau : un brouillon existant se modifie (`PATCH /executions/{id}`, route existante, jamais appelée à l'origine)
-88. [x] Charge utile `POST /executions` : exec_type, client_id, client_reference, period_label, notes (absents si vides), lignes (position, description, unit_price, vat_rate, quantity, total_contract, current_pct, discount_percent 0). - `lib/executions.ts` (`buildExecutionPayload`, testé)
+88. [x] Charge utile `POST /executions` : exec_type, client_id, client_reference, period_label, notes (absents si vides), lignes (position, description, unit_price, vat_rate, quantity, total_contract, current_pct, discount_percent 0). - `lib/executions.ts` (`buildExecutionPayload`, testé). Situation : `current_pct` envoyé tel que saisi (plus de bornage à 0-100, la saisie hors bornes est bloquée, point 107) ; mêmes lignes pour `PATCH` d'un brouillon
 89. [x] Après création : fermeture, liste rechargée. - `hooks/useExecutions.ts` (invalidation)
 
 ## E. Contrats : liste
@@ -149,7 +149,7 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 104. [~] Informations : début, fin, renouvellement (auto avec préavis en jours, ou non), nombre de devis, de situations (`situation_count`, absent de l'API : c'est `execution_count`), de factures, notes. - `components/app/contracts/ContractOverlay.tsx`. Écart : « Documents de suivi » (`execution_count`) remplace « Situations » (`situation_count`, absent de l'API)
 105. [~] Onglet « Situations » : `GET /contracts/{id}/situations` (route absente). - Remplacé par la section « Suivi » (point 109), qui liste aussi les situations (documents `progress`)
 106. [~] « Nouvelle situation » (contrat à l'avancement et actif) : `POST /contracts/{id}/situations {period_label}` (route absente). - `components/app/contracts/ContractOverlay.tsx`, `hooks/useExecutions.ts` (`useCreateFromContract`) : `POST /executions/from-contract/{id} {exec_type: "progress", period_label}`, route existante ; la situation créée s'ouvre aussitôt
-107. [~] Éditeur de situation : `GET /situations/{id}`, `PATCH /situations/{id}`, `POST /situations/{id}/validate` (routes absentes). - Remplacé par l'overlay Suivi (`components/app/executions/ExecutionOverlay.tsx`) : enregistrer, valider, facturer. **En suspens** : la saisie des % d'une situation existante n'est pas proposée, car `PATCH /executions/{id}` recrée les lignes sans « % précédent » ni « déjà facturé » (absents d'`ExecutionLineIn`) ; un avertissement l'explique. À corriger côté backend
+107. [~] Éditeur de situation : `GET /situations/{id}`, `PATCH /situations/{id}`, `POST /situations/{id}/validate` (routes absentes). - Remplacé par l'overlay Suivi (`components/app/executions/ExecutionOverlay.tsx`) : enregistrer, valider, facturer. Les lignes d'une situation brouillon existante se modifient comme à la création (`PATCH /executions/{id}` envoie les lignes ; le serveur recalcule « % précédent » et « déjà facturé », spec 18 règle 4) ; « % précédent » en lecture seule ; sous « % cumulé », « Ne peut pas dépasser 100 % » ou « Ne peut pas être inférieur au % précédent (y %) », envoi bloqué (`progressLineErrors` de `lib/validation.ts`, testé ; bloc `ProgressLineEditor`, prop `errors`). Situation validée ou facturée : lecture seule. Limite : le « % précédent » affiché ne se met pas à jour si une autre situation est validée pendant la saisie (le serveur refuse ou recalcule à l'enregistrement)
 108. [~] Onglet « Devis » : N°, type (avenant n°X ou type brut), statut, total HT, date ; « Aucun devis lié ». - `components/app/contracts/ContractOverlay.tsx` (section « Devis liés »). Écarts : libellé du type (et non le code), statut au registre des devis ; nouveau : clic -> devis en overlay empilé
 
 ## G. Raccordements prévus par la spec 18 (nouveaux)
@@ -163,8 +163,8 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 mortes 105 à 107, routes `/situations` supprimées en 0030, remplacées par la section Suivi et la
 création par `from-contract`), 1 en suspens `[ ]` :
 - point 110 : `execution_document_id` absent de `InvoiceOut` (le front l'affichera dès qu'il sera renvoyé).
-Couvert en partie : point 107, la modification des % d'une situation existante reste bloquée tant que
-PATCH efface l'historique du contrat (backend).
+Point 107 : la modification des % d'une situation brouillon existante est ouverte depuis le sujet
+« cumul des situations » (`docs/usine/cumul-situations/`, `4fefb41` sur `beta`, non déployé).
 Et une route backend cassée raccordée à l'identique : `POST /invoices/{id}/mark-paid` (point 61).
 
 À la livraison de l'étape 4a, fiche client, création de client, fiche article et profil de

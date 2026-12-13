@@ -87,70 +87,48 @@ Recalculé automatiquement à chaque mise à jour d'un devis lié.
 
 ### Principe
 
-Une situation représente l'état d'avancement d'un chantier à un instant T. Elle est toujours **cumulative depuis le début du contrat** — on saisit le pourcentage total réalisé à date, pas le delta de la période.
+Une situation représente l'état d'avancement d'un chantier à un instant T. Elle est toujours **cumulative depuis le début du contrat** : on saisit le pourcentage total réalisé à date, pas le delta de la période. Les situations sont des documents d'exécution de type `progress` ; leurs règles de calcul font foi dans `18 - Documents d'Execution.md` (règle 4 « Cumul des situations », règle 9 « Totaux »).
 
-Le montant à facturer sur la période est calculé automatiquement :
+Le montant à facturer sur la période est calculé par le serveur, ligne du marché par ligne du marché, au centime :
 
 ```
-montant_période = (completion_percent_actuel - completion_percent_précédent) × montant_ligne_BPU
+cumulé              = arrondi(montant_ligne_marché × %_cumulé / 100)        (ROUND_HALF_UP, 2 décimales)
+déjà_facturé        = somme des montants facturés sur cette ligne par les situations précédentes
+                      (validées ou facturées, même contrat, sinon même devis)
+montant_période     = cumulé - déjà_facturé                                    (sans nouvel arrondi)
 ```
+
+On arrondit le cumul une seule fois, puis on retranche ce qui a déjà été facturé : la somme des montants facturés d'une ligne est exactement le cumulé de la dernière situation, jamais plus que le montant de la ligne. La formule « (% actuel - % précédent) × montant » n'est pas employée : elle peut facturer un centime de trop (ligne de 1 234,57 € à 50 % puis 100 % : 617,29 + 617,29 = 1 234,58 €, contre 617,29 + 617,28 = 1 234,57 € avec la règle ci-dessus).
 
 ### Workflow complet
 
 ```
-1. Le BPU est accepté → Contrat créé avec contract_type = 'progress_billing'
+1. Le BPU est accepté -> contrat créé avec contract_type = 'progress_billing'
    └─ contracts.bpu_quote_id = id du BPU
 
-2. Nouvelle situation (bouton depuis le contrat)
-   └─ situations.situation_number auto-incrémenté
-   └─ situations.bpu_quote_id = quote BPU référence
-   └─ Lignes de situation pré-remplies depuis les lignes du BPU
+2. Nouvelle situation (bouton « Nouvelle situation » du contrat, POST /executions/from-contract/{id})
+   └─ document d'exécution progress (SA-YYYY-NNNN), situation_number auto-incrémenté par contrat
+   └─ une ligne par ligne du BPU et des avenants acceptés (source_line_id = ligne du marché)
+   └─ % cumulé pré-rempli au % précédent de chaque ligne (à facturer = 0 tant qu'on ne l'augmente pas)
 
-3. Saisie de l'avancement
-   └─ Pour chaque ligne : saisir completion_percent (% cumulé depuis début)
-   └─ Affichage en temps réel :
-        - previous_completion_percent (grisé, non modifiable)
-        - completion_percent (saisie)
-        - cumulative_amount = completion_percent × total_contract
-        - previously_invoiced = completion_précédent × total_contract
-        - line_invoice_amount = cumulative_amount - previously_invoiced
+3. Saisie de l'avancement (situation brouillon, modifiable autant de fois que voulu)
+   └─ % précédent : lecture seule, calculé par le serveur
+   └─ % cumulé : saisi ; refusé au-dessus de 100 % ou sous le % précédent (message sous le champ)
+   └─ à facturer = cumulé - déjà facturé (règle ci-dessus), recalculé par le serveur à chaque enregistrement
 
-4. Validation de la situation
-   └─ Génération automatique d'une facture (PF-YYYY-NNNN en brouillon, FA-YYYY-NNNN à la validation)
-   └─ situations.invoice_id = id de la facture générée
-   └─ situations.status → 'invoiced'
-   └─ La facture liste les lignes de situation (pas les lignes BPU brutes)
+4. Validation de la situation (draft -> validated, figée)
+   └─ refusée (409) si une autre situation du contrat a été validée depuis le dernier enregistrement
 
-5. Paiement de la facture
-   └─ Rapprochement bancaire → facture paid
-   └─ situations.status → 'paid'
+5. Facturation (bouton « Facturer », POST /executions/{id}/invoice)
+   └─ facture brouillon (PF-YYYY-NNNN, FA-YYYY-NNNN à sa validation), une ligne par ligne de situation
+   └─ situation -> invoiced ; contracts.total_invoiced recalculé
 ```
 
-### Schéma des tables (résumé)
+Le paiement n'a pas d'effet sur le statut de la situation (statuts : `draft`, `validated`, `invoiced`).
 
-**`situations`**
-```sql
-id, contract_id, bpu_quote_id,
-situation_number,         -- auto-incrémenté par contrat (1, 2, 3…)
-period_label,             -- ex: "Mars 2026", "Phase 1 - Gros œuvre"
-status,                   -- draft | invoiced | paid
-cumulative_total,         -- total cumulé calculé (somme line_invoice_amount + previously_invoiced)
-previously_invoiced,      -- total facturé sur situations précédentes
-invoice_amount,           -- montant de cette situation à facturer
-invoice_id FK invoices,   -- facture générée (nullable tant que status = draft)
-created_at, updated_at
-```
+### Données
 
-**`situation_lines`**
-```sql
-id, situation_id, quote_line_id FK quote_lines,
-total_contract,                -- montant total HT de la ligne BPU
-previous_completion_percent,   -- % cumulé validé sur situations précédentes
-completion_percent,            -- % cumulé saisi pour cette situation
-cumulative_amount,             -- completion_percent × total_contract
-previously_invoiced,           -- previous_completion_percent × total_contract
-line_invoice_amount            -- cumulative_amount - previously_invoiced (delta)
-```
+Les anciennes tables `situations` et `situation_lines` ont été supprimées (migration 0030). Une situation est une ligne de `execution_documents` (`exec_type = 'progress'`) et ses lignes sont dans `execution_lines` (`total_contract`, `previous_pct`, `current_pct`, `cumulative_amount`, `previously_invoiced`, `line_invoice_amount`) : voir la spec 18.
 
 ### Exemple chiffré
 
@@ -184,6 +162,8 @@ BPU avec 2 lignes :
 
 Total général facturé : 18 000 + 12 000 + 5 000 = **35 000€** = Total BPU ✓
 
+Le « déjà facturé » est la somme de ce que les situations précédentes ont réellement facturé sur la ligne. Exemple au centime avec trois taux de TVA (montants du test `backend/tests/test_progress_cumulative.py`) : marché de 14 567,90 € HT (10 000,00 à 20 %, 3 333,33 à 10 %, 1 234,57 à 5,5 %), situations à 30 / 33,33 / 50 %, 65 / 66,67 / 50 %, puis 100 % : factures de 4 728,29, 4 611,33 et 5 228,28 € HT, soit 14 567,90 € HT au total (16 969,13 € TTC).
+
 ---
 
 ## Avenants
@@ -197,7 +177,7 @@ Un avenant modifie le périmètre ou les prix d'un contrat existant. Techniqueme
 
 **Impact sur le budget du contrat :** un avenant `accepted` s'ajoute à `contracts.total_budget`.
 
-**Impact sur les situations :** si un avenant ajoute des lignes au BPU, les prochaines situations incluent automatiquement ces nouvelles lignes (avec `previous_completion_percent = 0`).
+**Impact sur les situations :** si un avenant ajoute des lignes au BPU, les prochaines situations créées depuis le contrat incluent automatiquement les lignes des avenants acceptés, avec un % précédent et un déjà facturé à 0 ; les lignes déjà présentes gardent leur précédent.
 
 ---
 
@@ -210,22 +190,19 @@ Un avenant modifie le périmètre ou les prix d'un contrat existant. Techniqueme
 | `GET` | `/api/v1/contracts/{id}` | Détail contrat avec devis, situations |
 | `PATCH` | `/api/v1/contracts/{id}` | Mettre à jour un contrat |
 | `DELETE` | `/api/v1/contracts/{id}` | Supprimer (soft delete) |
-| `GET` | `/api/v1/contracts/{id}/situations` | Liste des situations du contrat |
-| `POST` | `/api/v1/contracts/{id}/situations` | Créer une nouvelle situation |
-| `GET` | `/api/v1/situations/{id}` | Détail situation avec lignes |
-| `PATCH` | `/api/v1/situations/{id}` | Mettre à jour une situation (draft uniquement) |
-| `POST` | `/api/v1/situations/{id}/validate` | Valider → génère la facture |
 | `GET` | `/api/v1/contracts/{id}/budget` | Récapitulatif budget : BPU + avenants + facturé + restant |
+
+Les routes `/contracts/{id}/situations` et `/situations/*` n'existent plus (migration 0030) : une situation se crée par `POST /api/v1/executions/from-contract/{id}` et se modifie, se valide et se facture par les routes `/api/v1/executions` (spec 18).
 
 ---
 
 ## Règles métier
 
-1. **Situation non modifiable après validation** : une fois `status = invoiced`, les lignes sont figées. Seule la facture associée peut être annulée (avec avoir) pour recréer une situation corrigée.
+1. **Situation non modifiable après validation** : une fois `validated` ou `invoiced`, ses lignes sont figées (modification et suppression : 409). Une situation brouillon se corrige librement, sans perdre ni fausser le précédent. Un avoir sur la facture d'une situation annule la facture mais laisse la situation `invoiced`, toujours comptée comme facturée ; recréer une situation corrigée après avoir n'existe pas encore.
 
-2. **Pourcentage cumulé ≤ 100%** : impossible de saisir un `completion_percent` > 100. Si une ligne est déjà à 100%, elle s'affiche grisée et non saisie.
+2. **Pourcentage cumulé entre le % précédent et 100 %** : au-dessus de 100 % ou sous le % précédent, la saisie est refusée (message sous le champ à l'écran, 422 par l'API). Une ligne déjà à 100 % reste saisissable mais ne peut que rester à 100 %.
 
-3. **Situations séquentielles** : une nouvelle situation ne peut être créée que si la précédente est `invoiced` (pas `draft`). Empêche les chevauchements.
+3. **Situations séquentielles** : prévu, une nouvelle situation ne serait créée que si la précédente est `invoiced`. Non appliqué : seul un second brouillon est refusé par « Nouvelle situation » (409). Une situation validée non facturée compte déjà dans le précédent des suivantes, ce qui empêche toute double facturation (spec 18, règle 4).
 
 4. **Acomptes sans BPU** : pour les contrats `fixed_price`, les situations fonctionnent comme des acomptes — `completion_percent` s'applique au total du devis plutôt qu'à un BPU ligne par ligne. Un seul `quote_line_id` global peut être utilisé.
 
@@ -239,8 +216,13 @@ Un avenant modifie le périmètre ou les prix d'un contrat existant. Techniqueme
 
 | Cas | Comportement |
 |---|---|
-| `completion_percent` > 100% | Erreur 422 : "Le pourcentage cumulé ne peut pas dépasser 100%" |
-| Situation créée alors qu'une autre est en `draft` | Erreur 409 : "Une situation en brouillon existe déjà" |
+| % cumulé > 100 % | Erreur 422 : « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » |
+| % cumulé < % précédent | Erreur 422 : « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » |
+| Montant cumulé < déjà facturé (montant de la ligne baissé) | Erreur 422 : « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » |
+| Même ligne du marché deux fois dans une situation | Erreur 422 : « Ligne n : cette ligne du marché figure déjà dans la situation. » |
+| Validation d'un brouillon après validation d'une autre situation du contrat | Erreur 409 : « Une situation précédente a été validée depuis le dernier enregistrement de celle-ci : enregistrez de nouveau ses lignes avant de la valider. » |
+| Facturation d'une situation au déjà facturé faux (enregistrée avant la règle du cumul) | Erreur 409 : « Le déjà facturé de cette situation ne correspond pas aux situations précédentes : elle ne peut pas être facturée. » |
+| « Nouvelle situation » alors qu'une autre est en `draft` | Erreur 409 : « Une situation en brouillon existe deja pour ce contrat » |
 | Avenant lié à un contrat `completed` | Avertissement non-bloquant : "Ce contrat est terminé — êtes-vous sûr ?" |
 | Suppression d'un contrat avec situations facturées | Interdit (409) — proposer résiliation (`terminated`) à la place |
 | BPU modifié après création de situations | Avertissement : "Ce BPU a des situations en cours. Les modifications n'affectent pas les situations passées." |

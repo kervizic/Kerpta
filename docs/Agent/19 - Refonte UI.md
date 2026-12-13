@@ -241,8 +241,10 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
   globale reste déduite à l'affichage alors que le backend ne l'applique pas aux totaux
   enregistrés : à arbitrer (CHECKPOINT).
 - **Suivi** : les chemins sont ceux du routeur (`/executions`), l'ancienne page doublait le
-  préfixe `/api/v1`. Un brouillon se modifie (`PATCH`, route existante). Les lignes d'une
-  situation existante restent en lecture (PATCH perdrait « % précédent » et « déjà facturé »).
+  préfixe `/api/v1`. Un brouillon se modifie (`PATCH`, route existante), lignes d'une
+  situation brouillon comprises : le serveur recalcule « % précédent » et « déjà facturé »
+  (spec 18, règle 4) ; le « % cumulé » hors bornes est signalé sous le champ et bloque l'envoi
+  (`progressLineErrors`, `lib/validation.ts`).
 - **Contrats** : section « Suivi » (`GET /contracts/{id}/executions`) et « Nouvelle situation »
   par `POST /executions/from-contract/{id}` à la place des routes `/situations` supprimées.
   Devis et documents de suivi s'ouvrent en overlay empilé.

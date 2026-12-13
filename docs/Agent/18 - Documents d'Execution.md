@@ -86,16 +86,17 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | quantity | NUMERIC(15,4) DEFAULT 0 | Quantite commandee / livree / mesuree |
 | **Champs avancement** (progress) | | |
 | total_contract | NUMERIC(15,2) DEFAULT 0 | Montant total du marche pour cette ligne |
-| previous_pct | NUMERIC(5,2) DEFAULT 0 | % cumule a la situation precedente |
+| previous_pct | NUMERIC(5,2) DEFAULT 0 | Plus grand % cumule de cette ligne du marche dans les situations precedentes (calcule par le serveur, regle 4) |
 | current_pct | NUMERIC(5,2) DEFAULT 0 | % cumule a cette situation |
-| cumulative_amount | NUMERIC(15,2) DEFAULT 0 | current_pct x total_contract |
-| previously_invoiced | NUMERIC(15,2) DEFAULT 0 | Deja facture sur les situations precedentes |
-| line_invoice_amount | NUMERIC(15,2) DEFAULT 0 | Ce qu'on facture = cumulative - previously_invoiced |
+| cumulative_amount | NUMERIC(15,2) DEFAULT 0 | arrondi(total_contract x current_pct / 100) |
+| previously_invoiced | NUMERIC(15,2) DEFAULT 0 | Somme des line_invoice_amount de cette ligne du marche dans les situations precedentes (calcule par le serveur, regle 4) |
+| line_invoice_amount | NUMERIC(15,2) DEFAULT 0 | Ce qu'on facture = cumulative_amount - previously_invoiced |
 
-**Contraintes :**
+**Contraintes en base :**
 - CHECK current_pct BETWEEN 0 AND 100
 - CHECK previous_pct BETWEEN 0 AND 100
-- CHECK current_pct >= previous_pct (pour les situations)
+
+Il n'existe pas de contrainte `current_pct >= previous_pct` en base : la regle est appliquee par le service (regle 4). En entree (`ExecutionLineIn`), `current_pct` n'est borne qu'a 0 par Pydantic (`ge=0`) ; la borne de 100 % est portee par le service pour tous les types de documents (422 « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. »). `ExecutionLineIn` n'a pas de champ `previous_pct` ni `previously_invoiced` : le client ne les envoie pas.
 
 **Index :**
 - `ix_exec_lines_doc` : (execution_document_id)
@@ -245,6 +246,8 @@ Le choix se fait au moment de facturer (pas avant). Le document d'execution rest
 - Le document passe a `invoiced`, `invoice_id` = premiere facture creee ; pour une situation rattachee a un contrat, `contracts.total_invoiced` est recalcule.
 - Reponse : `{"invoices": [{"invoice_id": "<id>", "invoice_number": null}, ...]}`. `invoice_number` vaut toujours `null` : la facture est un brouillon (numero PF), le numero FA n'est attribue qu'a sa validation ; il se lit ensuite par `GET /executions/{id}` (`invoice_number`).
 - Aucune ligne facturable (document sans ligne, ou lignes a quantite nulle) : 422 « Aucune ligne facturable », aucune facture creee. Document non `validated` : 409.
+- Situation dont le precedent enregistre (`previous_pct`, `previously_invoiced` d'une ligne) differe de celui que donnent les situations validees avant elle : 409 « Le déjà facturé de cette situation ne correspond pas aux situations précédentes : elle ne peut pas être facturée. », aucune facture creee (cas des situations enregistrees avant la regle 4).
+- Une situation sans avancement se facture comme aujourd'hui : facture brouillon a 0,00.
 - Le document facture n'est jamais recalcule : ses totaux et ses lignes restent ceux enregistres (regle 1).
 
 ---
@@ -259,7 +262,8 @@ Quand on cree un document d'execution depuis un autre document, les lignes sont 
 | Devis accepte → BL | Lignes du devis | Copie directe |
 | Commande → BL | Lignes de la commande | Quantites restantes = cmd.qty - sum(BL precedents.qty) |
 | Contrat → Attachement | Lignes du BPU + avenants | Quantites a 0 (a saisir), avec cumul deja releve |
-| Contrat → Situation | Lignes du BPU + avenants | % pre-rempli = % de la derniere situation validee |
+| Contrat → Situation | Lignes du BPU + avenants acceptes | % cumule pre-rempli = % precedent de chaque ligne (regle 4) ; une ligne ajoutee par avenant part de 0 |
+| Devis → Situation | Lignes du devis | Idem, engagement = contrat du devis s'il en a un, sinon le devis |
 | Attachements → Situation | Quantites cumulees des attachements | Auto-calcul des % depuis quantites / total marche |
 
 Le lien horizontal (execution_links) est cree automatiquement lors du pre-remplissage.
@@ -300,7 +304,7 @@ L'utilisateur peut aussi configurer manuellement.
 | `PATCH` | `/api/v1/executions/{id}` | Modifier (draft uniquement) |
 | `POST` | `/api/v1/executions/{id}/validate` | Valider le document |
 | `POST` | `/api/v1/executions/{id}/invoice` | Generer la facture (avec option de regroupement) |
-| `POST` | `/api/v1/executions/{id}/duplicate` | Dupliquer en draft |
+| `POST` | `/api/v1/executions/{id}/duplicate` | Dupliquer en draft (une situation garde l'origine de ses lignes, `source_line_id` et `source_quote_id`, et recoit son precedent par la regle 4) |
 | `DELETE` | `/api/v1/executions/{id}` | Supprimer (draft uniquement) |
 | `POST` | `/api/v1/executions/batch/archive` | Archivage en lot |
 | `GET` | `/api/v1/executions/{id}/links` | Liens horizontaux du document |
@@ -314,13 +318,23 @@ L'utilisateur peut aussi configurer manuellement.
 
 ## Regles metier
 
-1. **Un document d'execution n'est modifiable qu'en draft.** Une fois `validated` ou `invoiced`, il est fige.
+1. **Un document d'execution n'est modifiable qu'en draft.** Une fois `validated` ou `invoiced`, il est fige : `PATCH` repond 409 « Seuls les brouillons peuvent etre modifies », `DELETE` 409 « Seuls les brouillons peuvent etre supprimes ». Les lignes d'une situation brouillon se modifient a l'ecran comme a la creation.
 
 2. **Numerotation sequentielle par type, par organisation et par annee.** BC-2026-0001, BL-2026-0001, AT-2026-0001, SA-2026-0001 - chaque type a son propre compteur, qui repart a 0001 chaque annee. Deux documents du meme type crees au meme instant dans une organisation ne recoivent jamais le meme numero, meme depuis deux processus du serveur : le second attend le premier puis recoit le numero suivant. Meme regle et meme verrou que les autres documents (spec 01, « Numérotation des documents » ; spec 02, « Numérotation : unicité et verrou »), appliques par `_next_number` de `services/executions.py` avec `lock_sequence` de `services/numbering.py`. La suppression d'un brouillon libere son numero : reattribue s'il etait le dernier de la sequence, sinon il reste un trou.
 
-3. **Situations sequentielles par contrat.** Une nouvelle situation ne peut etre creee que si la precedente est `invoiced`. Le `situation_number` est auto-incremente par contrat. **Non applique par le code** : `create_from_contract` refuse seulement s'il existe deja une situation brouillon (ecart au tableau de l'usine).
+3. **Situations sequentielles par contrat.** Une nouvelle situation ne peut etre creee que si la precedente est `invoiced`. Le `situation_number` est auto-incremente par contrat. **Non applique par le code** : `create_from_contract` refuse seulement s'il existe deja une situation brouillon (409 « Une situation en brouillon existe deja pour ce contrat ») ; `POST /executions` et `from-quote` acceptent un second brouillon (ecart au tableau de l'usine). Sans danger pour les montants : une situation validee non facturee compte deja dans le precedent des suivantes (regle 4), et la validation d'un brouillon au precedent perime est refusee.
 
-4. **Completion % cumule et non-decroissant.** Pour les situations, `current_pct >= previous_pct` est impose. Maximum 100%.
+4. **Cumul des situations : chaque situation ne facture que l'avancement nouveau.** Calcule par le serveur seul (`_previous_by_line`, `_line_dicts`, `_assert_previous_unchanged` de `services/executions.py`), a chaque creation (`POST /executions`, `from-quote`, `from-contract`, `duplicate`) et a chaque envoi des lignes d'un brouillon (`PATCH`) :
+   - **Engagement** d'une situation : son contrat (`contract_id`), sinon son devis source (`source_quote_id`, situations sans contrat de ce devis). Sans l'un ni l'autre, la situation est autonome : precedents a 0.
+   - **Situations precedentes** : situations de la meme organisation et du meme engagement, autres qu'elle, `validated` ou `invoiced` ; pour une situation validee, seulement celles validees avant elle (`validated_at` anterieur ; une situation sans `validated_at` n'en fait pas partie). Les brouillons ne comptent jamais ; un brouillon supprime n'existe plus ; il n'existe pas de situation annulee.
+   - Par ligne du marche (`source_line_id`) : `previous_pct` = plus grand `current_pct` des situations precedentes ; `previously_invoiced` = somme de leurs `line_invoice_amount` ; `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100), ROUND_HALF_UP ; `line_invoice_amount` = `cumulative_amount` - `previously_invoiced`, sans nouvel arrondi. Ligne sans `source_line_id` : precedents a 0.
+   - Consequence : sur une suite de situations, les montants factures d'une ligne s'additionnent exactement en cumul de la derniere (ex. ligne de 1 234,57 a 50 % puis 100 % : 617,29 puis 617,28). L'egalite au centime porte sur le HT ; chaque facture garde sa TVA arrondie par ligne (regle 9).
+   - Refus 422, rien n'est ecrit ni numerote (`n` = rang de la ligne dans la liste envoyee + 1) : « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » (tous types de documents) ; « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » ; « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » (montant du marche baisse sous le deja facture) ; « Ligne n : cette ligne du marché figure déjà dans la situation. » (meme `source_line_id` deux fois, situation a engagement). Pourcentage negatif : 422 de validation Pydantic.
+   - Refus 409 : valider un brouillon dont le precedent enregistre n'est plus celui des situations validees (« Une situation précédente a été validée depuis le dernier enregistrement de celle-ci : enregistrez de nouveau ses lignes avant de la valider. ») ; facturer une situation au precedent faux (section « Facturation »).
+   - Les valeurs `previous_pct` et `previously_invoiced` envoyees par un client sont ignorees. Dupliquer une situation qui n'est plus la derniere de son engagement donne une copie sous le precedent : 422.
+   - Ecran : « % precedent » en lecture seule (valeur du serveur) ; sous « % cumule », « Ne peut pas dépasser 100 % » ou « Ne peut pas être inférieur au % précédent (y %) » (une valeur negative recoit ce second message, avec 0 %) ; « Enregistrer » et « Valider » desactives tant qu'un message est affiche (`progressLineErrors` de `frontend/src/lib/validation.ts`, bloc `ProgressLineEditor`).
+   - Tests : `backend/tests/test_progress_cumulative.py` (trois situations sur un marche a trois taux, cas limites, refus), `frontend/src/lib/validation.test.ts`.
+   - Limites connues (tableau de l'usine) : deux validations simultanees sur un meme engagement ne sont pas verrouillees ; un avoir sur la facture d'une situation laisse la situation `invoiced`, comptee comme facturee ; une facture brouillon issue d'une situation reste modifiable a la main ; deux situations autonomes successives ne se connaissent pas. Les situations enregistrees avant cette regle (commit `f6a35a6`, non deploye au 2026-12-13) ne sont pas recalculees.
 
 5. **Quantites restantes pour les BL.** Quand un BL est cree depuis une commande, les quantites pre-remplies = quantite commandee - quantites deja livrees. L'utilisateur peut ajuster a la baisse (livraison partielle) mais pas au-dessus du restant.
 
@@ -331,12 +345,11 @@ L'utilisateur peut aussi configurer manuellement.
 8. **Chaque requete filtre par organization_id.** Aucune exception.
 
 9. **Les totaux enregistres d'une situation sont ceux de la facture qui en sortira.** A chaque creation (`POST /executions`, `from-quote`, `from-execution`, `from-contract`, `duplicate`) et a chaque modification des lignes d'un brouillon (`PATCH`), chaque ligne `progress` est chiffree comme sa future ligne de facture, en `Decimal`, ROUND_HALF_UP a 2 decimales (`_calc_progress_line`, `_progress_invoice_amounts` de `services/executions.py`, meme formule que `_calc_invoice_line` de `services/invoices.py`) :
-   - `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100) ; `line_invoice_amount` = arrondi(`cumulative_amount` - `previously_invoiced`) ;
+   - `cumulative_amount`, `previously_invoiced` et `line_invoice_amount` : regle 4 ;
    - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ;
    - `total_vat` = arrondi(`total_ht` x `vat_rate` / 100), TVA arrondie par ligne ;
    - document : `subtotal_ht` et `total_vat` = sommes des lignes, sans nouvel arrondi ; `total_ttc` = `subtotal_ht` + `total_vat` ; ventilation par taux = sommes des `total_ht` et `total_vat` des lignes de chaque taux.
-   Facturee (mode `global` ou `by_origin`), la situation donne une ou des factures dont les totaux, au total et par taux, sont egaux aux siens (tests `backend/tests/test_progress_vat.py`). L'ecran calcule les memes totaux (`calcProgressTotals` de `frontend/src/lib/money.ts`, croise sur les memes valeurs par vitest). La remise globale n'est deduite ni des totaux de la situation ni de ceux de la facture. Les situations enregistrees avant la mise en service de cette regle (commit `3811abe` sur `beta`, non deploye au 2026-12-12) gardent `total_vat = 0`, `total_ttc = subtotal_ht` et des lignes a 0 : elles ne sont jamais recalculees (regle 1), un brouillon ne l'est que si ses lignes sont renvoyees par `PATCH`.
-   Limite connue : `previously_invoiced` n'est pas transmis a la creation d'une situation n.2 et suivantes (il vaut 0), son `line_invoice_amount` reprend donc tout le cumul ; defaut ouvert, au tableau de l'usine.
+   Facturee (mode `global` ou `by_origin`), la situation donne une ou des factures dont les totaux, au total et par taux, sont egaux aux siens (tests `backend/tests/test_progress_vat.py`). L'ecran calcule les memes totaux (`calcProgressTotals` de `frontend/src/lib/money.ts`, croise sur les memes valeurs par vitest). La remise globale n'est deduite ni des totaux de la situation ni de ceux de la facture. Les situations enregistrees avant la mise en service de cette regle (commit `3811abe` sur `beta`, non deploye au 2026-12-12) gardent `total_vat = 0`, `total_ttc = subtotal_ht` et des lignes a 0 : elles ne sont jamais recalculees (regle 1), un brouillon ne l'est que si ses lignes sont renvoyees par `PATCH`, ce que fait l'ecran a chaque enregistrement d'une situation brouillon.
 
 ---
 
