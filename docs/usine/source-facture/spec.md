@@ -1,5 +1,5 @@
 # Document d'exécution source d'une facture
-Statut : prête
+Statut : livrée (sur `beta` à `300a8de`, relue, contrôles verts, NON déployée)
 
 Sujet E de la demande d'Emmanuel (transmise le 2026-12-13 par l'orchestrateur), voie complète. Zones critiques touchées en lecture seule : « Montants et TVA » (`services/invoices.py`, deux requêtes de lecture) et l'isolation entre organisations (règle de la fiche, section 5). Avancé sans validation préalable de la spec, à la demande d'Emmanuel : les décisions de détail sont dans « Décisions prises pour Emmanuel ». Couvre la ligne du tableau « Factures : `InvoiceOut` n'expose pas `execution_document_id` (point 110 de `19b`) ».
 
@@ -53,53 +53,79 @@ Tests backend : tests HTTP sur la base jetable (fixtures `main_client` et `db`, 
 
 ### CA1. Facture issue d'un document d'exécution
 
-- [ ] **CA1.1 Les quatre types** (paramétré) : pour chaque type `order`, `delivery`, `work_report`, `progress`, un document créé par `POST /executions` avec une ligne facturable (situation : ligne sans `source_line_id`, `total_contract` et `current_pct` non nuls), validé, facturé en mode `global` : la facture créée rend dans `GET /invoices/{id}` et dans `GET /invoices` `execution_document_id` = identifiant du document, `execution_document_type` = son type, `execution_document_number` = son numéro relu par `GET /executions/{id}`.
-- [ ] **CA1.2 Après validation de la facture** : la même facture, validée (`POST /invoices/{id}/validate`), puis envoyée (`POST /invoices/{id}/send`), rend toujours les mêmes trois valeurs.
-- [ ] **CA1.3 Mode `by_origin`** : un document dont les lignes portent deux `source_quote_id` différents (deux devis de l'organisation) facturé en `by_origin` crée deux factures ; chacune rend les trois mêmes valeurs (le document source).
-- [ ] **CA1.4 Mode `by_lot`** : facturé en `by_lot`, un document crée une seule facture (comportement actuel) qui rend son document source.
-- [ ] **CA1.5 Document tiré d'un autre** : un document D créé par `POST /executions/from-execution/{S}` depuis un document S validé, puis validé et facturé : la facture rend D (identifiant, type, numéro de D), jamais S.
+- [x] **CA1.1 Les quatre types** (paramétré) : pour chaque type `order`, `delivery`, `work_report`, `progress`, un document créé par `POST /executions` avec une ligne facturable (situation : ligne sans `source_line_id`, `total_contract` et `current_pct` non nuls), validé, facturé en mode `global` : la facture créée rend dans `GET /invoices/{id}` et dans `GET /invoices` `execution_document_id` = identifiant du document, `execution_document_type` = son type, `execution_document_number` = son numéro relu par `GET /executions/{id}`.
+- [x] **CA1.2 Après validation de la facture** : la même facture, validée (`POST /invoices/{id}/validate`), puis envoyée (`POST /invoices/{id}/send`), rend toujours les mêmes trois valeurs.
+- [x] **CA1.3 Mode `by_origin`** : un document dont les lignes portent deux `source_quote_id` différents (deux devis de l'organisation) facturé en `by_origin` crée deux factures ; chacune rend les trois mêmes valeurs (le document source).
+- [x] **CA1.4 Mode `by_lot`** : facturé en `by_lot`, un document crée une seule facture (comportement actuel) qui rend son document source.
+- [x] **CA1.5 Document tiré d'un autre** : un document D créé par `POST /executions/from-execution/{S}` depuis un document S validé, puis validé et facturé : la facture rend D (identifiant, type, numéro de D), jamais S.
 
 ### CA2. Factures sans document source
 
-- [ ] **CA2.1 Saisie directe** : une facture créée par `POST /invoices` avec le corps qu'envoie l'écran (sans `execution_document_id`) rend les trois champs à `null`.
-- [ ] **CA2.2 Avoir** : l'avoir (`POST /invoices/{id}/credit-note`) d'une facture du CA1.2 rend les trois champs à `null` ; la facture d'origine rend toujours sa source.
-- [ ] **CA2.3 Source supprimée** : un document brouillon de l'organisation, une facture brouillon dont `execution_document_id` est posé sur lui en base (préparation par `UPDATE` SQL), puis `DELETE /executions/{id}` (200) : la facture rend les trois champs à `null` ; ses lignes et ses totaux sont inchangés.
+- [x] **CA2.1 Saisie directe** : une facture créée par `POST /invoices` avec le corps qu'envoie l'écran (sans `execution_document_id`) rend les trois champs à `null`.
+- [x] **CA2.2 Avoir** : l'avoir (`POST /invoices/{id}/credit-note`) d'une facture du CA1.2 rend les trois champs à `null` ; la facture d'origine rend toujours sa source.
+- [x] **CA2.3 Source supprimée** : un document brouillon de l'organisation, une facture brouillon dont `execution_document_id` est posé sur lui en base (préparation par `UPDATE` SQL), puis `DELETE /executions/{id}` (200) : la facture rend les trois champs à `null` ; ses lignes et ses totaux sont inchangés.
 
 ### CA3. Isolation entre organisations
 
 Préparation : deux organisations A et B, chacune avec son membre. Dans A, un document d'exécution validé et facturé (numéro connu). Dans B, une facture créée par `POST /invoices` ; puis, en base (`UPDATE` SQL), son `execution_document_id` est posé sur le document de A (lien incohérent, possible aujourd'hui par l'API, voir constat 4).
 
-- [ ] **CA3.1** Pour le membre de B, `GET /invoices/{id}` de cette facture répond 200 et rend les trois champs à `null`.
-- [ ] **CA3.2** Pour le membre de B, l'élément de cette facture dans `GET /invoices` rend les trois champs à `null`.
-- [ ] **CA3.3** Le texte brut des deux réponses du membre de B ne contient ni l'identifiant ni le numéro du document de A.
-- [ ] **CA3.4** Pour le membre de A, sa propre facture (issue du document de A) rend toujours sa source ; et le membre de B reçoit 404 sur `GET /invoices/{id}` de la facture de A (comportement actuel inchangé).
+- [x] **CA3.1** Pour le membre de B, `GET /invoices/{id}` de cette facture répond 200 et rend les trois champs à `null`.
+- [x] **CA3.2** Pour le membre de B, l'élément de cette facture dans `GET /invoices` rend les trois champs à `null`.
+- [x] **CA3.3** Le texte brut des deux réponses du membre de B ne contient ni l'identifiant ni le numéro du document de A.
+- [x] **CA3.4** Pour le membre de A, sa propre facture (issue du document de A) rend toujours sa source ; et le membre de B reçoit 404 sur `GET /invoices/{id}` de la facture de A (comportement actuel inchangé).
 
 ### CA4. Données et factures existantes
 
-- [ ] **CA4.1 Une facture validée n'est ni recalculée ni modifiée** : pour la facture validée du CA1.2, toutes les colonnes de sa ligne `invoices` (dont `number`, `status`, `subtotal_ht`, `total_vat`, `total_ttc`, `updated_at`, `execution_document_id`) et toutes ses lignes `invoice_lines` relues en base avant et après une série de lectures (`GET /invoices/{id}` deux fois, `GET /invoices` deux fois) sont identiques.
-- [ ] **CA4.2** Aucune migration (dernière migration toujours `0030`), aucun script, aucune donnée existante corrigée. Dans `services/invoices.py`, seules les requêtes de lecture de `list_invoices` et `get_invoice` changent (diff cité dans la note de livraison) ; aucune requête d'écriture n'est ajoutée ni modifiée. `services/executions.py` et `services/pdf.py` inchangés.
+- [x] **CA4.1 Une facture validée n'est ni recalculée ni modifiée** : pour la facture validée du CA1.2, toutes les colonnes de sa ligne `invoices` (dont `number`, `status`, `subtotal_ht`, `total_vat`, `total_ttc`, `updated_at`, `execution_document_id`) et toutes ses lignes `invoice_lines` relues en base avant et après une série de lectures (`GET /invoices/{id}` deux fois, `GET /invoices` deux fois) sont identiques.
+- [x] **CA4.2** Aucune migration (dernière migration toujours `0030`), aucun script, aucune donnée existante corrigée. Dans `services/invoices.py`, seules les requêtes de lecture de `list_invoices` et `get_invoice` changent (diff cité dans la note de livraison) ; aucune requête d'écriture n'est ajoutée ni modifiée. `services/executions.py` et `services/pdf.py` inchangés.
 
 ### CA5. Front
 
-- [ ] **CA5.1 Vitest** : une fonction pure de `src/lib/` rend, pour une facture, « Commande BC-2026-0001 », « Bon de livraison BL-2026-0002 », « Attachement AT-2026-0003 », « Situation SA-2026-0004 » selon le type (libellés pris dans le registre `EXEC_TYPES`, pas recopiés), et rien quand les champs sont `null` ou absents (y compris un type renseigné sans numéro, ou l'inverse).
-- [ ] **CA5.2** La fiche (`InvoiceHeaderFields.tsx`) affiche la ligne « Document d'exécution source » avec ce libellé quand il existe, rien sinon ; elle n'appelle plus `useExecution` ni `GET /executions/{id}`. Vérifié par lecture du code et sur l'aperçu `/kit?ecran=factures` s'il est déployé ; non vérifiable connecté sans déploiement (dit tel quel).
-- [ ] **CA5.3** Les types de `lib/invoices.ts` décrivent les trois champs ; le commentaire « ABSENT du schéma » disparaît.
-- [ ] **CA5.4 Aperçus `/kit`** : au moins une facture factice a une source (par exemple une situation) et les autres ont les trois champs à `null` ; un test de `pages/kit/preview.test.ts` le vérifie sur la réponse de `GET /invoices/{id}` de l'adaptateur.
-- [ ] **CA5.5** Rendu par les blocs existants (`DescriptionList`) ; aucune classe de couleur en dur, aucun nouveau style, aucun nouveau bloc.
+- [x] **CA5.1 Vitest** : une fonction pure de `src/lib/` rend, pour une facture, « Commande BC-2026-0001 », « Bon de livraison BL-2026-0002 », « Attachement AT-2026-0003 », « Situation SA-2026-0004 » selon le type (libellés pris dans le registre `EXEC_TYPES`, pas recopiés), et rien quand les champs sont `null` ou absents (y compris un type renseigné sans numéro, ou l'inverse).
+- [x] **CA5.2** La fiche (`InvoiceHeaderFields.tsx`) affiche la ligne « Document d'exécution source » avec ce libellé quand il existe, rien sinon ; elle n'appelle plus `useExecution` ni `GET /executions/{id}`. Vérifié par lecture du code et sur l'aperçu `/kit?ecran=factures` s'il est déployé ; non vérifiable connecté sans déploiement (dit tel quel). Preuve : lecture à `300a8de` (prop `sourceLabel`, plus d'import de `useExecution` ni d'`execTypeLabel` dans la fiche, `DescriptionList` affichée si le libellé est non vide) ; **non vu à l'écran** (aperçus non déployés).
+- [x] **CA5.3** Les types de `lib/invoices.ts` décrivent les trois champs ; le commentaire « ABSENT du schéma » disparaît.
+- [x] **CA5.4 Aperçus `/kit`** : au moins une facture factice a une source (livré : la facture `i5` a pour source l'attachement factice `e3`, `AT-2026-0003`, écart 2) et les autres ont les trois champs à `null` ; un test de `pages/kit/preview.test.ts` le vérifie sur la réponse de `GET /invoices/{id}` de l'adaptateur.
+- [x] **CA5.5** Rendu par les blocs existants (`DescriptionList`) ; aucune classe de couleur en dur, aucun nouveau style, aucun nouveau bloc.
 
 ### CA6. Preuve du défaut (critère 1 de la demande)
 
-- [ ] **CA6.1** Un commit qui ne contient que les tests backend du sujet est poussé sur `beta` avant toute correction ; l'exécution `Verification` de ce SHA est rouge (job `backend`, tests exécutés sur la base jetable, aucun saut).
-  - **Rouges attendus** (les clés manquent dans la réponse) : CA1.1 (quatre cas), CA1.2, CA1.3, CA1.4, CA1.5, CA2.1, CA2.2, CA2.3, CA3.1, CA3.2, la première moitié de CA3.4 (source de la facture de A).
+- [x] **CA6.1** Un commit qui ne contient que les tests backend du sujet est poussé sur `beta` avant toute correction ; l'exécution `Verification` de ce SHA est rouge (job `backend`, tests exécutés sur la base jetable, aucun saut).
+  - **Rouges attendus** (les clés manquent dans la réponse) : CA1.1 (quatre cas), CA1.2, CA1.3, CA1.4, CA1.5, CA2.1, CA2.2, CA2.3, CA3.1, CA3.2, la première moitié de CA3.4 (source de la facture de A), soit 14 tests (CA3.4 en deux tests, écart 1).
   - **Verts attendus avant correction** : CA3.3 (rien n'est renvoyé aujourd'hui), la seconde moitié de CA3.4 (404), CA4.1. Ils restent verts après.
   - Tout rouge pour une autre raison (préparation, erreur 500) se corrige par un nouveau commit de tests seul ; le SHA rouge de référence est le dernier.
-- [ ] **CA6.2** Après correction, l'exécution du SHA final est verte et `git diff <SHA rouge> <SHA final> -- <fichier de test du sujet>` est vide.
-- [ ] **CA6.3** La note de livraison donne les numéros des deux exécutions (rouge, verte), le nombre de tests en échec dans la rouge et leurs noms.
+- [x] **CA6.2** Après correction, l'exécution du SHA final est verte et `git diff <SHA rouge> <SHA final> -- <fichier de test du sujet>` est vide.
+- [x] **CA6.3** La note de livraison donne les numéros des deux exécutions (rouge, verte), le nombre de tests en échec dans la rouge et leurs noms.
 
 ### CA7. Fin
 
-- [ ] **CA7.1** Contrôles `frontend` (vitest, `tsc`, build) et `backend` verts sur le commit final de `beta` ; `usine.py verif` réussie.
-- [ ] **CA7.2** Specs à jour à la clôture (liste « Specs de référence concernées ») et tableau.
+- [x] **CA7.1** Contrôles `frontend` (vitest, `tsc`, build) et `backend` verts sur le commit final de `beta` ; `usine.py verif` réussie.
+- [x] **CA7.2** Specs à jour à la clôture (liste « Specs de référence concernées ») et tableau.
+
+## Livré
+
+Commits sur `beta` (base du sujet `1978fc9`) : `34da163` (T1, tests seuls, `backend/tests/test_invoice_source.py`, exécution 49087481789 rouge : 14 échecs, ceux attendus), `5913deb` (T2, API, ligne `Derogation-usine` pour la zone critique motivée par CA6.2, exécution 49087977939 verte : backend 337 passés, 17 sur 17 dans `test_invoice_source.py`), `300a8de` (T3, fiche facture et aperçus, exécution 49088476099 verte, `usine.py verif` réussie). Chacun relu et accepté. **Non déployé.**
+
+Preuves backend (CA1 à CA4) : les 14 fonctions de test de `test_invoice_source.py` (17 cas, CA1.1 paramétré sur les quatre types), de `test_facture_rend_son_document_source_pour_chaque_type` à `test_lectures_ne_modifient_pas_la_facture_validee`, rouges sur `34da163` et vertes sur `5913deb` sans modification (CA6.2, diff vide accepté en revue, non relancé par l'analyste, sans accès à `git`). Preuves front (CA5.1, CA5.4) : `lib/invoices.test.ts` (`invoiceSourceLabel`, attendus construits depuis `EXEC_TYPES`), `pages/kit/preview.test.ts`, dans 49088476099.
+
+État du code à `300a8de` :
+- `services/invoices.py` : constantes `EXECUTION_SOURCE_COLUMNS` et `EXECUTION_SOURCE_JOIN` (`LEFT JOIN execution_documents ed ON ed.id = i.execution_document_id AND ed.organization_id = i.organization_id`), utilisées par les requêtes des éléments de `list_invoices` et par `get_invoice` ; requête `COUNT(*)`, écritures et calculs inchangés.
+- `schemas/invoices.py` : `InvoiceOut` gagne `execution_document_id`, `execution_document_type`, `execution_document_number` (défaut `None`, toujours présents).
+- Front : `lib/invoices.ts` (trois champs dans `Invoice`, `invoiceSourceLabel` sur `execTypeLabel`) ; `InvoiceHeaderFields.tsx` (prop `sourceLabel`, plus de `useExecution`) ; `InvoiceOverlay.tsx` (passe le libellé) ; `pages/kit/previewDocuments.ts` (trois champs dans `makeInvoice`, source sur `i5`).
+- Migrations, `services/executions.py`, `services/pdf.py` : inchangés (dernière migration `0030`).
+
+### Écarts entre prévu et livré
+
+1. **CA3.4 en deux tests** (`test_isolation_membre_de_a_voit_sa_source`, rouge avant correction ; `test_isolation_membre_de_b_recoit_404_sur_la_facture_de_a`, vert avant et après). Rouges attendus et obtenus : 14. Le plan annonçait 15 par erreur d'addition (corrigé dans le plan).
+2. **Facture factice avec source** : `i5`, issue de l'attachement `e3` (`AT-2026-0003`), et non d'une situation comme le suggérait l'exemple de CA5.4 ; sans effet sur le critère.
+3. **Type inconnu** : `invoiceSourceLabel` rend le code brut d'un type hors registre (comportement d'`execTypeLabel`) ; impossible en base (contrainte `check_exec_type`).
+
+Aucun comportement non demandé trouvé dans le code lu (`services/invoices.py` lignes 15 à 140 et 305 à 335, `schemas/invoices.py`, `lib/invoices.ts`, `InvoiceHeaderFields.tsx`, `InvoiceOverlay.tsx`, `previewDocuments.ts`).
+
+### Relevés de la revue (au tableau, non corrigés)
+
+- Filtre `client_search` de `list_invoices` (`invoices.py` lignes 90 à 106) et de la liste des devis (`quotes.py` lignes 135 à 148) : la condition sur `c.name` passe dans la requête `COUNT(*)`, qui ne joint pas `clients c` ; erreur 500 probable dès qu'on filtre par client. Défaut antérieur, déjà relevé par le sujet C ; écrire d'abord le test rouge.
+- `InvoiceOut.situation_id` sans colonne (déjà dans les relevés ci-dessous).
+- Aperçus `/kit` : les documents d'exécution factices `e6` et `e9` pointent aussi vers la facture `i5`, qui n'a pour source que `e3`.
 
 ## Hors périmètre
 
@@ -213,3 +239,4 @@ Lecture : si les requêtes 1 à 3 ne rendent rien, aucun document enregistré n'
 
 ## Journal
 - 2026-12-13 : création (usine-analyste), d'après la demande d'Emmanuel transmise le 2026-12-13 par l'orchestrateur et le code de `beta` à `64b8799`. Aucune migration nécessaire. Décisions E1 à E10 prises sans validation préalable, selon le cadre de la demande ; aucune question bloquante.
+- 2026-12-13 : clôture (usine-analyste), d'après le code lu à `300a8de` et les exécutions transmises par l'orchestrateur (49087481789 rouge, 14 échecs ; 49087977939 verte ; 49088476099 verte, `verif` réussie). Statut « livrée », non déployée. Tous les critères cochés ; CA5.2 vérifié par lecture seulement. Écarts 1 à 3 et relevés de la revue notés dans « Livré » ; nombre de rouges corrigé à 14 (spec et plan). Specs de référence : 01, 02, 18, 19, 19b ; tableau ; fiche sections 6 et 7.

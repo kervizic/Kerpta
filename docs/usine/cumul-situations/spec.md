@@ -169,7 +169,7 @@ Chaque refus est vérifié par le code HTTP, le message, et l'absence de changem
 
 ### CA8. Fin
 
-- [ ] **CA8.1** Contrôles `frontend` et `backend` verts sur le commit final de `beta` ; `usine.py verif` réussie. État : contrôles verts sur `4fefb41` (exécution 49085567492) ; réussite de `usine.py verif` non transmise à l'analyste à la clôture.
+- [x] **CA8.1** Contrôles `frontend` et `backend` verts sur le commit final de `beta` ; `usine.py verif` réussie. État : contrôles verts sur `4fefb41` (exécution 49085567492) ; `usine.py verif` réussie sur `4fefb41` et sur `64b8799` (clôture des specs, exécution 49086281039).
 - [x] **CA8.2** Specs à jour à la clôture (liste ci-dessous) ; rien n'est déployé par le sujet (A et D ne se déploient qu'ensemble, Q2 du sujet A).
 
 ## Livré
@@ -191,7 +191,7 @@ Preuves des critères backend (CA1 à CA5) : les 29 fonctions de test de `test_p
 3. **`progressPercent`** est exporté de `lib/validation.ts` et partagé avec `buildExecutionPayload` : la valeur envoyée et la valeur contrôlée sont lues de la même façon (vide ou illisible = 0).
 4. **Valeur négative à l'écran** : bloquée par la règle « Ne peut pas être inférieur au % précédent (0 %) », pas par un message propre aux négatifs. Le serveur garde son 422 de validation (`ge=0`).
 5. **Situation validée sans `validated_at`** (P12) : exclue du précédent d'une situation validée qui a une date ; si la situation facturée n'a elle-même pas de date, toutes les autres validées comptent.
-6. **CA8.1** : `usine.py verif` non transmise à l'analyste à la clôture.
+6. **CA8.1** : `usine.py verif` non transmise à l'analyste à la clôture ; transmise ensuite (réussie sur `4fefb41` et sur `64b8799`, exécution 49086281039), critère coché le 2026-12-13.
 
 Aucun comportement non demandé trouvé dans le code lu (`executions.py` lignes 136 à 260, 408 à 726, 753 à 1092 ; `schemas/execution.py` ; `validation.ts`, `executions.ts`, `ProgressLineEditor.tsx`, `ExecutionOverlay.tsx`).
 
@@ -357,3 +357,4 @@ Lecture : la requête 1 liste les lignes fausses (critère « créées avant » 
 - 2026-12-13 : création (usine-analyste), d'après la demande d'Emmanuel transmise le 2026-12-13 par l'orchestrateur et le code de `beta` à `106716a`. Aucune migration nécessaire (colonnes présentes depuis `0030`). Décisions P1 à P10 prises sans validation préalable, selon le cadre de la demande ; aucune question bloquante.
 - 2026-12-13 : écarts du plan de l'architecte reportés (usine-analyste, sur demande de l'orchestrateur). `ExecutionLineIn.current_pct` perd la borne `le=100` (aucun champ ajouté) ; refus au-dessus de 100 % par le service pour tous les types de documents d'exécution ; situation validée sans `validated_at` exclue du précédent d'une situation validée (P11, P12). Risque des deux validations simultanées ajouté aux relevés (hors périmètre, tableau). Critères modifiés : CA3.2 (message exact, autre type de document) ; table des refus, vocabulaire, contrats touchés.
 - 2026-12-13 : clôture (usine-analyste), d'après le code lu à `4fefb41` et les exécutions transmises par l'orchestrateur (49083631643 rouge, 24 échecs ; 49084453241 verte, 320 passés ; 49085567492 verte, vitest 338). Statut « livrée », non déployée. Critères cochés sauf CA8.1 (`verif` non transmise) ; CA6.4 vérifié par lecture seulement. Écarts 1 à 6 et relevés des revues notés dans « Livré ». Specs de référence : 01 (exemple des situations), 15, 18, 19 (§ Suivi), 19b (points 88 et 107) ; tableau ; fiche sections 6 et 7. Non modifiée : 02 (décrit encore les anciennes tables `situations`, retard antérieur, au tableau).
+- 2026-12-13 : retouches de la relecture de clôture (usine-analyste, demande de l'orchestrateur) : CA8.1 coché (`usine.py verif` réussie sur `4fefb41` et `64b8799`, exécution 49086281039) ; spec 01 (tables des situations : `execution_documents` / `execution_lines`), spec 15 règle 4 (acomptes sans BPU, vocabulaire actuel, non implémenté), spec 18 règle 4 (situation validée ou facturée sans `validated_at`) corrigées.

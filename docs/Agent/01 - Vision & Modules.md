@@ -146,7 +146,8 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - **Statut affiché, calculé à la lecture** : la colonne `status` ne contient que ce que les actions y posent (`draft`, `validated`, `sent`, `paid`, `cancelled`) ; aucun code n'écrit `partial` ni `overdue`. `GET /invoices` et `GET /invoices/{id}` rendent un statut affiché. Pour une facture qui n'est pas un avoir et dont la colonne vaut `sent` (ou `partial`, `overdue`, traitées comme `sent`), avec D l'échéance, P `amount_paid` et T `total_ttc` enregistrés, comparés au centime : (1) T > 0, P < T et D renseignée et strictement antérieure à aujourd'hui : `overdue` (prime sur « partiel ») ; (2) sinon 0 < P < T : `partial` ; (3) sinon `sent`. Échéance du jour ou absente : jamais en retard ; facture à montant nul : ni en retard ni partielle. Tout autre statut (une facture `validated` non envoyée n'est jamais en retard) et tout avoir sont rendus tels quels. « Aujourd'hui » : même règle que pour les devis (date calendaire à Paris, calculée par PostgreSQL). Le paramètre `status` de la liste filtre sur le statut affiché, `total` compris. Rien n'est écrit en base. `GET /clients/{id}/invoices` et la chaîne documentaire rendent encore la colonne
 - Aucune saisie de paiement partiel n'existe (table `payments` inutilisée, `amount_paid` ne vaut que 0 ou `total_ttc`) : « Partiel » ne s'affiche donc aujourd'hui pour aucune facture créée par l'application. Les factures créées par « Facturer » un document d'exécution n'ont pas d'échéance : elles ne sont jamais « En retard » (questions au propriétaire, `docs/usine/TABLEAU.md`)
 - Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
-- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine
+- Document d'exécution source : une facture créée par « Facturer » un document d'exécution garde ce document ; sa fiche affiche « Document d'exécution source » (type et numéro, par exemple « Situation SA-2026-0003 »). `GET /invoices` et `GET /invoices/{id}` rendent `execution_document_id`, `execution_document_type`, `execution_document_number`, à `null` sans source, source supprimée ou source d'une autre organisation (rien n'en est révélé). Règle complète : spec 18, « Source d'une facture, en lecture »
+- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine ; sans document d'exécution source
 - Relances automatiques configurables
 
 **Numérotation des documents (règle commune).** Un numéro a la forme `<préfixe>-AAAA-NNNN`. Préfixes :
@@ -458,7 +459,7 @@ BPU accepté → Contrat créé → Nouvelle situation
 
 Le cumulé est arrondi au centime, puis on retranche ce qui a déjà été facturé : la somme des factures d'une ligne égale exactement son cumulé final (règle complète : spec 18, règle 4).
 
-**Tables BDD :** `situations` (en-tête par période) + `situation_lines` (détail par ligne de BPU).
+**Tables BDD :** une situation est un document d'exécution de type `progress` : `execution_documents` (en-tête par période) + `execution_lines` (détail par ligne du marché, champs d'avancement) ; les anciennes tables `situations` et `situation_lines` ont été supprimées en 0030 (spec 18).
 
 > Voir `Agent/15 - Contrats & Situations.md` pour le schéma BDD complet et les règles métier.
 

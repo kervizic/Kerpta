@@ -344,7 +344,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | quote_id | UUID FK quotes | nullable — si générée depuis un devis/attachement |
 | purchase_order_id | UUID FK client_purchase_orders | nullable — si générée depuis un BC |
 | contract_id | UUID FK contracts | nullable — facturation directe depuis un contrat |
-| situation_id | UUID FK situations | nullable — si générée depuis une situation d'avancement |
+| execution_document_id | UUID FK execution_documents ON DELETE SET NULL | nullable ; document d'exécution source, posé par « Facturer » (`invoice_execution`) ; remplace `situation_id`, supprimée en 0030. Rendu en lecture avec le type et le numéro du document, filtré sur l'organisation de la facture (spec 18, « Source d'une facture, en lecture ») |
 | is_situation | BOOLEAN DEFAULT false | true = facture de situation (avancement) |
 | situation_number | INTEGER | nullable — numéro de situation (1, 2, 3…) relatif au contrat |
 | number | VARCHAR(50) | nullable ; FA-YYYY-NNNN (facture) ou AV-YYYY-NNNN (avoir), attribué à la validation ; unique par organisation, et aussi unique toutes organisations confondues (voir « Numérotation : unicité et verrou ») |
@@ -1175,7 +1175,7 @@ CREATE INDEX idx_quotes_is_avenant          ON quotes(contract_id, is_avenant) W
 CREATE INDEX idx_situations_contract        ON situations(contract_id, situation_number);
 CREATE INDEX idx_situation_lines_sit        ON situation_lines(situation_id);
 CREATE INDEX idx_invoices_contract          ON invoices(contract_id) WHERE contract_id IS NOT NULL;
-CREATE INDEX idx_invoices_situation         ON invoices(situation_id) WHERE situation_id IS NOT NULL;
+-- invoices.situation_id et son index supprimés en 0030 ; invoices.execution_document_id n'a pas d'index (0030)
 -- Rapprochement bancaire
 CREATE INDEX idx_bank_transactions_account  ON bank_transactions(account_id, date DESC);
 CREATE INDEX idx_bank_transactions_status   ON bank_transactions(organization_id, status);

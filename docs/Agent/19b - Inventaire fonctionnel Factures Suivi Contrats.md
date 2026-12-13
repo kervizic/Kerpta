@@ -155,14 +155,14 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 ## G. Raccordements prévus par la spec 18 (nouveaux)
 
 109. [x] Contrats : section « Suivi » listant les documents d'exécution du contrat (`GET /contracts/{id}/executions`). - `components/app/contracts/ContractOverlay.tsx` (`GET /contracts/{id}/executions`, paginé ; clic -> document en overlay empilé)
-110. [ ] Factures : type et numéro du document d'exécution source. - **En suspens, donnée manquante** : le service backend sélectionne `execution_document_id` mais le schéma `InvoiceOut` ne l'expose pas, et `/executions` ne filtre pas par facture. Le front est prêt (`InvoiceHeaderFields.tsx` affiche « Document d'exécution source » dès que le champ arrive) ; rien n'est inventé. Correctif backend d'une ligne à valider
+110. [x] Factures : type et numéro du document d'exécution source. - `components/app/invoices/InvoiceHeaderFields.tsx` (ligne « Document d'exécution source », bloc `DescriptionList`, absente sans source), `lib/invoices.ts` (`invoiceSourceLabel`, libellé du registre `EXEC_TYPES`, testé). Lu dans la réponse de `GET /invoices/{id}` (`execution_document_id`, `execution_document_type`, `execution_document_number`, `null` sans source ou pour une source d'une autre organisation ; spec 18, « Source d'une facture, en lecture »), sans relire le document. Sujet `docs/usine/source-facture/` (`300a8de` sur `beta`, non déployé). La liste n'affiche pas la source
 
 ## H. Bilan et points en suspens
 
-110 points relevés : 69 à l'identique `[x]`, 40 avec un écart assumé `[~]` (dont les fonctions
+110 points relevés : 70 à l'identique `[x]`, 40 avec un écart assumé `[~]` (dont les fonctions
 mortes 105 à 107, routes `/situations` supprimées en 0030, remplacées par la section Suivi et la
-création par `from-contract`), 1 en suspens `[ ]` :
-- point 110 : `execution_document_id` absent de `InvoiceOut` (le front l'affichera dès qu'il sera renvoyé).
+création par `from-contract`), aucun en suspens : le point 110 (source d'une facture) est couvert
+depuis le sujet « source d'une facture » (`docs/usine/source-facture/`, `300a8de` sur `beta`, non déployé).
 Point 107 : la modification des % d'une situation brouillon existante est ouverte depuis le sujet
 « cumul des situations » (`docs/usine/cumul-situations/`, `4fefb41` sur `beta`, non déployé).
 Et une route backend cassée raccordée à l'identique : `POST /invoices/{id}/mark-paid` (point 61).

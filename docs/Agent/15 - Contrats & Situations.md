@@ -204,7 +204,7 @@ Les routes `/contracts/{id}/situations` et `/situations/*` n'existent plus (migr
 
 3. **Situations séquentielles** : prévu, une nouvelle situation ne serait créée que si la précédente est `invoiced`. Non appliqué : seul un second brouillon est refusé par « Nouvelle situation » (409). Une situation validée non facturée compte déjà dans le précédent des suivantes, ce qui empêche toute double facturation (spec 18, règle 4).
 
-4. **Acomptes sans BPU** : pour les contrats `fixed_price`, les situations fonctionnent comme des acomptes — `completion_percent` s'applique au total du devis plutôt qu'à un BPU ligne par ligne. Un seul `quote_line_id` global peut être utilisé.
+4. **Acomptes sans BPU** (prévu, **non implémenté**) : pour les contrats `fixed_price`, les situations fonctionneraient comme des acomptes, le pourcentage cumulé (`execution_lines.current_pct`) s'appliquant au total du devis plutôt qu'à un BPU ligne par ligne, avec une seule ligne du marché (`source_line_id`) globale. Aujourd'hui, `services/executions.py` ne distingue pas le type de contrat : une situation se crée ligne par ligne depuis le BPU et ses avenants (`from-contract`), quel que soit le contrat (relevé au tableau de l'usine).
 
 5. **Renouvellement automatique** : pour `contract_type = recurring`, si `auto_renew = true`, une alerte est envoyée `renewal_notice_days` jours avant `end_date`. Pas de renouvellement automatique sans action humaine.
 

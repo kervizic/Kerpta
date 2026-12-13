@@ -100,11 +100,11 @@ retirés ; la `DescriptionList` existante s'affiche si `sourceLabel` est non vid
   `..._b_recoit_404`) pour que la liste rouge/vert ci-dessous se lise test par test, CA4.1.
 - Résultat attendu sur ce SHA (journal du job `backend`, test par test) :
   - rouges (clé absente de la réponse) : CA1.1 x4, CA1.2, CA1.3, CA1.4, CA1.5, CA2.1, CA2.2, CA2.3, CA3.1, CA3.2,
-    CA3.4 A, soit 15 ;
+    CA3.4 A, soit 14 (le « 15 » initial était une erreur d'addition, corrigée à la clôture) ;
   - verts : CA3.3, CA3.4 B (404), CA4.1, et tout le reste de la suite.
   Un rouge pour une autre raison (500, 302 vers `/setup`, validation de facture refusée faute de donnée, `INSERT`
   incomplet) se corrige dans T1 par un nouveau commit de tests seul ; le SHA rouge de référence est le dernier (CA6.1).
-- Fait quand : commit poussé seul, exécution `Verification` terminée, `backend` rouge avec exactement ces 15 échecs,
+- Fait quand : commit poussé seul, exécution `Verification` terminée, `backend` rouge avec exactement ces 14 échecs,
   `frontend` vert ; numéro d'exécution, nombre et noms des échecs dans la note de livraison (CA6.1, CA6.3).
   `usine.py verif` refusera ce SHA : attendu.
 - Zone critique : non. Dépend de : -
@@ -161,7 +161,7 @@ Décisions prises à sa place (réversibles) :
 ## Écarts avec la spec (à reporter par l'analyste)
 
 1. **CA3.4 en deux tests** : la spec le compte pour moitié rouge, moitié vert ; le plan en fait deux tests pour que
-   la liste attendue soit vérifiable test par test. Total attendu : 15 rouges.
+   la liste attendue soit vérifiable test par test. Total attendu : 14 rouges.
 2. **Type sans libellé connu** : `execTypeLabel` rend le code brut pour un type inconnu. La base n'admet que les
    quatre types (contrainte de `0030`) ; le plan n'ajoute aucune garde. À dire seulement si l'analyste juge utile.
 
@@ -169,7 +169,7 @@ Décisions prises à sa place (réversibles) :
 
 - **Risque principal : rouge de T1 pour une mauvaise raison**, surtout la préparation de CA1.2 (validation et envoi
   d'une facture : numérotation, instantanés vendeur et client) et de CA1.3 (deux devis de l'organisation référencés
-  par les lignes). Se lit dans le journal contre la liste des 15 ; corrigé par un commit de tests seul avant T2.
+  par les lignes). Se lit dans le journal contre la liste des 14 ; corrigé par un commit de tests seul avant T2.
 - **Ambiguïté de colonne** : une colonne non préfixée ajoutée plus tard dans ces requêtes (`number`, `status`,
   `notes`...) deviendrait ambiguë avec `ed`. Aujourd'hui toutes sont préfixées `i.` ou `c.`, `INVOICE_DISPLAY_STATUS`
   (`services/display_status.py`) et les filtres de `list_invoices` aussi (vérifié). Une erreur se verrait en 500 sur toute la suite de `test_display_status.py`.

@@ -243,12 +243,22 @@ Le choix se fait au moment de facturer (pas avant). Le document d'execution rest
 - Une ligne de facture par ligne du document. Ligne a quantite : quantite, prix, taux et remise de la ligne (lignes a quantite nulle ignorees). Ligne de situation : quantite 1, prix unitaire = `line_invoice_amount`, taux et remise de la ligne, libelle « description (x% -> y%) ».
 - La facture est creee en brouillon par `create_invoice` (`services/invoices.py`), qui calcule elle-meme ses montants. La remise globale du document (`discount_type`, `discount_value`) est recopiee sur chaque facture, sans etre deduite des totaux (spec de la remise globale a venir).
 - `invoices.assigned_to` = l'utilisateur qui demande la facturation (`POST /executions/{id}/invoice`). Exception : « Accepter et facturer » un devis (`invoice_quote`, `services/quotes.py`) passe encore l'identifiant nul `00000000-0000-0000-0000-000000000000`, qui viole probablement la cle etrangere `fk_invoices_assigned_to` (defaut connu, non corrige).
+- Chaque facture creee porte son document source dans `invoices.execution_document_id` (une seule source par facture ; en `by_origin`, toutes les factures du document ont la meme). `by_lot` est accepte mais se comporte comme `global` (aucun lot sur les lignes).
 - Le document passe a `invoiced`, `invoice_id` = premiere facture creee ; pour une situation rattachee a un contrat, `contracts.total_invoiced` est recalcule.
 - Reponse : `{"invoices": [{"invoice_id": "<id>", "invoice_number": null}, ...]}`. `invoice_number` vaut toujours `null` : la facture est un brouillon (numero PF), le numero FA n'est attribue qu'a sa validation ; il se lit ensuite par `GET /executions/{id}` (`invoice_number`).
 - Aucune ligne facturable (document sans ligne, ou lignes a quantite nulle) : 422 « Aucune ligne facturable », aucune facture creee. Document non `validated` : 409.
 - Situation dont le precedent enregistre (`previous_pct`, `previously_invoiced` d'une ligne) differe de celui que donnent les situations validees avant elle : 409 « Le déjà facturé de cette situation ne correspond pas aux situations précédentes : elle ne peut pas être facturée. », aucune facture creee (cas des situations enregistrees avant la regle 4).
 - Une situation sans avancement se facture comme aujourd'hui : facture brouillon a 0,00.
 - Le document facture n'est jamais recalcule : ses totaux et ses lignes restent ceux enregistres (regle 1).
+
+### Source d'une facture, en lecture (`GET /invoices`, `GET /invoices/{id}`)
+
+- Chaque facture de la liste et du detail rend toujours trois champs : `execution_document_id`, `execution_document_type` (`order`, `delivery`, `work_report`, `progress`) et `execution_document_number`. Ils sont lus a chaque requete par une jointure filtree sur l'organisation de la facture (`EXECUTION_SOURCE_COLUMNS` et `EXECUTION_SOURCE_JOIN` de `services/invoices.py`).
+- Les trois valent `null` ensemble quand la facture n'a pas de source (saisie directe, avoir, import IA, facture directe d'un devis), quand la source a ete supprimee (`ON DELETE SET NULL`), ou quand `execution_document_id` designe un document d'une autre organisation : la reponse n'en contient alors ni l'identifiant, ni le numero, ni le type, sans erreur.
+- Le statut, l'archivage du document source et les types d'execution actives ne changent rien. Une facture d'un document tire d'un autre (`from-execution`) rend le document facture, pas son origine. Ces lectures n'ecrivent rien.
+- Ecran : la fiche d'une facture affiche « Document d'exécution source » (libelle du registre `EXEC_TYPES` suivi du numero, `invoiceSourceLabel` de `frontend/src/lib/invoices.ts`) a partir de la reponse de la facture, sans relire le document ; ligne absente sans source. La liste n'affiche pas la source.
+- Ecriture : `POST /invoices` accepte encore un `execution_document_id` sans verifier qu'il appartient a l'organisation (limite connue, question Q1 au tableau de l'usine) ; le front ne l'envoie jamais.
+- Tests : `backend/tests/test_invoice_source.py`, `frontend/src/lib/invoices.test.ts`.
 
 ---
 
@@ -326,7 +336,7 @@ L'utilisateur peut aussi configurer manuellement.
 
 4. **Cumul des situations : chaque situation ne facture que l'avancement nouveau.** Calcule par le serveur seul (`_previous_by_line`, `_line_dicts`, `_assert_previous_unchanged` de `services/executions.py`), a chaque creation (`POST /executions`, `from-quote`, `from-contract`, `duplicate`) et a chaque envoi des lignes d'un brouillon (`PATCH`) :
    - **Engagement** d'une situation : son contrat (`contract_id`), sinon son devis source (`source_quote_id`, situations sans contrat de ce devis). Sans l'un ni l'autre, la situation est autonome : precedents a 0.
-   - **Situations precedentes** : situations de la meme organisation et du meme engagement, autres qu'elle, `validated` ou `invoiced` ; pour une situation validee, seulement celles validees avant elle (`validated_at` anterieur ; une situation sans `validated_at` n'en fait pas partie). Les brouillons ne comptent jamais ; un brouillon supprime n'existe plus ; il n'existe pas de situation annulee.
+   - **Situations precedentes** : situations de la meme organisation et du meme engagement, autres qu'elle, `validated` ou `invoiced` ; pour une situation validee, seulement celles validees avant elle (`validated_at` anterieur ; une situation sans `validated_at` n'en fait pas partie). Si la situation validee ou facturee n'a elle-meme pas de `validated_at` (impossible par l'API, possible pour une ligne inseree a la main), toutes les autres situations validees ou facturees de l'engagement comptent, comme pour un brouillon. Les brouillons ne comptent jamais ; un brouillon supprime n'existe plus ; il n'existe pas de situation annulee.
    - Par ligne du marche (`source_line_id`) : `previous_pct` = plus grand `current_pct` des situations precedentes ; `previously_invoiced` = somme de leurs `line_invoice_amount` ; `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100), ROUND_HALF_UP ; `line_invoice_amount` = `cumulative_amount` - `previously_invoiced`, sans nouvel arrondi. Ligne sans `source_line_id` : precedents a 0.
    - Consequence : sur une suite de situations, les montants factures d'une ligne s'additionnent exactement en cumul de la derniere (ex. ligne de 1 234,57 a 50 % puis 100 % : 617,29 puis 617,28). L'egalite au centime porte sur le HT ; chaque facture garde sa TVA arrondie par ligne (regle 9).
    - Refus 422, rien n'est ecrit ni numerote (`n` = rang de la ligne dans la liste envoyee + 1) : « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » (tous types de documents) ; « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » ; « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » (montant du marche baisse sous le deja facture) ; « Ligne n : cette ligne du marché figure déjà dans la situation. » (meme `source_line_id` deux fois, situation a engagement). Pourcentage negatif : 422 de validation Pydantic.
@@ -367,7 +377,7 @@ L'utilisateur peut aussi configurer manuellement.
 ### Tables inchangees
 - `quotes` — les devis restent tels quels, sauf retrait de `document_type = 'attachement'`
 - `contracts` — inchange, garde bpu_quote_id et total_budget
-- `invoices` — inchange structurellement, mais `situation_id` et `is_situation` deviennent `execution_document_id`
+- `invoices` — `situation_id` supprime, remplace par `execution_document_id` ; `is_situation` et `situation_number` sont conserves
 - `quote_lines` — inchange
 
 ### Modifications sur `quotes`
@@ -376,9 +386,10 @@ L'utilisateur peut aussi configurer manuellement.
 - `organizations.quote_document_types` par defaut passe de `["Devis", "Attachement", "BPU"]` a `["Devis", "BPU"]`
 
 ### Modifications sur `invoices`
-- Remplacer `situation_id` (FK situations) par `execution_document_id` (FK execution_documents)
-- Remplacer `is_situation` / `situation_number` par une reference au document d'execution source
-- Conserver `quote_id` et `contract_id` pour compatibilite
+- `situation_id` (FK situations) supprime ; `execution_document_id` ajoute (UUID nullable, FK `execution_documents` `ON DELETE SET NULL`, migration 0030)
+- `is_situation` et `situation_number` **conserves** (prevu au depart : les remplacer par la reference au document source) : `invoice_execution` les remplit encore (`is_situation` vrai pour un document `progress`, `situation_number` recopie du document, nul s'il n'en a pas)
+- `quote_id` et `contract_id` conserves pour compatibilite
+- `InvoiceOut` a encore un champ `situation_id`, toujours `null` (colonne supprimee ; ecart au tableau de l'usine)
 
 ### Modifications sur `organizations`
 - Ajouter `enabled_exec_types JSONB DEFAULT '["order"]'`
