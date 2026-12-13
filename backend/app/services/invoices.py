@@ -16,6 +16,18 @@ from app.schemas.invoices import InvoiceCreate, InvoiceLineIn, InvoiceUpdate
 from app.services.display_status import INVOICE_DISPLAY_STATUS
 from app.services.numbering import generate_number
 
+# Document d'exécution source, lu à la demande et filtré par l'organisation de la facture :
+# absent, supprimé ou d'une autre organisation = trois null.
+EXECUTION_SOURCE_COLUMNS = (
+    "ed.id::text AS execution_document_id, "
+    "ed.exec_type AS execution_document_type, "
+    "ed.number AS execution_document_number"
+)
+EXECUTION_SOURCE_JOIN = (
+    "LEFT JOIN execution_documents ed "
+    "ON ed.id = i.execution_document_id AND ed.organization_id = i.organization_id"
+)
+
 
 def _calc_invoice_line(line: InvoiceLineIn) -> dict:
     """Calcule total_ht et total_vat d'une ligne de facture."""
@@ -103,7 +115,7 @@ async def list_invoices(
             SELECT i.id::text, i.number, i.proforma_number,
                    i.client_id::text,
                    COALESCE(i.client_name, c.name) AS client_name,
-                   i.quote_id::text,                    i.contract_id::text, i.execution_document_id::text,
+                   i.quote_id::text,                    i.contract_id::text, {EXECUTION_SOURCE_COLUMNS},
                    i.is_situation, i.situation_number,
                    i.is_credit_note, i.credit_note_for::text,
                    {INVOICE_DISPLAY_STATUS} AS status, i.issue_date, i.due_date,
@@ -115,6 +127,7 @@ async def list_invoices(
                    i.created_at, i.updated_at
             FROM invoices i
             LEFT JOIN clients c ON c.id = i.client_id
+            {EXECUTION_SOURCE_JOIN}
             WHERE {where}
             ORDER BY i.created_at DESC
             LIMIT :limit OFFSET :offset
@@ -298,7 +311,7 @@ async def get_invoice(
             SELECT i.id::text, i.number, i.proforma_number,
                    i.client_id::text,
                    COALESCE(i.client_name, c.name) AS client_name,
-                   i.quote_id::text,                    i.contract_id::text, i.execution_document_id::text,
+                   i.quote_id::text,                    i.contract_id::text, {EXECUTION_SOURCE_COLUMNS},
                    i.billing_profile_id::text,
                    i.billing_profile_name,
                    i.is_situation, i.situation_number,
@@ -314,6 +327,7 @@ async def get_invoice(
                    i.created_at, i.updated_at
             FROM invoices i
             LEFT JOIN clients c ON c.id = i.client_id
+            {EXECUTION_SOURCE_JOIN}
             WHERE i.id = :iid AND i.organization_id = :org_id
         """),
         {"iid": invoice_id, "org_id": str(org_id)},

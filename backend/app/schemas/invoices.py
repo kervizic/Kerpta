@@ -88,6 +88,9 @@ class InvoiceOut(BaseModel):
     client_name: str | None = None
     quote_id: str | None = None
     contract_id: str | None = None
+    execution_document_id: str | None = None
+    execution_document_type: str | None = None
+    execution_document_number: str | None = None
     situation_id: str | None = None
     is_situation: bool
     situation_number: int | None = None
