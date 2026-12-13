@@ -112,7 +112,7 @@ export function hasDocumentErrors(errors: DocumentErrors | null): boolean {
 }
 
 /** Pourcentage d'une ligne de situation lu comme la charge utile : vide ou illisible = 0. */
-const progressPercent = (value: NumericInput) => parseFloat(String(value ?? '')) || 0
+export const progressPercent = (value: NumericInput) => parseFloat(String(value ?? '')) || 0
 
 /** Pourcentage cumule d'une ligne de situation : au plus 100, au moins le % precedent renvoye par le serveur. */
 export function progressPercentError(current: NumericInput, previous: NumericInput): string | null {

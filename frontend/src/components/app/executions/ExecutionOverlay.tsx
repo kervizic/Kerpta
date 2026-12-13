@@ -12,7 +12,6 @@ import { Archive, Copy, ReceiptText, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   ConfirmDialog,
   ErrorState,
-  Notice,
   Overlay,
   ProgressLineEditor,
   Section,
@@ -32,7 +31,6 @@ import { useVatRates } from '@/hooks/useBilling'
 import { ExecutionFollowUpError, useExecution, useExecutionActions, useSaveExecution } from '@/hooks/useExecutions'
 import { httpError } from '@/lib/api'
 import {
-  canEditProgressLines,
   emptyExecutionForm,
   executionChain,
   executionToForm,
@@ -41,7 +39,7 @@ import {
   type ExecutionForm,
 } from '@/lib/executions'
 import { calcProgressTotals, calcTotals, toAmount } from '@/lib/money'
-import { documentErrors, hasDocumentErrors } from '@/lib/validation'
+import { documentErrors, hasDocumentErrors, progressLineErrors } from '@/lib/validation'
 import { DocumentChain } from './DocumentChain'
 import { ExecutionHeaderFields } from './ExecutionHeaderFields'
 
@@ -73,12 +71,12 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
   const status = detail.data?.status
   const readOnly = !creating && !isExecutionEditable(status)
   const progress = form?.execType === 'progress'
-  const linesReadOnly = readOnly || (progress && !canEditProgressLines(creating))
   const patch = (changes: Partial<ExecutionForm>) => setForm((f) => (f ? { ...f, ...changes } : f))
   const close = () => onOpenChange(false)
-  // Situation : lignes d'avancement, sans remise de ligne.
-  const errors = form && !linesReadOnly && !progress ? documentErrors({ lines: form.lines }) : null
-  const blocked = !form?.clientId || hasDocumentErrors(errors)
+  // Situation : lignes d'avancement, sans remise de ligne ; seul le % cumule se controle.
+  const errors = form && !readOnly && !progress ? documentErrors({ lines: form.lines }) : null
+  const progressErrors = form && !readOnly && progress ? progressLineErrors(form.progressLines) : {}
+  const blocked = !form?.clientId || hasDocumentErrors(errors) || Object.keys(progressErrors).length > 0
 
   async function submit(validate: boolean) {
     if (!form?.clientId) return
@@ -206,17 +204,12 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
 
           {progress ? (
             <Section title="Lignes">
-              {!readOnly && linesReadOnly && (
-                <Notice tone="warning" title="Pourcentages non modifiables ici">
-                  L’enregistrement d’une situation existante effacerait les pourcentages précédents du contrat. Modifiez la période
-                  ou les notes, puis validez.
-                </Notice>
-              )}
               <ProgressLineEditor
                 lines={form.progressLines}
                 onChange={(progressLines) => patch({ progressLines })}
-                readOnly={linesReadOnly}
+                readOnly={readOnly}
                 vatRates={vatRates}
+                errors={progressErrors}
               />
             </Section>
           ) : (

@@ -13,6 +13,7 @@ import {
   type ApiDocumentLine,
   type EditorLine,
 } from './documentLines'
+import { progressPercent } from './validation'
 
 type ApiAmount = number | string
 
@@ -236,15 +237,6 @@ export function executionToForm(d: ExecutionDetail): ExecutionForm {
 }
 
 /**
- * Les lignes d'une situation existante ne sont pas renvoyees : PATCH les
- * recree sans « % precedent » ni « deja facture » (absents d'ExecutionLineIn),
- * ce qui effacerait l'historique du contrat. Signale, a corriger cote backend.
- */
-export function canEditProgressLines(creating: boolean): boolean {
-  return creating
-}
-
-/**
  * Corps de POST /executions et PATCH /executions/{id}. Champs vides omis,
  * comme l'ancien formulaire de creation ; le type n'est envoye qu'a la creation.
  */
@@ -261,7 +253,7 @@ export function buildExecutionPayload(form: ExecutionForm, creating: boolean) {
           vat_rate: parseFloat(l.vat_rate) || 0,
           discount_percent: 0,
           total_contract: parseFloat(l.total_contract) || 0,
-          current_pct: Math.min(100, Math.max(0, parseFloat(l.current_pct) || 0)),
+          current_pct: progressPercent(l.current_pct),
           source_line_id: l.source_line_id,
           source_quote_id: l.source_quote_id,
         }))
@@ -275,7 +267,7 @@ export function buildExecutionPayload(form: ExecutionForm, creating: boolean) {
     client_reference: form.clientReference || undefined,
     period_label: form.periodLabel || undefined,
     notes: form.notes || undefined,
-    ...(progress && !canEditProgressLines(creating) ? {} : { lines }),
+    lines,
   }
 }
 

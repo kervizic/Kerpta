@@ -13,6 +13,7 @@ import {
   isExecutionEditable,
   type ExecutionDetail,
 } from './executions'
+import { progressLineErrors } from './validation'
 
 function detail(over: Partial<ExecutionDetail> = {}): ExecutionDetail {
   return {
@@ -80,22 +81,38 @@ describe('suivi - formulaire', () => {
     expect(p.lines?.[0]).toMatchObject({ description: 'Pose', quantity: 2, unit_price: 50, source_line_id: 'ql1', source_quote_id: 'q1' })
   })
 
-  it('test_situation_creation_avec_pourcentages_bornes', () => {
+  // CA6.2 : plus de bornage silencieux, la saisie hors bornes est bloquee par progressLineErrors.
+  it('test_situation_creation_envoie_le_pourcentage_saisi_sans_bornage', () => {
     const form = emptyExecutionForm('progress')
     form.clientId = 'c1'
     form.progressLines = [{ ...form.progressLines[0], description: 'Lot 1', total_contract: '1000', current_pct: '120' }]
     const p = buildExecutionPayload(form, true)
-    expect(p.lines?.[0]).toMatchObject({ description: 'Lot 1', total_contract: 1000, current_pct: 100, unit_price: 0 })
+    expect(p.lines[0]).toMatchObject({ description: 'Lot 1', total_contract: 1000, current_pct: 120, unit_price: 0 })
+    expect(progressLineErrors(form.progressLines)).toEqual({ [form.progressLines[0].key]: 'Ne peut pas dépasser 100 %' })
   })
 
-  it('test_situation_existante_n_envoie_pas_ses_lignes', () => {
+  it('test_situation_pourcentage_vide_ou_illisible_envoye_a_zero', () => {
+    const form = emptyExecutionForm('progress')
+    form.progressLines = [
+      { ...form.progressLines[0], current_pct: '' },
+      { ...form.progressLines[0], key: 'k2', current_pct: 'abc' },
+    ]
+    expect(buildExecutionPayload(form, true).lines).toMatchObject([{ current_pct: 0 }, { current_pct: 0 }])
+  })
+
+  // CA6.1
+  it('test_situation_brouillon_existante_envoie_ses_lignes_sans_precedent', () => {
     const d = detail({
       exec_type: 'progress',
-      lines: [{ id: 'l1', position: 0, description: 'Lot 1', unit_price: '0', vat_rate: '20', total_contract: '1000', previous_pct: '30', current_pct: '50', previously_invoiced: '300' }],
+      lines: [{ id: 'l1', position: 0, description: 'Lot 1', unit_price: '0', vat_rate: '20', total_contract: '1000', previous_pct: '30', current_pct: '50', previously_invoiced: '300', source_line_id: 'bl1', source_quote_id: null }],
     })
     const form = executionToForm(d)
     expect(form.progressLines[0]).toMatchObject({ previous_pct: '30', current_pct: '50', previously_invoiced: '300' })
     const p = buildExecutionPayload(form, false)
-    expect('lines' in p).toBe(false)
+    expect('exec_type' in p).toBe(false)
+    expect(p.lines).toHaveLength(1)
+    expect(p.lines[0]).toMatchObject({ description: 'Lot 1', total_contract: 1000, current_pct: 50, source_line_id: 'bl1' })
+    expect('previous_pct' in p.lines[0]).toBe(false)
+    expect('previously_invoiced' in p.lines[0]).toBe(false)
   })
 })

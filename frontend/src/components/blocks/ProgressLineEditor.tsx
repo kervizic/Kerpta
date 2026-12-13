@@ -12,6 +12,7 @@ import { VAT_RATES, calcProgressLine, formatRate } from '@/lib/money'
 import { emptyProgressLine, type ProgressFormLine } from '@/lib/executions'
 import { Button, IconButton } from './Button'
 import { MoneyInput, SelectInput, TextInput } from './controls'
+import { Field } from './Field'
 import { MobileField, Td, Th } from './LineEditor'
 import { Money } from './Money'
 import { WEIGHT } from './tokens'
@@ -21,9 +22,11 @@ export interface ProgressLineEditorProps {
   onChange: (lines: ProgressFormLine[]) => void
   readOnly?: boolean
   vatRates?: readonly number[]
+  /** Erreurs du % cumule par ligne (cle = ProgressFormLine.key), affichees sous le champ. */
+  errors?: Readonly<Record<string, string>>
 }
 
-export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates = VAT_RATES }: ProgressLineEditorProps) {
+export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates = VAT_RATES, errors }: ProgressLineEditorProps) {
   const update = (key: string, patch: Partial<ProgressFormLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const vatOptions = vatRates.map((r) => ({ value: String(r), label: formatRate(r) }))
   const amount = (l: ProgressFormLine) => calcProgressLine(l).amount
@@ -37,7 +40,15 @@ export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates
     ),
     previous: <span className="inline-flex h-7 items-center tabular-nums text-muted-foreground">{formatRate(parseFloat(l.previous_pct) || 0)}</span>,
     current: (
-      <MoneyInput suffix="%" aria-label={`% cumulé, ligne ${i + 1}`} value={l.current_pct} disabled={readOnly} onValueChange={(v) => update(l.key, { current_pct: v })} />
+      <Field label={`% cumulé, ligne ${i + 1}`} hideLabel error={errors?.[l.key]}>
+        <MoneyInput
+          suffix="%"
+          value={l.current_pct}
+          disabled={readOnly}
+          aria-invalid={errors?.[l.key] ? true : undefined}
+          onValueChange={(v) => update(l.key, { current_pct: v })}
+        />
+      </Field>
     ),
     vat: (
       <SelectInput aria-label={`TVA, ligne ${i + 1}`} options={vatOptions} value={String(parseFloat(l.vat_rate) || 0)} disabled={readOnly} onValueChange={(v) => update(l.key, { vat_rate: v })} />
