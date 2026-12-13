@@ -33,7 +33,7 @@ Non essayé sur le serveur. Numéros de ligne de `106716a`.
 
 - **Engagement d'une situation** : son contrat (`contract_id`) s'il en a un, sinon son devis source (`source_quote_id`). Une situation sans l'un ni l'autre est **autonome**.
 - **Ligne du marché** : une ligne de devis, de BPU ou d'avenant, identifiée par `source_line_id` sur la ligne de situation.
-- **Situations précédentes de S** : les situations (`exec_type = progress`) de la même organisation et du même engagement que S, autres que S, au statut `validated` ou `invoiced`, validées avant S (`validated_at` antérieur) ; pour un brouillon, toutes les situations validées ou facturées de l'engagement. Les brouillons ne comptent jamais. Un brouillon supprimé n'existe plus. Il n'existe pas de situation annulée.
+- **Situations précédentes de S** : les situations (`exec_type = progress`) de la même organisation et du même engagement que S, autres que S, au statut `validated` ou `invoiced`, validées avant S (`validated_at` antérieur) ; pour un brouillon, toutes les situations validées ou facturées de l'engagement. Une situation validée sans `validated_at` (impossible par l'API, possible pour une ligne insérée à la main) compte pour un brouillon mais pas pour une situation validée (contrôle à la facturation). Les brouillons ne comptent jamais. Un brouillon supprimé n'existe plus. Il n'existe pas de situation annulée.
 
 ### Règle de calcul d'une ligne, au centime
 
@@ -54,7 +54,7 @@ Le serveur est la seule source de `previous_pct` et `previously_invoiced` : il l
 
 | Cas | Code | Message (`detail`) |
 |---|---|---|
-| `current_pct` > 100 | 422 | contient « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » |
+| `current_pct` > 100, sur une ligne de tout type de document d'exécution (pas seulement une situation) | 422 | contient « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » |
 | `current_pct` < 0 | 422 | réponse de validation actuelle (inchangée) |
 | `current_pct` < `previous_pct` calculé | 422 | « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » |
 | `line_invoice_amount` de signe contraire à `total_contract` (montant du marché baissé sous le déjà facturé) | 422 | « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » |
@@ -126,7 +126,7 @@ Totaux attendus (HT / TVA / TTC), identiques pour la situation et pour sa factur
 Chaque refus est vérifié par le code HTTP, le message, et l'absence de changement en base (lignes, totaux, nombre de documents).
 
 - [ ] **CA3.1** S2 brouillon, `PATCH` avec L1 à 20 % (précédent 30 %) : 422, message « Ligne 1 : le pourcentage cumulé (... ) ne peut pas être inférieur à celui des situations précédentes ... ».
-- [ ] **CA3.2** `PATCH` avec L1 à 120 % : 422, message contenant « ne peut pas dépasser 100 % ». Même refus par `POST /executions`.
+- [ ] **CA3.2** `PATCH` avec L1 à 120 % : 422, message « Ligne 1 : le pourcentage cumulé ne peut pas dépasser 100 %. ». Même refus par `POST /executions`, y compris pour un document d'un autre type (commande) dont une ligne porte `current_pct` 120 (aujourd'hui 422 de Pydantic en anglais ; sans la borne du service, ce serait une erreur 500 sur la contrainte de base).
 - [ ] **CA3.3** `POST /executions` d'une situation avec `contract_id` du CA1 et des lignes portant les `source_line_id` du BPU, L1 à 20 % après S1 validée : 422, aucun document créé.
 - [ ] **CA3.4** S2 brouillon, `PATCH` avec L1 à `total_contract` 2 000,00 et 65 % (cumulé 1 300,00 < déjà facturé 3 000,00) : 422, message « Ligne 1 : le montant cumulé ... est inférieur au déjà facturé ... ».
 - [ ] **CA3.5** `PATCH` d'une situation avec deux lignes de même `source_line_id` : 422, message « Ligne 2 : cette ligne du marché figure déjà dans la situation. ».
@@ -187,7 +187,7 @@ Chaque refus est vérifié par le code HTTP, le message, et l'absence de changem
 
 ## Contrats touchés
 
-- `POST /executions`, `from-quote`, `from-contract`, `duplicate`, `PATCH /executions/{id}` (situations) : `previous_pct`, `previously_invoiced` et donc `line_invoice_amount`, `total_ht`, `total_vat` et les totaux du document changent pour toute ligne qui a un précédent. Nouveaux refus 422 (table des refus). Corps des requêtes inchangé ; `ExecutionLineIn` inchangé (pas de champ de précédent en entrée).
+- `POST /executions`, `from-quote`, `from-contract`, `duplicate`, `PATCH /executions/{id}` (situations) : `previous_pct`, `previously_invoiced` et donc `line_invoice_amount`, `total_ht`, `total_vat` et les totaux du document changent pour toute ligne qui a un précédent. Nouveaux refus 422 (table des refus). Corps des requêtes inchangé. `ExecutionLineIn` : aucun champ ajouté (pas de champ de précédent en entrée), mais `current_pct` perd sa borne Pydantic `le=100` (la borne `ge=0` reste) ; le service refuse au-dessus de 100 % avec le message français numéroté, pour tous les types de documents d'exécution (`POST /executions`, `PATCH /executions/{id}`).
 - `POST /executions/{id}/validate` et `POST /executions/{id}/invoice` d'une situation : nouveau refus 409 (précédent périmé).
 - `POST /executions/{id}/duplicate` d'une situation : la copie garde `source_line_id` et `source_quote_id` de ses lignes.
 - `contracts.total_invoiced` : juste pour les situations créées après le sujet.
@@ -201,7 +201,7 @@ Chaque refus est vérifié par le code HTTP, le message, et l'absence de changem
 
 ## Specs de référence concernées (clôture)
 
-- `docs/Agent/18 - Documents d'Execution.md` : contraintes de `execution_lines` (la contrainte `current_pct >= previous_pct` n'existe pas en base, elle est appliquée par le service), pré-remplissage « Contrat -> Situation », règles 3 (signalée), 4 et 9 (limite connue R1 à retirer), facturation (nouveau 409), duplication.
+- `docs/Agent/18 - Documents d'Execution.md` : contraintes de `execution_lines` (la contrainte `current_pct >= previous_pct` n'existe pas en base, elle est appliquée par le service), pré-remplissage « Contrat -> Situation », règles 3 (signalée), 4 et 9 (limite connue R1 à retirer), facturation (nouveau 409), duplication, borne de 100 % portée par le service pour tous les types (`ExecutionLineIn` sans `le=100`).
 - `docs/Agent/15 - Contrats & Situations.md` : section « Situations d'avancement » (formule, déjà facturé, exemple chiffré), règles 1 à 3, gestion des erreurs, en renvoyant à la spec 18.
 - `docs/Agent/19b - Inventaire fonctionnel Factures Suivi Contrats.md` : point 107 (modification des % d'une situation existante).
 - `docs/Agent/19 - Refonte UI.md` §10 si l'écart des situations y figure ; `docs/Agent/00 - Contexte Implémenté.md` si elle décrit les situations.
@@ -301,6 +301,8 @@ Lecture : la requête 1 liste les lignes fausses (critère « créées avant » 
 - **P7. Codes HTTP** : 422 pour une saisie refusée (pourcentage, montant, ligne en double), 409 pour un état qui l'interdit (statut, précédent périmé). Messages de 409 existants inchangés.
 - **P8. Duplication d'une situation** : garde l'origine des lignes, sinon la copie refacturerait tout le cumul. Les autres types de documents ne sont pas touchés.
 - **P9. TVA** : chaque facture garde sa TVA arrondie par ligne (règle du sujet A). L'égalité exigée au centime porte sur le HT ; la somme des TVA des factures peut différer d'un centime par ligne et par situation d'une TVA calculée sur le cumul final. Dans le scénario du CA1, elles sont égales.
+- **P11. Borne de 100 % portée par le service** (plan de l'architecte) : retirée de Pydantic pour rendre le message français avec le numéro de ligne, et appliquée à tous les types de documents d'exécution, sinon une commande ou un bon de livraison à plus de 100 % tomberait sur la contrainte de base (erreur 500).
+- **P12. Situation validée sans `validated_at`** (plan de l'architecte) : exclue du précédent d'une situation validée, comptée dans celui d'un brouillon.
 - **P10. Écran** : lignes d'une situation brouillon modifiables, message sous le champ et envoi bloqué au lieu du bornage silencieux, avec les blocs du kit.
 
 ## Questions
@@ -318,7 +320,9 @@ Lecture : la requête 1 liste les lignes fausses (critère « créées avant » 
 
 - `from-execution` vers une situation : lignes sans `total_contract` ni `current_pct`, et `source_line_id` = identifiant de la ligne d'exécution source, pas de la ligne du marché.
 - `situation_number` jamais posé par `POST /executions`, `from-quote` et `duplicate` ; la facture issue a alors `situation_number` nul.
+- **Deux validations simultanées sur un même engagement** (risque relevé par l'architecte) : les deux contrôles de P5 lisent le précédent avant que l'autre validation soit enregistrée et passent tous les deux ; deux situations ont alors le même précédent et l'avancement serait facturé deux fois. Fenêtre très courte (en pratique un utilisateur par chantier), non testable sans deux processus. Parade possible : verrou de ligne sur le contrat ou le devis (`SELECT ... FOR UPDATE`) dans `validate_execution`. Hors périmètre de ce sujet, à porter au tableau (montant légal).
 - `POST /executions` et `from-quote` acceptent un second brouillon de situation sur un même contrat (seul `from-contract` le refuse).
 
 ## Journal
 - 2026-12-13 : création (usine-analyste), d'après la demande d'Emmanuel transmise le 2026-12-13 par l'orchestrateur et le code de `beta` à `106716a`. Aucune migration nécessaire (colonnes présentes depuis `0030`). Décisions P1 à P10 prises sans validation préalable, selon le cadre de la demande ; aucune question bloquante.
+- 2026-12-13 : écarts du plan de l'architecte reportés (usine-analyste, sur demande de l'orchestrateur). `ExecutionLineIn.current_pct` perd la borne `le=100` (aucun champ ajouté) ; refus au-dessus de 100 % par le service pour tous les types de documents d'exécution ; situation validée sans `validated_at` exclue du précédent d'une situation validée (P11, P12). Risque des deux validations simultanées ajouté aux relevés (hors périmètre, tableau). Critères modifiés : CA3.2 (message exact, autre type de document) ; table des refus, vocabulaire, contrats touchés.
