@@ -377,7 +377,7 @@ L'utilisateur peut aussi configurer manuellement.
 ### Tables inchangees
 - `quotes` — les devis restent tels quels, sauf retrait de `document_type = 'attachement'`
 - `contracts` — inchange, garde bpu_quote_id et total_budget
-- `invoices` — `situation_id` supprime, remplace par `execution_document_id` ; `is_situation` et `situation_number` sont conserves
+- `invoices` : `situation_id` supprime, remplace par `execution_document_id` ; `is_situation` et `situation_number` sont conserves
 - `quote_lines` — inchange
 
 ### Modifications sur `quotes`
