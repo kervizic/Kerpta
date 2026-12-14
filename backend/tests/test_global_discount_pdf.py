@@ -18,13 +18,13 @@ from tests.global_discount_support import (  # noqa: F401 (fixture)
     INVOICES,
     QUOTES,
     capture_pdf,
-    check_facturx,
     create_document,
     credit_note,
     discount_org,
     discounted_rows,
     expected_rates,
     expected_totals,
+    facturx_views,
     generated,
     parse_amount,
     plain_rows,
@@ -77,12 +77,14 @@ async def test_pdf_et_facturx_d_un_document_remise(main_client, db, discount_org
     result, stored = doc["rule"], doc["stored"]
 
     rows = totals_rows(doc["html"])
+    xml, wanted_xml = facturx_views(
+        doc["xml"], result, stored, doc["amount_paid"], full=all(rate > 0 for rate in result["rates"])
+    )
 
-    assert rows == discounted_rows(result, stored, *doc["discount"])
+    assert (rows, xml) == (discounted_rows(result, stored, *doc["discount"]), wanted_xml)
     assert result["totals"] == stored
     # Total HT avant remise - remise + TVA de chaque taux = Total TTC imprimé, au centime
     assert sum((parse_amount(value) for _, value in rows[:2] + rows[3:-1]), D("0")) == parse_amount(rows[-1][1])
-    check_facturx(doc["xml"], result, stored, doc["amount_paid"], full=all(rate > 0 for rate in result["rates"]))
 
 
 # ── CA6.3 : document sans remise ────────────────────────────────────────────
@@ -97,8 +99,9 @@ async def test_pdf_et_facturx_sans_remise_inchanges(main_client, db, discount_or
     case = {**CASES[case_id], "discount_type": "none", "discount_value": "0"} if case_id == "B9" else CASES[case_id]
     doc = await _generate(main_client, db, discount_org, kind, case, capture)
 
-    assert totals_rows(doc["html"]) == plain_rows(doc["rule"], doc["stored"])
-    check_facturx(doc["xml"], doc["rule"], doc["stored"], doc["amount_paid"])
+    xml, wanted_xml = facturx_views(doc["xml"], doc["rule"], doc["stored"], doc["amount_paid"])
+
+    assert (totals_rows(doc["html"]), xml) == (plain_rows(doc["rule"], doc["stored"]), wanted_xml)
 
 
 # ── CA6.5 : base, PDF et Factur-X égaux entre eux et aux valeurs partagées ──
@@ -124,17 +127,17 @@ async def test_croisement_base_pdf_facturx(main_client, db, discount_org, monkey
         "BT-112": s.get("GrandTotalAmount"),
     }
 
-    assert doc["stored"] == expected_totals(case_id)
-    assert totals_rows(doc["html"]) == discounted_rows(shared, expected_totals(case_id), case["discount_type"], case["discount_value"])
-    assert facturx == {
+    totals = expected_totals(case_id)
+    rows = discounted_rows(shared, totals, case["discount_type"], case["discount_value"])
+    assert (doc["stored"], totals_rows(doc["html"]), facturx) == (totals, rows, {
         "BT-106": shared["gross_ht"],
         "BT-107": shared["discount"],
-        "BT-109": D(e["subtotal_ht"]),
+        "BT-109": totals[0],
         "BG-20": {rate: d for rate, (_, _, d) in shared["rates"].items()},
         "BG-23": {rate: (base, vat) for rate, (base, vat, _) in shared["rates"].items()},
-        "BT-110": D(e["total_vat"]),
-        "BT-112": D(e["total_ttc"]),
-    }
+        "BT-110": totals[1],
+        "BT-112": totals[2],
+    })
 
 
 # ── Fichier PDF réel (test de fumée, sans double) ───────────────────────────

@@ -22,7 +22,6 @@ import {
   toAmount,
   toCents,
   unitPriceFromTTC,
-  type DocumentTotals,
   type GlobalDiscountType,
   type MoneyLine,
 } from './money'

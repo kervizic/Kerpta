@@ -398,9 +398,9 @@ def read_facturx(xml_bytes: bytes) -> dict:
     }
 
 
-def check_facturx(x: dict, result: dict, stored: tuple, amount_paid, *, full: bool = True) -> None:
-    """CA6.2 : totaux recalculés depuis le XML lui-même, égaux à la règle et aux totaux enregistrés.
-    `full` faux (document avec une ligne à 0 %, RB1) : ni la BG-23 ni ses sommes ne sont vérifiées."""
+def facturx_views(x: dict, result: dict, stored: tuple, amount_paid, *, full: bool = True) -> tuple[dict, dict]:
+    """CA6.2 : (lu, attendu) ; totaux recalculés depuis le XML lui-même, égaux à la règle et aux
+    totaux enregistrés. `full` faux (ligne à 0 %, RB1) : ni la BG-23 ni ses sommes ne sont comparées."""
     s = dict(x["summation"])
     line_sum = sum((amount for _, amount, _ in x["lines"]), D("0"))
     allowance_sum = sum((a["amount"] or 0 for a in x["allowances"]), D("0"))
@@ -475,4 +475,4 @@ def check_facturx(x: dict, result: dict, stored: tuple, amount_paid, *, full: bo
         if result["applies"]:
             actual["BT-117 recalculé"] = [r2((base or 0) * t / 100) for t, base, _, _ in x["taxes"]]
             wanted["BT-117 recalculé"] = [v for _, _, v in positive]
-    assert actual == wanted
+    return actual, wanted
