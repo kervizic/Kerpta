@@ -21,6 +21,12 @@ from app.schemas.execution import (
     ExecutionLineIn,
     ExecutionUpdate,
 )
+from app.services.invoices import (
+    DISCOUNT_FIXED_ON_PROGRESS,
+    DISCOUNT_NOT_SPLITTABLE,
+    check_global_discount,
+    compute_document_totals,
+)
 from app.services.numbering import lock_sequence
 
 # Mapping exec_type -> prefixe de numerotation
@@ -112,25 +118,27 @@ def _calc_progress_line(line: dict) -> dict:
     }
 
 
-def _calc_document_totals(lines: list[dict], exec_type: str) -> dict:
-    """Calcule les totaux d'un document depuis ses lignes."""
-    subtotal_ht = Decimal("0")
-    total_vat = Decimal("0")
-    if exec_type == "progress":
-        for line in lines:
-            amounts = _progress_invoice_amounts(line)
-            subtotal_ht += amounts["total_ht"]
-            total_vat += amounts["total_vat"]
-    else:
-        for line in lines:
-            subtotal_ht += Decimal(str(line.get("total_ht", 0) or 0))
-            total_vat += Decimal(str(line.get("total_vat", 0) or 0))
-    total_ttc = subtotal_ht + total_vat
-    return {
-        "subtotal_ht": subtotal_ht.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
-        "total_vat": total_vat.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
-        "total_ttc": total_ttc.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
-    }
+def _refuse_fixed_on_progress(exec_type: str, discount_type: str, discount_value: Decimal) -> None:
+    """422 pour une situation a remise en montant non nulle : elle serait deduite a chaque situation."""
+    if exec_type == "progress" and discount_type == "fixed" and Decimal(str(discount_value)) != 0:
+        raise HTTPException(422, DISCOUNT_FIXED_ON_PROGRESS)
+
+
+def _calc_document_totals(
+    lines: list[dict], exec_type: str, discount_type: str = "none", discount_value: Decimal = Decimal("0")
+) -> dict:
+    """Totaux d'un document depuis les montants de ses lignes et sa remise globale ; leve
+    HTTPException(422) au premier refus de la remise, avant toute ecriture."""
+    _refuse_fixed_on_progress(exec_type, discount_type, discount_value)
+    amounts = []
+    for line in lines:
+        line_amounts = _progress_invoice_amounts(line) if exec_type == "progress" else line
+        amounts.append(
+            (line.get("vat_rate") or 0, line_amounts.get("total_ht") or 0, line_amounts.get("total_vat") or 0)
+        )
+    totals = compute_document_totals(amounts, discount_type, discount_value)
+    check_global_discount(discount_type, discount_value, totals.gross_ht)
+    return {"subtotal_ht": totals.subtotal_ht, "total_vat": totals.total_vat, "total_ttc": totals.total_ttc}
 
 
 # ── Cumul des situations ────────────────────────────────────────────────────
@@ -415,11 +423,10 @@ async def create_execution(
         if data.exec_type == "progress" else None
     )
     line_dicts = _line_dicts(data.exec_type, data.lines, previous)
+    totals = _calc_document_totals(line_dicts, data.exec_type, data.discount_type, data.discount_value)
 
     exec_id = uuid.uuid4()
     number = await _next_number(org_id, data.exec_type, db)
-
-    totals = _calc_document_totals(line_dicts, data.exec_type)
 
     # Profil de facturation
     billing_profile_id = data.billing_profile_id
@@ -533,7 +540,7 @@ async def update_execution(
     # Verifier statut
     status_result = await db.execute(
         text("""
-            SELECT status, exec_type, contract_id::text, source_quote_id::text
+            SELECT status, exec_type, contract_id::text, source_quote_id::text, discount_type, discount_value
             FROM execution_documents WHERE id = :eid AND organization_id = :org_id
         """),
         {"eid": exec_id, "org_id": str(org_id)},
@@ -545,12 +552,30 @@ async def update_execution(
         raise HTTPException(409, "Seuls les brouillons peuvent etre modifies")
     exec_type = row[1]
 
-    # Calculer les lignes avant toute ecriture (un refus ne change rien)
+    # Calculer les lignes et les totaux avant toute ecriture (un refus ne change rien) :
+    # lignes envoyees, sinon enregistrees ; remise envoyee, sinon enregistree
     if data.lines is not None:
         previous = (
             await _previous_by_line(org_id, row[2], row[3], db) if exec_type == "progress" else None
         )
         line_dicts = _line_dicts(exec_type, data.lines, previous)
+    totals = None
+    if data.lines is not None or {"discount_type", "discount_value"} & data.model_fields_set:
+        if data.lines is None:
+            stored = await db.execute(
+                text("""
+                    SELECT vat_rate, total_ht, total_vat, line_invoice_amount, discount_percent
+                    FROM execution_lines WHERE execution_document_id = :eid
+                """),
+                {"eid": exec_id},
+            )
+            line_dicts = [dict(r._mapping) for r in stored.fetchall()]
+        totals = _calc_document_totals(
+            line_dicts,
+            exec_type,
+            data.discount_type or row[4],
+            row[5] if data.discount_value is None else data.discount_value,
+        )
 
     updates = data.model_dump(exclude_unset=True, exclude={"lines"})
     if updates:
@@ -571,7 +596,6 @@ async def update_execution(
             text("DELETE FROM execution_lines WHERE execution_document_id = :eid"),
             {"eid": exec_id},
         )
-        totals = _calc_document_totals(line_dicts, exec_type)
 
         for ld in line_dicts:
             line_id = uuid.uuid4()
@@ -620,17 +644,19 @@ async def update_execution(
                 },
             )
 
+    if totals is not None:
         await db.execute(
             text("""
                 UPDATE execution_documents
                 SET subtotal_ht = :ht, total_vat = :vat, total_ttc = :ttc, updated_at = now()
-                WHERE id = :eid
+                WHERE id = :eid AND organization_id = :org_id
             """),
             {
                 "ht": str(totals["subtotal_ht"]),
                 "vat": str(totals["total_vat"]),
                 "ttc": str(totals["total_ttc"]),
                 "eid": exec_id,
+                "org_id": str(org_id),
             },
         )
 
@@ -1081,6 +1107,9 @@ async def invoice_execution(
 
     exec_type = doc["exec_type"]
     is_situation = exec_type == "progress"
+    discount_type = doc.get("discount_type", "none")
+    discount_value = Decimal(str(doc.get("discount_value", 0)))
+    _refuse_fixed_on_progress(exec_type, discount_type, discount_value)
     if is_situation:
         await _assert_previous_unchanged(
             org_id, doc, db,
@@ -1100,8 +1129,8 @@ async def invoice_execution(
     else:
         groups = {None: doc.get("lines", [])}
 
-    invoices_created = []
-    for _group_key, group_lines in groups.items():
+    invoice_groups = []
+    for group_lines in groups.values():
         invoice_lines = []
         for ln in group_lines:
             if is_situation:
@@ -1133,9 +1162,15 @@ async def invoice_execution(
                 discount_percent=Decimal(str(ln.get("discount_percent", 0) or 0)),
             ))
 
-        if not invoice_lines:
-            continue
+        if invoice_lines:
+            invoice_groups.append(invoice_lines)
 
+    # Refus avant toute facture : create_invoice enregistre chaque facture qu'il cree
+    if len(invoice_groups) > 1 and discount_type in ("percent", "fixed") and discount_value != 0:
+        raise HTTPException(422, DISCOUNT_NOT_SPLITTABLE)
+
+    invoices_created = []
+    for invoice_lines in invoice_groups:
         invoice_data = InvoiceCreate(
             client_id=doc["client_id"],
             quote_id=doc.get("source_quote_id"),
@@ -1144,8 +1179,8 @@ async def invoice_execution(
             issue_date=date.today(),
             is_situation=is_situation,
             situation_number=doc.get("situation_number"),
-            discount_type=doc.get("discount_type", "none"),
-            discount_value=Decimal(str(doc.get("discount_value", 0))),
+            discount_type=discount_type,
+            discount_value=discount_value,
             lines=invoice_lines,
         )
         inv_result = await create_invoice(org_id, user_id, invoice_data, db)

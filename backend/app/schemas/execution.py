@@ -41,7 +41,7 @@ class ExecutionCreate(BaseModel):
     observation_date: date | None = None
     notes: str | None = None
     billing_profile_id: str | None = None
-    discount_type: str = "none"
+    discount_type: str = Field("none", pattern=r"^(percent|fixed|none)$")
     discount_value: Decimal = Decimal("0")
     lines: list[ExecutionLineIn] = []
 
@@ -53,7 +53,7 @@ class ExecutionUpdate(BaseModel):
     observation_date: date | None = None
     notes: str | None = None
     billing_profile_id: str | None = None
-    discount_type: str | None = None
+    discount_type: str | None = Field(None, pattern=r"^(percent|fixed|none)$")
     discount_value: Decimal | None = None
     lines: list[ExecutionLineIn] | None = None
 
