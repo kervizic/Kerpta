@@ -1,89 +1,119 @@
 # Remise globale déduite des totaux
-Statut : en attente du propriétaire (question bloquante Q1 : règle de calcul, montant légal)
+Statut : prête
 
-Sujet B de la demande d'Emmanuel du 2026-12-12, voie complète, zones critiques « Montants et TVA » et « Facture électronique ». Décision d'Emmanuel du 2026-12-11 : le total enregistré déduit la remise globale ; le backend, le PDF et le Factur-X s'alignent sur l'écran. La spec est écrite pour avancer sans validation préalable (cadre de la demande) ; Q1 change un montant légal et reste donc ouverte, avec sa réponse par défaut.
+Sujet B de la demande d'Emmanuel du 2026-12-12, reprise le 2026-12-14, voie complète, zones critiques « Montants et TVA » et « Facture électronique ». Décision d'Emmanuel du 2026-12-11 : le total enregistré déduit la remise globale ; le backend, le PDF et le Factur-X s'alignent sur l'écran. Règle de calcul tranchée par Emmanuel le 2026-12-13 (Q1 ci-dessous) : « Il faut respecter les regles de compta en france. » puis « Remise sur ht avant calcul de la tva !! ». La spec avance sans validation préalable, à la demande d'Emmanuel.
 
 ## Besoin
-L'entreprise qui accorde à son client une remise sur l'ensemble d'un devis, d'une facture ou d'un avoir (en pourcentage ou en montant) a besoin que le HT, la TVA par taux et le TTC de ce document soient les mêmes à l'écran, en base, dans le PDF remis au client et dans le Factur-X, au centime.
+L'entreprise qui accorde à son client une remise sur l'ensemble d'un devis, d'une facture ou d'un avoir (en pourcentage ou en montant) a besoin que le HT, la TVA par taux et le TTC de ce document soient les mêmes à l'écran, en base, dans le PDF remis au client et dans le Factur-X, au centime, et conformes aux règles françaises.
 Aujourd'hui l'écran déduit la remise, la base et le Factur-X l'ignorent, et le PDF l'affiche sans la retirer du TTC : le client reçoit un document contradictoire, et le montant légal n'est pas celui que l'utilisateur a vu.
 
 ## Constat avant correction, lu dans le code (`beta`, `aa9d628`)
 
+Les numéros de ligne sont ceux de `aa9d628`. Les sujets C, D et E ont depuis touché `quotes.py`, `invoices.py` et `executions.py` : l'architecte les relit sur le `HEAD` de `beta` (`af8f118` au 2026-12-14). `pdf.py` relu le 2026-12-14 : inchangé sur les points cités.
+
 ### Backend
 - **Devis** (`services/quotes.py`) : `create_quote` (lignes 199 à 205) et `update_quote` (lignes 379 à 422) enregistrent `subtotal_ht`, `total_vat`, `total_ttc` = sommes des lignes (`_calc_line`, lignes 19 à 30), sans la remise. `update_quote` ne recalcule les totaux que si des lignes sont envoyées : changer seulement `discount_type` ou `discount_value` ne change aucun total. `duplicate_quote` (lignes 567 à 584) recopie les totaux du devis source sans les recalculer.
 - **Factures** (`services/invoices.py`) : même règle dans `create_invoice` (lignes 168 à 174) et `update_invoice` (lignes 390 à 440) ; même absence de recalcul sur changement de remise seule. Une facture validée n'accepte plus que `notes`, `payment_method`, `bank_details` (ligne 357), et `validate_invoice`, `send_invoice` ne recalculent rien.
-- **Avoirs** (`create_credit_note`, lignes 633 à 746) : l'avoir recopie au signe près les totaux enregistrés de la facture, recopie ses lignes en négatif, et pose `discount_type = 'none'`, `discount_value = 0`. Il est donc l'opposé exact de la facture telle qu'enregistrée aujourd'hui.
+- **Avoirs** (`create_credit_note`, lignes 633 à 746) : l'avoir recopie au signe près les totaux enregistrés de la facture, recopie ses lignes en négatif, et pose `discount_type = 'none'`, `discount_value = 0`.
 - **Documents d'exécution** (`services/executions.py`) : `_calc_document_totals` (lignes 115 à 133) ignore la remise pour les quatre types. `update_execution` (lignes 410 à 518) ne recalcule que si des lignes sont envoyées (R5 du sujet A). La remise est recopiée du devis par `create_from_quote` (lignes 724 et 725, y compris pour une situation) et par `duplicate_execution` (lignes 588 et 589) ; elle est perdue par `create_from_execution` (lignes 800 à 808) et jamais posée par `create_from_contract`. `ExecutionCreate.discount_type` et `ExecutionUpdate.discount_type` (`schemas/execution.py` lignes 44 et 56) acceptent n'importe quelle chaîne (devis et factures sont limités à `none|percent|fixed`).
 - **Facture issue d'un document d'exécution** (`invoice_execution`, lignes 971 à 1076) : la remise du document est recopiée sur **chaque** facture créée (lignes 1043 et 1044). En mode `by_origin`, une remise en montant fixe serait donc accordée une fois par facture ; pour une situation, une remise fixe recopiée du devis serait accordée à chaque situation. Aujourd'hui sans effet (la remise n'est déduite nulle part) ; après la correction, ce serait une remise multipliée.
 - **Contrat** : `_update_contract_budget` (`quotes.py` lignes 723 à 735) somme les `subtotal_ht` des devis acceptés ; `update_contract_totals` somme ceux des situations facturées. Les deux suivront la correction.
-- **Bornes de saisie** : aucune côté serveur sur `discount_value` (relevé déjà au tableau). La colonne est `NUMERIC(15,2)` (migrations 0001 et 0030) : une valeur à plus de 2 décimales est arrondie par PostgreSQL à l'enregistrement, alors que l'écran calcule avec la valeur saisie.
+- **Bornes de saisie** : aucune côté serveur sur `discount_value`. La colonne est `NUMERIC(15,2)` (migrations 0001 et 0030) : une valeur à plus de 2 décimales est arrondie par PostgreSQL à l'enregistrement, alors que l'écran calcule avec la valeur saisie.
 
 ### PDF et Factur-X (`services/pdf.py`, `templates/pdf/base.html`)
 - Le PDF et le XML sont **régénérés à chaque demande** depuis les données enregistrées (`generate_invoice_pdf`, `generate_quote_pdf`), y compris pour une facture validée.
-- PDF (`_build_common_context`, lignes 858 à 871 ; gabarit lignes 275 à 282) : « Total HT » = `subtotal_ht` enregistré, puis une ligne « Remise » de montant arrondi(`subtotal_ht` x % / 100) ou montant fixe, puis la TVA par taux calculée sur les lignes (`_compute_vat_breakdown`, lignes 390 à 408), puis « Total TTC » = `total_ttc` enregistré. La remise est affichée mais retirée de rien : HT - remise + TVA différent du TTC imprimé.
-- Factur-X (`_build_document_xml`, lignes 545 à 782) : aucune remise de pied (pas de BG-20, pas de BT-107) ; `LineTotalAmount` (BT-106) et `TaxBasisTotalAmount` (BT-109) valent tous deux `subtotal_ht` ; ventilation par taux (BG-23) = sommes des lignes. Le XML d'un document remisé décrit donc le document sans remise (cohérent avec la base, pas avec l'écran).
+- PDF (`_build_common_context`, lignes 858 à 871 ; gabarit lignes 275 à 282) : « Total HT » = `subtotal_ht` enregistré, puis une ligne « Remise » de montant arrondi(`subtotal_ht` x % / 100) ou montant fixe, puis une ligne « TVA t% » par taux (montant seul, sans la base du taux), calculée sur les lignes, puis « Total TTC » = `total_ttc` enregistré. La remise est affichée mais retirée de rien : HT - remise + TVA différent du TTC imprimé.
+- Ventilation par taux (`_compute_vat_breakdown`, lignes 390 à 408, commune au PDF et au XML) : base et TVA sommées par taux depuis les lignes ; **tout taux dont la TVA totale est nulle est omis** (ligne 407), qu'il s'agisse du taux 0 % ou d'un taux positif sur une base trop petite ou nulle.
+- Factur-X (`_build_document_xml`, lignes 545 à 782) : aucune remise de pied (pas de BG-20, pas de BT-107) ; `LineTotalAmount` (BT-106) et `TaxBasisTotalAmount` (BT-109) valent tous deux `subtotal_ht` ; ventilation par taux (BG-23) = sommes des lignes ; catégorie `S` partout (lignes 638 et 762). Le XML d'un document remisé décrit donc le document sans remise.
 - Le PDF et le XML d'un **devis** suivent la même construction (type 310).
 
 ### Écran (`frontend/src/lib/money.ts`, `calcTotals`, lignes 223 à 265)
 - **Remise en pourcentage p** : remise = arrondi(HT total x p / 100) calculée sur le HT de tout le document ; TVA = arrondi(TVA totale x (1 - p / 100)) calculée sur la TVA de tout le document ; TTC = HT net + TVA nette.
 - **Remise en montant fixe F** : HT net = HT - F ; **la TVA n'est pas réduite** (test `test_remise_globale_fixe_ne_reduit_que_le_ht`).
-- **Ventilation par taux** (`vatByRate`, affichée par `blocks/Totals.tsx` sur les factures) : bases et TVA **avant** remise ; la somme des TVA par taux affichées diffère alors du « Total TVA » affiché sous elles.
-- Aucun arrondi ni reste n'est affecté à un taux : la formule n'est pas ventilée par taux.
-- `ExecutionOverlay.tsx` (lignes 134 à 139) calcule les totaux d'un document d'exécution modifiable **sans** sa remise (`'none'`) et affiche les totaux enregistrés en lecture ; aucun écran ne saisit la remise d'un document d'exécution. Les écrans de devis et de facture recalculent les totaux depuis les lignes même en lecture seule (facture validée comprise) : pour une facture validée remisée, l'écran montre aujourd'hui un TTC net alors que la base, la liste et le PDF montrent le TTC sans remise.
-
-### Pourquoi la formule de l'écran ne peut pas faire foi telle quelle
-1. **Remise fixe sans réduction de TVA** : une remise accordée au client sur la facture réduit la base imposable (CGI, art. 267 II 2° : rabais et remises exclus de la base). Garder la TVA d'avant remise fait facturer une TVA trop élevée : montant légal faux.
-2. **Pas de ventilation par taux** : EN 16931 exige qu'une remise de pied de document (BG-20, montant BT-92) porte une catégorie et un taux de TVA (BT-95, BT-96, règles BR-32 et suivantes), qu'elle réduise la base de ce taux (BT-116 = somme des lignes du taux - remises du taux + charges du taux) et que la TVA du taux soit cette base x taux arrondie (BR-CO-17). Une remise sur un document à plusieurs taux doit donc être répartie entre les taux. L'écran calcule une remise et une TVA globales : sur un document à plusieurs taux, aucune répartition ne redonne toujours ses montants (exemples : cas B1, B4 et B14 du tableau CA3, écarts d'un centime).
-3. Ces deux points changent un montant légal : c'est la question bloquante Q1. La décision d'Emmanuel (« tout s'aligne sur l'écran ») est respectée dans son principe (la remise est déduite partout, l'écran est la référence de présentation), mais la formule de l'écran doit d'abord devenir ventilée par taux et légale ; l'écran change donc dans ce sujet (critère 3 de la demande).
+- **Ventilation par taux** (`vatByRate`, affichée par `blocks/Totals.tsx` sur les factures, avec la base du taux) : bases et TVA **avant** remise ; la somme des TVA par taux affichées diffère alors du « Total TVA » affiché sous elles.
+- `ExecutionOverlay.tsx` (lignes 134 à 139) calcule les totaux d'un document d'exécution modifiable **sans** sa remise (`'none'`) et affiche les totaux enregistrés en lecture ; aucun écran ne saisit la remise d'un document d'exécution. Les écrans de devis et de facture recalculent les totaux depuis les lignes même en lecture seule.
 
 ## Comportement attendu
 
-### Règle de calcul (réponse par défaut de Q1, unique pour l'écran, le backend, le PDF et le Factur-X)
+### Règle de calcul (décision d'Emmanuel du 2026-12-13, unique pour l'écran, le backend, le PDF et le Factur-X)
 
-En `Decimal` côté backend, en centimes entiers côté écran ; « arrondi » = ROUND_HALF_UP à 2 décimales (le demi-centime s'éloigne de zéro).
+La remise globale réduit la base hors taxe de chaque taux ; la TVA de chaque taux est calculée ensuite sur sa base remisée. En `Decimal` côté backend, en centimes entiers côté écran ; « arrondi » = ROUND_HALF_UP à 2 décimales (le demi-centime s'éloigne de zéro, y compris pour un montant négatif).
 
 1. Lignes : inchangées. HT ligne = arrondi(quantité x prix x (1 - remise de ligne / 100)) ; TVA ligne = arrondi(HT ligne x taux / 100). Les lignes enregistrent toujours ces valeurs, avant remise globale.
 2. Pour chaque taux t présent dans les lignes : B_t = somme des HT ligne du taux, V_t = somme des TVA ligne du taux. B = somme des B_t.
-3. **Sans remise** (`none`, ou valeur 0) : HT = B, TVA = somme des V_t, TTC = HT + TVA. Rien ne change par rapport à aujourd'hui.
+3. **Sans remise** (`none`, ou valeur 0 en pourcentage comme en montant) : HT = B, TVA = somme des V_t, TTC = HT + TVA. Rien ne change par rapport à aujourd'hui.
 4. **Remise en pourcentage p** (0 < p <= 100) : remise du taux R_t = arrondi(B_t x p / 100).
 5. **Remise en montant fixe F** (0 < F <= |B|) : R_t = arrondi(F x B_t / B) pour chaque taux sauf le **taux de reliquat**, qui reçoit F - somme des autres R_t (la somme des R_t vaut exactement F). Taux de reliquat : celui dont B_t est le plus grand en valeur absolue ; à égalité, le taux le plus élevé. Si B < 0 (avoir), le calcul se fait sur le document de signe opposé puis tous les montants sont inversés.
 6. Avec remise (cas 4 ou 5) : base nette du taux N_t = B_t - R_t ; TVA du taux T_t = arrondi(N_t x t / 100) ; HT = somme des N_t ; remise = somme des R_t ; TVA = somme des T_t ; TTC = HT + TVA.
 7. Ce sont ces HT, TVA et TTC que la base enregistre (`subtotal_ht`, `total_vat`, `total_ttc`), que l'écran affiche, que le PDF imprime et que le Factur-X déclare, ventilation par taux comprise. La ventilation après remise n'est pas enregistrée : elle se recalcule par la même règle depuis les lignes et la remise enregistrées (aucune colonne nouvelle).
+8. **Ventilation affichée et déclarée** (PDF, Factur-X, écran) : chaque taux positif présent dans les lignes y figure, même si sa TVA vaut 0,00 (base nette nulle ou trop petite). Le taux 0 % garde le traitement d'aujourd'hui dans le PDF et le Factur-X (relevé RB1, hors sujet, voir « Conformité »).
+
+Exemple de référence d'Emmanuel : 1 000,00 € HT à 20 %, remise globale de 100,00 € : base 900,00 €, TVA 180,00 €, TTC 1 080,00 € (cas B0).
 
 ### Ce que voit l'utilisateur
-1. **Devis, facture, avoir modifiables** : il saisit les lignes et la remise ; le bloc des totaux affiche « Total HT avant remise » (B), « Remise globale » (-remise), « Total HT » (HT net), la TVA de chaque taux **sur sa base nette** (factures et avoirs, comme aujourd'hui), « Total TVA », « Total TTC ». Il enregistre : la base reçoit exactement ces montants.
-2. Une remise fixe supérieure au HT des lignes, une remise négative, un pourcentage au-delà de 100 ou une valeur à plus de 2 décimales sont signalés sous le champ et désactivent l'enregistrement ; le serveur les refuse aussi (422).
-3. **PDF et Factur-X d'un document enregistré après la correction** : mêmes montants que l'écran. PDF : « Total HT avant remise », « Remise globale (p %) » ou « Remise globale », « Total HT », une ligne « TVA t % » par taux (TVA nette du taux), « Total TTC », reste à payer. Factur-X : lignes inchangées ; une remise de pied (BG-20) par taux dont la remise R_t n'est pas nulle (montant R_t, catégorie et taux de ce taux, motif « Remise globale ») ; BT-106 = B ; BT-107 = remise ; BT-109 = HT net ; par taux BT-116 = N_t et BT-117 = T_t ; BT-110 = TVA ; BT-112 = TTC.
-4. **Avoir** : créé depuis une facture, il en est l'opposé exact : HT, TVA, TTC, remise, et chaque base et TVA par taux, à l'écran, en base, dans le PDF et dans le Factur-X. Il reprend la remise globale de la facture.
+1. **Devis, facture, avoir modifiables** : il saisit les lignes et la remise ; le bloc des totaux affiche « Total HT avant remise » (B), « Remise globale » (-remise), « Total HT » (HT net), la TVA de chaque taux **sur sa base nette** avec cette base (factures et avoirs, comme aujourd'hui), « Total TVA », « Total TTC ». Il enregistre : la base reçoit exactement ces montants.
+2. **Saisie refusée** : une remise négative, un pourcentage au-delà de 100, une valeur à plus de 2 décimales ou une remise en montant supérieure au total HT des lignes sont signalés sous le champ et désactivent l'enregistrement. Le serveur les refuse aussi, avec le code HTTP 422, rien n'est enregistré, et le corps de la réponse contient le message français correspondant :
+   - montant supérieur au total HT des lignes (y compris document sans ligne) : « La remise globale ne peut pas dépasser le total HT des lignes. »
+   - pourcentage au-delà de 100 : « La remise globale en pourcentage doit être comprise entre 0 et 100. »
+   - valeur négative : « La remise globale ne peut pas être négative. »
+   - plus de 2 décimales : « La remise globale a au plus 2 décimales. »
+   Les mêmes textes s'affichent sous le champ à l'écran.
+3. **PDF et Factur-X** : mêmes montants que l'écran. PDF d'un document remisé : « Total HT avant remise », « Remise globale (p %) » ou « Remise globale », « Total HT », une ligne de TVA par taux qui porte la base nette du taux et sa TVA (par exemple « TVA 20 % sur 66,67 € : 13,33 € »), « Total TTC », reste à payer. Factur-X : lignes inchangées ; une remise de pied (BG-20) par taux dont la remise R_t n'est pas nulle ; BT-106 = B ; BT-107 = remise ; BT-109 = HT net ; par taux BT-116 = N_t et BT-117 = T_t ; BT-110 = TVA ; BT-112 = TTC (détail en « Conformité » et CA6.2).
+4. **Avoir** : créé depuis une facture, il en est l'opposé exact : HT, TVA, TTC, remise, et chaque base et TVA par taux, à l'écran, en base, dans le PDF et dans le Factur-X. Il reprend la remise globale de la facture (`discount_type` et `discount_value` recopiés, valeur positive ; la règle 5 inverse les signes).
 5. **Document d'exécution** (commande, bon de livraison, attachement, situation) : ses totaux enregistrés déduisent sa remise par la même règle ; l'écran du Suivi affiche la remise et les mêmes totaux (sans permettre de la saisir, comme aujourd'hui). « Facturer » en mode `global` crée une facture dont les totaux, au total et par taux, sont ceux du document.
-6. **Remise fixe sur une situation, remise sur une facturation `by_origin` à plusieurs factures** : refusées (422, message explicite) tant qu'Emmanuel n'a pas fixé la règle de répartition (Q3). Aucune remise n'est jamais multipliée.
-7. **Document enregistré avant la correction** (remise non nulle, totaux enregistrés égaux à la somme des lignes) : rien n'est recalculé ni réécrit. S'il n'est plus modifiable (facture ou avoir non brouillon, devis accepté, refusé ou expiré, document d'exécution non brouillon), l'écran affiche ses totaux enregistrés et la ventilation de ses lignes, c'est-à-dire les montants de son PDF, avec la mention « Remise globale non déduite des totaux de ce document (enregistré avant la correction du calcul) ». Son PDF et son Factur-X restent ceux d'aujourd'hui. S'il est brouillon, il est recalculé par la nouvelle règle au prochain enregistrement fait par l'utilisateur, comme tout brouillon.
+6. **Remise fixe sur une situation, remise sur une facturation `by_origin` à plusieurs factures** : refusées (422, message « Une remise globale en montant ne peut pas être répartie sur plusieurs factures. ») tant qu'Emmanuel n'a pas fixé la règle de répartition (Q3). Aucune remise n'est jamais multipliée.
+7. **Facture validée** : jamais recalculée. Ses totaux enregistrés restent ceux de sa validation ; ni sa lecture, ni son PDF, ni son Factur-X, ni « Envoyer », ni « Marquer payée », ni la modification de ses notes n'écrivent un montant. L'écran et le PDF l'affichent par la même règle, qui redonne ses montants enregistrés puisqu'elle a été enregistrée par cette règle. Aucun document existant ne porte de remise globale (lecture du 2026-12-14, voir « Documents déjà enregistrés ») : il n'y a pas de document ancien dont les totaux enregistrés différeraient de la règle.
+
+## Conformité de la règle
+
+### Droit français
+- **Base d'imposition** (CGI, art. 267 II 2°) : les rabais, remises, ristournes et autres réductions de prix consentis directement au client ne sont pas compris dans la base. La règle 6 calcule la TVA sur la base nette de la remise : conforme. L'ancienne formule de l'écran en montant fixe (TVA non réduite) ne l'était pas.
+- **Mentions de la facture** (CGI, annexe II, art. 242 nonies A) : la facture mentionne les rabais, remises, ristournes acquis et chiffrables lors de l'opération et directement liés à elle, et, **par taux d'imposition, le total hors taxe et la taxe correspondante**. Le PDF d'un document remisé imprime donc la remise chiffrée et, pour chaque taux, la base nette et la TVA (règle 3 de « Ce que voit l'utilisateur ») : après une remise globale sur plusieurs taux, la base de chaque taux ne se déduit plus des lignes, elle doit être écrite.
+- **Répartition d'une remise globale entre plusieurs taux** : le texte n'impose pas de méthode ; la répartition au prorata des bases est la pratique admise. Non vérifié dans la doctrine administrative (BOFiP) au cours de ce travail.
+- **Arrondi** : aucun texte n'impose l'arrondi par ligne ou par taux ; l'arrondi par taux de la règle 6 est admis.
+- **Escompte** : la remise globale est une réduction acquise à la facturation. Un escompte pour paiement anticipé, conditionnel, ne réduit pas la base à la facturation et ne doit pas être saisi comme remise globale (aucun changement de comportement ; à rappeler dans l'aide si elle en parle).
+
+### EN 16931 (Factur-X, profil EN 16931)
+- **BG-20 remise au niveau du document** : une par taux dont R_t n'est pas nul ; BT-92 = R_t (BR-31) ; BT-95 code de catégorie de TVA, le même que celui des lignes de ce taux (BR-32) ; BT-96 = t ; BT-97 motif « Remise globale » (BR-33). BT-93 (base) et BT-94 (pourcentage), facultatifs, ne sont pas renseignés (décision D11).
+- **BR-CO-11** : BT-107 = somme des BT-92 = remise. **BR-CO-10** : BT-106 = somme des BT-131 = B. **BR-CO-13** : BT-109 = BT-106 - BT-107 + BT-108 (aucune charge, BT-108 absent) = HT net.
+- **BR-S-08** : pour chaque taux de catégorie `S`, BT-116 = somme des BT-131 du taux - somme des BT-92 du taux = N_t. **BR-CO-17** : BT-117 = arrondi(BT-116 x BT-119 / 100) = T_t. **BR-CO-14** : BT-110 = somme des BT-117. **BR-CO-15** : BT-112 = BT-109 + BT-110. **BR-S-06** : BT-96 d'une BG-20 de catégorie `S` est strictement positif.
+- **BR-S-02 et suivantes** : une BG-20 de catégorie `S` exige une BG-23 de catégorie `S` ; d'où la règle 8 (un taux positif reste dans la ventilation même avec une TVA à 0,00, cas B4, B6, B7, B9).
+
+### Divergences entre droit français et EN 16931
+Aucune trouvée sur la remise globale : les deux exigent une base nette des remises et un total HT et une TVA par taux ; EN 16931 précise seulement la forme (une BG-20 par taux, TVA du taux = base du taux x taux arrondie), que le droit français n'interdit pas. Le seul écart connu entre EN 16931 et le calcul de Kerpta concerne les documents **sans** remise (TVA du taux = somme des TVA de ligne arrondies, Q4) : ce n'est pas une divergence avec le droit français, qui admet les deux, et ce sujet ne le change pas. Non vérifié : passage d'un XML produit dans un validateur EN 16931 officiel (CA6.4).
+
+### Relevés RB1 (TVA à 0 %) et RB2 (avoirs négatifs) : la correction se fait sans les toucher
+- **RB1** : aujourd'hui une ligne à 0 % porte la catégorie `S` (interdite à taux nul, BR-S-05) et le taux 0 % est absent de la ventilation BG-23. Avec une remise sur un document qui a une ligne à 0 %, la BG-20 du taux 0 % porte la même catégorie que ses lignes, donc `S` avec un taux 0 (même défaut, BR-S-06), et la base nette à 0 % reste absente de la BG-23. Les totaux BT-106, BT-107, BT-109, BT-110, BT-112 restent justes et égaux à l'écran, à la base et au PDF. Le Factur-X d'un document avec une ligne à 0 % reste donc non conforme, pour la cause RB1 qui existe déjà sans remise ; la remise ne crée pas de nouvelle cause. Le corriger demande de choisir la catégorie d'un taux nul (`Z`, `E`, `AE`, `K`, `G`, `O`) et le motif d'exonération : c'est RB1, sujet séparé.
+  Ce que la correction touche, et qui n'est pas RB1 : le filtre de la ventilation (`_compute_vat_breakdown`, ligne 407) pour les **taux positifs** (règle 8). Sans ce changement, une remise de 100 % ou une base remisée trop petite ferait disparaître un taux positif de la ventilation alors qu'il porte une BG-20 : Factur-X invalide par la remise elle-même. Le taux 0 % reste omis comme aujourd'hui.
+- **RB2** : un avoir est aujourd'hui un type 381 à quantités et montants négatifs. Ses BG-20 suivent la même convention (BT-92 négatif, opposé de la facture) ; les règles BR-CO-10, 11, 13, 14, 15, 17 et BR-S-08 restent vraies avec des montants négatifs. Rien de RB2 n'est touché ; si RB2 est corrigé plus tard (montants positifs), les BG-20 changeront de signe avec le reste.
+- Conséquence pour les critères : le test qui croise les quatre (CA6.5) et la vérification complète de la ventilation BG-23 (CA6.2) portent sur des documents sans ligne à 0 % (B0, B2, B14, B18, B19 et leurs avoirs). Pour les documents avec une ligne à 0 % (B1, B8), seuls les totaux et les BG-20 sont vérifiés dans le XML.
 
 ## Critères d'acceptation
 
-Chaque montant est comparé en `Decimal` (backend) ou en centimes (vitest), jamais en flottant. « Document nouveau » = créé ou modifié après la correction.
+Chaque montant est comparé en `Decimal` (backend) ou en centimes (vitest), jamais en flottant.
 
 ### CA1. Montants enregistrés (backend, sur la base jetable)
-- [ ] **CA1.1** Quand on crée par `POST /quotes` un devis avec les lignes et la remise de chaque cas B1 à B10 et B13, B14 du tableau CA3, alors `quotes` enregistre les HT, TVA, TTC de la colonne « Attendu », et `GET /quotes/{id}` les renvoie.
+- [ ] **CA1.1** Quand on crée par `POST /quotes` un devis avec les lignes et la remise de chaque cas B0 à B10, B13, B14, B17 à B19 du tableau CA3, alors `quotes` enregistre les HT, TVA, TTC de la colonne « Attendu », et `GET /quotes/{id}` les renvoie.
 - [ ] **CA1.2** Même chose pour une facture par `POST /invoices` (table `invoices`, `GET /invoices/{id}`).
 - [ ] **CA1.3** Quand on modifie par `PATCH` un devis brouillon ou une facture brouillon **sans envoyer de lignes**, en changeant seulement `discount_type` ou `discount_value`, alors ses totaux enregistrés sont recalculés par la règle (cas B1 : facture créée sans remise à 193.33 / 26.08 / 219.41, puis `PATCH {"discount_type": "percent", "discount_value": "10"}` : 174.00 / 23.48 / 197.48).
 - [ ] **CA1.4** Quand on modifie par `PATCH` les lignes d'un devis ou d'une facture brouillon qui porte une remise, les totaux suivent la règle avec la remise enregistrée.
 - [ ] **CA1.5** `POST /quotes/{id}/duplicate` d'un devis remisé donne un devis dont les totaux sont ceux de la règle (et non ceux recopiés du devis source).
-- [ ] **CA1.6** Refus (422, aucun enregistrement) par `POST` et `PATCH` des devis, factures et documents d'exécution : `discount_value` négatif ; pourcentage supérieur à 100 ; plus de 2 décimales ; remise fixe supérieure à la valeur absolue du HT des lignes (cas B11 et B12) ; `discount_type` hors de `none`, `percent`, `fixed` pour un document d'exécution.
-- [ ] **CA1.7** Les documents sans remise gardent exactement leurs totaux actuels (cas B13) : `backend/tests/test_progress_vat.py` et `backend/tests/test_executions.py` sont inchangés par le sujet et verts.
+- [ ] **CA1.6** Refus par `POST` et `PATCH` des devis, factures et documents d'exécution : code 422, aucune ligne écrite ni modifiée, corps de réponse contenant le message de la règle 2 de « Ce que voit l'utilisateur » : `discount_value` négatif ; pourcentage supérieur à 100 (100.01) ; plus de 2 décimales (10.005) ; remise fixe supérieure à la valeur absolue du HT des lignes (cas B11 et B12) ; `discount_type` hors de `none`, `percent`, `fixed` pour un document d'exécution (422, message de validation de Pydantic).
+- [ ] **CA1.7** Les documents sans remise gardent exactement leurs totaux actuels (cas B13 et B17) : `backend/tests/test_progress_vat.py`, `test_progress_cumulative.py` et `test_executions.py` sont inchangés par le sujet et verts.
 
 ### CA2. Avoirs
-- [ ] **CA2.1** L'avoir d'une facture nouvelle des cas B1 et B2 (facture validée puis `POST /invoices/{id}/credit-note`) a pour HT, TVA, TTC l'opposé exact de ceux de la facture (cas B15 et B16), reprend sa remise globale, et sa ventilation par taux recalculée par la règle est l'opposé exact de celle de la facture.
-- [ ] **CA2.2** Un avoir brouillon remisé, réenregistré sans changement par `PATCH` (lignes renvoyées telles quelles), garde exactement ses totaux (la règle appliquée aux lignes négatives redonne l'opposé de la facture).
+- [ ] **CA2.1** L'avoir d'une facture des cas B1, B2 et B18 (facture validée puis `POST /invoices/{id}/credit-note`) a pour HT, TVA, TTC l'opposé exact de ceux de la facture (cas B15, B16, B20), reprend sa remise globale (`discount_type` et `discount_value` identiques), et sa ventilation par taux recalculée par la règle est l'opposé exact de celle de la facture.
+- [ ] **CA2.2** Un avoir brouillon remisé, réenregistré sans changement par `PATCH` (lignes renvoyées telles quelles), garde exactement ses totaux.
 
 ### CA3. Cas limites (backend et vitest sur les mêmes valeurs)
 
-Lignes notées « quantité x prix @ taux » (remise de ligne 0). Ventilation : « taux : base nette / TVA (remise du taux) ». « Base aujourd'hui » et « Écran aujourd'hui » donnent les valeurs actuelles HT / TVA / TTC, pour lire le rouge attendu.
+Lignes notées « quantité x prix @ taux » (remise de ligne 0 sauf mention). Ventilation : « taux : base nette / TVA (remise du taux) ». « Base aujourd'hui » et « Écran aujourd'hui » donnent les valeurs actuelles HT / TVA / TTC, pour lire le rouge attendu.
 
 | Cas | Lignes | Remise | Attendu HT / TVA / TTC (remise) | Ventilation attendue | Base aujourd'hui | Écran aujourd'hui |
 |---|---|---|---|---|---|---|
-| B1 Plusieurs taux, % | 1 x 100.00 @ 20 ; 1 x 50.00 @ 5,5 ; 1 x 33.33 @ 10 ; 1 x 10.00 @ 0 | 10 % | 174.00 / 23.48 / 197.48 (19.33) | 20 : 90.00 / 18.00 (10.00) ; 10 : 30.00 / 3.00 (3.33) ; 5,5 : 45.00 / 2.48 (5.00) ; 0 : 9.00 / 0.00 (1.00) | 193.33 / 26.08 / 219.41 | 174.00 / 23.47 / 197.47 |
-| B2 Plusieurs taux, fixe | 1 x 100.00 @ 20 ; 1 x 50.00 @ 5,5 | 50.00 € | 100.00 / 15.16 / 115.16 (50.00) | 20 : 66.67 / 13.33 (33.33, reliquat) ; 5,5 : 33.33 / 1.83 (16.67) | 150.00 / 22.75 / 172.75 | 100.00 / 22.75 / 122.75 |
+| B0 Exemple d'Emmanuel | 1 x 1000.00 @ 20 | 100.00 € | 900.00 / 180.00 / 1080.00 (100.00) | 20 : 900.00 / 180.00 (100.00, reliquat) | 1000.00 / 200.00 / 1200.00 | 900.00 / 200.00 / 1100.00 |
+| B1 Plusieurs taux dont 0 %, % | 1 x 100.00 @ 20 ; 1 x 50.00 @ 5,5 ; 1 x 33.33 @ 10 ; 1 x 10.00 @ 0 | 10 % | 174.00 / 23.48 / 197.48 (19.33) | 20 : 90.00 / 18.00 (10.00) ; 10 : 30.00 / 3.00 (3.33) ; 5,5 : 45.00 / 2.48 (5.00) ; 0 : 9.00 / 0.00 (1.00) | 193.33 / 26.08 / 219.41 | 174.00 / 23.47 / 197.47 |
+| B2 Deux taux, fixe | 1 x 100.00 @ 20 ; 1 x 50.00 @ 5,5 | 50.00 € | 100.00 / 15.16 / 115.16 (50.00) | 20 : 66.67 / 13.33 (33.33, reliquat) ; 5,5 : 33.33 / 1.83 (16.67) | 150.00 / 22.75 / 172.75 | 100.00 / 22.75 / 122.75 |
 | B3 Demi-centime sur la remise | 1 x 0.05 @ 20 | 10 % | 0.04 / 0.01 / 0.05 (0.01) | 20 : 0.04 / 0.01 (0.01) | 0.05 / 0.01 / 0.06 | 0.04 / 0.01 / 0.05 |
 | B4 Demi-centime sur deux taux | 1 x 0.05 @ 20 ; 1 x 0.05 @ 10 | 10 % | 0.08 / 0.01 / 0.09 (0.02) | 20 : 0.04 / 0.01 (0.01) ; 10 : 0.04 / 0.00 (0.01) | 0.10 / 0.02 / 0.12 | 0.09 / 0.02 / 0.11 |
 | B5 Fixe, demi-centime et égalité de bases | 1 x 1.00 @ 20 ; 1 x 1.00 @ 10 | 0.01 € | 1.99 / 0.30 / 2.29 (0.01) | 20 : 1.00 / 0.20 (0.00, reliquat) ; 10 : 0.99 / 0.10 (0.01) | 2.00 / 0.30 / 2.30 | 1.99 / 0.30 / 2.29 |
@@ -92,15 +122,20 @@ Lignes notées « quantité x prix @ taux » (remise de ligne 0). Ventilation : 
 | B8 TVA à 0 % | 1 x 1000.00 @ 0 | 10 % | 900.00 / 0.00 / 900.00 (100.00) | 0 : 900.00 / 0.00 (100.00) | 1000.00 / 0.00 / 1000.00 | 900.00 / 0.00 / 900.00 |
 | B9 Montant nul | 1 x 0.00 @ 20 | 10 % | 0.00 / 0.00 / 0.00 (0.00) | 20 : 0.00 / 0.00 (0.00) | 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 |
 | B10 Sans ligne, % | aucune | 10 % | 0.00 / 0.00 / 0.00 (0.00) | aucune | 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 |
-| B11 Sans ligne, fixe | aucune | 10.00 € | refus 422 (écran : message, enregistrement désactivé) | - | enregistré 0.00 / 0.00 / 0.00 | -10.00 / 0.00 / -10.00 |
-| B12 Fixe supérieur au HT | 1 x 100.00 @ 20 | 100.01 € | refus 422 (idem) | - | enregistré 100.00 / 20.00 / 120.00 | -0.01 / 20.00 / 19.99 |
+| B11 Sans ligne, fixe | aucune | 10.00 € | refus 422 « La remise globale ne peut pas dépasser le total HT des lignes. » (écran : même message, enregistrement désactivé) | - | enregistré 0.00 / 0.00 / 0.00 | -10.00 / 0.00 / -10.00 |
+| B12 Fixe supérieur au HT | 1 x 100.00 @ 20 | 100.01 € | refus 422, même message | - | enregistré 100.00 / 20.00 / 120.00 | -0.01 / 20.00 / 19.99 |
+| B12b Pourcentage supérieur à 100 | 1 x 100.00 @ 20 | 100.01 % | refus 422 « La remise globale en pourcentage doit être comprise entre 0 et 100. » | - | enregistré 100.00 / 20.00 / 120.00 | non relu |
 | B13 Sans remise (non-régression) | mêmes lignes que B6 | aucune | 150.00 / 22.75 / 172.75 (0.00) | 20 : 100.00 / 20.00 ; 5,5 : 50.00 / 2.75 | identique | identique |
-| B14 Remises de ligne et globale | 3 x 19.99 @ 20 remise 10 ; 1.5 x 33.33 @ 10 remise 5 ; 1 x 89.00 @ 5,5 | 12,5 % | 166.65 / 17.88 / 184.53 (23.82) | 20 : 47.22 / 9.44 (6.75) ; 10 : 41.56 / 4.16 (5.94) ; 5,5 : 77.87 / 4.28 (11.13) | 190.47 / 20.44 / 210.91 | 166.66 / 17.89 / 184.55 |
+| B14 Remises de ligne et globale, trois taux | 3 x 19.99 @ 20 remise 10 ; 1.5 x 33.33 @ 10 remise 5 ; 1 x 89.00 @ 5,5 | 12,5 % | 166.65 / 17.88 / 184.53 (23.82) | 20 : 47.22 / 9.44 (6.75) ; 10 : 41.56 / 4.16 (5.94) ; 5,5 : 77.87 / 4.28 (11.13) | 190.47 / 20.44 / 210.91 | 166.66 / 17.89 / 184.55 |
 | B15 Avoir de B1 | lignes de B1 en quantité -1 | 10 % | -174.00 / -23.48 / -197.48 (-19.33) | opposé de B1 | - | - |
 | B16 Avoir de B2 | lignes de B2 en quantité -1 | 50.00 € | -100.00 / -15.16 / -115.16 (-50.00) | opposé de B2 | - | - |
+| B17 Remise nulle | mêmes lignes que B6 | 0 % puis 0.00 € | 150.00 / 22.75 / 172.75 (0.00) | comme B13 | identique | identique |
+| B18 Trois taux, fixe | 1 x 100.00 @ 20 ; 1 x 50.00 @ 10 ; 1 x 30.00 @ 5,5 | 20.00 € | 160.00 / 23.69 / 183.69 (20.00) | 20 : 88.89 / 17.78 (11.11, reliquat) ; 10 : 44.44 / 4.44 (5.56) ; 5,5 : 26.67 / 1.47 (3.33) | 180.00 / 26.65 / 206.65 | 160.00 / 26.65 / 186.65 |
+| B19 Trois taux, %, demi-centime sur la TVA | mêmes lignes que B18 | 10 % | 162.00 / 23.99 / 185.99 (18.00) | 20 : 90.00 / 18.00 (10.00) ; 10 : 45.00 / 4.50 (5.00) ; 5,5 : 27.00 / 1.49 (3.00) | 180.00 / 26.65 / 206.65 | 162.00 / 23.99 / 185.99 (ventilation avant remise) |
+| B20 Avoir de B18 | lignes de B18 en quantité -1 | 20.00 € | -160.00 / -23.69 / -183.69 (-20.00) | opposé de B18 | - | - |
 
-- [ ] **CA3.1** Le backend calcule et enregistre chaque cas du tableau (devis et facture, CA1.1 et CA1.2 ; avoirs B15 et B16 par CA2.1).
-- [ ] **CA3.2** Un test vitest de `lib/money.ts` calcule chaque cas B1 à B16 (B11 et B12 : la règle de saisie rend un message) et obtient exactement HT, TVA, TTC, remise et ventilation de la colonne « Attendu ». Le test `test_remise_globale_fixe_ne_reduit_que_le_ht` et les valeurs à 12,5 % de `test_totaux_plusieurs_taux_et_remises` décrivent l'ancienne règle : ils sont **remplacés** par les cas B2 et B14 dans le même commit que `money.ts`, pas affaiblis.
+- [ ] **CA3.1** Le backend calcule et enregistre chaque cas du tableau (devis et facture par CA1.1 et CA1.2 ; refus B11, B12, B12b par CA1.6 ; avoirs B15, B16, B20 par CA2.1).
+- [ ] **CA3.2** Un test vitest de `lib/money.ts` calcule chaque cas B0 à B20 (B11, B12, B12b : la règle de saisie rend le message de la colonne « Attendu ») et obtient exactement HT, TVA, TTC, remise et ventilation de la colonne « Attendu ».
 
 ### CA4. Documents d'exécution et facture issue
 - [ ] **CA4.1** Un document d'exécution `order` (ou `delivery`, `work_report`) créé par `POST /executions` avec les lignes et la remise de B1 enregistre 174.00 / 23.48 / 197.48 ; ses lignes gardent leurs HT et TVA avant remise.
@@ -111,147 +146,121 @@ Lignes notées « quantité x prix @ taux » (remise de ligne 0). Ventilation : 
 - [ ] **CA4.6** Facturer en mode `by_origin` un document remisé dont les lignes donneraient plusieurs factures répond 422 et ne crée aucune facture ; si elles n'en donnent qu'une, le résultat est celui du mode `global`.
 - [ ] **CA4.7** Un devis remisé de 10 % accepté avec création d'une commande (`accept_quote`) donne une commande dont les totaux suivent la règle, égaux à ceux du devis.
 
-### CA5. Documents déjà enregistrés et factures validées (aucune donnée corrigée)
-Un « document ancien » est inséré tel quel par le test : remise non nulle, totaux égaux à la somme des lignes (cas B1 : 193.33 / 26.08 / 219.41, remise 10 %).
-- [ ] **CA5.1** Une facture ancienne validée : `PATCH` de `notes`, `GET /invoices/{id}`, la génération du PDF et du Factur-X ne changent aucun de ses montants enregistrés, ni ceux de ses lignes ; le PDF et le XML portent les mêmes montants qu'avant la correction (Total HT 193.33, ligne « Remise 10% » de 19.33, TVA par taux des lignes, Total TTC 219.41 ; XML sans BG-20, BT-109 = 193.33, BT-112 = 219.41).
-- [ ] **CA5.2** L'avoir d'une facture ancienne est, comme aujourd'hui, l'opposé exact de ses totaux enregistrés, sans remise (-193.33 / -26.08 / -219.41, `discount_type = 'none'`).
-- [ ] **CA5.3** Aucune requête du sujet n'écrit dans `quotes`, `invoices`, `invoice_lines`, `quote_lines`, `execution_documents` ou `execution_lines` hors de la création ou de la modification du document en cours (brouillon) ; `validate_invoice`, `send_invoice`, `mark_paid`, `validate_execution` et `invoice_execution` ne recalculent aucun total existant. Aucun fichier sous `backend/migrations/`.
-- [ ] **CA5.4** À l'écran, une facture ancienne validée (aperçu `/kit` ou test de la logique pure qui choisit les totaux à afficher) montre ses totaux enregistrés, la ventilation de ses lignes et la mention de la règle 7 du comportement attendu ; une facture nouvelle validée montre les totaux de la règle, égaux aux enregistrés, sans mention.
+### CA5. Factures validées jamais recalculées, aucune donnée corrigée
+- [ ] **CA5.1** Une facture de B2 validée : `PATCH` de `notes`, `GET /invoices/{id}`, génération du PDF et du Factur-X, « Envoyer » et « Marquer payée » ne changent aucun de ses montants enregistrés (`subtotal_ht`, `total_vat`, `total_ttc`, `discount_type`, `discount_value`) ni ceux de ses lignes ; `amount_paid` posé par « Marquer payée » vaut 115.16.
+- [ ] **CA5.2** Une facture validée insérée telle quelle par le test avec des totaux qui ne suivent pas la règle (remise 10 %, totaux 193.33 / 26.08 / 219.41 du cas B1) garde exactement ses montants enregistrés en base après `PATCH` de `notes`, `GET`, génération du PDF et du Factur-X : aucun chemin n'écrit un montant sur une facture validée.
+- [ ] **CA5.3** Aucune requête du sujet n'écrit dans `quotes`, `invoices`, `invoice_lines`, `quote_lines`, `execution_documents` ou `execution_lines` hors de la création ou de la modification du document en cours (brouillon) ; `validate_invoice`, `send_invoice`, `mark_paid`, `validate_execution` et `invoice_execution` ne recalculent aucun total existant.
+- [ ] **CA5.4** Aucun fichier sous `backend/migrations/`, aucune modification de données existantes. Fondement : lecture seule du serveur de test le 2026-12-14 (tableau, « Fait », lecture d) : aucun devis, facture ou avoir avec remise globale non nulle ; aucun document d'exécution ni contrat.
 
-### CA6. PDF et Factur-X des documents nouveaux
-Vérifiés par test backend sur le contexte du gabarit et sur le XML produit (texte du PDF au choix de l'architecte), pour une facture, un avoir et un devis des cas B1, B2 et B14.
-- [ ] **CA6.1** PDF : « Total HT avant remise » = B, « Remise globale » = remise, « Total HT » = `subtotal_ht` enregistré, une ligne « TVA t % » par taux égale à T_t, « Total TTC » = `total_ttc` enregistré, reste à payer = `total_ttc` - `amount_paid`. Le calcul HT avant remise - remise + somme des TVA = TTC tombe juste au centime.
-- [ ] **CA6.2** Factur-X : BT-106 = somme des BT-131 des lignes = B ; une BG-20 par taux de remise non nulle, BT-92 = R_t, taux BT-96 = t ; BT-107 = somme des BT-92 = remise ; BT-109 = BT-106 - BT-107 = `subtotal_ht` ; une BG-23 par taux des lignes, BT-116 = N_t, BT-117 = T_t = arrondi(BT-116 x BT-119 / 100) ; somme des BT-116 = BT-109 ; BT-110 = somme des BT-117 = `total_vat` ; BT-112 = BT-109 + BT-110 = `total_ttc` ; BT-115 = BT-112 - `amount_paid`.
-- [ ] **CA6.3** Documents sans remise : PDF et XML inchangés (même contexte, mêmes valeurs XML qu'avant la correction pour le cas B13).
+### CA6. PDF, Factur-X, et croisement des quatre
+Vérifiés par test backend sur le contexte du gabarit (ou le texte du PDF, au choix de l'architecte) et sur le XML produit.
+- [ ] **CA6.1** PDF d'une facture, d'un avoir et d'un devis des cas B0, B2, B14 et B18 : « Total HT avant remise » = B, « Remise globale » = remise, « Total HT » = `subtotal_ht` enregistré, pour chaque taux une ligne de TVA qui porte N_t et T_t, « Total TTC » = `total_ttc` enregistré, reste à payer = `total_ttc` - `amount_paid`. HT avant remise - remise + somme des TVA = TTC imprimé, au centime. Pour B6 et B7, chaque taux positif figure avec 0,00.
+- [ ] **CA6.2** Factur-X des mêmes documents, totaux recalculés depuis le XML lui-même : BT-106 = somme des BT-131 = B ; une BG-20 par taux de remise non nulle, BT-92 = R_t, BT-95 = catégorie des lignes du taux, BT-96 = t, BT-97 = « Remise globale », BT-93 et BT-94 absents ; BT-107 = somme des BT-92 ; BT-109 = BT-106 - BT-107 = `subtotal_ht` ; une BG-23 par taux positif des lignes, BT-116 = N_t = somme des BT-131 du taux - somme des BT-92 du taux, BT-117 = T_t = arrondi(BT-116 x BT-119 / 100) ; somme des BT-116 = BT-109 ; BT-110 = somme des BT-117 = `total_vat` ; BT-112 = BT-109 + BT-110 = `total_ttc` ; BT-115 = BT-112 - `amount_paid`. Pour B1 et B8 (ligne à 0 %), seuls BT-106, les BG-20, BT-107, BT-109, BT-110, BT-112 et BT-115 sont vérifiés (RB1).
+- [ ] **CA6.3** Documents sans remise (B13, B17) : PDF et XML aux mêmes valeurs qu'avant la correction (pas de ligne « Total HT avant remise », pas de base sur les lignes de TVA du PDF, pas de BG-20, BT-109 = BT-106). Seule différence voulue : un taux positif à TVA totale nulle (lignes de B9 sans remise) apparaît désormais dans la ventilation avec 0,00 (règle 8).
 - [ ] **CA6.4** Non vérifiable dans les contrôles GitHub, dit comme tel dans la note de livraison : passage d'un XML produit dans un validateur EN 16931 officiel. Si l'orchestrateur peut le faire, il joint le résultat.
+- [ ] **CA6.5** **Croisement des quatre** : sur la facture du cas B18 (trois taux, 20 %, 10 %, 5,5 %, remise fixe) et sur celle du cas B14 (trois taux, pourcentage, remises de ligne), un même jeu de valeurs attendues, écrit une seule fois dans le dépôt, est vérifié par vitest (`calcTotals` et `vatByRate` : l'écran) et par un test backend qui, sur la facture enregistrée, compare la base (`subtotal_ht`, `total_vat`, `total_ttc`), le PDF (total HT avant remise, remise, HT, TVA par taux avec sa base, TTC) et le Factur-X (BT-106, BT-107, BT-109, BG-20, BG-23, BT-110, BT-112) entre eux et à ces valeurs, au centime.
 
 ### CA7. Écran
-- [ ] **CA7.1** `calcTotals` applique la règle ; `vatByRate` donne pour chaque taux la base nette, la TVA nette et la remise du taux ; le bloc `Totals` affiche la TVA de chaque taux sur sa base nette.
-- [ ] **CA7.2** Règles de saisie de la remise globale dans `lib/validation.ts`, testées par vitest, message sous le champ, enregistrement désactivé : pourcentage de 0 à 100 ; montant positif ou nul ; au plus 2 décimales ; montant fixe au plus égal à la valeur absolue du HT des lignes (« La remise ne peut pas dépasser le total HT des lignes »).
+- [ ] **CA7.1** `calcTotals` applique la règle ; `vatByRate` donne pour chaque taux la base nette, la TVA nette et la remise du taux ; le bloc `Totals` affiche la TVA de chaque taux sur sa base nette ; la somme des TVA par taux affichées égale le « Total TVA » affiché.
+- [ ] **CA7.2** Règles de saisie de la remise globale dans `lib/validation.ts`, testées par vitest, message sous le champ, enregistrement désactivé, avec les textes de la règle 2 de « Ce que voit l'utilisateur ».
 - [ ] **CA7.3** L'écran d'un document d'exécution affiche sa remise (lecture seule) et des totaux égaux aux enregistrés, modifiable ou non.
 - [ ] **CA7.4** Contrôle `frontend` vert sur le SHA final (vitest, `tsc`, build).
 
-### CA8. Preuve du défaut
-- [ ] **CA8.1** Un commit qui ne contient que des tests backend (fixtures `db` ou `main_client`, base jetable) est poussé sur `beta` avant toute correction ; son exécution `Verification` est rouge, et les seuls échecs sont ceux du sujet, sur des assertions de montants, de codes 422 ou de valeurs PDF et XML. Rouges attendus : B1 à B8, B11, B12, B14 à B16 (devis et facture), CA1.3, CA1.5, CA2.1, CA4.1 à CA4.7, CA6.1, CA6.2. Peuvent être verts avant : B9, B10, B13, CA1.7, CA2.2, CA5.1 à CA5.3, CA6.3.
-- [ ] **CA8.2** Après correction, l'exécution du SHA final est verte et `git diff <SHA rouge> <SHA final> -- <fichiers de test backend du sujet>` est vide. La note de livraison donne les deux numéros d'exécution et le nombre d'échecs de la rouge.
+### CA8. Preuve du défaut (tests rouges puis verts, sans modification)
+- [ ] **CA8.1** Un commit qui ne contient que des tests est poussé sur `beta` avant toute correction : tests backend sur la base jetable (fixtures `db` ou `main_client`) et tests vitest. Ils reproduisent les quatre défauts : totaux enregistrés sans la remise (CA1), TVA non réduite par une remise en montant fixe (B0, B2, B7, B18 côté écran), PDF qui affiche la remise sans la retirer du TTC (CA6.1), écran et backend en désaccord (CA3.2 et CA6.5). Les assertions de l'ancienne règle dans les tests vitest existants (`test_remise_globale_fixe_ne_reduit_que_le_ht`, valeurs à 12,5 % de `test_totaux_plusieurs_taux_et_remises`) sont remplacées dans ce même commit par les cas B2 et B14, pas affaiblies. L'exécution `Verification` de ce SHA est rouge sur les deux jobs, et les seuls échecs sont ceux du sujet, sur des assertions de montants, de codes 422, de messages ou de valeurs PDF et XML (pas d'erreur d'import ou de fixture).
+  Rouges attendus côté backend : B0 à B8, B11, B12, B12b, B14 à B16, B18 à B20 (devis et facture), CA1.3, CA1.5, CA1.6, CA2.1, CA4.1 à CA4.7, CA6.1, CA6.2, CA6.5. Côté vitest : tout cas à remise non nulle et à ligne non nulle (au moins par la ventilation), B11, B12, CA6.5. Peuvent être verts avant : B9, B10, B13, B17, CA1.7, CA2.2, CA5.1 à CA5.4, CA6.3.
+- [ ] **CA8.2** Après correction, l'exécution du SHA final est verte sur les deux jobs et `git diff <SHA rouge> <SHA final>` restreint aux fichiers de test du sujet (backend et vitest, ainsi que le fichier des valeurs attendues de CA6.5) est vide. La note de livraison donne les deux numéros d'exécution GitHub (rouge et verte), le nombre d'échecs de la rouge par job, et la liste des tests rouges.
 
 ### CA9. Fin
-- [ ] **CA9.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta` ; rien n'est déployé par ce sujet.
+- [ ] **CA9.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta` ; rien n'est déployé par ce sujet (aucun accès au serveur).
 - [ ] **CA9.2** Specs de référence à jour à la clôture (liste plus bas), tableau compris.
 
 ## Hors périmètre
-- **Correction des documents existants** : aucune donnée corrigée, aucune migration (critère 4 de la demande) ; question Q2 au tableau.
+- **Correction des documents existants** : aucun n'est concerné (lecture du 2026-12-14) ; aucune migration.
+- **RB1 (TVA à 0 % dans le Factur-X) et RB2 (avoirs négatifs dans le Factur-X)** : non touchés (voir « Conformité »). Le Factur-X d'un document avec une ligne à 0 % reste non conforme, remise ou pas, jusqu'au sujet RB1.
 - **Règle de répartition d'une remise fixe entre situations ou entre factures `by_origin`** : refusée par ce sujet (CA4.5, CA4.6), règle à fixer par Emmanuel (Q3).
-- **R5, documents sans remise** : la TVA par taux reste la somme des TVA de ligne (règle 3), qui peut s'écarter d'un centime de arrondi(base du taux x taux) exigé par BR-CO-17. Changer cela change la TVA de documents sans remise : hors sujet, au tableau (Q4).
-- **Remise perdue en chemin** : `create_from_execution` (bon de livraison depuis une commande...) et `create_from_contract` ne reprennent pas la remise du devis ou de la commande ; la facture qui en sort n'a donc pas la remise convenue. Règle métier à décider, au tableau.
-- Les autres défauts Factur-X relevés (ci-dessous) qui ne tiennent pas à la remise.
+- **TVA par taux des documents sans remise** (somme des TVA de ligne, Q4) : inchangée.
+- **Base par taux sur le PDF d'un document sans remise** : la mention « total HT par taux » de l'art. 242 nonies A n'y est pas imprimée aujourd'hui (relevé RB7) ; ce sujet ne l'ajoute qu'aux documents remisés (D10) pour ne pas changer les PDF sans remise.
+- **Remise perdue en chemin** : `create_from_execution` (bon de livraison depuis une commande...) et `create_from_contract` ne reprennent pas la remise du devis ou de la commande (RB3).
 - Remise de ligne (bornes, calcul) : inchangée.
 
 ## Contrats touchés
-- `quotes`, `invoices`, `execution_documents` : `subtotal_ht`, `total_vat`, `total_ttc` d'un document nouveau remisé = montants **après** remise globale. Mêmes colonnes, même schéma, mêmes champs d'API. Les lignes gardent leurs montants avant remise.
-- Nouvelles réponses 422 : bornes de `discount_value`, `discount_type` des documents d'exécution, remise fixe d'une situation, remise sur `by_origin` à plusieurs factures.
-- Avoir : reprend `discount_type` et `discount_value` de la facture (avant : toujours `none`, 0), sauf facture ancienne (CA5.2).
-- `contracts.total_budget` et `contracts.total_invoiced` : sommes de HT nets pour les devis et situations nouveaux remisés. `invoices.amount_paid` posé par « Marquer payée » : TTC net.
-- PDF : récapitulatif des totaux d'un document remisé (lignes « Total HT avant remise », « Remise globale », TVA nette par taux).
+- `quotes`, `invoices`, `execution_documents` : `subtotal_ht`, `total_vat`, `total_ttc` d'un document remisé = montants **après** remise globale. Mêmes colonnes, même schéma, mêmes champs d'API. Les lignes gardent leurs montants avant remise.
+- Nouvelles réponses 422 avec message français : bornes de `discount_value`, `discount_type` des documents d'exécution, remise fixe d'une situation, remise sur `by_origin` à plusieurs factures.
+- Avoir : reprend `discount_type` et `discount_value` de la facture (avant : toujours `none`, 0).
+- `contracts.total_budget` et `contracts.total_invoiced` : sommes de HT nets. `invoices.amount_paid` posé par « Marquer payée » : TTC net.
+- PDF d'un document remisé : lignes « Total HT avant remise », « Remise globale », TVA nette par taux avec sa base nette. Ventilation du PDF et du XML : un taux positif à TVA nulle n'est plus omis.
 - Factur-X : BG-20 par taux, BT-107 présent, BT-109 différent de BT-106 pour un document remisé.
 - Front : `DocumentTotals.vatByRate` décrit des montants après remise (avant : avant remise) ; utilisé par `Totals`, les écrans de devis, factures, documents d'exécution et les aperçus `/kit`.
 
 ## Zones critiques concernées
-Montants et TVA : `services/quotes.py`, `invoices.py`, `executions.py`, `frontend/src/lib/money.ts` (et `documentLines.ts` si touché). Facture électronique : `services/pdf.py`. Lecture seule : `contracts.py` (sommes de HT). Chaque commit qui en touche une contient un test, sauf dérogation motivée par CA8.2 comme au sujet A.
+Montants et TVA : `services/quotes.py`, `invoices.py`, `executions.py`, `frontend/src/lib/money.ts` (et `documentLines.ts` si touché). Facture électronique : `services/pdf.py`. Lecture seule : `contracts.py` (sommes de HT). Chaque commit qui en touche une contient un test, sauf dérogation motivée par CA8.2 comme aux sujets A, C, D et E.
 
 ## Specs de référence concernées (clôture)
-Il n'existe pas de spec de référence propre aux devis ni aux factures : leurs règles de calcul vivent dans 02 et 19.
-- `docs/Agent/02 - Base de Données.md` : sens de `subtotal_ht`, `total_vat`, `total_ttc` de `quotes`, `invoices` (et `execution_documents` en 18) ; bornes de `discount_value`.
+- `docs/Agent/02 - Base de Données.md` : sens de `subtotal_ht`, `total_vat`, `total_ttc` de `quotes`, `invoices` (et `execution_documents`) ; bornes de `discount_value`.
+- `docs/Agent/06 - Facturation Électronique.md` : gabarit XML (BG-20, BT-107, BT-109, ventilation), mention de RB1 et RB2 restés ouverts.
 - `docs/Agent/19 - Refonte UI.md` §8 (formule de TVA unique) et §9 (écart « remise globale » clos).
-- `docs/Agent/18 - Documents d'Execution.md` : totaux, section « Facturation d'un document d'exécution » (ligne 243), refus de CA4.5 et CA4.6.
-- `docs/Agent/06 - Facturation Électronique.md` : gabarit XML (BG-20, BT-107, BT-109).
-- `docs/Agent/03 - Interface Utilisateur.md` : règles de saisie de la remise globale (ligne 181).
-- `docs/Agent/19e` point 8 (clos), `19a` point 74 et `19b` point 47 (inchangés sauf mention de la règle), `15 - Contrats & Situations.md` (budget en HT net), `00 - Contexte Implémenté.md` si elle décrit les totaux.
+- `docs/Agent/19a` point 76 (récapitulatif du devis) et `19b` point 49 (récapitulatif de la facture) : règle de remise et ventilation après remise ; points 74 et 47 (saisie de la remise, messages).
+- `docs/Agent/18 - Documents d'Execution.md` : totaux, section « Facturation d'un document d'exécution », refus de CA4.5 et CA4.6.
+- `docs/Agent/03 - Interface Utilisateur.md` : règles de saisie de la remise globale.
+- `docs/Agent/19e` point 8 (clos), `15 - Contrats & Situations.md` (budget en HT net), `00 - Contexte Implémenté.md` si elle décrit les totaux.
 - Fiche du projet (sections 6 et 7), `docs/usine/TABLEAU.md`.
 
-## Documents déjà enregistrés (critère 4)
+## Documents déjà enregistrés
+Lecture seule du serveur de test le 2026-12-14 (transaction READ ONLY, par l'exploitant, résultat au tableau, « Fait ») : une seule organisation ; 0 devis, facture ou avoir avec une remise globale non nulle ; 0 document d'exécution ; 0 contrat. Aucun document existant n'a donc des totaux qui contredisent la règle : rien à corriger, aucune migration, et aucun affichage particulier pour des documents « d'avant la correction ».
 
-**Faux aujourd'hui, à coup sûr**, au regard de la décision du 2026-12-11 : tout devis, facture ou document d'exécution dont `discount_type <> 'none'` et `discount_value <> 0`. Ses totaux enregistrés valent la somme des lignes ; son écran (devis, facture) montre un autre TTC ; son PDF imprime une remise qu'il ne retire pas.
-
-**Factures validées qui peuvent être fausses** (non brouillon, non avoir, remise non nulle) : le document légal remis au client est le PDF, qui affiche « Total HT », « Remise », la TVA sans remise et le TTC sans remise. Deux risques : la remise convenue n'a pas été accordée (client surfacturé de la remise et de sa TVA), ou le client a payé le montant net vu ailleurs alors que « Marquer payée » a enregistré `amount_paid` = TTC sans remise. Leur Factur-X, lui, est cohérent avec la base (sans remise). Les avoirs existants sont l'opposé des totaux enregistrés de leur facture : cohérents avec elle. Une remise fixe recopiée sur plusieurs factures n'a pas pu fausser davantage (jamais déduite).
-
-**Brouillons anciens remisés** : recalculés à leur prochain enregistrement par l'utilisateur (l'écran renvoie toujours les lignes) ; un brouillon validé sans être réenregistré garderait ses totaux sans remise.
-
-**Situations validées portant une remise fixe** : ne pourront plus être facturées (CA4.5) tant que Q3 n'est pas tranchée.
-
-**À lire sur le serveur, en lecture seule, pour trancher Q2** (non lancé ; aucun nom de client affiché) :
+Précaution avant le déploiement (qui n'est pas dans ce sujet) : le serveur de test reste utilisable d'ici là. Avant de déployer ce sujet, l'exploitant relit en lecture seule :
 
 ```sql
--- 1. Documents portant une remise globale, par sorte de document, statut et sorte de remise
-SELECT 'devis' AS doc, status::text, discount_type::text, COUNT(*) FROM quotes
- WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2, 3
+SELECT 'devis' AS doc, status::text, COUNT(*) FROM quotes
+ WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2
 UNION ALL
-SELECT CASE WHEN is_credit_note THEN 'avoir' ELSE 'facture' END, status::text, discount_type::text, COUNT(*) FROM invoices
- WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2, 3
+SELECT CASE WHEN is_credit_note THEN 'avoir' ELSE 'facture' END, status::text, COUNT(*) FROM invoices
+ WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2
 UNION ALL
-SELECT 'execution_' || exec_type, status::text, discount_type::text, COUNT(*) FROM execution_documents
- WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2, 3
-ORDER BY 1, 2, 3;
-
--- 2. Factures et avoirs remisés : totaux enregistrés, somme des lignes, paiement
-SELECT i.organization_id, COALESCE(i.number, i.proforma_number) AS numero, i.status, i.is_credit_note,
-       i.discount_type, i.discount_value, i.subtotal_ht, i.total_vat, i.total_ttc, i.amount_paid,
-       COALESCE(SUM(il.total_ht), 0) AS somme_ht_lignes,
-       i.subtotal_ht = COALESCE(SUM(il.total_ht), 0) AS remise_non_deduite,
-       i.execution_document_id IS NOT NULL AS issue_d_un_document_d_execution
-FROM invoices i LEFT JOIN invoice_lines il ON il.invoice_id = i.id
-WHERE i.discount_type::text <> 'none' AND i.discount_value <> 0
-GROUP BY i.id
-ORDER BY i.organization_id, i.status, numero;
-
--- 3. Remises fixes sur des situations, ou sur des documents déjà facturés en plusieurs factures
-SELECT ed.organization_id, ed.number, ed.exec_type, ed.status, ed.discount_value,
-       (SELECT COUNT(*) FROM invoices inv WHERE inv.execution_document_id = ed.id) AS factures
-FROM execution_documents ed
-WHERE ed.discount_type = 'fixed' AND ed.discount_value <> 0
-  AND (ed.exec_type = 'progress'
-       OR (SELECT COUNT(*) FROM invoices inv WHERE inv.execution_document_id = ed.id) > 1);
-
--- 4. Sortes de remise réellement présentes sur les documents d'exécution (aucune borne aujourd'hui)
-SELECT discount_type, COUNT(*) FROM execution_documents GROUP BY 1;
-
--- 5. Contrats dont le budget compte un devis accepté remisé
-SELECT q.organization_id, q.contract_id, COUNT(*) FROM quotes q
-WHERE q.status::text = 'accepted' AND q.contract_id IS NOT NULL
-  AND q.discount_type::text <> 'none' AND q.discount_value <> 0
-GROUP BY 1, 2;
+SELECT 'execution_' || exec_type, status::text, COUNT(*) FROM execution_documents
+ WHERE discount_type::text <> 'none' AND discount_value <> 0 GROUP BY 1, 2;
 ```
 
-Lecture : si la requête 1 ne renvoie aucune ligne, Q2 est close (rien d'ancien n'est remisé). La requête 2 donne les factures validées concernées (`remise_non_deduite` vrai) et, par `amount_paid`, celles déjà marquées payées au TTC sans remise. La requête 3 dit si CA4.5 bloque une situation réelle. La requête 4 dit si des sortes de remise inconnues existent (elles seraient refusées au prochain `PATCH`). La requête 5 dit quels budgets de contrat comptent un HT sans remise.
+Vide : déployer. Non vide : ne pas déployer, revenir à l'analyste (une facture validée remisée enregistrée avant la correction aurait des totaux sans remise, que l'écran recalculé contredirait).
 
 ## Décisions prises pour Emmanuel
-- **D1. Un seul sujet, découpé en tâches** (pas en deux fonctionnalités) : T1 tests backend rouges (un commit de tests seuls) ; T2 règle de calcul backend, unique, et devis, factures, avoirs ; T3 documents d'exécution et facture issue ; T4 PDF et Factur-X ; T5 écran (`money.ts`, `validation.ts`, `Totals`, écrans) et vitest. Raison : séparer PDF et Factur-X dans une seconde fonctionnalité laisserait un état intermédiaire pire qu'aujourd'hui (le PDF calculerait la remise sur un HT déjà net). Rien n'est déployé avant la fin des cinq tâches.
-- **D2. Documents sans remise** : strictement inchangés (règle 3, CA1.7, CA6.3).
+- **D1. Un seul sujet, découpé en tâches** : T1 tests rouges (un commit de tests seuls, backend et vitest) ; T2 règle de calcul backend, unique, et devis, factures, avoirs ; T3 documents d'exécution et facture issue ; T4 PDF et Factur-X ; T5 écran (`money.ts`, `validation.ts`, `Totals`, écrans) et vitest. Rien n'est déployé avant la fin des cinq tâches.
+- **D2. Documents sans remise** : inchangés, sauf un taux positif à TVA nulle qui reste dans la ventilation (règle 8, cas rare : ligne à 0,00 ou de quelques centimes).
 - **D3. Taux de reliquat d'une remise fixe** : le taux de plus grande base, à égalité le plus élevé. Raison : règle déterministe, reste d'arrondi porté par la plus grosse base, où il pèse le moins.
-- **D4. Bornes** : remise fixe au plus égale au HT des lignes, 2 décimales au plus, refus serveur et écran. Raison : sans elles, un document à totaux négatifs ou des totaux différents entre écran (valeur saisie) et base (valeur arrondie par la colonne).
-- **D5. Remise fixe sur une situation et remise sur `by_origin` à plusieurs factures : refusées** plutôt que répétées ou réparties selon une règle inventée. Aucune facture fausse ne peut sortir ; la vraie règle est Q3.
-- **D6. Avoir** = opposé exact de la facture, remise comprise ; avoir d'une facture ancienne : comportement actuel.
-- **D7. Documents anciens** : rien recalculé ni réécrit ; PDF et Factur-X inchangés ; à l'écran, un document ancien non modifiable affiche ses montants enregistrés (ceux de son PDF) avec une mention, au lieu de montants recalculés qui ne sont ceux d'aucun document légal. Les brouillons anciens suivent la nouvelle règle au prochain enregistrement.
+- **D4. Bornes et messages** : remise fixe au plus égale au HT des lignes, pourcentage de 0 à 100, 2 décimales au plus, jamais négative ; refus 422 par le serveur et message sous le champ à l'écran, mêmes textes français.
+- **D5. Remise fixe sur une situation et remise sur `by_origin` à plusieurs factures : refusées** plutôt que répétées ou réparties selon une règle inventée (Q3).
+- **D6. Avoir** = opposé exact de la facture, remise comprise.
+- **D7. Pas de traitement des documents anciens** : la lecture du 2026-12-14 n'en trouve aucun ; une relecture avant déploiement le confirme. Retiré par rapport à la première version de la spec : la mention « remise non déduite » à l'écran et les quatre autres requêtes de lecture.
 - **D8. Aucune colonne nouvelle** : la ventilation après remise se recalcule par la même règle (règle 7).
-- **D9. Tests** : les tests backend du sujet A (`test_progress_vat.py`) et `test_executions.py` ne sont pas modifiés ; les tests vitest de l'ancienne règle de remise sont remplacés (CA3.2). Les parcours de test passent par `POST /executions/{id}/invoice` et `accept_quote`, pas par `invoice_quote` (identifiant d'utilisateur nul, R2 du sujet A).
+- **D9. Tests** : `test_progress_vat.py`, `test_progress_cumulative.py` et `test_executions.py` ne sont pas modifiés ; les assertions vitest de l'ancienne règle sont remplacées dans le commit rouge (CA8.1). Les parcours de test passent par `POST /executions/{id}/invoice` et `accept_quote`, pas par `invoice_quote` (R2 du sujet A).
+- **D10. Base par taux sur le PDF d'un document remisé** : chaque ligne de TVA porte la base nette du taux. Raison : art. 242 nonies A (total HT et taxe par taux) ; après une remise globale la base d'un taux ne se lit plus dans les lignes. Limité aux documents remisés pour ne changer aucun PDF sans remise (RB7 au tableau).
+- **D11. BG-20 minimale** : montant, catégorie, taux, motif « Remise globale » ; base (BT-93) et pourcentage (BT-94) non renseignés, facultatifs, pour ne pas ajouter de contrôle de cohérence.
+- **D12. Taux 0 % et avoirs dans le Factur-X** : la BG-20 d'un taux reprend la catégorie de ses lignes ; les avoirs gardent leurs signes négatifs ; RB1 et RB2 ne sont pas touchés (voir « Conformité »).
 
 ## Questions
 
 ### Bloquantes
-- **Q1. Règle de calcul d'une remise globale (montant légal).** La formule de l'écran ne peut pas servir telle quelle : une remise fixe n'y réduit pas la TVA (TVA trop élevée, contraire au CGI art. 267 II 2°), et une remise en pourcentage n'y est pas ventilée par taux (impossible à décrire en Factur-X EN 16931, écarts d'un centime sur les cas B1, B4, B14). **Réponse par défaut : la règle de « Comportement attendu »** (remise répartie par taux, au prorata pour un montant fixe avec reliquat sur la plus grosse base ; TVA de chaque taux = arrondi(base nette x taux), conforme à BR-CO-17). Autre possibilité : TVA de chaque taux = arrondi(TVA des lignes du taux x (1 - p / 100)), plus proche du calcul ligne à ligne, mais qui peut s'écarter d'un centime de BR-CO-17 (cas B14 : 17.89 au lieu de 17.88). Conséquence visible dans les deux cas : sur un document à plusieurs taux, le TTC affiché peut bouger d'un centime par rapport à l'écran actuel.
+Aucune.
 
-### Non bloquantes (réponse par défaut retenue, à porter au tableau)
-- **Q2. Documents existants remisés** : les corriger ? Réponse par défaut : rien tant que les requêtes ci-dessus n'ont pas été lues (par l'orchestrateur ou l'exploitant, en lecture seule). Si la requête 1 est vide, close. Sinon, Emmanuel décide pour chaque facture validée : laisser, ou émettre un avoir puis une facture juste (une facture validée ne se modifie pas) ; pour les devis et brouillons : les réenregistrer depuis l'écran. Toute correction automatique serait un sujet séparé avec retour arrière.
-- **Q3. Remise fixe sur un marché facturé par situations, et sur une facturation `by_origin`** : quelle répartition ? (au prorata de l'avancement de chaque situation, en une fois sur la première ou la dernière facture, convertie en pourcentage du marché...). Réponse par défaut : refus (D5) jusqu'à décision.
-- **Q4 (R5). TVA par taux des documents sans remise** : garder la somme des TVA de ligne, ou passer à arrondi(base du taux x taux) comme BR-CO-17 ? Réponse par défaut : garder (aucun montant existant ne bouge) ; vérifier sur un validateur EN 16931 officiel si l'écart d'un centime est toléré, puis décider.
+### Tranchées
+- **Q1. Règle de calcul d'une remise globale (montant légal)** : tranchée par Emmanuel le 2026-12-13 : « Il faut respecter les regles de compta en france. » puis « Remise sur ht avant calcul de la tva !! ». Règle retenue : celle de « Comportement attendu » (remise répartie par taux, au prorata pour un montant fixe avec reliquat sur la plus grosse base ; TVA de chaque taux = arrondi(base nette x taux)). Conséquence visible : sur un document à plusieurs taux, le TTC affiché peut bouger d'un centime par rapport à l'écran actuel (B1, B4, B14), et une remise en montant fixe réduit maintenant la TVA (B0 : TTC 1 080,00 au lieu de 1 100,00 à l'écran actuel).
+- **Q2. Documents existants remisés** : close par la lecture du 2026-12-14 (aucun), sous réserve de la relecture avant déploiement.
+
+### Non bloquantes (réponse par défaut retenue, au tableau)
+- **Q3. Remise en montant sur un chantier facturé par situations, ou sur une facturation qui produit plusieurs factures** : exemple, un marché de 10 000 € HT avec une remise de 500 € facturé en trois situations. Faut-il déduire 500 € de la première facture, répartir au prorata de chaque situation, ou convertir la remise en pourcentage du marché (5 %) ? Réponse par défaut : refusé (D5) jusqu'à décision.
+- **Q4. TVA par taux des documents sans remise** : garder la somme des TVA de ligne, ou passer à arrondi(base du taux x taux) comme BR-CO-17 ? Réponse par défaut : garder (aucun montant existant ne bouge) ; vérifier au validateur EN 16931 officiel si l'écart d'un centime est toléré, puis décider.
+- **Q5. Factur-X des documents avec une ligne à TVA 0 %** (RB1) : refusé par un contrôle officiel, avec ou sans remise. Le corriger juste après ce sujet ? Réponse par défaut : oui, sujet suivant, voie complète (il faut choisir pour chaque usage du taux 0 % la catégorie et le motif d'exonération imprimé sur la facture).
 
 ## Relevés hors périmètre (pour le tableau)
-- **RB1. Factur-X et TVA à 0 %** : toute ligne porte la catégorie `S` (`pdf.py` lignes 638 et 762), interdite à taux nul (BR-S-05) ; `_compute_vat_breakdown` omet tout taux dont la TVA totale est nulle (ligne 407), donc la base d'une ligne à 0 % n'apparaît dans aucune ventilation BG-23. Le Factur-X d'une facture avec une ligne à 0 % est probablement invalide aujourd'hui. Zone « facture électronique ». Lu dans le code, non passé au validateur.
+- **RB1. Factur-X et TVA à 0 %** : toute ligne porte la catégorie `S` (`pdf.py` lignes 638 et 762), interdite à taux nul (BR-S-05) ; le taux 0 % est omis de la ventilation BG-23 (ligne 407). Le Factur-X d'une facture avec une ligne à 0 % est probablement invalide aujourd'hui. Zone « facture électronique ». Lu dans le code, non passé au validateur.
 - **RB2. Avoir en Factur-X** : type 381 avec des quantités et des montants négatifs ; la convention EN 16931 d'un avoir 381 est en montants positifs. À vérifier au validateur, zone « facture électronique ».
-- **RB3. Remise perdue** par `create_from_execution` et `create_from_contract` (voir « Hors périmètre »).
-- **RB4. `invoice_execution`** : une ligne à quantité négative est facturée avec la quantité 1 (`quantity=qty if qty > 0 else Decimal("1")`, ligne 1025) ; le mode `by_lot` est accepté par le schéma mais traité comme `global` (pas de `lot_label`).
-- **RB5. Code mort** : `_create_invoice_from_quote` (`quotes.py` lignes 663 à 720) n'est appelé nulle part.
-- **RB6. `ExecutionCreate.discount_type`** sans motif de validation (corrigé par CA1.6 pour les documents d'exécution, signalé pour mémoire).
+- **RB3. Remise perdue** par `create_from_execution` et `create_from_contract`.
+- **RB4. `invoice_execution`** : une ligne à quantité négative est facturée avec la quantité 1 (`quantity=qty if qty > 0 else Decimal("1")`) ; le mode `by_lot` est accepté par le schéma mais traité comme `global`.
+- **RB5. Code mort** : `_create_invoice_from_quote` (`quotes.py`) n'est appelé nulle part.
+- **RB6. `ExecutionCreate.discount_type`** sans motif de validation (corrigé par CA1.6, pour mémoire).
+- **RB7. PDF sans base par taux** : un document sans remise à plusieurs taux n'imprime pas le total HT de chaque taux (art. 242 nonies A) ; le taux 0 % n'apparaît dans aucune ventilation du PDF (lié à RB1).
 
 ## Journal
-- 2026-12-12 : création (usine-analyste), d'après la demande d'Emmanuel du 2026-12-12 (sujet B) transmise par l'orchestrateur, sa décision du 2026-12-11, le relevé R5 du sujet A et le code de `beta` à `aa9d628`. Décisions D1 à D9 prises sans validation préalable, selon le cadre de la demande. Statut « en attente du propriétaire » à cause de Q1 (montant légal) ; si Emmanuel retient la réponse par défaut, la spec passe à « prête » sans autre changement.
+- 2026-12-12 : création (usine-analyste), d'après la demande d'Emmanuel du 2026-12-12 (sujet B) transmise par l'orchestrateur, sa décision du 2026-12-11, le relevé R5 du sujet A et le code de `beta` à `aa9d628`. Décisions D1 à D9. Statut « en attente du propriétaire » à cause de Q1.
+- 2026-12-14 : Q1 tranchée par Emmanuel (2026-12-13, réponse par défaut retenue), demande reprise le 2026-12-14 transmise par l'orchestrateur ; statut « prête ». Ajouts : exemple de référence B0 (1 000 / 100 / 20 %), cas B12b, B17 à B20 (remise nulle, trois taux en montant et en pourcentage, avoir à trois taux), section « Conformité » (CGI, art. 242 nonies A, EN 16931, RB1 et RB2), règle 8 (taux positif à TVA nulle gardé dans la ventilation), messages et code des refus, base par taux sur le PDF remisé (D10), BG-20 minimale (D11, D12), critère de croisement des quatre (CA6.5), commit rouge avec tests vitest (CA8). CA5 réécrit d'après la lecture du serveur du 2026-12-14 (aucun document remisé) : retrait de l'affichage des documents anciens et des requêtes de Q2, ajout d'une relecture avant déploiement. Q5 ajoutée (RB1). Décidé par l'analyste, sur la demande d'Emmanuel d'avancer sans validation préalable.
