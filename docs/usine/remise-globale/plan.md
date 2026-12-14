@@ -42,7 +42,10 @@ DISCOUNT_NEGATIVE = "La remise globale ne peut pas être négative."
 DISCOUNT_DECIMALS = "La remise globale a au plus 2 décimales."
 DISCOUNT_PERCENT_RANGE = "La remise globale en pourcentage doit être comprise entre 0 et 100."
 DISCOUNT_ABOVE_LINES = "La remise globale ne peut pas dépasser le total HT des lignes."
-DISCOUNT_NOT_SPLITTABLE = "Une remise globale en montant ne peut pas être répartie sur plusieurs factures."
+DISCOUNT_FIXED_ON_PROGRESS = (
+    "Une remise globale en montant n'est pas acceptée sur une situation : elle serait déduite à chaque situation."
+)
+DISCOUNT_NOT_SPLITTABLE = "Une remise globale ne peut pas être répartie sur plusieurs factures."
 
 @dataclass(frozen=True)
 class RateTotals:
@@ -100,14 +103,18 @@ Comportement des services (aucune signature publique ne change) :
   de ligne (`_progress_invoice_amounts` pour une situation, `total_ht` / `total_vat` sinon) passés à
   `compute_document_totals`. Sans remise : sommes identiques à aujourd'hui (`test_progress_vat.py`,
   `test_progress_cumulative.py`, `test_executions.py` inchangés).
-- `create_execution` : `check_global_discount` sur B du document, puis refus `DISCOUNT_NOT_SPLITTABLE` si
-  `exec_type == "progress"`, type `fixed` et valeur non nulle, avant `_next_number`. `duplicate_execution`,
-  `create_from_quote` (donc `accept_quote`) passent par là.
+- `create_execution` : `check_global_discount` sur B du document, puis refus `DISCOUNT_FIXED_ON_PROGRESS` si
+  `exec_type == "progress"`, type `fixed` et valeur non nulle, avant `_next_number` (aucun numéro SA consommé).
+  `duplicate_execution`, `create_from_quote` (route `from-quote` et `accept_quote`) passent par là. Dans
+  `accept_quote`, l'`UPDATE` du statut et `_update_contract_budget` précèdent l'appel : le refus remonte sans
+  `commit`, et c'est l'annulation de la transaction (`get_db` pour une route) qui rend au devis son statut, son
+  `accepted_at` et au contrat son budget (D17). Aucun changement de `quotes.py` pour cela.
 - `update_execution` : même règle de recalcul que les devis (lignes ou remise changées, lignes enregistrées relues
   sinon), mêmes refus, avant toute écriture.
-- `invoice_execution` : après le 409 de statut et avant toute création, refus `DISCOUNT_NOT_SPLITTABLE` si situation
-  à remise fixe non nulle, ou si la remise est non nulle (pourcentage ou montant) et que le regroupement `by_origin`
-  donne plus d'un groupe ayant une ligne facturable. Rien d'autre ne change (la remise est recopiée sur la facture,
+- `invoice_execution` : après le 409 de statut et avant toute création, dans cet ordre : d'abord la situation à
+  remise fixe non nulle (`DISCOUNT_FIXED_ON_PROGRESS`, rendu même si le second cas se présente aussi), puis remise non
+  nulle (pourcentage ou montant) avec un regroupement `by_origin` qui donne plus d'un groupe ayant une ligne
+  facturable (`DISCOUNT_NOT_SPLITTABLE`). Aucune écriture avant ces refus : le document reste `validated`. Rien d'autre ne change (la remise est recopiée sur la facture,
   qui la calcule par la même règle).
 
 ### Backend - `backend/app/services/pdf.py` et `templates/pdf/base.html`
@@ -116,7 +123,7 @@ Points d'entrée **figés par T1** (les tests les remplacent par des doubles, il
 appelés autrement que par le global du module) :
 - `_render_pdf(template_name: str, context: dict) -> bytes`, appelé par `generate_invoice_pdf` et `generate_quote_pdf` ;
 - `_embed_facturx(pdf_bytes: bytes, xml_bytes: bytes, *, level: str = "en16931") -> bytes`, idem ;
-- `_jinja_env` (environnement du gabarit) ; clé de contexte `remaining` (reste à payer) ;
+- `_jinja_env` (environnement du gabarit) ;
 - gabarit : chaque ligne du bloc des totaux est un `<tr>` de classe contenant `totals-row`, dans la
   `table.totals-table`, avec une cellule `td.totals-label` et une cellule `td.totals-value`.
 
@@ -129,7 +136,8 @@ Lignes du bloc des totaux (texte des cellules, espaces insécables lus comme des
 
 Montants au format de `_fmt_currency` (« 1 080,00 € », négatif « -19,33 € ») ; taux et pourcentage en français sans
 zéros inutiles (« 20 », « 5,5 », « 12,5 »). Avoir remisé : la ligne de remise porte l'opposé (« 19,33 € »).
-Le taux 0 % reste absent de la ventilation du PDF et de la BG-23 (RB1).
+Le taux 0 % reste absent de la ventilation du PDF et de la BG-23 (RB1). Aucune ligne de reste à payer n'est
+imprimée (D14) : le reste à payer n'est vérifié que dans le Factur-X (BT-115 = TTC - déjà payé).
 
 Interne, libre pour T5 : `_compute_vat_breakdown(lines, discount_type, discount_value)` (filtre : taux > 0, au lieu
 de TVA non nulle), libellés précalculés dans le contexte, `_build_document_xml(..., *, type_code, totals:
@@ -190,15 +198,19 @@ B13, B17a, B17b, et B10 sans ligne). Montants en chaînes, jamais en nombres.
   après remise, `discount` = R_t, présent seulement si la remise s'applique (les tests existants sans remise restent
   justes). `calcProgressTotals(lines, discountType: GlobalDiscountType = 'none', discountValue = '')`.
 - `lib/validation.ts` : `globalDiscountError(type: GlobalDiscountType, value: string, linesHT: number): string | null`
-  (`linesHT` = HT des lignes avant remise, signé ; mêmes messages et même ordre que le serveur ; vide accepté ;
-  illisible : message « comprise entre 0 et 100 » en pourcentage, « négative » en montant, comme aujourd'hui).
+  (`linesHT` = HT des lignes avant remise, signé ; mêmes messages et même ordre que le serveur ; vide accepté,
+  lu comme 0 ; saisie illisible, en pourcentage comme en montant : « La remise globale doit être un nombre. »,
+  contrôlé en premier ; le serveur ne la voit jamais, Pydantic refusant un `Decimal` illisible).
   `documentErrors(input)` reçoit `linesHT?: number` (absent = 0, donc toute remise en montant non nulle refusée).
 - `QuoteOverlay.tsx`, `InvoiceOverlay.tsx` : totaux calculés une fois, `linesHT = subtotalHT + discountAmount` passé à
   `documentErrors`. `Totals.tsx` : inchangé (il affiche déjà B, remise, TVA par taux sur sa base).
 - `lib/executions.ts` : `executionTotals(form: ExecutionForm | null, detail: ExecutionDetail | undefined, readOnly:
   boolean): { totals: DocumentTotals; discount: { type: GlobalDiscountType; value: string } }` : situation =
-  `calcProgressTotals` avec la remise du document ; lecture seule = HT, TVA, TTC enregistrés et remise recalculée ;
-  sinon `calcTotals` avec la remise du document ; création = `none`. `ExecutionOverlay.tsx` l'utilise et passe
+  `calcProgressTotals` avec la remise du document ; lecture seule = HT, TVA, TTC enregistrés, et `discountAmount`
+  et `vatByRate` recalculés par `calcTotals` depuis les lignes et la remise enregistrées (règle 7 : la ventilation
+  après remise n'est pas en base ; plus de `vatByRate: {}` comme aujourd'hui) ; sinon `calcTotals` avec la remise du
+  document ; création = `none`. Le Suivi n'affiche pas la ventilation (`showVatBreakdown` reste faux, comme
+  aujourd'hui) : il affiche B, la remise, le HT, la TVA et le TTC. `ExecutionOverlay.tsx` l'utilise et passe
   `discount` à `DocumentSummarySection`.
 
 ## Tâches
@@ -220,7 +232,8 @@ Ordre : la preuve, l'écran (le job `frontend` redevient vert), le calcul backen
   - `frontend/src/lib/validation.test.ts` : `describe('globalDiscountError (Z2)')` réécrit par
     `const discountRule = globalDiscountError as (type: GlobalDiscountType, value: string, linesHT: number) => string | null`
     (la fonction actuelle a deux paramètres : la conversion compile avant et après T2, le rouge vient des assertions,
-    pas de `tsc`) : cas à `error` du JSON avec `linesHT` = `calcTotals(lignes, 'none', '').subtotalHT` ; acceptés :
+    pas de `tsc`) : cas à `error` du JSON avec `linesHT` = `calcTotals(lignes, 'none', '').subtotalHT` ; saisie
+    illisible (« abc », « 1,2,3 ») en pourcentage et en montant : « La remise globale doit être un nombre. » ; acceptés :
     100 %, montant = |B| (facture et avoir), « 10,50 », « 10.500 », vide, type `none` ; `test_remise_globale_fixe_negative`
     de `documentErrors` attend le nouveau message ; la constante `FIXED` disparaît ;
   - `backend/tests/global_discount_support.py` (nouveau, non collecté) : lecture du JSON en `Decimal`, fixture
@@ -233,13 +246,22 @@ Ordre : la preuve, l'écran (le job `frontend` redevient vert), le calcul backen
   - `backend/tests/test_global_discount_documents.py` (nouveau, `main_client` + `db`) : CA1.1 (devis, `parametrize`
     sur les cas à `expected` sans `credit_note_of`), CA1.2 (factures, idem), CA1.3, CA1.4, CA1.5, CA1.6 (devis et
     factures, `POST` et `PATCH` : R1, B12b, R2, B11, B12 ; code, `detail` exact, ligne et nombre de documents inchangés),
-    CA2.1 (B1, B2, B18 -> B15, B16, B20), CA2.2 (voir écart 1), CA5.1, CA5.2 ;
+    CA2.1 (B1, B2, B18 -> B15, B16, B20), CA2.2 (`PATCH` sans lignes renvoyant la remise inchangée, puis `PATCH` de `notes`, D13), CA5.1, CA5.2 ;
   - `backend/tests/test_global_discount_executions.py` (nouveau) : CA1.6 des documents d'exécution (mêmes refus,
     `discount_type = "foo"`), CA4.1 (`order`, `delivery`, `work_report`), CA4.2 (situation autonome, lignes du cas
     « Plusieurs taux » du sujet A à 100 %, remise 10 % : 1732.35 / 214.46 / 1946.81, remise 192.48), CA4.3, CA4.4,
-    CA4.5 (création, duplication d'une situation insérée, `PATCH`, facturation d'une situation `validated` insérée :
-    422, aucune facture, statut inchangé), CA4.6 (deux `source_quote_id` : 422, aucune facture ; un seul : égal à
-    `global`), CA4.7 (`POST /quotes/{id}/accept`) ;
+    CA4.5, message de la situation exact dans chaque test : création `POST /executions`, création
+    `POST /executions/from-quote/{id}` (`exec_type = progress`) depuis un devis à remise fixe, duplication d'une
+    situation insérée, `PATCH` ; 422, nombre de documents et dernier numéro SA inchangés ; facturation d'une
+    situation `validated` insérée à remise fixe et à lignes de deux `source_quote_id` en `by_origin` : message de la
+    situation (priorité), aucune facture, statut `validated` ; acceptation par appel direct du service
+    `accept_quote(org_id, quote_id, db, exec_type="progress")` sur la session `db` (devis `sent` à remise fixe, lié
+    à un contrat inséré avec un budget non nul) : `HTTPException` 422 et message, puis `await db.rollback()` (ce que
+    fait `get_db`), puis relecture : statut `sent`, `accepted_at` nul, `contracts.total_budget` inchangé, aucun
+    document d'exécution ; CA4.6 en trois tests : remise 10 % puis remise 20.00 € sur un document à lignes de deux
+    `source_quote_id` en `by_origin` : 422, message « Une remise globale ne peut pas être répartie sur plusieurs
+    factures. », aucune facture, document `validated` ; un seul `source_quote_id` : égal au mode `global` ; CA4.7
+    (`POST /quotes/{id}/accept`) ;
   - `backend/tests/test_global_discount_pdf.py` (nouveau) : CA6.1 et CA6.2 (facture validée, avoir brouillon, devis,
     pour B0, B2, B14, B18 ; B6 et B7 : taux positifs à 0,00 ; B1 et B8 : totaux et BG-20 seulement ; ordre des
     éléments du schéma), CA6.3 (B13, B17a, B17b inchangés ; lignes de B9 sans remise : taux 20 à 0,00), CA6.5 (B18 et
@@ -248,7 +270,7 @@ Ordre : la preuve, l'écran (le job `frontend` redevient vert), le calcul backen
     `fitz` ; montants cherchés sans tenir compte de la casse).
 - Résultat attendu sur ce SHA, à lire test par test dans les journaux :
   - `frontend` rouge, sur des assertions : cas à remise et à ligne (B0 à B9, B14 à B16, B18 à B20 ; B3 et B9 par la
-    ventilation), B11, B12, B12b, R1, R2, les deux remplacements, CA6.5 écran. Verts : B10, B13, B17a, B17b. `tsc` et
+    ventilation), B11, B12, B12b, R1, R2, les deux remplacements, CA6.5 écran, saisie illisible. Verts : B10, B13, B17a, B17b. `tsc` et
     `build` verts.
   - `backend` rouge, sur des montants, des codes 422, des messages ou des valeurs PDF/XML : CA1.1 et CA1.2 (B0 à B8,
     B14, B18, B19), CA1.3, CA1.4, CA1.5, CA1.6, CA2.1, CA4.1 à CA4.7, CA5.1 (`amount_paid` 172.75 au lieu de 115.16),
@@ -257,7 +279,7 @@ Ordre : la preuve, l'écran (le job `frontend` redevient vert), le calcul backen
   - Un rouge pour une autre raison (import, fixture, colonne oubliée dans un `INSERT`, 302 vers `/setup`, rendu ou
     polices du runner) se corrige **dans T1** par un nouveau commit de tests seuls, avant T2 ; le SHA rouge de référence
     est le dernier de T1. Si le test de fumée échoue faute de rendu possible sur le runner, il est retiré dans ce
-    commit et l'écart est noté (le PDF reste vérifié sur le HTML du vrai gabarit).
+    commit et le PDF réel est déclaré non vérifié dans la note (D15) ; le PDF reste vérifié sur le HTML du vrai gabarit.
 - Fait quand : exécution `Verification` terminée, deux jobs rouges avec exactement ces échecs ; numéro d'exécution,
   nombre d'échecs par job et liste dans la note de livraison (CA8.1). `usine.py verif` refusera ce SHA : attendu.
 - Taille : environ 330 lignes comptées (le JSON ; le reste est sous `backend/tests/` ou en `*.test.ts`).
@@ -339,36 +361,26 @@ C, D, E).
 - Calcul et contrôle backend dans `invoices.py` (zone critique existante) plutôt qu'un nouveau module hors barrière.
 - Recalcul des totaux seulement à l'écriture d'un brouillon dont les lignes ou la remise changent.
 - Contrôles dans l'ordre : négative, 2 décimales, pourcentage, montant ; « 10.500 » accepté (2 décimales
-  significatives) ; type `none` : valeur ignorée, aucun contrôle ; saisie illisible : message d'aujourd'hui.
+  significatives) ; type `none` : valeur ignorée, aucun contrôle.
+- Saisie illisible de la remise à l'écran (« abc ») : message propre, « La remise globale doit être un nombre. »,
+  plutôt que celui d'aujourd'hui (« ne peut pas être négative » pour un montant, qui serait faux). Texte nouveau, à
+  ajouter par l'analyste à la règle 2 et à la spec 03 à la clôture ; côté serveur, le refus reste celui de Pydantic.
 - Avoir : opposé des totaux enregistrés de la facture, remise recopiée.
-- `by_origin` : refus pour toute remise non nulle (pourcentage compris) dès que plus d'un groupe a une ligne
-  facturable, avec le message unique de la spec.
+- `invoice_execution` contrôle la situation à remise fixe avant le `by_origin` (message de la situation prioritaire,
+  règle 6).
 - PDF : libellé de TVA « TVA 20 % sur 66,67 € » pour un document remisé ; libellé d'aujourd'hui (« TVA 20.00% »)
   gardé sans remise pour ne changer aucun PDF sans remise.
 - Écran : `DocumentTotals` inchangé, `discount` du taux présent seulement quand la remise s'applique ; borne du
   montant passée par `linesHT` (absent = 0, donc refus plutôt que trou).
 - Tests T1 : la conversion de `globalDiscountError` vers sa signature future plutôt qu'un échec de `tsc` ; le PDF
   vérifié sur le HTML du vrai gabarit, plus un test de fumée sur le PDF réel.
-- Ordre : l'écran avant le backend (le job `frontend` redevient vert dès T2), écart de rangement par rapport à D1.
-- « Fichiers de test du sujet » de CA8.2 = les fichiers de T1 ; T6 ajoute ses tests dans `executions.test.ts`,
-  non touché par T1.
+- Ordre : l'écran avant le backend (le job `frontend` redevient vert dès T2).
+- T6 écrit ses tests dans `executions.test.ts`, que T1 ne touche pas (CA8.2).
 
-## Écarts avec la spec (à reporter par l'analyste)
+## Écarts avec la spec
 
-1. **CA2.2 irréalisable tel qu'écrit** : `InvoiceLineIn.quantity` exige `> 0` ; renvoyer les lignes d'un avoir
-   (quantité -1) répond 422 de Pydantic, avant et après le sujet. Le test passe par un `PATCH` qui renvoie
-   `discount_type` et `discount_value` inchangés (chemin de recalcul depuis les lignes enregistrées) puis un `PATCH`
-   de `notes` : totaux identiques. Défaut existant, hors sujet, au tableau : un avoir brouillon ne peut pas être
-   enregistré depuis l'écran avec ses lignes (RB8).
-2. **« Reste à payer » sur le PDF** : la règle 3 le cite, mais le PDF ne l'imprime pas aujourd'hui ; l'ajouter aux
-   seuls documents remisés serait incohérent, à tous changerait les PDF sans remise (contraire à CA6.3). Le plan le
-   vérifie dans le contexte (`remaining`) et le XML (BT-115), sans ligne imprimée. Recommandation : sujet séparé.
-3. **PDF vérifié sur le HTML rendu par le gabarit** (CA6 le permet : « contexte du gabarit ou texte du PDF ») ; un
-   seul test sur le PDF réel, retiré en T1 si le runner ne sait pas le rendre.
-4. **Message de refus `by_origin`** : « en montant » s'affiche aussi pour une remise en pourcentage (texte unique de
-   la règle 6).
-5. **Situation à remise fixe créée par `accept_quote` avec `exec_type = "progress"`** : refusée (422) et le devis
-   n'est pas accepté (annulation de la transaction par `get_db`) ; la spec ne cite pas ce chemin.
+Aucun. Les cinq écarts de la première version du plan sont absorbés par la spec (D13 à D17, CA2.2, CA4.5, CA4.6,
+CA6.1, CA8.2). Reste un texte nouveau à y ajouter à la clôture : le message de saisie illisible (décisions ci-dessus).
 
 ## Risques
 
