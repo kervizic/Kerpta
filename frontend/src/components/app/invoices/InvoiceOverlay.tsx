@@ -134,12 +134,14 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   }
 
   const title = !invoiceId ? 'Nouvelle facture' : readOnly ? 'Consulter la facture' : 'Modifier la facture'
+  const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
       ? documentErrors({
           lines: form.lines,
           discountType: form.discountType,
           discountValue: form.discountValue,
+          linesHT: totals.subtotalHT + totals.discountAmount,
           issueDate: form.issueDate,
           dueDate: form.dueDate,
         })
@@ -241,7 +243,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
           />
 
           <DocumentSummarySection
-            totals={calcTotals(form.lines, form.discountType, form.discountValue)}
+            totals={totals}
             discount={{ type: form.discountType, value: form.discountValue }}
             showVatBreakdown
           >

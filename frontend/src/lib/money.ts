@@ -9,17 +9,14 @@
  *
  * - HT ligne  = arrondi(quantite x PU x (1 - remise / 100))
  * - TVA ligne = arrondi(HT ligne x taux / 100)
- * - totaux    = sommes des lignes (aucun re-arrondi)
+ * - totaux    = sommes des lignes (aucun re-arrondi), puis remise globale
+ *   repartie par taux, TVA de chaque taux sur sa base remisee
+ *   (docs/usine/remise-globale/spec.md, regle de calcul)
  *
  * `arrondi` = demi-centime arrondi en s'eloignant de zero (ROUND_HALF_UP de
  * Python). Tout est calcule en entiers (BigInt) a partir de l'ecriture
  * decimale saisie : aucun flottant intermediaire, donc aucun centime perdu
  * (ex. 89,00 HT a 5,5 % -> 4,90 ; 0,35 HT a 10 % -> 0,04).
- *
- * Remise globale : le backend ne l'applique PAS aux totaux enregistres
- * (subtotal_ht, total_vat, total_ttc = sommes des lignes) ; le PDF affiche
- * une ligne de remise sans la deduire du TTC. Le front garde l'affichage
- * d'origine (remise deduite) : ecart signale, a arbitrer cote backend.
  */
 
 /** Taux de TVA francais proposes par defaut (repli quand /billing/vat-rates ne repond pas). */
@@ -37,10 +34,12 @@ export interface MoneyLine {
 export type GlobalDiscountType = 'none' | 'percent' | 'fixed'
 
 export interface VatBreakdown {
-  /** Base HT cumulee (somme des HT de ligne, avant remise globale). */
+  /** Base HT du taux, apres remise globale. */
   base: number
-  /** TVA cumulee (somme des TVA de ligne, avant remise globale). */
+  /** TVA du taux, apres remise globale. */
   vat: number
+  /** Part de la remise globale portee par le taux ; absente sans remise. */
+  discount?: number
 }
 
 export interface DocumentTotals {
@@ -200,7 +199,11 @@ export function calcProgressLine(line: ProgressLineInput): ProgressLineAmounts {
  * situation avec ces memes totaux (_calc_progress_line, _calc_document_totals),
  * egaux a ceux de la facture issue.
  */
-export function calcProgressTotals(lines: readonly ProgressLineInput[]): DocumentTotals {
+export function calcProgressTotals(
+  lines: readonly ProgressLineInput[],
+  discountType: GlobalDiscountType = 'none',
+  discountValue = '',
+): DocumentTotals {
   return calcTotals(
     lines.map((l) => ({
       quantity: '1',
@@ -208,52 +211,96 @@ export function calcProgressTotals(lines: readonly ProgressLineInput[]): Documen
       vat_rate: String(l.vat_rate ?? '0'),
       discount_percent: '0',
     })),
-    'none',
-    '',
+    discountType,
+    discountValue,
   )
 }
 
 // ── Totaux ───────────────────────────────────────────────────────────────────
 
 /**
- * Totaux du document : sommes exactes des lignes. Remise globale (affichage) :
- * en %, HT net = HT - arrondi(HT x %), TVA nette = arrondi(TVA x (1 - %)) ; en
- * montant fixe, elle ne reduit que le HT (comportement d'origine des pages).
+ * Remise globale de chaque taux, en centimes, ou null si elle ne s'applique pas
+ * (type `none`, valeur nulle). Pourcentage p : R_t = arrondi(B_t x p / 100).
+ * Montant F : R_t = arrondi(F x B_t / B), sauf le taux de reliquat (plus grande
+ * |B_t|, a egalite le taux le plus eleve) qui recoit F - somme des autres ; si
+ * B < 0 (avoir), calcul sur les bases opposees puis signe inverse.
  */
+function discountByRate(
+  bases: ReadonlyMap<string, bigint>,
+  discountType: GlobalDiscountType,
+  discountValue: string,
+): Map<string, bigint> | null {
+  const shares = new Map<string, bigint>()
+  if (discountType === 'percent') {
+    const pct = toDecimal(discountValue)
+    if (pct.digits === 0n) return null
+    for (const [rate, base] of bases) shares.set(rate, roundHalfUp(base * pct.digits, pow10(pct.scale) * 100n))
+    return shares
+  }
+  if (discountType !== 'fixed') return null
+  const fixed = toCents(discountValue)
+  if (fixed === 0n) return null
+  let total = 0n
+  for (const base of bases.values()) total += base
+  const sign = total < 0n ? -1n : 1n
+  const abs = (n: bigint) => (n < 0n ? -n : n)
+  let remainderRate: string | undefined
+  let remainderBase = -1n
+  for (const [rate, base] of bases) {
+    const size = abs(base)
+    if (size > remainderBase || (size === remainderBase && parseFloat(rate) > parseFloat(remainderRate ?? ''))) {
+      remainderRate = rate
+      remainderBase = size
+    }
+  }
+  let allocated = 0n
+  for (const [rate, base] of bases) {
+    if (rate === remainderRate) continue
+    const share = total === 0n ? 0n : roundHalfUp(fixed * base * sign, total * sign)
+    shares.set(rate, sign * share)
+    allocated += share
+  }
+  if (remainderRate !== undefined) shares.set(remainderRate, sign * (fixed - allocated))
+  return shares
+}
+
+/** Totaux du document : sommes exactes des lignes, puis remise globale (regle de la spec remise-globale). */
 export function calcTotals(
   lines: readonly MoneyLine[],
   discountType: GlobalDiscountType,
   discountValue: string,
 ): DocumentTotals {
-  let ht = 0n
-  let vat = 0n
   const byRate = new Map<string, { base: bigint; vat: bigint }>()
-
   for (const line of lines) {
     const lineHT = lineHTCents(line)
-    const lineVAT = lineVATCents(line, lineHT)
-    ht += lineHT
-    vat += lineVAT
     const rateKey = String(parseFloat(line.vat_rate) || 0)
     const entry = byRate.get(rateKey) ?? { base: 0n, vat: 0n }
     entry.base += lineHT
-    entry.vat += lineVAT
+    entry.vat += lineVATCents(line, lineHT)
     byRate.set(rateKey, entry)
   }
 
+  const shares = discountByRate(new Map([...byRate].map(([rate, e]) => [rate, e.base])), discountType, discountValue)
+  let ht = 0n
+  let vat = 0n
   let discount = 0n
-  if (discountType === 'percent') {
-    const pct = toDecimal(discountValue)
-    const den = pow10(pct.scale) * 100n
-    discount = roundHalfUp(ht * pct.digits, den)
-    vat = roundHalfUp(vat * (den - pct.digits), den)
-  } else if (discountType === 'fixed') {
-    discount = toCents(discountValue)
-  }
-  ht -= discount
-
   const vatByRate: Record<string, VatBreakdown> = {}
-  for (const [rate, e] of byRate) vatByRate[rate] = { base: centsToNumber(e.base), vat: centsToNumber(e.vat) }
+  for (const [rate, e] of byRate) {
+    const share = shares?.get(rate)
+    if (share === undefined) {
+      vatByRate[rate] = { base: centsToNumber(e.base), vat: centsToNumber(e.vat) }
+      ht += e.base
+      vat += e.vat
+      continue
+    }
+    const base = e.base - share
+    const r = toDecimal(rate)
+    const rateVat = roundHalfUp(base * r.digits, pow10(r.scale) * 100n)
+    vatByRate[rate] = { base: centsToNumber(base), vat: centsToNumber(rateVat), discount: centsToNumber(share) }
+    ht += base
+    vat += rateVat
+    discount += share
+  }
 
   return {
     subtotalHT: centsToNumber(ht),

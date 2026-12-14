@@ -128,12 +128,14 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
   }
 
   const title = !quoteId ? 'Nouveau devis' : readOnly ? 'Consulter le devis' : 'Modifier le devis'
+  const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
       ? documentErrors({
           lines: form.lines,
           discountType: form.discountType,
           discountValue: form.discountValue,
+          linesHT: totals.subtotalHT + totals.discountAmount,
           issueDate: form.issueDate,
           expiryDate: form.expiryDate,
         })
@@ -219,7 +221,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
           />
 
           <DocumentSummarySection
-            totals={calcTotals(form.lines, form.discountType, form.discountValue)}
+            totals={totals}
             discount={{ type: form.discountType, value: form.discountValue }}
           >
             <DocumentOptionsFields

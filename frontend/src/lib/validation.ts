@@ -45,10 +45,22 @@ export function discountPercentError(value: NumericInput): string | null {
   return n >= 0 && n <= 100 ? null : DISCOUNT_RANGE
 }
 
-export function globalDiscountError(type: GlobalDiscountType, value: string): string | null {
-  if (type === 'percent') return discountPercentError(value)
-  if (type === 'fixed') return nonNegativeError(value, 'Le montant de la remise ne peut pas être négatif')
-  return null
+/**
+ * Remise globale (regle 2 de docs/usine/remise-globale/spec.md) : memes messages et meme ordre
+ * que le serveur (negative, decimales, pourcentage, montant). `linesHT` = HT des lignes avant
+ * remise, signe ; un montant ne peut pas depasser sa valeur absolue. Vide accepte (lu comme 0).
+ */
+export function globalDiscountError(type: GlobalDiscountType, value: string, linesHT: number): string | null {
+  if (type === 'none' || isBlank(value)) return null
+  const m = NUMBER_PATTERN.exec(value)
+  if (!m) return 'La remise globale doit être un nombre.'
+  const n = toNumber(value)
+  if (n < 0) return 'La remise globale ne peut pas être négative.'
+  if ((m[2] ?? '').replace(/0+$/, '').length > 2) return 'La remise globale a au plus 2 décimales.'
+  if (type === 'percent') return n > 100 ? 'La remise globale en pourcentage doit être comprise entre 0 et 100.' : null
+  return Math.round(n * 100) > Math.round(Math.abs(linesHT) * 100)
+    ? 'La remise globale ne peut pas dépasser le total HT des lignes.'
+    : null
 }
 
 /** Taux de TVA : 0 a 20, au plus 2 decimales, absent de `others` (« 2,1 » = « 2.10 »). */
@@ -90,6 +102,8 @@ export function documentErrors(input: {
   lines: readonly { key: string; discount_percent: NumericInput }[]
   discountType?: GlobalDiscountType
   discountValue?: string
+  /** HT des lignes avant remise globale (absent = 0 : toute remise en montant non nulle est refusee). */
+  linesHT?: number
   issueDate?: string
   expiryDate?: string
   dueDate?: string
@@ -102,7 +116,9 @@ export function documentErrors(input: {
   const issue = input.issueDate ?? ''
   return {
     lines,
-    discount: input.discountType ? globalDiscountError(input.discountType, input.discountValue ?? '') : null,
+    discount: input.discountType
+      ? globalDiscountError(input.discountType, input.discountValue ?? '', input.linesHT ?? 0)
+      : null,
     date: expiryDateError(issue, input.expiryDate ?? '') ?? dueDateError(issue, input.dueDate ?? ''),
   }
 }
