@@ -6,6 +6,8 @@
 
 import json
 import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
@@ -13,8 +15,149 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.invoices import InvoiceCreate, InvoiceLineIn, InvoiceUpdate
+from app.schemas.quotes import QuoteUpdate
 from app.services.display_status import INVOICE_DISPLAY_STATUS
 from app.services.numbering import generate_number
+
+ZERO = Decimal("0")
+CENT = Decimal("0.01")
+
+DISCOUNT_NEGATIVE = "La remise globale ne peut pas être négative."
+DISCOUNT_DECIMALS = "La remise globale a au plus 2 décimales."
+DISCOUNT_PERCENT_RANGE = "La remise globale en pourcentage doit être comprise entre 0 et 100."
+DISCOUNT_ABOVE_LINES = "La remise globale ne peut pas dépasser le total HT des lignes."
+DISCOUNT_FIXED_ON_PROGRESS = (
+    "Une remise globale en montant n'est pas acceptée sur une situation : elle serait déduite à chaque situation."
+)
+DISCOUNT_NOT_SPLITTABLE = "Une remise globale ne peut pas être répartie sur plusieurs factures."
+
+
+@dataclass(frozen=True)
+class RateTotals:
+    rate: Decimal
+    gross_base: Decimal  # B_t, somme des HT de ligne du taux
+    discount: Decimal  # R_t, 0 sans remise
+    base: Decimal  # N_t = B_t - R_t
+    vat: Decimal  # T_t avec remise, somme des TVA de ligne sans remise
+
+
+@dataclass(frozen=True)
+class DocumentTotals:
+    gross_ht: Decimal
+    discount: Decimal
+    subtotal_ht: Decimal
+    total_vat: Decimal
+    total_ttc: Decimal
+    has_discount: bool
+    rates: tuple[RateTotals, ...]  # taux décroissants
+
+
+def _round(value: Decimal) -> Decimal:
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _split_discount(gross_by_rate: dict[Decimal, Decimal], gross: Decimal, discount_type: str, value: Decimal) -> dict:
+    """Remise R_t de chaque taux (règles 4 et 5 de la spec remise-globale)."""
+    if discount_type == "percent":
+        return {rate: _round(base * value / 100) for rate, base in gross_by_rate.items()}
+    # Montant fixe : prorata des bases, le taux de reliquat (plus grande base en valeur absolue,
+    # puis taux le plus élevé) reçoit le reste. Avoir (B < 0) : calcul sur le document de signe
+    # opposé puis inversion, d'où le signe appliqué après l'arrondi.
+    sign = -1 if gross < 0 else 1
+    remainder = max(gross_by_rate, key=lambda rate: (abs(gross_by_rate[rate]), rate))
+    shares = {
+        rate: _round(value * base / gross) * sign if gross else ZERO
+        for rate, base in gross_by_rate.items()
+        if rate != remainder
+    }
+    shares[remainder] = value * sign - sum(shares.values(), ZERO)
+    return shares
+
+
+def compute_document_totals(
+    lines: Iterable[tuple[Decimal, Decimal, Decimal]],
+    discount_type: str,
+    discount_value: Decimal,
+) -> DocumentTotals:
+    """Totaux d'un document depuis (taux, HT, TVA) de ses lignes et sa remise globale.
+
+    Règles 2 à 6 de docs/usine/remise-globale/spec.md : la remise réduit la base de chaque
+    taux, la TVA du taux est calculée ensuite sur la base remisée."""
+    gross_by_rate: dict[Decimal, Decimal] = {}
+    vat_by_rate: dict[Decimal, Decimal] = {}
+    for rate, ht, vat in lines:
+        rate = Decimal(str(rate))
+        gross_by_rate[rate] = gross_by_rate.get(rate, ZERO) + Decimal(str(ht))
+        vat_by_rate[rate] = vat_by_rate.get(rate, ZERO) + Decimal(str(vat))
+    gross = sum(gross_by_rate.values(), ZERO)
+    value = Decimal(str(discount_value))
+    has_discount = discount_type in ("percent", "fixed") and value != 0
+
+    rates = []
+    if has_discount and gross_by_rate:
+        discounts = _split_discount(gross_by_rate, gross, discount_type, value)
+        for rate in sorted(gross_by_rate, reverse=True):
+            base = gross_by_rate[rate] - discounts[rate]
+            rates.append(RateTotals(rate, gross_by_rate[rate], discounts[rate], base, _round(base * rate / 100)))
+    else:
+        for rate in sorted(gross_by_rate, reverse=True):
+            rates.append(RateTotals(rate, gross_by_rate[rate], ZERO, gross_by_rate[rate], vat_by_rate[rate]))
+
+    subtotal_ht = sum((r.base for r in rates), ZERO)
+    total_vat = sum((r.vat for r in rates), ZERO)
+    return DocumentTotals(
+        gross_ht=gross,
+        discount=sum((r.discount for r in rates), ZERO),
+        subtotal_ht=subtotal_ht,
+        total_vat=total_vat,
+        total_ttc=subtotal_ht + total_vat,
+        has_discount=has_discount,
+        rates=tuple(rates),
+    )
+
+
+def check_global_discount(discount_type: str, discount_value: Decimal, gross_ht: Decimal) -> None:
+    """Refuse (422) une remise globale hors bornes ; premier refus seulement, type `none` non contrôlé."""
+    if discount_type not in ("percent", "fixed"):
+        return
+    value = Decimal(str(discount_value))
+    if value < 0:
+        raise HTTPException(422, DISCOUNT_NEGATIVE)
+    if value != value.quantize(CENT):
+        raise HTTPException(422, DISCOUNT_DECIMALS)
+    if discount_type == "percent" and value > 100:
+        raise HTTPException(422, DISCOUNT_PERCENT_RANGE)
+    if discount_type == "fixed" and value > abs(gross_ht):
+        raise HTTPException(422, DISCOUNT_ABOVE_LINES)
+
+
+async def updated_document_totals(
+    db: AsyncSession,
+    data: InvoiceUpdate | QuoteUpdate,
+    stored_discount: tuple[str, Decimal],
+    sent_lines: list[tuple[Decimal, Decimal, Decimal]] | None,
+    lines_table: str,
+    parent_key: str,
+    doc_id: str,
+) -> DocumentTotals | None:
+    """Totaux contrôlés d'un brouillon modifié, ou None si ni ses lignes ni sa remise ne changent.
+
+    Lignes envoyées, sinon lignes enregistrées ; remise envoyée, sinon remise enregistrée.
+    `doc_id` a déjà été lu avec le filtre de son organisation."""
+    if sent_lines is None and not {"discount_type", "discount_value"} & data.model_fields_set:
+        return None
+    if sent_lines is None:
+        sent_lines = (
+            await db.execute(
+                text(f"SELECT vat_rate, total_ht, total_vat FROM {lines_table} WHERE {parent_key} = :id"),
+                {"id": doc_id},
+            )
+        ).all()
+    discount_type = data.discount_type or stored_discount[0]
+    discount_value = stored_discount[1] if data.discount_value is None else data.discount_value
+    totals = compute_document_totals(sent_lines, discount_type, discount_value)
+    check_global_discount(discount_type, discount_value, totals.gross_ht)
+    return totals
 
 # Document d'exécution source, lu à la demande et filtré par l'organisation de la facture :
 # absent, supprimé ou d'une autre organisation = trois null.
@@ -147,6 +290,14 @@ async def create_invoice(
     Le numéro définitif FA-YYYY-NNNN est attribué à la validation.
     En attendant, un numéro proforma PF-YYYY-NNNN est généré.
     """
+    calcs = [_calc_invoice_line(line) for line in data.lines]
+    totals = compute_document_totals(
+        ((line.vat_rate, calc["total_ht"], calc["total_vat"]) for line, calc in zip(data.lines, calcs)),
+        data.discount_type,
+        data.discount_value,
+    )
+    check_global_discount(data.discount_type, data.discount_value, totals.gross_ht)
+
     invoice_id = uuid.uuid4()
     proforma_number = await generate_number("proforma", org_id, db)
 
@@ -178,14 +329,6 @@ async def create_invoice(
         bp_name_row = bp_name_result.fetchone()
         if bp_name_row:
             billing_profile_name = bp_name_row[0]
-
-    subtotal_ht = Decimal("0")
-    total_vat = Decimal("0")
-    for line in data.lines:
-        calc = _calc_invoice_line(line)
-        subtotal_ht += calc["total_ht"]
-        total_vat += calc["total_vat"]
-    total_ttc = subtotal_ht + total_vat
 
     # RIB : fourni par le frontend, sinon charge depuis le profil de facturation
     bank_details = data.bank_details
@@ -247,9 +390,9 @@ async def create_invoice(
             "billing_profile_name": billing_profile_name,
             "issue_date": data.issue_date,
             "due_date": data.due_date,
-            "ht": str(subtotal_ht),
-            "vat": str(total_vat),
-            "ttc": str(total_ttc),
+            "ht": str(totals.subtotal_ht),
+            "vat": str(totals.total_vat),
+            "ttc": str(totals.total_ttc),
             "disc_type": data.discount_type,
             "disc_val": str(data.discount_value),
             "terms": data.payment_terms,
@@ -263,8 +406,7 @@ async def create_invoice(
         },
     )
 
-    for i, line in enumerate(data.lines):
-        calc = _calc_invoice_line(line)
+    for i, (line, calc) in enumerate(zip(data.lines, calcs)):
         line_id = uuid.uuid4()
         await db.execute(
             text("""
@@ -358,7 +500,7 @@ async def update_invoice(
 ) -> dict:
     """Met à jour une facture draft."""
     status_result = await db.execute(
-        text("SELECT status FROM invoices WHERE id = :iid AND organization_id = :org_id"),
+        text("SELECT status, discount_type, discount_value FROM invoices WHERE id = :iid AND organization_id = :org_id"),
         {"iid": invoice_id, "org_id": str(org_id)},
     )
     row = status_result.fetchone()
@@ -382,6 +524,19 @@ async def update_invoice(
             raise HTTPException(409, "Les lignes ne peuvent pas être modifiées après validation")
     if data.bank_details is not None:
         updates["bank_details"] = None  # handled separately
+
+    # Totaux contrôlés et calculés avant toute écriture (une facture validée n'arrive pas ici
+    # avec des lignes ou une remise : refus 409 ci-dessus)
+    calcs = [_calc_invoice_line(line) for line in data.lines] if data.lines is not None else None
+    totals = await updated_document_totals(
+        db,
+        data,
+        (row[1], row[2]),
+        None if calcs is None else [(line.vat_rate, c["total_ht"], c["total_vat"]) for line, c in zip(data.lines, calcs)],
+        "invoice_lines",
+        "invoice_id",
+        invoice_id,
+    )
 
     if updates:
         set_parts = []
@@ -407,12 +562,7 @@ async def update_invoice(
             text("DELETE FROM invoice_lines WHERE invoice_id = :iid"),
             {"iid": invoice_id},
         )
-        subtotal_ht = Decimal("0")
-        total_vat = Decimal("0")
-        for i, line in enumerate(data.lines):
-            calc = _calc_invoice_line(line)
-            subtotal_ht += calc["total_ht"]
-            total_vat += calc["total_vat"]
+        for i, (line, calc) in enumerate(zip(data.lines, calcs)):
             line_id = uuid.uuid4()
             await db.execute(
                 text("""
@@ -445,13 +595,20 @@ async def update_invoice(
                     "acct": line.account_code,
                 },
             )
-        total_ttc = subtotal_ht + total_vat
+
+    if totals is not None:
         await db.execute(
             text("""
                 UPDATE invoices SET subtotal_ht = :ht, total_vat = :vat, total_ttc = :ttc, updated_at = now()
-                WHERE id = :iid
+                WHERE id = :iid AND organization_id = :org_id
             """),
-            {"ht": str(subtotal_ht), "vat": str(total_vat), "ttc": str(total_ttc), "iid": invoice_id},
+            {
+                "ht": str(totals.subtotal_ht),
+                "vat": str(totals.total_vat),
+                "ttc": str(totals.total_ttc),
+                "iid": invoice_id,
+                "org_id": str(org_id),
+            },
         )
 
     await db.commit()
@@ -653,7 +810,8 @@ async def create_credit_note(
     inv_result = await db.execute(
         text("""
             SELECT id::text, client_id::text, contract_id::text,
-                   subtotal_ht, total_vat, total_ttc, status, client_name
+                   subtotal_ht, total_vat, total_ttc, status, client_name,
+                   discount_type, discount_value
             FROM invoices
             WHERE id = :iid AND organization_id = :org_id
         """),
@@ -688,7 +846,7 @@ async def create_credit_note(
                 :contract_id, true, :cn_for,
                 'draft', CURRENT_DATE, 'EUR',
                 :ht, :vat, :ttc,
-                0, 'none', 0,
+                0, :disc_type, :disc_val,
                 0, :notes, now(), now()
             )
         """),
@@ -703,6 +861,9 @@ async def create_credit_note(
             "ht": str(-ht),
             "vat": str(-vat),
             "ttc": str(-ttc),
+            # Remise recopiée telle quelle (valeur positive) : la règle en inverse le signe
+            "disc_type": inv[8],
+            "disc_val": str(inv[9]),
             "notes": f"Avoir pour facture {invoice_id}",
         },
     )

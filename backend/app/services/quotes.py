@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.quotes import QuoteCreate, QuoteLineIn, QuoteUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
+from app.services.invoices import check_global_discount, compute_document_totals, updated_document_totals
 from app.services.numbering import generate_number
 
 
@@ -182,6 +183,14 @@ async def create_quote(
     org_id: uuid.UUID, user_id: uuid.UUID, data: QuoteCreate, db: AsyncSession
 ) -> dict:
     """Crée un devis en brouillon avec ses lignes."""
+    calcs = [_calc_line(line) for line in data.lines]
+    totals = compute_document_totals(
+        ((line.vat_rate, calc["total_ht"], calc["total_vat"]) for line, calc in zip(data.lines, calcs)),
+        data.discount_type,
+        data.discount_value,
+    )
+    check_global_discount(data.discount_type, data.discount_value, totals.gross_ht)
+
     quote_id = uuid.uuid4()
     number = await generate_number("quote", org_id, db)
 
@@ -195,15 +204,6 @@ async def create_quote(
         row = default_bp.fetchone()
         if row:
             billing_profile_id = row[0]
-
-    # Calcul des totaux
-    subtotal_ht = Decimal("0")
-    total_vat = Decimal("0")
-    for line in data.lines:
-        calc = _calc_line(line)
-        subtotal_ht += calc["total_ht"]
-        total_vat += calc["total_vat"]
-    total_ttc = subtotal_ht + total_vat
 
     # Gérer avenant_number auto-incrémenté
     avenant_number = None
@@ -250,9 +250,9 @@ async def create_quote(
             "billing_profile_id": billing_profile_id,
             "issue_date": data.issue_date,
             "expiry_date": data.expiry_date,
-            "subtotal_ht": str(subtotal_ht),
-            "total_vat": str(total_vat),
-            "total_ttc": str(total_ttc),
+            "subtotal_ht": str(totals.subtotal_ht),
+            "total_vat": str(totals.total_vat),
+            "total_ttc": str(totals.total_ttc),
             "discount_type": data.discount_type,
             "discount_value": str(data.discount_value),
             "notes": data.notes,
@@ -262,8 +262,7 @@ async def create_quote(
     )
 
     # Insérer les lignes
-    for i, line in enumerate(data.lines):
-        calc = _calc_line(line)
+    for i, (line, calc) in enumerate(zip(data.lines, calcs)):
         line_id = uuid.uuid4()
         await db.execute(
             text("""
@@ -348,7 +347,7 @@ async def update_quote(
     """Met à jour un devis (draft ou envoyé — éditable tant que non validé)."""
     # Vérifier statut
     status_result = await db.execute(
-        text("SELECT status FROM quotes WHERE id = :qid AND organization_id = :org_id"),
+        text("SELECT status, discount_type, discount_value FROM quotes WHERE id = :qid AND organization_id = :org_id"),
         {"qid": quote_id, "org_id": str(org_id)},
     )
     row = status_result.fetchone()
@@ -356,6 +355,18 @@ async def update_quote(
         raise HTTPException(404, "Devis introuvable")
     if row[0] not in ("draft", "sent"):
         raise HTTPException(409, "Les devis validés ou refusés ne peuvent plus être modifiés")
+
+    # Totaux contrôlés et calculés avant toute écriture
+    calcs = [_calc_line(line) for line in data.lines] if data.lines is not None else None
+    totals = await updated_document_totals(
+        db,
+        data,
+        (row[1], row[2]),
+        None if calcs is None else [(line.vat_rate, c["total_ht"], c["total_vat"]) for line, c in zip(data.lines, calcs)],
+        "quote_lines",
+        "quote_id",
+        quote_id,
+    )
 
     updates = data.model_dump(exclude_unset=True, exclude={"lines"})
     if updates:
@@ -377,12 +388,7 @@ async def update_quote(
             text("DELETE FROM quote_lines WHERE quote_id = :qid"),
             {"qid": quote_id},
         )
-        subtotal_ht = Decimal("0")
-        total_vat = Decimal("0")
-        for i, line in enumerate(data.lines):
-            calc = _calc_line(line)
-            subtotal_ht += calc["total_ht"]
-            total_vat += calc["total_vat"]
+        for i, (line, calc) in enumerate(zip(data.lines, calcs)):
             line_id = uuid.uuid4()
             await db.execute(
                 text("""
@@ -413,13 +419,20 @@ async def update_quote(
                     "vat_amt": str(calc["total_vat"]),
                 },
             )
-        total_ttc = subtotal_ht + total_vat
+
+    if totals is not None:
         await db.execute(
             text("""
                 UPDATE quotes SET subtotal_ht = :ht, total_vat = :vat, total_ttc = :ttc, updated_at = now()
-                WHERE id = :qid
+                WHERE id = :qid AND organization_id = :org_id
             """),
-            {"ht": str(subtotal_ht), "vat": str(total_vat), "ttc": str(total_ttc), "qid": quote_id},
+            {
+                "ht": str(totals.subtotal_ht),
+                "vat": str(totals.total_vat),
+                "ttc": str(totals.total_ttc),
+                "qid": quote_id,
+                "org_id": str(org_id),
+            },
         )
 
     await db.commit()
@@ -562,6 +575,11 @@ async def duplicate_quote(
 ) -> dict:
     """Duplique un devis existant en brouillon."""
     quote = await get_quote(org_id, quote_id, db)
+    totals = compute_document_totals(
+        ((line["vat_rate"], line["total_ht"], line["total_vat"]) for line in quote["lines"]),
+        quote["discount_type"],
+        quote["discount_value"],
+    )
     new_id = uuid.uuid4()
     new_number = await generate_number("quote", org_id, db)
 
@@ -576,12 +594,19 @@ async def duplicate_quote(
             )
             SELECT :new_id, organization_id, client_id, :new_number, document_type,
                    show_quantity, billing_profile_id, 'draft', CURRENT_DATE, expiry_date,
-                   currency, subtotal_ht, total_vat, total_ttc,
+                   currency, :ht, :vat, :ttc,
                    discount_type, discount_value, notes, footer,
                    'none', now(), now()
             FROM quotes WHERE id = :qid
         """),
-        {"new_id": str(new_id), "new_number": new_number, "qid": quote_id},
+        {
+            "new_id": str(new_id),
+            "new_number": new_number,
+            "qid": quote_id,
+            "ht": str(totals.subtotal_ht),
+            "vat": str(totals.total_vat),
+            "ttc": str(totals.total_ttc),
+        },
     )
 
     # Copier les lignes
