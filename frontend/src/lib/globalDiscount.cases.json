@@ -1,0 +1,372 @@
+{
+  "cases": [
+    {
+      "id": "B0",
+      "lines": [
+        {"quantity": "1", "unit_price": "1000.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "100.00",
+      "expected": {
+        "gross_ht": "1000.00", "discount": "100.00", "subtotal_ht": "900.00", "total_vat": "180.00", "total_ttc": "1080.00",
+        "rates": [
+          {"rate": "20", "base": "900.00", "vat": "180.00", "discount": "100.00"}
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "33.33", "vat_rate": "10", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "10.00", "vat_rate": "0", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "193.33", "discount": "19.33", "subtotal_ht": "174.00", "total_vat": "23.48", "total_ttc": "197.48",
+        "rates": [
+          {"rate": "20", "base": "90.00", "vat": "18.00", "discount": "10.00"},
+          {"rate": "10", "base": "30.00", "vat": "3.00", "discount": "3.33"},
+          {"rate": "5.5", "base": "45.00", "vat": "2.48", "discount": "5.00"},
+          {"rate": "0", "base": "9.00", "vat": "0.00", "discount": "1.00"}
+        ]
+      }
+    },
+    {
+      "id": "B2",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "50.00",
+      "expected": {
+        "gross_ht": "150.00", "discount": "50.00", "subtotal_ht": "100.00", "total_vat": "15.16", "total_ttc": "115.16",
+        "rates": [
+          {"rate": "20", "base": "66.67", "vat": "13.33", "discount": "33.33"},
+          {"rate": "5.5", "base": "33.33", "vat": "1.83", "discount": "16.67"}
+        ]
+      }
+    },
+    {
+      "id": "B3",
+      "lines": [
+        {"quantity": "1", "unit_price": "0.05", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "0.05", "discount": "0.01", "subtotal_ht": "0.04", "total_vat": "0.01", "total_ttc": "0.05",
+        "rates": [
+          {"rate": "20", "base": "0.04", "vat": "0.01", "discount": "0.01"}
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "lines": [
+        {"quantity": "1", "unit_price": "0.05", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "0.05", "vat_rate": "10", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "0.10", "discount": "0.02", "subtotal_ht": "0.08", "total_vat": "0.01", "total_ttc": "0.09",
+        "rates": [
+          {"rate": "20", "base": "0.04", "vat": "0.01", "discount": "0.01"},
+          {"rate": "10", "base": "0.04", "vat": "0.00", "discount": "0.01"}
+        ]
+      }
+    },
+    {
+      "id": "B5",
+      "lines": [
+        {"quantity": "1", "unit_price": "1.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "1.00", "vat_rate": "10", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "0.01",
+      "expected": {
+        "gross_ht": "2.00", "discount": "0.01", "subtotal_ht": "1.99", "total_vat": "0.30", "total_ttc": "2.29",
+        "rates": [
+          {"rate": "20", "base": "1.00", "vat": "0.20", "discount": "0.00"},
+          {"rate": "10", "base": "0.99", "vat": "0.10", "discount": "0.01"}
+        ]
+      }
+    },
+    {
+      "id": "B6",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "100",
+      "expected": {
+        "gross_ht": "150.00", "discount": "150.00", "subtotal_ht": "0.00", "total_vat": "0.00", "total_ttc": "0.00",
+        "rates": [
+          {"rate": "20", "base": "0.00", "vat": "0.00", "discount": "100.00"},
+          {"rate": "5.5", "base": "0.00", "vat": "0.00", "discount": "50.00"}
+        ]
+      }
+    },
+    {
+      "id": "B7",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "150.00",
+      "expected": {
+        "gross_ht": "150.00", "discount": "150.00", "subtotal_ht": "0.00", "total_vat": "0.00", "total_ttc": "0.00",
+        "rates": [
+          {"rate": "20", "base": "0.00", "vat": "0.00", "discount": "100.00"},
+          {"rate": "5.5", "base": "0.00", "vat": "0.00", "discount": "50.00"}
+        ]
+      }
+    },
+    {
+      "id": "B8",
+      "lines": [
+        {"quantity": "1", "unit_price": "1000.00", "vat_rate": "0", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "1000.00", "discount": "100.00", "subtotal_ht": "900.00", "total_vat": "0.00", "total_ttc": "900.00",
+        "rates": [
+          {"rate": "0", "base": "900.00", "vat": "0.00", "discount": "100.00"}
+        ]
+      }
+    },
+    {
+      "id": "B9",
+      "lines": [
+        {"quantity": "1", "unit_price": "0.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "0.00", "discount": "0.00", "subtotal_ht": "0.00", "total_vat": "0.00", "total_ttc": "0.00",
+        "rates": [
+          {"rate": "20", "base": "0.00", "vat": "0.00", "discount": "0.00"}
+        ]
+      }
+    },
+    {
+      "id": "B10",
+      "lines": [],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "0.00", "discount": "0.00", "subtotal_ht": "0.00", "total_vat": "0.00", "total_ttc": "0.00",
+        "rates": []
+      }
+    },
+    {
+      "id": "B11",
+      "lines": [],
+      "discount_type": "fixed",
+      "discount_value": "10.00",
+      "error": "La remise globale ne peut pas dépasser le total HT des lignes."
+    },
+    {
+      "id": "B12",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "100.01",
+      "error": "La remise globale ne peut pas dépasser le total HT des lignes."
+    },
+    {
+      "id": "B12b",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "100.01",
+      "error": "La remise globale en pourcentage doit être comprise entre 0 et 100."
+    },
+    {
+      "id": "B13",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "expected": {
+        "gross_ht": "150.00", "discount": "0.00", "subtotal_ht": "150.00", "total_vat": "22.75", "total_ttc": "172.75",
+        "rates": [
+          {"rate": "20", "base": "100.00", "vat": "20.00"},
+          {"rate": "5.5", "base": "50.00", "vat": "2.75"}
+        ]
+      }
+    },
+    {
+      "id": "B14",
+      "lines": [
+        {"quantity": "3", "unit_price": "19.99", "vat_rate": "20", "discount_percent": "10"},
+        {"quantity": "1.5", "unit_price": "33.33", "vat_rate": "10", "discount_percent": "5"},
+        {"quantity": "1", "unit_price": "89.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "12.5",
+      "expected": {
+        "gross_ht": "190.47", "discount": "23.82", "subtotal_ht": "166.65", "total_vat": "17.88", "total_ttc": "184.53",
+        "rates": [
+          {"rate": "20", "base": "47.22", "vat": "9.44", "discount": "6.75"},
+          {"rate": "10", "base": "41.56", "vat": "4.16", "discount": "5.94"},
+          {"rate": "5.5", "base": "77.87", "vat": "4.28", "discount": "11.13"}
+        ]
+      }
+    },
+    {
+      "id": "B15",
+      "credit_note_of": "B1",
+      "lines": [
+        {"quantity": "-1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "33.33", "vat_rate": "10", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "10.00", "vat_rate": "0", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "-193.33", "discount": "-19.33", "subtotal_ht": "-174.00", "total_vat": "-23.48", "total_ttc": "-197.48",
+        "rates": [
+          {"rate": "20", "base": "-90.00", "vat": "-18.00", "discount": "-10.00"},
+          {"rate": "10", "base": "-30.00", "vat": "-3.00", "discount": "-3.33"},
+          {"rate": "5.5", "base": "-45.00", "vat": "-2.48", "discount": "-5.00"},
+          {"rate": "0", "base": "-9.00", "vat": "0.00", "discount": "-1.00"}
+        ]
+      }
+    },
+    {
+      "id": "B16",
+      "credit_note_of": "B2",
+      "lines": [
+        {"quantity": "-1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "50.00",
+      "expected": {
+        "gross_ht": "-150.00", "discount": "-50.00", "subtotal_ht": "-100.00", "total_vat": "-15.16", "total_ttc": "-115.16",
+        "rates": [
+          {"rate": "20", "base": "-66.67", "vat": "-13.33", "discount": "-33.33"},
+          {"rate": "5.5", "base": "-33.33", "vat": "-1.83", "discount": "-16.67"}
+        ]
+      }
+    },
+    {
+      "id": "B17a",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "0",
+      "expected": {
+        "gross_ht": "150.00", "discount": "0.00", "subtotal_ht": "150.00", "total_vat": "22.75", "total_ttc": "172.75",
+        "rates": [
+          {"rate": "20", "base": "100.00", "vat": "20.00"},
+          {"rate": "5.5", "base": "50.00", "vat": "2.75"}
+        ]
+      }
+    },
+    {
+      "id": "B17b",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "0.00",
+      "expected": {
+        "gross_ht": "150.00", "discount": "0.00", "subtotal_ht": "150.00", "total_vat": "22.75", "total_ttc": "172.75",
+        "rates": [
+          {"rate": "20", "base": "100.00", "vat": "20.00"},
+          {"rate": "5.5", "base": "50.00", "vat": "2.75"}
+        ]
+      }
+    },
+    {
+      "id": "B18",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "10", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "30.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "20.00",
+      "expected": {
+        "gross_ht": "180.00", "discount": "20.00", "subtotal_ht": "160.00", "total_vat": "23.69", "total_ttc": "183.69",
+        "rates": [
+          {"rate": "20", "base": "88.89", "vat": "17.78", "discount": "11.11"},
+          {"rate": "10", "base": "44.44", "vat": "4.44", "discount": "5.56"},
+          {"rate": "5.5", "base": "26.67", "vat": "1.47", "discount": "3.33"}
+        ]
+      }
+    },
+    {
+      "id": "B19",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "50.00", "vat_rate": "10", "discount_percent": "0"},
+        {"quantity": "1", "unit_price": "30.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10",
+      "expected": {
+        "gross_ht": "180.00", "discount": "18.00", "subtotal_ht": "162.00", "total_vat": "23.99", "total_ttc": "185.99",
+        "rates": [
+          {"rate": "20", "base": "90.00", "vat": "18.00", "discount": "10.00"},
+          {"rate": "10", "base": "45.00", "vat": "4.50", "discount": "5.00"},
+          {"rate": "5.5", "base": "27.00", "vat": "1.49", "discount": "3.00"}
+        ]
+      }
+    },
+    {
+      "id": "B20",
+      "credit_note_of": "B18",
+      "lines": [
+        {"quantity": "-1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "50.00", "vat_rate": "10", "discount_percent": "0"},
+        {"quantity": "-1", "unit_price": "30.00", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "20.00",
+      "expected": {
+        "gross_ht": "-180.00", "discount": "-20.00", "subtotal_ht": "-160.00", "total_vat": "-23.69", "total_ttc": "-183.69",
+        "rates": [
+          {"rate": "20", "base": "-88.89", "vat": "-17.78", "discount": "-11.11"},
+          {"rate": "10", "base": "-44.44", "vat": "-4.44", "discount": "-5.56"},
+          {"rate": "5.5", "base": "-26.67", "vat": "-1.47", "discount": "-3.33"}
+        ]
+      }
+    },
+    {
+      "id": "R1",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "-1",
+      "error": "La remise globale ne peut pas être négative."
+    },
+    {
+      "id": "R2",
+      "lines": [
+        {"quantity": "1", "unit_price": "100.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "10.005",
+      "error": "La remise globale a au plus 2 décimales."
+    }
+  ]
+}

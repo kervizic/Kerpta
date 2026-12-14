@@ -3,6 +3,8 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 import { describe, expect, it } from 'vitest'
+import casesJson from './globalDiscount.cases.json?raw'
+import { calcTotals, type GlobalDiscountType, type MoneyLine } from './money'
 import {
   capitalError,
   discountPercentError,
@@ -20,7 +22,8 @@ import {
 } from './validation'
 
 const DISCOUNT = 'La remise doit être comprise entre 0 et 100 %'
-const FIXED = 'Le montant de la remise ne peut pas être négatif'
+const NEGATIVE = 'La remise globale ne peut pas être négative.'
+const NOT_A_NUMBER = 'La remise globale doit être un nombre.'
 const VAT = 'Le taux doit être un nombre entre 0 et 20'
 const VAT_DUP = 'Ce taux existe déjà'
 const EXPIRY = 'La date d’expiration ne peut pas précéder la date d’émission'
@@ -94,23 +97,62 @@ describe('discountPercentError (Z1)', () => {
   })
 })
 
+// Regle 2 de docs/usine/remise-globale/spec.md : memes messages et meme ordre que le serveur
+// (negative, decimales, pourcentage, montant). Conversion vers la signature de la regle, qui
+// recoit le HT des lignes avant remise (signe) : la borne du montant en depend.
+const discountRule = globalDiscountError as (
+  type: GlobalDiscountType,
+  value: string,
+  linesHT: number,
+) => string | null
+
+interface SharedCase {
+  id: string
+  lines: MoneyLine[]
+  discount_type: GlobalDiscountType
+  discount_value: string
+  error?: string
+}
+
+const REFUSED_CASES = (JSON.parse(casesJson) as { cases: SharedCase[] }).cases.filter((c) => c.error !== undefined)
+
 describe('globalDiscountError (Z2)', () => {
+  it.each(REFUSED_CASES)('test_cas_partage_refuse_$id', (c) => {
+    const linesHT = calcTotals(c.lines, 'none', '').subtotalHT
+    expect(discountRule(c.discount_type, c.discount_value, linesHT)).toBe(c.error)
+  })
+
+  it('test_saisie_illisible_refusee', () => {
+    for (const type of ['percent', 'fixed'] as const) {
+      expect(discountRule(type, 'abc', 1000)).toBe(NOT_A_NUMBER)
+      expect(discountRule(type, '1,2,3', 1000)).toBe(NOT_A_NUMBER)
+    }
+  })
+
+  it('test_pourcentage_100_accepte', () => {
+    expect(discountRule('percent', '100', 150)).toBeNull()
+  })
+
+  it('test_montant_egal_au_ht_des_lignes_accepte_facture_et_avoir', () => {
+    expect(discountRule('fixed', '150.00', 150)).toBeNull()
+    expect(discountRule('fixed', '150.00', -150)).toBeNull()
+  })
+
+  it('test_virgule_et_zeros_non_significatifs_acceptes', () => {
+    for (const type of ['percent', 'fixed'] as const) {
+      expect(discountRule(type, '10,50', 1000)).toBeNull()
+      expect(discountRule(type, '10.500', 1000)).toBeNull()
+    }
+  })
+
+  it('test_vide_accepte', () => {
+    expect(discountRule('percent', '', 0)).toBeNull()
+    expect(discountRule('fixed', '', 0)).toBeNull()
+  })
+
   it('test_sans_remise_aucun_controle', () => {
-    expect(globalDiscountError('none', '-5')).toBeNull()
-  })
-
-  it('test_pourcentage_borne_0_100', () => {
-    expect(globalDiscountError('percent', '100')).toBeNull()
-    expect(globalDiscountError('percent', '0')).toBeNull()
-    expect(globalDiscountError('percent', '150')).toBe(DISCOUNT)
-  })
-
-  it('test_montant_fixe_positif_ou_nul', () => {
-    expect(globalDiscountError('fixed', '0')).toBeNull()
-    expect(globalDiscountError('fixed', '250,50')).toBeNull()
-    expect(globalDiscountError('fixed', '')).toBeNull()
-    expect(globalDiscountError('fixed', '-1')).toBe(FIXED)
-    expect(globalDiscountError('fixed', 'abc')).toBe(FIXED)
+    expect(discountRule('none', '-5', 0)).toBeNull()
+    expect(discountRule('none', 'abc', 0)).toBeNull()
   })
 })
 
@@ -206,7 +248,7 @@ describe('documentErrors', () => {
 
   it('test_remise_globale_fixe_negative', () => {
     const errors = documentErrors({ lines: [], discountType: 'fixed', discountValue: '-1' })
-    expect(errors.discount).toBe(FIXED)
+    expect(errors.discount).toBe(NEGATIVE)
     expect(hasDocumentErrors(errors)).toBe(true)
   })
 

@@ -7,6 +7,7 @@
 // recalculees avec le module decimal de Python.
 
 import { describe, expect, it } from 'vitest'
+import casesJson from './globalDiscount.cases.json?raw'
 import {
   VAT_RATES,
   calcLineHT,
@@ -21,6 +22,8 @@ import {
   toAmount,
   toCents,
   unitPriceFromTTC,
+  type DocumentTotals,
+  type GlobalDiscountType,
   type MoneyLine,
 } from './money'
 
@@ -151,11 +154,16 @@ describe('money - totaux du document', () => {
     expect(t.totalTTC).toBe(155.48)
   })
 
-  it('test_remise_globale_fixe_ne_reduit_que_le_ht', () => {
+  it('test_remise_globale_fixe_reduit_la_tva_cas_b2', () => {
+    // 50 € repartis au prorata : 33,33 sur 20 % (reliquat), 16,67 sur 5,5 % ; TVA sur les bases nettes
     const t = calcTotals(lines, 'fixed', '50')
     expect(t.subtotalHT).toBe(100)
-    expect(t.totalVAT).toBe(22.75)
-    expect(t.totalTTC).toBe(122.75)
+    expect(t.totalVAT).toBe(15.16)
+    expect(t.totalTTC).toBe(115.16)
+    expect(t.vatByRate).toEqual({
+      '20': { base: 66.67, vat: 13.33, discount: 33.33 },
+      '5.5': { base: 33.33, vat: 1.83, discount: 16.67 },
+    })
   })
 
   it('test_remise_globale_vide_ignoree', () => {
@@ -166,10 +174,10 @@ describe('money - totaux du document', () => {
     const many = [line('3', '19.99', '20', '10'), line('1.5', '33.33', '10', '5'), line('1', '89', '5.5')]
     expect(calcTotals(many, 'none', '').totalVAT).toBe(20.44)
     const t = calcTotals(many, 'percent', '12.5')
-    // HT 190,47 - arrondi(23,80875) = 166,66 ; TVA arrondi(20,44 x 0,875 = 17,885) = 17,89
-    expect(t.subtotalHT).toBe(166.66)
-    expect(t.totalVAT).toBe(17.89)
-    expect(t.totalTTC).toBe(184.55)
+    // Cas B14 : remise par taux 6,75 + 5,94 + 11,13 = 23,82 ; TVA 9,44 + 4,16 + 4,28 = 17,88
+    expect(t.subtotalHT).toBe(166.65)
+    expect(t.totalVAT).toBe(17.88)
+    expect(t.totalTTC).toBe(184.53)
   })
 
   it('test_totaux_egaux_a_la_somme_des_lignes_comme_le_backend', () => {
@@ -375,6 +383,90 @@ describe('money - situations successives egales au backend (cumul, CA6.3)', () =
         '5.5': { base: 617.28, vat: 33.95 },
       },
     })
+  })
+})
+
+// Remise globale (docs/usine/remise-globale/spec.md, CA3.2 et CA6.5) : valeurs attendues ecrites
+// une seule fois dans globalDiscount.cases.json, lues aussi par les tests du backend.
+interface SharedCase {
+  id: string
+  lines: MoneyLine[]
+  discount_type: GlobalDiscountType
+  discount_value: string
+  error?: string
+  expected?: {
+    gross_ht: string
+    discount: string
+    subtotal_ht: string
+    total_vat: string
+    total_ttc: string
+    rates: { rate: string; base: string; vat: string; discount?: string }[]
+  }
+}
+
+const SHARED_CASES = (JSON.parse(casesJson) as { cases: SharedCase[] }).cases
+const COMPUTED_CASES = SHARED_CASES.filter((c) => c.expected !== undefined)
+
+function sharedCase(id: string): SharedCase {
+  const found = SHARED_CASES.find((c) => c.id === id)
+  if (!found) throw new Error(`cas ${id} absent de globalDiscount.cases.json`)
+  return found
+}
+
+function expectedOf(c: SharedCase) {
+  if (!c.expected) throw new Error(`cas ${c.id} sans valeurs attendues`)
+  return c.expected
+}
+
+/** Totaux attendus d'un cas, sous la forme de calcTotals (montants passes par toAmount). */
+function expectedTotals(c: SharedCase) {
+  const e = expectedOf(c)
+  return {
+    subtotalHT: toAmount(e.subtotal_ht),
+    totalVAT: toAmount(e.total_vat),
+    totalTTC: toAmount(e.total_ttc),
+    discountAmount: toAmount(e.discount),
+    vatByRate: Object.fromEntries(
+      e.rates.map((r) => [
+        r.rate,
+        {
+          base: toAmount(r.base),
+          vat: toAmount(r.vat),
+          ...(r.discount === undefined ? {} : { discount: toAmount(r.discount) }),
+        },
+      ]),
+    ),
+  }
+}
+
+const totalsOf = (c: SharedCase) => calcTotals(c.lines, c.discount_type, c.discount_value)
+
+describe('money - remise globale, cas partages avec le backend (CA3.2)', () => {
+  it.each(COMPUTED_CASES)('test_cas_partage_$id', (c) => {
+    const t = totalsOf(c)
+    expect(t).toEqual(expectedTotals(c))
+    expect(toCents(t.subtotalHT) + toCents(t.discountAmount)).toBe(toCents(expectedOf(c).gross_ht))
+    const vatSum = Object.values(t.vatByRate).reduce((sum, r) => sum + toCents(r.vat), 0n)
+    expect(vatSum).toBe(toCents(t.totalVAT))
+  })
+
+  it('test_exemple_emmanuel_b0', () => {
+    // 1 000,00 HT a 20 %, remise de 100,00 : base 900,00, TVA 180,00, TTC 1 080,00
+    expect(calcTotals([line('1', '1000.00', '20')], 'fixed', '100.00')).toEqual({
+      subtotalHT: 900,
+      totalVAT: 180,
+      totalTTC: 1080,
+      discountAmount: 100,
+      vatByRate: { '20': { base: 900, vat: 180, discount: 100 } },
+    })
+  })
+
+  it('test_croisement_ecran_b18', () => {
+    expect(totalsOf(sharedCase('B18'))).toEqual(expectedTotals(sharedCase('B18')))
+  })
+
+  it('test_croisement_ecran_b14', () => {
+    expect(totalsOf(sharedCase('B14'))).toEqual(expectedTotals(sharedCase('B14')))
   })
 })
 
