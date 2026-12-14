@@ -45,11 +45,11 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | observation_date | DATE | Date du releve / livraison / commande |
 | notes | TEXT | Observations, commentaires |
 | billing_profile_id | UUID FK billing_profiles NULL | Profil de facturation |
-| subtotal_ht | NUMERIC(15,2) DEFAULT 0 | Total HT calcule = somme des `total_ht` des lignes (tous types, situations comprises) |
-| total_vat | NUMERIC(15,2) DEFAULT 0 | Total TVA calcule = somme des `total_vat` des lignes |
+| subtotal_ht | NUMERIC(15,2) DEFAULT 0 | Total HT apres remise globale (regle commune, spec 01 « Remise globale ») ; sans remise = somme des `total_ht` des lignes (tous types, situations comprises) |
+| total_vat | NUMERIC(15,2) DEFAULT 0 | Total TVA apres remise globale ; sans remise = somme des `total_vat` des lignes |
 | total_ttc | NUMERIC(15,2) DEFAULT 0 | subtotal_ht + total_vat |
-| discount_type | VARCHAR(10) DEFAULT 'none' | `none` / `percent` / `fixed` |
-| discount_value | NUMERIC(15,2) DEFAULT 0 | Valeur de la remise |
+| discount_type | VARCHAR(10) DEFAULT 'none' | `none` / `percent` / `fixed` ; l'API refuse toute autre valeur (422, validation Pydantic de `ExecutionCreate` / `ExecutionUpdate`) |
+| discount_value | NUMERIC(15,2) DEFAULT 0 | Valeur de la remise ; bornes et messages de la spec 01 ; en montant non nul, refusee sur une situation (voir « Remise globale d'un document d'execution ») |
 | validated_at | TIMESTAMP NULL | Date de validation |
 | validated_by | UUID FK users NULL | Utilisateur qui a valide |
 | created_by | UUID FK users NULL | Utilisateur createur |
@@ -224,6 +224,38 @@ Pas de commande intermediaire. Le BL reference directement le devis.
 
 ---
 
+## Remise globale d'un document d'execution
+
+- Les totaux enregistres des quatre types deduisent la remise globale par la regle commune (spec 01, « Remise
+  globale ») : `_calc_document_totals` (`services/executions.py`) passe a `compute_document_totals` les montants
+  de chaque ligne (pour une situation, ses montants a facturer). Les lignes gardent leurs HT et TVA avant remise.
+  Sans remise, les totaux sont les sommes des lignes, comme avant.
+- Recalcul a la creation (`POST /executions`, `from-quote`, duplication, acceptation d'un devis) et a la
+  modification d'un brouillon qui envoie ses lignes ou `discount_type` / `discount_value` (lignes et remise
+  envoyees, sinon enregistrees), avant toute ecriture et avant l'attribution du numero ; un refus n'ecrit rien
+  et ne consomme aucun numero.
+- La remise est recopiee du devis par `create_from_quote` (route `from-quote` et `accept_quote`) et par
+  `duplicate_execution` ; elle n'est pas reprise par `create_from_execution` ni posee par `create_from_contract`
+  (relevé RB3, au tableau). Un devis remise accepte avec creation d'une commande donne une commande aux memes totaux.
+- Controles (premier refus seulement, 422) :
+  1. situation (`progress`) dont la remise est en montant non nul : « Une remise globale en montant n'est pas
+     acceptée sur une situation : elle serait déduite à chaque situation. » Ce controle passe **avant** les
+     bornes de la spec 01 : une remise en montant negative sur une situation recoit ce message, et non « ne peut
+     pas être négative » ; une remise en montant sur une situation a 0 % recoit ce message, et non « dépasse le
+     total HT ». Une remise en pourcentage reste acceptee sur une situation ;
+  2. puis les bornes de la spec 01 (negative, decimales, pourcentage, montant superieur au HT des lignes).
+  Le refus 1 s'applique a la creation (y compris depuis un devis et a l'acceptation d'un devis qui demande une
+  situation : l'acceptation est alors annulee avec la transaction, le devis garde son statut et son
+  `accepted_at`, le budget du contrat est inchange), a la duplication, a la modification et a la facturation.
+- Ecran du Suivi (`ExecutionOverlay`, `lib/executions.ts` `executionTotals`) : il affiche la remise du document
+  (non saisissable) et « Total HT avant remise », la remise, le HT, la TVA et le TTC, sans ventilation par taux.
+  Brouillon modifiable : totaux calcules par la regle avec la remise enregistree ; lecture seule : HT, TVA, TTC
+  enregistres, remise recalculee depuis les lignes et la remise enregistrees ; creation : aucune remise.
+- Defaut connu (au tableau) : un `PATCH` qui envoie `discount_value: null` explicitement ecrit NULL en base,
+  alors que les totaux sont calcules avec la valeur enregistree avant le `PATCH`.
+
+---
+
 ## Regroupement a la facturation
 
 Quand on facture un document d'execution, 3 modes de regroupement sont possibles :
@@ -241,7 +273,8 @@ Le choix se fait au moment de facturer (pas avant). Le document d'execution rest
 ### Facturation d'un document d'execution (`invoice_execution`)
 
 - Une ligne de facture par ligne du document. Ligne a quantite : quantite, prix, taux et remise de la ligne (lignes a quantite nulle ignorees). Ligne de situation : quantite 1, prix unitaire = `line_invoice_amount`, taux et remise de la ligne, libelle « description (x% -> y%) ».
-- La facture est creee en brouillon par `create_invoice` (`services/invoices.py`), qui calcule elle-meme ses montants. La remise globale du document (`discount_type`, `discount_value`) est recopiee sur chaque facture, sans etre deduite des totaux (spec de la remise globale a venir).
+- La facture est creee en brouillon par `create_invoice` (`services/invoices.py`), qui calcule elle-meme ses montants. La remise globale du document (`discount_type`, `discount_value`) est recopiee sur la facture, qui la deduit par la regle commune (spec 01) : en mode `global`, la facture a les memes HT, TVA, TTC et la meme ventilation par taux que le document.
+- Refus avant toute facture (aucune facture creee, le document reste `validated`), apres le 409 de statut : situation dont la remise est en montant non nul : 422 « Une remise globale en montant n'est pas acceptée sur une situation : elle serait déduite à chaque situation. » (rendu en priorite) ; remise non nulle, en pourcentage ou en montant, en mode `by_origin` quand les lignes donnent plus d'une facture : 422 « Une remise globale ne peut pas être répartie sur plusieurs factures. ». En `by_origin` a une seule facture, le resultat est celui du mode `global`. Regle de repartition entre factures ou situations a fixer par Emmanuel (Q3 du sujet remise-globale, au tableau).
 - `invoices.assigned_to` = l'utilisateur qui demande la facturation (`POST /executions/{id}/invoice`). Exception : « Accepter et facturer » un devis (`invoice_quote`, `services/quotes.py`) passe encore l'identifiant nul `00000000-0000-0000-0000-000000000000`, qui viole probablement la cle etrangere `fk_invoices_assigned_to` (defaut connu, non corrige).
 - Chaque facture creee porte son document source dans `invoices.execution_document_id` (une seule source par facture ; en `by_origin`, toutes les factures du document ont la meme). `by_lot` est accepte mais se comporte comme `global` (aucun lot sur les lignes).
 - Le document passe a `invoiced`, `invoice_id` = premiere facture creee ; pour une situation rattachee a un contrat, `contracts.total_invoiced` est recalcule.
@@ -358,8 +391,9 @@ L'utilisateur peut aussi configurer manuellement.
    - `cumulative_amount`, `previously_invoiced` et `line_invoice_amount` : regle 4 ;
    - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ;
    - `total_vat` = arrondi(`total_ht` x `vat_rate` / 100), TVA arrondie par ligne ;
-   - document : `subtotal_ht` et `total_vat` = sommes des lignes, sans nouvel arrondi ; `total_ttc` = `subtotal_ht` + `total_vat` ; ventilation par taux = sommes des `total_ht` et `total_vat` des lignes de chaque taux.
-   Facturee (mode `global` ou `by_origin`), la situation donne une ou des factures dont les totaux, au total et par taux, sont egaux aux siens (tests `backend/tests/test_progress_vat.py`). L'ecran calcule les memes totaux (`calcProgressTotals` de `frontend/src/lib/money.ts`, croise sur les memes valeurs par vitest). La remise globale n'est deduite ni des totaux de la situation ni de ceux de la facture. Les situations enregistrees avant la mise en service de cette regle (commit `3811abe` sur `beta`, non deploye au 2026-12-12) gardent `total_vat = 0`, `total_ttc = subtotal_ht` et des lignes a 0 : elles ne sont jamais recalculees (regle 1), un brouillon ne l'est que si ses lignes sont renvoyees par `PATCH`, ce que fait l'ecran a chaque enregistrement d'une situation brouillon.
+   - document sans remise globale : `subtotal_ht` et `total_vat` = sommes des lignes, sans nouvel arrondi ; `total_ttc` = `subtotal_ht` + `total_vat` ; ventilation par taux = sommes des `total_ht` et `total_vat` des lignes de chaque taux ;
+   - document avec une remise globale en pourcentage (seule acceptee sur une situation) : regle commune de la spec 01 appliquee a ces montants de ligne (section « Remise globale d'un document d'execution »).
+   Facturee (mode `global`, ou `by_origin` sans remise), la situation donne une ou des factures dont les totaux, au total et par taux, sont egaux aux siens (tests `backend/tests/test_progress_vat.py`, `test_global_discount_executions.py`). L'ecran calcule les memes totaux (`calcProgressTotals` de `frontend/src/lib/money.ts`, avec la remise du document, croise sur les memes valeurs par vitest). Les situations enregistrees avant la mise en service de cette regle (commit `3811abe` sur `beta`, non deploye au 2026-12-12) gardent `total_vat = 0`, `total_ttc = subtotal_ht` et des lignes a 0 : elles ne sont jamais recalculees (regle 1), un brouillon ne l'est que si ses lignes sont renvoyees par `PATCH`, ce que fait l'ecran a chaque enregistrement d'une situation brouillon.
 
 ---
 

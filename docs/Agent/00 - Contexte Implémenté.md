@@ -126,6 +126,16 @@ Statuts affichés : `GET /quotes`, `GET /quotes/{id}`, `GET /quotes/lines` (`quo
 `services/display_status.py`. Rien n'est écrit en base, aucune tâche planifiée. Les routes d'action
 lisent la colonne. Règles : spec 01, sections Devis et Factures.
 
+Remise globale (sujet `remise-globale`, `beta` `5a782fe` à `6638d4c`, relu, contrôles verts, non
+déployé au 2026-12-14) : les totaux enregistrés (`subtotal_ht`, `total_vat`, `total_ttc`) des devis,
+factures, avoirs et documents d'exécution déduisent la remise globale, répartie par taux, TVA de
+chaque taux recalculée sur sa base nette. Calcul unique `compute_document_totals` et contrôle
+`check_global_discount` (`services/invoices.py`), appelés par `quotes.py`, `invoices.py`,
+`executions.py` et `pdf.py` ; même règle à l'écran (`lib/money.ts`, `calcTotals`) ; bornes refusées
+en 422 ; PDF (« Total HT avant remise », remise, TVA par taux sur base nette) et Factur-X (BG-20,
+BT-107) alignés. Règle : spec 01 « Remise globale » ; Factur-X : spec 06 ; documents d'exécution :
+spec 18.
+
 Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import par le modèle VL),
 `generate_recurring_invoices` (voir bugs connus).
 
@@ -168,7 +178,7 @@ Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import 
   workflow `Verification` (jobs `frontend` et `backend`) ; la barrière de déploiement de l'usine
   exige ces contrôles verts sur le SHA (`scripts/ci_status.py`). Détail : spec 07.
 - Validation des saisies : le serveur (Pydantic) fait référence ; côté front, règles de format et
-  de bornes dans `lib/validation.ts` (remises 0 à 100 %, taux de TVA 0 à 20, ordre des dates,
+  de bornes dans `lib/validation.ts` (remises 0 à 100 %, remise globale, taux de TVA 0 à 20, ordre des dates,
   email, adresse web, taux et capital positifs), message sous le champ, envoi désactivé.
 - Stores Zustand : `authStore`, `moduleStore`, `themeStore`.
 

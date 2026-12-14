@@ -178,7 +178,7 @@ ni appel, ni indicateur « Sauvegardé »). Règles de `validation.ts` :
 | Saisie | Règle | Message |
 |---|---|---|
 | Remise % d'une ligne (devis, factures, suivi hors situations) | vide ou 0 à 100 | « La remise doit être comprise entre 0 et 100 % » |
-| Remise globale | pourcentage 0 à 100 ; montant fixe positif ou nul | même message ; « Le montant de la remise ne peut pas être négatif » |
+| Remise globale (devis, factures, avoirs ; `globalDiscountError`, mêmes règles et même ordre que le serveur, spec 01 « Remise globale ») | type « aucune » : non contrôlée ; sinon vide (lu 0) ou, dans cet ordre : nombre lisible, positif ou nul, au plus 2 décimales non nulles (« 10.500 » accepté), pourcentage au plus 100, montant au plus le total HT des lignes avant remise en valeur absolue (document sans ligne : tout montant non nul refusé) | « La remise globale doit être un nombre. » ; « La remise globale ne peut pas être négative. » ; « La remise globale a au plus 2 décimales. » ; « La remise globale en pourcentage doit être comprise entre 0 et 100. » ; « La remise globale ne peut pas dépasser le total HT des lignes. » |
 | Taux de TVA (Réglages, Vente) | nombre de 0 à 20, au plus 2 décimales, sans doublon (« 2,1 » = « 2.10 ») | « Le taux doit être un nombre entre 0 et 20 » ; « Ce taux existe déjà » |
 | Date d'expiration d'un devis | vide ou pas avant la date d'émission | « La date d'expiration ne peut pas précéder la date d'émission » |
 | Date d'échéance d'une facture ou d'un import | vide ou pas avant la date d'émission | « La date d'échéance ne peut pas précéder la date d'émission » |
@@ -192,6 +192,8 @@ sont refusés (et reçoivent le message de la règle). Un document dont une vale
 ne s'enregistre plus (PDF « Enregistrer et télécharger » compris) tant qu'elle n'est pas corrigée ;
 les documents en lecture seule ne sont pas contrôlés. Non contrôlés côté front : email d'un
 contact client, associés (parts, détention, dates), IBAN, téléphones.
+Défaut connu (au tableau) : une remise globale saisie avec une virgule (« 10,50 ») est acceptée par la
+règle mais envoyée au serveur comme 10 (lecture par `toDecimal` / `parseFloat` dans la charge utile).
 
 ### Type de document d'un devis
 
@@ -227,9 +229,9 @@ Focus initial dans le corps, Échap ferme l'overlay le plus haut, empilement pos
 ### Éditeur de lignes et totaux
 
 `LineEditor` (désignation, quantité, unité, prix, remise, TVA, totaux ; tableau en desktop, cartes
-en mobile) et `Totals` (HT, remise, TVA par taux, TTC). Totaux recalculés côté client par
-`src/lib/money.ts`, calqué sur le backend (formule unique décidée le 2026-12-10, spec 19
-section 8).
+en mobile) et `Totals` (HT avant remise, remise, HT, TVA par taux sur sa base nette, TTC). Totaux
+recalculés côté client par `src/lib/money.ts`, calqué sur le backend (formule unique décidée le
+2026-12-10, spec 19 section 8 ; remise globale : spec 01).
 
 ### Tableau de bord (`pages/app/DashboardPage.tsx`, étape 6)
 

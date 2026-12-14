@@ -154,16 +154,33 @@ omis du XML quand ils sont absents (cas des devis).
         </ram:PayeePartyCreditorFinancialAccount>
       </ram:SpecifiedTradeSettlementPaymentMeans>
 
-      <!-- Ventilation TVA -->
+      <!-- Ventilation TVA BG-23 : une par taux positif des lignes, TVA 0,00 comprise -->
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>{vat_amount}</ram:CalculatedAmount>
-        <ram:BasisAmount>{base_ht}</ram:BasisAmount>
+        <ram:CalculatedAmount>{T_t}</ram:CalculatedAmount>
+        <ram:TypeCode>VAT</ram:TypeCode>
+        <ram:BasisAmount>{N_t}</ram:BasisAmount>
+        <ram:CategoryCode>S</ram:CategoryCode>
         <ram:RateApplicablePercent>{rate}</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
 
+      <!-- Remise globale BG-20 : une par taux dont la remise R_t n'est pas nulle (document remise seulement) -->
+      <ram:SpecifiedTradeAllowanceCharge>
+        <ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator>
+        <ram:ActualAmount>{R_t}</ram:ActualAmount>
+        <ram:Reason>Remise globale</ram:Reason>
+        <ram:CategoryTradeTax>
+          <ram:TypeCode>VAT</ram:TypeCode>
+          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:RateApplicablePercent>{rate}</ram:RateApplicablePercent>
+        </ram:CategoryTradeTax>
+      </ram:SpecifiedTradeAllowanceCharge>
+
+      <!-- SpecifiedTradePaymentTerms (si echeance) -->
+
       <!-- Totaux -->
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount>{subtotal_ht}</ram:LineTotalAmount>
+        <ram:LineTotalAmount>{B, somme des HT de ligne}</ram:LineTotalAmount>
+        <ram:AllowanceTotalAmount>{remise globale}</ram:AllowanceTotalAmount> <!-- document remise seulement -->
         <ram:TaxBasisTotalAmount>{subtotal_ht}</ram:TaxBasisTotalAmount>
         <ram:TaxTotalAmount currencyID="EUR">{total_vat}</ram:TaxTotalAmount>
         <ram:GrandTotalAmount>{total_ttc}</ram:GrandTotalAmount>
@@ -176,6 +193,40 @@ omis du XML quand ils sont absents (cas des devis).
 
 **IMPORTANT** : les valeurs numeriques dans le XML utilisent le format decimal
 avec point (ex: `580.00`), jamais le format affichage avec virgule et euro.
+
+### Remise globale dans le PDF et le Factur-X
+
+Regle de calcul : spec 01, « Remise globale ». Le PDF et le XML sont regeneres a chaque demande ; la
+ventilation par taux est recalculee par `compute_document_totals` (`services/invoices.py`) depuis les lignes et
+la remise enregistrees ; `TaxBasisTotalAmount` (BT-109), `TaxTotalAmount` (BT-110), `GrandTotalAmount` (BT-112)
+et `DuePayableAmount` (BT-115 = TTC - `amount_paid`) reprennent les totaux enregistres. Le devis (type 310) suit
+la meme construction.
+
+- XML : `LineTotalAmount` (BT-106) = B ; une BG-20 par taux de remise non nulle : `ActualAmount` (BT-92) = R_t,
+  motif « Remise globale » (BT-97), categorie et taux du taux (BT-95, BT-96) ; ni base (BT-93) ni pourcentage
+  (BT-94) ; `AllowanceTotalAmount` (BT-107) = remise, present seulement si remise ; BG-23 : `BasisAmount`
+  (BT-116) = base nette N_t, `CalculatedAmount` (BT-117) = T_t. Ordre dans `ApplicableHeaderTradeSettlement` :
+  moyens de paiement, BG-23, BG-20, conditions de paiement, totaux. Sans remise : ni BG-20 ni BT-107, BT-109 = BT-106.
+- PDF, bloc des totaux (gabarit `templates/pdf/base.html`, lignes `tr.totals-row`) :
+  - document remise : « Total HT avant remise » (B), « Remise globale (10 %) » ou « Remise globale » (montant
+    negatif ; positif sur un avoir), « Total HT », puis pour chaque taux positif decroissant « TVA 20 % sur
+    66,67 € » avec T_t, puis « Total TTC » ;
+  - sans remise : « Total HT », « TVA 20.00% » par taux positif, « Total TTC » (inchange).
+  - Le reste a payer n'est pas imprime, avec ou sans remise ; il est declare dans BT-115.
+- Ventilation du PDF et du XML : chaque taux **positif** present dans les lignes y figure, meme a TVA 0,00 (une
+  BG-20 de categorie `S` exige une BG-23 de categorie `S`). Le taux 0 % en reste absent.
+- Avoir : montants negatifs, BG-20 comprises (BT-92 negatif, oppose de la facture).
+
+Limites connues (au tableau, `docs/usine/TABLEAU.md`) :
+- **RB1** : toute ligne et toute BG-20 portent la categorie `S`, y compris a taux 0 % (interdit, BR-S-05 et
+  BR-S-06), et le taux 0 % est absent de la BG-23 : le Factur-X d'un document avec une ligne a 0 % est non
+  conforme, avec ou sans remise.
+- **RB2** : un avoir est un type 381 a quantites et montants negatifs (convention EN 16931 : positifs).
+- Aucun XML produit n'a ete passe dans un validateur EN 16931 officiel ; les regles BR-CO-10, 11, 13, 14, 15,
+  17 et BR-S-08 sont verifiees par les tests (`backend/tests/test_global_discount_pdf.py`) sur des documents
+  sans ligne a 0 %.
+- TVA par taux d'un document sans remise = somme des TVA de ligne (et non arrondi(base x taux), BR-CO-17) :
+  ecart possible d'un centime, inchange (question Q4 au tableau).
 
 ---
 

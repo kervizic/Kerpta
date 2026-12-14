@@ -302,11 +302,11 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | issue_date | DATE | |
 | expiry_date | DATE | nullable ; date de validité, comparée à la date du jour à Paris pour le statut affiché `expired` |
 | currency | CHAR(3) DEFAULT 'EUR' | |
-| subtotal_ht | DECIMAL(15,2) | |
-| total_vat | DECIMAL(15,2) | |
-| total_ttc | DECIMAL(15,2) | |
+| subtotal_ht | DECIMAL(15,2) | HT après remise globale (règle commune, spec 01 « Remise globale ») ; sans remise = somme des `total_ht` des lignes |
+| total_vat | DECIMAL(15,2) | TVA après remise globale (TVA de chaque taux recalculée sur sa base nette) ; sans remise = somme des `total_vat` des lignes |
+| total_ttc | DECIMAL(15,2) | subtotal_ht + total_vat |
 | discount_type | ENUM | percent/fixed/none |
-| discount_value | DECIMAL(15,2) | |
+| discount_value | DECIMAL(15,2) | positif ou nul, 2 décimales au plus ; pourcentage au plus 100 ; montant au plus le HT des lignes ; refus 422 par le service (spec 01) |
 | notes | TEXT | |
 | footer | TEXT | mentions légales |
 | invoice_id | UUID FK invoices | nullable, si converti en facture directe |
@@ -355,12 +355,12 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | issue_date | DATE | |
 | due_date | DATE | nullable (absente des factures créées par « Facturer » un document d'exécution) ; comparée à la date du jour à Paris pour le statut affiché `overdue` |
 | currency | CHAR(3) DEFAULT 'EUR' | |
-| subtotal_ht | DECIMAL(15,2) | |
-| total_vat | DECIMAL(15,2) | |
-| total_ttc | DECIMAL(15,2) | |
+| subtotal_ht | DECIMAL(15,2) | HT après remise globale (comme `quotes`) ; avoir : opposé de la facture |
+| total_vat | DECIMAL(15,2) | TVA après remise globale (comme `quotes`) |
+| total_ttc | DECIMAL(15,2) | subtotal_ht + total_vat ; jamais recalculé après validation |
 | amount_paid | DECIMAL(15,2) DEFAULT 0 | 0, ou `total_ttc` posé par « Marquer payée » ; aucune saisie de paiement partiel (table `payments` lue ni écrite par aucun service) |
-| discount_type | ENUM | percent/fixed/none |
-| discount_value | DECIMAL(15,2) | |
+| discount_type | ENUM | percent/fixed/none ; un avoir reprend celui de la facture |
+| discount_value | DECIMAL(15,2) | mêmes bornes que `quotes` ; un avoir reprend la valeur (positive) de la facture |
 | payment_terms | INTEGER DEFAULT 30 | |
 | payment_method | ENUM | bank_transfer/check/card/cash/other |
 | bank_details | JSONB | {iban, bic} |

@@ -147,8 +147,49 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Aucune saisie de paiement partiel n'existe (table `payments` inutilisée, `amount_paid` ne vaut que 0 ou `total_ttc`) : « Partiel » ne s'affiche donc aujourd'hui pour aucune facture créée par l'application. Les factures créées par « Facturer » un document d'exécution n'ont pas d'échéance : elles ne sont jamais « En retard » (questions au propriétaire, `docs/usine/TABLEAU.md`)
 - Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
 - Document d'exécution source : une facture créée par « Facturer » un document d'exécution garde ce document ; sa fiche affiche « Document d'exécution source » (type et numéro, par exemple « Situation SA-2026-0003 »). `GET /invoices` et `GET /invoices/{id}` rendent `execution_document_id`, `execution_document_type`, `execution_document_number`, à `null` sans source, source supprimée ou source d'une autre organisation (rien n'en est révélé). Règle complète : spec 18, « Source d'une facture, en lecture »
-- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine ; sans document d'exécution source
+- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine ; sans document d'exécution source. Il reprend la remise globale de la facture (`discount_type` et `discount_value` recopiés, valeur positive) et ses totaux sont l'opposé exact des totaux enregistrés de la facture (règle de la remise globale ci-dessous)
 - Relances automatiques configurables
+
+**Remise globale (règle commune aux devis, factures, avoirs et documents d'exécution).** Un document porte
+une remise globale `discount_type` (`none`, `percent`, `fixed`) et `discount_value`. Calcul unique pour
+l'écran (`frontend/src/lib/money.ts`, `calcTotals`, en centimes), la base (`compute_document_totals` de
+`services/invoices.py`, en `Decimal`), le PDF et le Factur-X (`services/pdf.py`, même fonction) ; « arrondi » =
+ROUND_HALF_UP à 2 décimales, le demi-centime s'éloignant de zéro. La remise réduit la base HT de chaque taux, la
+TVA du taux est calculée ensuite sur sa base remisée (CGI art. 267 II 2° ; décision d'Emmanuel du 2026-12-13).
+1. Lignes inchangées : HT ligne = arrondi(quantité x prix x (1 - remise de ligne / 100)), TVA ligne = arrondi(HT
+   ligne x taux / 100). Les lignes enregistrent ces montants, avant remise globale.
+2. Par taux t : B_t = somme des HT de ligne, V_t = somme des TVA de ligne ; B = somme des B_t.
+3. Sans remise (`none`, ou valeur 0) : HT = B, TVA = somme des V_t, TTC = HT + TVA.
+4. Pourcentage p : remise du taux R_t = arrondi(B_t x p / 100).
+5. Montant F : R_t = arrondi(F x B_t / B) pour chaque taux sauf le taux de reliquat (plus grand |B_t|, à
+   égalité le taux le plus élevé), qui reçoit F - somme des autres R_t. Si B < 0 (avoir), calcul sur le document
+   de signe opposé puis inversion des signes.
+6. Avec remise : base nette N_t = B_t - R_t, TVA du taux T_t = arrondi(N_t x t / 100) ; HT = somme des N_t,
+   TVA = somme des T_t, TTC = HT + TVA.
+7. `subtotal_ht`, `total_vat`, `total_ttc` enregistrés sont ces montants après remise. La ventilation par taux
+   n'est pas enregistrée : elle se recalcule par la même règle depuis les lignes et la remise enregistrées.
+   Chaque taux positif présent dans les lignes figure dans la ventilation, même à TVA 0,00.
+
+Exemple : 1 x 1 000,00 € à 20 %, remise 100,00 € : HT 900,00, TVA 180,00, TTC 1 080,00. Cas de référence
+(B0 à B20), partagés par vitest et pytest : `frontend/src/lib/globalDiscount.cases.json`.
+
+Bornes (serveur : 422, corps `{"detail": "<message>"}`, rien n'est écrit ; écran : message sous le champ,
+enregistrement désactivé). Contrôles dans cet ordre, seul le premier refus est rendu ; avec `none` la valeur
+n'est pas contrôlée :
+- négative : « La remise globale ne peut pas être négative. » ;
+- plus de 2 décimales non nulles (10.005 refusé, 10.500 accepté) : « La remise globale a au plus 2 décimales. » ;
+- pourcentage au-delà de 100 : « La remise globale en pourcentage doit être comprise entre 0 et 100. » ;
+- montant supérieur à |B| (document sans ligne compris) : « La remise globale ne peut pas dépasser le total HT
+  des lignes. »
+- à l'écran seulement, saisie illisible (contrôlée en premier) : « La remise globale doit être un nombre. »
+  (côté serveur, Pydantic refuse un `Decimal` illisible avec son propre message).
+
+Recalcul : à la création, et à chaque modification d'un brouillon qui envoie ses lignes ou `discount_type` /
+`discount_value` (lignes envoyées, sinon enregistrées ; remise envoyée, sinon enregistrée), contrôles et calcul
+avant toute écriture ; aucun autre chemin n'écrit de total. La duplication d'un devis recalcule ses totaux depuis
+les lignes et la remise copiées. Une facture validée n'est jamais recalculée (ni lecture, ni PDF, ni Factur-X, ni
+« Envoyer », ni « Marquer payée », ni modification de ses notes). Règles propres aux documents d'exécution
+(situation à remise en montant, facturation `by_origin`) : spec 18.
 
 **Numérotation des documents (règle commune).** Un numéro a la forme `<préfixe>-AAAA-NNNN`. Préfixes :
 FA, AV, PF (factures, avoirs, proformas), DV (devis), CT (contrats), PJ (pièces jointes), BC, BL, AT, SA

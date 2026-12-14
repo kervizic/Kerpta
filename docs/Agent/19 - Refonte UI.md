@@ -197,7 +197,10 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - **Formule de TVA unique côté front, alignée sur le backend** (`backend/app/services/quotes.py`) :
   - HT ligne = ROUND_HALF_UP(quantité x prix unitaire x (1 - remise / 100)) à 2 décimales ;
   - TVA ligne = ROUND_HALF_UP(HT ligne x taux / 100) à 2 décimales ;
-  - totaux (HT, TVA par taux, TTC) = sommes des lignes ;
+  - totaux (HT, TVA par taux, TTC) = sommes des lignes sans remise globale ; avec une remise
+    globale, règle commune de la spec 01 (« Remise globale ») : remise répartie par taux, TVA de
+    chaque taux recalculée sur sa base nette ; `VatBreakdown` = base et TVA après remise, plus la
+    remise du taux (`discount`, présente seulement si la remise s'applique) ;
   - calcul en entiers (centimes), sans flottants intermédiaires ;
   - l'option `vatFormula` est supprimée. Implémentation et tests vitest (cas des demi-centimes :
     89,00 HT à 5,5 % -> 4,90 ; 0,35 HT à 10 % -> 0,04) à l'étape 4.
@@ -237,9 +240,10 @@ On ne passe à la suivante que si le build Docker du frontend passe sur le VPS.
 - **Logique pure partagée** : `lib/documentLines.ts` (lignes API <-> formulaire, actualisation
   depuis le catalogue, article hors catalogue), `hooks/useProducts.ts` (`createMissingProducts`),
   `lib/invoices.ts`, `lib/executions.ts`, `lib/contracts.ts`, testés.
-- **TVA** : `lib/money.ts` calcule en centimes entiers (BigInt) la règle du backend. La remise
-  globale reste déduite à l'affichage alors que le backend ne l'applique pas aux totaux
-  enregistrés : à arbitrer (CHECKPOINT).
+- **TVA** : `lib/money.ts` calcule en centimes entiers (BigInt) la règle du backend. Écart
+  « remise globale » clos (sujet `docs/usine/remise-globale/`, `beta` `6638d4c`) : l'écran, la
+  base, le PDF et le Factur-X appliquent la même règle (spec 01), croisée par des valeurs
+  attendues communes (`lib/globalDiscount.cases.json`, lues par vitest et pytest).
 - **Suivi** : les chemins sont ceux du routeur (`/executions`), l'ancienne page doublait le
   préfixe `/api/v1`. Un brouillon se modifie (`PATCH`, route existante), lignes d'une
   situation brouillon comprises : le serveur recalcule « % précédent » et « déjà facturé »

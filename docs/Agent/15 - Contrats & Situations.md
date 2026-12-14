@@ -79,7 +79,10 @@ contracts.total_budget = SUM(quotes.total_ht)
   WHERE contract_id = :id
     AND status = 'accepted'
 ```
-Recalculé automatiquement à chaque mise à jour d'un devis lié.
+Recalculé automatiquement à chaque mise à jour d'un devis lié. La colonne réellement sommée est
+`quotes.subtotal_ht` (`_update_contract_budget`, `services/quotes.py`), c'est-à-dire le HT **après**
+remise globale du devis (spec 01, « Remise globale ») ; de même `contracts.total_invoiced` somme des HT
+nets des situations facturées.
 
 ---
 
