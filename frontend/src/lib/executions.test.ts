@@ -10,6 +10,7 @@ import {
   execTypeLabel,
   executionChain,
   executionToForm,
+  executionTotals,
   isExecutionEditable,
   type ExecutionDetail,
 } from './executions'
@@ -114,5 +115,54 @@ describe('suivi - formulaire', () => {
     expect(p.lines[0]).toMatchObject({ description: 'Lot 1', total_contract: 1000, current_pct: 50, source_line_id: 'bl1' })
     expect('previous_pct' in p.lines[0]).toBe(false)
     expect('previously_invoiced' in p.lines[0]).toBe(false)
+  })
+})
+
+// CA7.3 : remise et totaux du Suivi (regles 5 et 7 de la spec remise-globale).
+describe('suivi - remise et totaux', () => {
+  const b1Lines = [
+    { id: 'l1', position: 0, description: 'A', quantity: '1', unit_price: '100.00', vat_rate: '20', discount_percent: '0' },
+    { id: 'l2', position: 1, description: 'B', quantity: '1', unit_price: '50.00', vat_rate: '5.5', discount_percent: '0' },
+    { id: 'l3', position: 2, description: 'C', quantity: '1', unit_price: '33.33', vat_rate: '10', discount_percent: '0' },
+    { id: 'l4', position: 3, description: 'D', quantity: '1', unit_price: '10.00', vat_rate: '0', discount_percent: '0' },
+  ]
+
+  it('test_brouillon_commande_remise_b1_totaux_de_la_regle', () => {
+    const d = detail({ lines: b1Lines, discount_type: 'percent', discount_value: '10.00' })
+    const { totals, discount } = executionTotals(executionToForm(d), d, false)
+    expect(discount).toEqual({ type: 'percent', value: '10.00' })
+    expect(totals).toMatchObject({ subtotalHT: 174, totalVAT: 23.48, totalTTC: 197.48, discountAmount: 19.33 })
+  })
+
+  it('test_lecture_seule_totaux_enregistres_et_remise_recalculee', () => {
+    // Totaux enregistres volontairement differents du calcul : ce sont eux qui s'affichent.
+    const d = detail({
+      status: 'validated', lines: b1Lines, discount_type: 'percent', discount_value: '10.00',
+      subtotal_ht: '174.01', total_vat: '23.47', total_ttc: '197.48',
+    })
+    const { totals } = executionTotals(executionToForm(d), d, true)
+    expect(totals).toMatchObject({ subtotalHT: 174.01, totalVAT: 23.47, totalTTC: 197.48, discountAmount: 19.33 })
+    expect(totals.vatByRate['20']).toEqual({ base: 90, vat: 18, discount: 10 })
+    expect(totals.subtotalHT + totals.discountAmount).toBeCloseTo(193.34, 2)
+  })
+
+  it('test_situation_remise_10_pourcent_egale_au_backend', () => {
+    const contract = [['1000.00', '20'], ['333.33', '10'], ['89.00', '5.5'], ['2.50', '2.1'], ['500.00', '0']]
+    const d = detail({
+      exec_type: 'progress', discount_type: 'percent', discount_value: '10',
+      lines: contract.map(([total, rate], i) => ({
+        id: `l${i}`, position: i, unit_price: '0', vat_rate: rate, total_contract: total, previous_pct: '0', current_pct: '100', previously_invoiced: '0',
+      })),
+    })
+    const { totals } = executionTotals(executionToForm(d), d, false)
+    expect(totals).toMatchObject({ subtotalHT: 1732.35, totalVAT: 214.46, totalTTC: 1946.81 })
+  })
+
+  it('test_creation_sans_remise', () => {
+    const form = emptyExecutionForm('order')
+    form.lines = [{ ...form.lines[0], quantity: '2', unit_price: '50', vat_rate: '20', discount_percent: '0' }]
+    const { totals, discount } = executionTotals(form, undefined, false)
+    expect(discount.type).toBe('none')
+    expect(totals).toMatchObject({ subtotalHT: 100, totalVAT: 20, totalTTC: 120, discountAmount: 0 })
   })
 })

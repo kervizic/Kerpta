@@ -34,11 +34,11 @@ import {
   emptyExecutionForm,
   executionChain,
   executionToForm,
+  executionTotals,
   execTypeLabel,
   isExecutionEditable,
   type ExecutionForm,
 } from '@/lib/executions'
-import { calcProgressTotals, calcTotals, toAmount } from '@/lib/money'
 import { documentErrors, hasDocumentErrors, progressLineErrors } from '@/lib/validation'
 import { DocumentChain } from './DocumentChain'
 import { ExecutionHeaderFields } from './ExecutionHeaderFields'
@@ -127,15 +127,6 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
 
   const d = detail.data
   const title = creating ? 'Nouveau document d’exécution' : d ? execTypeLabel(d.exec_type) : 'Document d’exécution'
-  // Situation : totaux recalcules depuis les lignes (TVA comprise), egaux a ceux
-  // que le backend enregistre et a ceux de la facture issue.
-  const totals =
-    form && progress
-      ? calcProgressTotals(form.progressLines)
-      : readOnly && d
-        ? { subtotalHT: toAmount(d.subtotal_ht), totalVAT: toAmount(d.total_vat), totalTTC: toAmount(d.total_ttc), discountAmount: 0, vatByRate: {} }
-        : calcTotals(form?.lines ?? [], 'none', '')
-
   return (
     <Overlay
       open={open}
@@ -224,7 +215,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
             />
           )}
 
-          <DocumentSummarySection totals={totals} title="Notes et récapitulatif">
+          <DocumentSummarySection {...executionTotals(form, d, readOnly)} title="Notes et récapitulatif">
             <DocumentOptionsFields values={{ notes: form.notes }} readOnly={readOnly} onPatch={patch} notesLabel="Notes" />
           </DocumentSummarySection>
           </ReadOnlyScope>

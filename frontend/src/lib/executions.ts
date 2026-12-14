@@ -11,8 +11,10 @@ import {
   editorLineToPayload,
   emptyEditorLine,
   type ApiDocumentLine,
+  toDiscountType,
   type EditorLine,
 } from './documentLines'
+import { calcProgressTotals, calcTotals, toAmount, type DocumentTotals, type GlobalDiscountType } from './money'
 import { progressPercent } from './validation'
 
 type ApiAmount = number | string
@@ -137,6 +139,30 @@ export function executionChain(d: ExecutionDetail): ChainStep[] {
   }
   if (d.invoice_number) steps.push({ key: 'invoice', label: `Facture ${d.invoice_number}` })
   return steps
+}
+
+// ── Totaux ───────────────────────────────────────────────────────────────────
+
+/**
+ * Remise et totaux affiches (regles 5 et 7 de la spec remise-globale). Remise
+ * enregistree du document, aucune a la creation. Lecture seule : HT, TVA, TTC
+ * enregistres ; remise et ventilation recalculees depuis lignes et remise.
+ */
+export function executionTotals(
+  form: ExecutionForm,
+  detail: ExecutionDetail | undefined,
+  readOnly: boolean,
+): { totals: DocumentTotals; discount: { type: GlobalDiscountType; value: string } } {
+  const discount = { type: toDiscountType(detail?.discount_type), value: detail ? String(detail.discount_value) : '' }
+  const totals =
+    form.execType === 'progress'
+      ? calcProgressTotals(form.progressLines, discount.type, discount.value)
+      : calcTotals(form.lines, discount.type, discount.value)
+  if (!readOnly || !detail) return { totals, discount }
+  return {
+    totals: { ...totals, subtotalHT: toAmount(detail.subtotal_ht), totalVAT: toAmount(detail.total_vat), totalTTC: toAmount(detail.total_ttc) },
+    discount,
+  }
 }
 
 // ── Formulaire ───────────────────────────────────────────────────────────────
