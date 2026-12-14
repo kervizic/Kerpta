@@ -28,6 +28,7 @@ from lxml import etree
 
 from app.services import storage as storage_svc
 from app.services import billing as billing_svc
+from app.services.invoices import DocumentTotals, compute_document_totals
 
 _log = logging.getLogger(__name__)
 
@@ -387,24 +388,22 @@ async def _get_document_columns(
     return _merge_cols(config.get("document_columns", default_cols)), show_logo, show_company_name
 
 
-def _compute_vat_breakdown(lines: list[dict]) -> list[dict]:
-    """Calcule la ventilation TVA par taux (montant TVA + base HT)."""
-    vat_amounts: dict[str, Decimal] = {}
-    vat_bases: dict[str, Decimal] = {}
-    for line in lines:
-        rate = str(line.get("vat_rate", "0"))
-        amount = Decimal(str(line.get("total_vat", "0")))
-        base = Decimal(str(line.get("total_ht", "0")))
-        vat_amounts[rate] = vat_amounts.get(rate, Decimal("0")) + amount
-        vat_bases[rate] = vat_bases.get(rate, Decimal("0")) + base
+def _fr_number(value) -> str:
+    """Taux ou pourcentage sans zéros inutiles : 20.00 -> « 20 », 5.50 -> « 5,5 »."""
+    return format(Decimal(str(value)).normalize(), "f").replace(".", ",")
+
+
+def _compute_vat_breakdown(totals: DocumentTotals) -> list[dict]:
+    """Lignes de TVA du bloc des totaux : taux positifs, décroissants, sur base nette si remise."""
     return [
         {
-            "rate": rate,
-            "amount": str(vat_amounts[rate].quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
-            "base": str(vat_bases[rate].quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "label": f"TVA {_fr_number(r.rate)} % sur {_fmt_currency(r.base)}"
+            if totals.has_discount
+            else f"TVA {_dec(r.rate)}%",
+            "amount": str(r.vat),
         }
-        for rate in sorted(vat_amounts.keys(), key=lambda x: -Decimal(x))
-        if vat_amounts[rate] != 0
+        for r in totals.rates
+        if r.rate > 0
     ]
 
 
@@ -547,9 +546,9 @@ def _build_document_xml(
     seller: dict,
     client: dict,
     lines: list,
-    vat_breakdown: list,
     *,
     type_code: str = "380",
+    totals: DocumentTotals,
 ) -> bytes:
     """Construit le XML CII (structure Factur-X EN 16931) pour tout document.
 
@@ -561,7 +560,7 @@ def _build_document_xml(
         seller: infos vendeur
         client: infos client
         lines: lignes du document formatees
-        vat_breakdown: ventilation TVA
+        totals: totaux du document recalculés depuis ses lignes et sa remise globale
         type_code: code UNTDID 1001 (380=facture, 381=avoir, 325=proforma, 310=devis)
 
     Returns:
@@ -753,14 +752,30 @@ def _build_document_xml(
             payee_institution = _el(means, "ram:PayeeSpecifiedCreditorFinancialInstitution")
             _el(payee_institution, "ram:BICID", bank["bic"])
 
-    # Ventilation TVA (AVANT SpecifiedTradePaymentTerms dans le XSD)
-    for vat_line in vat_breakdown:
+    # Ventilation TVA BG-23 sur base nette, taux positifs (AVANT SpecifiedTradePaymentTerms dans le XSD)
+    for r in totals.rates:
+        if r.rate <= 0:
+            continue
         tax = _el(settlement, "ram:ApplicableTradeTax")
-        _el(tax, "ram:CalculatedAmount", _dec(vat_line["amount"]))
+        _el(tax, "ram:CalculatedAmount", _dec(r.vat))
         _el(tax, "ram:TypeCode", "VAT")
-        _el(tax, "ram:BasisAmount", _dec(vat_line.get("base")))
+        _el(tax, "ram:BasisAmount", _dec(r.base))
         _el(tax, "ram:CategoryCode", "S")
-        _el(tax, "ram:RateApplicablePercent", _dec(vat_line["rate"], "0"))
+        _el(tax, "ram:RateApplicablePercent", _dec(r.rate, "0"))
+
+    # Remise globale BG-20, une par taux (APRES ApplicableTradeTax dans le XSD)
+    for r in totals.rates:
+        if r.discount == 0:
+            continue
+        allowance = _el(settlement, "ram:SpecifiedTradeAllowanceCharge")
+        indicator = _el(allowance, "ram:ChargeIndicator")
+        _el(indicator, "udt:Indicator", "false")
+        _el(allowance, "ram:ActualAmount", _dec(r.discount))
+        _el(allowance, "ram:Reason", "Remise globale")
+        category = _el(allowance, "ram:CategoryTradeTax")
+        _el(category, "ram:TypeCode", "VAT")
+        _el(category, "ram:CategoryCode", "S")
+        _el(category, "ram:RateApplicablePercent", _dec(r.rate, "0"))
 
     # Conditions de paiement (APRES ApplicableTradeTax dans le XSD)
     if doc_data.get("due_date"):
@@ -770,7 +785,9 @@ def _build_document_xml(
 
     # Totaux
     summation = _el(settlement, "ram:SpecifiedTradeSettlementHeaderMonetarySummation")
-    _el(summation, "ram:LineTotalAmount", _dec(doc_data.get("subtotal_ht")))
+    _el(summation, "ram:LineTotalAmount", _dec(totals.gross_ht))
+    if totals.has_discount:
+        _el(summation, "ram:AllowanceTotalAmount", _dec(totals.discount))
     _el(summation, "ram:TaxBasisTotalAmount", _dec(doc_data.get("subtotal_ht")))
     tax_total = _el(summation, "ram:TaxTotalAmount", _dec(doc_data.get("total_vat")))
     tax_total.set("currencyID", "EUR")
@@ -852,23 +869,17 @@ async def _build_common_context(
     rounding = await _get_rounding_config(org_id, db)
     lines = _format_lines(lines, rounding)
 
-    # Ventilation TVA
-    vat_breakdown = _compute_vat_breakdown(lines)
-
-    # Remise globale
+    # Totaux recalculés depuis les lignes et la remise globale (même règle qu'à l'enregistrement)
+    totals = compute_document_totals(
+        ((line["vat_rate"], line["total_ht"], line["total_vat"]) for line in lines),
+        discount_type or "none",
+        discount_value or 0,
+    )
     discount_label = None
-    discount_amount = "0"
-    if discount_type and discount_type != "none" and Decimal(str(discount_value or 0)) > 0:
+    if totals.has_discount:
+        discount_label = "Remise globale"
         if discount_type == "percent":
-            discount_label = f"{discount_value}%"
-        else:
-            discount_label = "fixe"
-        discount_amount = str(
-            (Decimal(str(subtotal_ht)) * Decimal(str(discount_value)) / 100).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            ) if discount_type == "percent"
-            else Decimal(str(discount_value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        )
+            discount_label += f" ({_fr_number(discount_value)} %)"
 
     # Reste a payer
     ttc = Decimal(str(total_ttc))
@@ -961,9 +972,11 @@ async def _build_common_context(
         "total_ttc": str(total_ttc),
         "amount_paid": str(amount_paid or 0),
         "remaining": str(remaining),
+        "gross_ht": str(totals.gross_ht),
         "discount_label": discount_label,
-        "discount_amount": discount_amount,
-        "vat_breakdown": vat_breakdown,
+        "discount_amount": str(-totals.discount),
+        "vat_breakdown": _compute_vat_breakdown(totals),
+        "totals": totals,
         "payment_terms_label": payment_terms_label,
         "payment_method": payment_method,
         "bank_details": bank_details,
@@ -1109,8 +1122,8 @@ async def generate_invoice_pdf(
         else:
             xml_type_code = "380"  # facture
         xml_bytes = _build_document_xml(
-            inv, seller, client, lines, context["vat_breakdown"],
-            type_code=xml_type_code,
+            inv, seller, client, lines,
+            type_code=xml_type_code, totals=context["totals"],
         )
         pdf_bytes = _embed_facturx(pdf_bytes, xml_bytes)
     except Exception:
@@ -1238,8 +1251,8 @@ async def generate_quote_pdf(
             "amount_paid": 0,
         }
         xml_bytes = _build_document_xml(
-            quote_as_doc, seller, client, lines, context["vat_breakdown"],
-            type_code=xml_type_code,
+            quote_as_doc, seller, client, lines,
+            type_code=xml_type_code, totals=context["totals"],
         )
         pdf_bytes = _embed_facturx(pdf_bytes, xml_bytes)
     except Exception:
