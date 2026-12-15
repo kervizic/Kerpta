@@ -238,6 +238,9 @@ table { border-collapse: collapse; width: 100%; }
   </div>
   {% endif %}
 </div>
+{%- if credit_note_reference %}
+<div class="info-line">{{ credit_note_reference }}</div>
+{%- endif %}
 
 <!-- ── Tableau des lignes ───────────────────────────────────────── -->
 <table class="lines-table">

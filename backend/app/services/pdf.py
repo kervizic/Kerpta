@@ -14,6 +14,7 @@ Supporte 3 styles configurables par organisation :
 import json
 import logging
 import uuid
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from pathlib import Path
@@ -559,6 +560,7 @@ def _build_document_xml(
     type_code: str = "380",
     totals: DocumentTotals,
     exemption: VatExemption | None = None,
+    preceding: tuple[str, date] | None = None,
 ) -> bytes:
     """Construit le XML CII (structure Factur-X EN 16931) pour tout document.
 
@@ -574,6 +576,7 @@ def _build_document_xml(
         type_code: code UNTDID 1001 (380=facture, 381=avoir, 325=proforma, 310=devis)
         exemption: motif de la TVA à 0 % (catégorie des lignes et de la BG-23 du taux 0) ;
             None = XML inchangé, taux 0 en catégorie `S` et sans BG-23
+        preceding: numéro et date d'émission de la facture d'origine d'un avoir (BT-25, BT-26)
 
     Returns:
         XML CII en bytes UTF-8
@@ -827,7 +830,40 @@ def _build_document_xml(
         Decimal(str(doc_data.get("total_ttc") or 0)) - Decimal(str(doc_data.get("amount_paid") or 0))
     ))
 
+    # Facture d'origine d'un avoir (APRES la somme dans le XSD)
+    if preceding:
+        referenced = _el(settlement, "ram:InvoiceReferencedDocument")
+        _el(referenced, "ram:IssuerAssignedID", preceding[0])  # BT-25
+        issued = _el(referenced, "ram:FormattedIssueDateTime")
+        _el(issued, "qdt:DateTimeString", str(preceding[1]).replace("-", ""), format="102")  # BT-26
+
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
+
+
+def _negated(value) -> Decimal:
+    """Opposé d'un montant, jamais `-0.00` (0 - x, contrairement à -x)."""
+    return Decimal(0) - Decimal(str(value or 0))
+
+
+def _credit_note_positive(inv: dict, lines: list[dict]) -> tuple[dict, list[dict]]:
+    """Copies d'un avoir pour son Factur-X : quantités et montants opposés, prix unitaires intacts."""
+    positive_lines = [
+        {**line, **{key: _negated(line[key]) for key in ("quantity", "total_ht", "total_vat")}}
+        for line in lines
+    ]
+    positive_inv = {
+        **inv, **{key: _negated(inv[key]) for key in ("subtotal_ht", "total_vat", "total_ttc", "amount_paid")}
+    }
+    return positive_inv, positive_lines
+
+
+def _lines_totals(lines: list[dict], discount_type: str | None, discount_value) -> DocumentTotals:
+    """Totaux recalculés depuis les lignes et la remise globale (même règle qu'à l'enregistrement)."""
+    return compute_document_totals(
+        ((line["vat_rate"], line["total_ht"], line["total_vat"]) for line in lines),
+        discount_type or "none",
+        discount_value or 0,
+    )
 
 
 def _embed_facturx(pdf_bytes: bytes, xml_bytes: bytes, *, level: str = "en16931") -> bytes:
@@ -901,12 +937,7 @@ async def _build_common_context(
     rounding = await _get_rounding_config(org_id, db)
     lines = _format_lines(lines, rounding)
 
-    # Totaux recalculés depuis les lignes et la remise globale (même règle qu'à l'enregistrement)
-    totals = compute_document_totals(
-        ((line["vat_rate"], line["total_ht"], line["total_vat"]) for line in lines),
-        discount_type or "none",
-        discount_value or 0,
-    )
+    totals = _lines_totals(lines, discount_type, discount_value)
     discount_label = None
     if totals.has_discount:
         discount_label = "Remise globale"
@@ -1054,7 +1085,8 @@ async def generate_invoice_pdf(
                    i.bank_details, i.notes, i.footer,
                    i.client_snapshot, i.seller_snapshot,
                    i.billing_profile_id::text,
-                   i.vat_exemption_reason, i.vat_exemption_text
+                   i.vat_exemption_reason, i.vat_exemption_text,
+                   i.credit_note_for::text
             FROM invoices i
             WHERE i.id = :iid AND i.organization_id = :org_id
         """),
@@ -1162,19 +1194,40 @@ async def generate_invoice_pdf(
         vat_exemption=exemption,
     )
 
+    # Facture d'origine d'un avoir, numérotée et de la même organisation ; introuvable = aucune référence
+    preceding = None
+    if inv["is_credit_note"] and inv["credit_note_for"]:
+        preceding = (
+            await db.execute(
+                text("""
+                    SELECT number, issue_date FROM invoices
+                    WHERE id = :origin_id AND organization_id = :org_id AND number IS NOT NULL
+                """),
+                {"origin_id": inv["credit_note_for"], "org_id": str(org_id)},
+            )
+        ).fetchone()
+    if preceding:
+        context["credit_note_reference"] = (
+            f"Avoir sur la facture {preceding.number} du {preceding.issue_date.strftime('%d/%m/%Y')}"
+        )
+
     pdf_bytes = _render_pdf(template_name, context)
 
     # XML CII embarque dans tous les PDF
     try:
+        xml_inv, xml_lines, xml_totals = inv, lines, context["totals"]
         if inv["is_credit_note"]:
-            xml_type_code = "381"  # avoir
+            xml_type_code = "381"  # avoir, déclaré en montants positifs
+            xml_inv, xml_lines = _credit_note_positive(inv, lines)
+            xml_totals = _lines_totals(xml_lines, inv["discount_type"], inv["discount_value"])
         elif proforma or inv["status"] == "draft":
             xml_type_code = "325"  # proforma
         else:
             xml_type_code = "380"  # facture
         xml_bytes = _build_document_xml(
-            inv, seller, client, lines,
-            type_code=xml_type_code, totals=context["totals"], exemption=exemption,
+            xml_inv, seller, client, xml_lines,
+            type_code=xml_type_code, totals=xml_totals, exemption=exemption,
+            preceding=tuple(preceding) if preceding else None,
         )
         pdf_bytes = _embed_facturx(pdf_bytes, xml_bytes)
     except Exception:
