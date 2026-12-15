@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.contracts import ContractCreate, ContractUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
+from app.services.executions import assert_owned
 from app.services.numbering import generate_number
 
 
@@ -78,6 +79,7 @@ async def create_contract(
     org_id: uuid.UUID, user_id: uuid.UUID, data: ContractCreate, db: AsyncSession
 ) -> dict:
     """Crée un nouveau contrat."""
+    await assert_owned(org_id, db, ("clients", data.client_id), ("quotes", data.bpu_quote_id))
     contract_id = uuid.uuid4()
     reference = await generate_number("contract", org_id, db)
 
@@ -164,6 +166,7 @@ async def update_contract(
     updates = data.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(422, "Aucun champ à mettre à jour")
+    await assert_owned(org_id, db, ("quotes", updates.get("bpu_quote_id")))
 
     set_parts = []
     params: dict = {"cid": contract_id, "org_id": str(org_id)}
@@ -326,8 +329,8 @@ async def create_contract_from_quote(
 
     # Lier le devis au contrat
     await db.execute(
-        text("UPDATE quotes SET contract_id = :cid, updated_at = now() WHERE id = :qid"),
-        {"cid": str(contract_id), "qid": quote_id},
+        text("UPDATE quotes SET contract_id = :cid, updated_at = now() WHERE id = :qid AND organization_id = :org_id"),
+        {"cid": str(contract_id), "qid": quote_id, "org_id": str(org_id)},
     )
 
     await db.commit()

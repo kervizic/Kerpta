@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.quotes import QuoteCreate, QuoteLineIn, QuoteUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
+from app.services.executions import assert_owned
 from app.services.invoices import check_global_discount, compute_document_totals, updated_document_totals
 from app.services.numbering import generate_number
 
@@ -183,6 +184,13 @@ async def create_quote(
     org_id: uuid.UUID, user_id: uuid.UUID, data: QuoteCreate, db: AsyncSession
 ) -> dict:
     """Crée un devis en brouillon avec ses lignes."""
+    await assert_owned(
+        org_id, db,
+        ("clients", data.client_id),
+        ("contracts", data.contract_id),
+        ("quotes", data.bpu_source_id),
+        ("billing_profiles", data.billing_profile_id),
+    )
     calcs = [_calc_line(line) for line in data.lines]
     totals = compute_document_totals(
         ((line.vat_rate, calc["total_ht"], calc["total_vat"]) for line, calc in zip(data.lines, calcs)),
@@ -212,9 +220,9 @@ async def create_quote(
             text("""
                 SELECT COALESCE(MAX(avenant_number), 0) + 1
                 FROM quotes
-                WHERE contract_id = :cid AND is_avenant = true
+                WHERE organization_id = :org_id AND contract_id = :cid AND is_avenant = true
             """),
-            {"cid": data.contract_id},
+            {"cid": data.contract_id, "org_id": str(org_id)},
         )
         avenant_number = result.scalar()
 
@@ -355,6 +363,7 @@ async def update_quote(
         raise HTTPException(404, "Devis introuvable")
     if row[0] not in ("draft", "sent"):
         raise HTTPException(409, "Les devis validés ou refusés ne peuvent plus être modifiés")
+    await assert_owned(org_id, db, ("clients", data.client_id), ("billing_profiles", data.billing_profile_id))
 
     # Totaux contrôlés et calculés avant toute écriture
     calcs = [_calc_line(line) for line in data.lines] if data.lines is not None else None

@@ -259,3 +259,43 @@ async def test_budget_du_contrat_sans_devis_d_une_autre_societe(main_client, db,
     await call(main_client, a, "POST", f"{QUOTES}/{avenant['id']}/accept", {})
 
     assert (await _contract_totals(main_client, a))[0] == D("300.00"), "devis de B compté dans le budget de A"
+
+
+# ── T5 : contrats et devis ──────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_numero_d_avenant_sans_avenant_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    other = await create_quote(main_client, b, [("Avenant B secret", "1", "777.77")], contract_id=b["contract_id"], is_avenant=True)
+    await set_in_db(db, "quotes", other["id"], contract_id=a["contract_id"], avenant_number=7)
+
+    avenant = await create_quote(main_client, a, [("Avenant A", "1", "300.00")], contract_id=a["contract_id"], is_avenant=True)
+
+    assert (await call(main_client, a, "GET", f"{QUOTES}/{avenant['id']}"))["avenant_number"] == 1
+
+
+@pytest.mark.asyncio
+async def test_bpu_du_contrat_vide_puis_le_sien_accepte(main_client, db, two_orgs):
+    a = two_orgs["a"]
+    url = f"{CONTRACTS}/{a['contract_id']}"
+
+    await call(main_client, a, "PATCH", url, {"bpu_quote_id": None})
+    assert (await call(main_client, a, "GET", url))["bpu_quote_id"] is None
+    await call(main_client, a, "PATCH", url, {"bpu_quote_id": a["bpu_id"]})
+    assert (await call(main_client, a, "GET", url))["bpu_quote_id"] == a["bpu_id"]
+
+
+@pytest.mark.asyncio
+async def test_contrat_client_inexistant_refuse_avant_le_bpu(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    before = await rows(db, "SELECT COUNT(*) FROM contracts")
+
+    response = await main_client.post(
+        CONTRACTS,
+        json={"contract_type": "progress_billing", "client_id": missing(), "bpu_quote_id": b["bpu_id"]},
+        headers=a["headers"],
+    )
+
+    assert outcome(response) == CLIENT_NOT_FOUND
+    assert await rows(db, "SELECT COUNT(*) FROM contracts") == before
