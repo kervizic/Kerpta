@@ -37,6 +37,8 @@ FIXED_ON_PROGRESS = (
     "Une remise globale en montant n'est pas acceptée sur une situation : elle serait déduite à chaque situation."
 )
 NOT_SPLITTABLE = "Une remise globale ne peut pas être répartie sur plusieurs factures."
+EXEMPT_REFERENCE = "Exonération de TVA, article 261, 4, 4° du CGI"
+SELLER_SIREN = "732829320"
 
 
 # ── Organisation de test ────────────────────────────────────────────────────
@@ -78,6 +80,7 @@ async def discount_org(db) -> dict:
         "org_id": org_id,
         "client_id": client_id,
         "quotes": (quote_a, quote_b),
+        "db": db,
         "headers": {**auth_header(user_id, "remise@example.test"), "X-Organization-Id": org_id},
     }
 
@@ -113,6 +116,14 @@ async def create_document(main_client, org: dict, url: str, case: dict, **overri
 
 
 async def validated_invoice(main_client, org: dict, case: dict, **overrides) -> str:
+    """Facture validée. Ligne à 0 % : motif `exempt` et SIREN de la structure, sans quoi elle ne se
+    valide plus (docs/usine/facturx-tva-zero/spec.md, CA6.3, écart E4) ; le serveur d'avant ignore le motif."""
+    if any(D(line["vat_rate"]) == 0 for line in overrides.get("lines", case["lines"])):
+        overrides = {"vat_exemption_reason": "exempt", "vat_exemption_text": EXEMPT_REFERENCE, **overrides}
+        await org["db"].execute(
+            text("UPDATE organizations SET siren = :siren WHERE id = :id"), {"siren": SELLER_SIREN, "id": org["org_id"]}
+        )
+        await org["db"].commit()
     invoice_id = await create_document(main_client, org, INVOICES, case, **overrides)
     await call(main_client, org, "POST", f"{INVOICES}/{invoice_id}/validate")
     return invoice_id
@@ -170,7 +181,11 @@ async def stored_rule(db, table: str, doc_id: str) -> dict:
     discount_type, discount_value = (
         await rows(db, f"SELECT discount_type, discount_value FROM {table} WHERE id = :id", {"id": doc_id})
     )[0]
-    return rule(await stored_lines(db, table, doc_id), discount_type, discount_value)
+    result = rule(await stored_lines(db, table, doc_id), discount_type, discount_value)
+    # Facture à ligne à 0 % des tests (motif `exempt`, E4) ou son avoir, qui recopie le motif ;
+    # un devis n'a pas de motif. Lu par `discounted_rows` seulement.
+    result["zero_rate_motif"] = table == "invoices" and any(t == 0 for t in result["rates"])
+    return result
 
 
 # ── Règle de calcul de la spec (règles 2 à 6), écrite dans le test ──────────
@@ -327,8 +342,12 @@ def parse_amount(printed: str) -> Decimal:
 
 
 def discounted_rows(result: dict, stored: tuple, discount_type: str, discount_value) -> list[tuple]:
-    """Bloc des totaux d'un document remisé : B, remise, HT, TVA de chaque taux positif sur sa base, TTC."""
+    """Bloc des totaux d'un document remisé : B, remise, HT, TVA de chaque taux positif sur sa base,
+    puis TVA 0 % sur sa base si le document a un motif (montant « 0,00 € », jamais « -0,00 € »), TTC."""
     label = f"Remise globale ({fr_number(discount_value)} %)" if discount_type == "percent" else "Remise globale"
+    zero = [] if not result.get("zero_rate_motif") else [
+        (f"TVA 0 % sur {fr_amount(base)}", fr_amount(0)) for t, (base, _, _) in result["rates"].items() if t == 0
+    ]
     return [
         ("Total HT avant remise", fr_amount(result["gross_ht"])),
         (label, fr_amount(-result["discount"])),
@@ -338,6 +357,7 @@ def discounted_rows(result: dict, stored: tuple, discount_type: str, discount_va
             for t, (base, vat, _) in sorted(result["rates"].items(), reverse=True)
             if t > 0
         ],
+        *zero,
         ("Total TTC", fr_amount(stored[2])),
     ]
 
