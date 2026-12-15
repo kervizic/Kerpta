@@ -294,5 +294,7 @@ async def produce(main_client, org: dict, url: str, doc_id: str, monkeypatch) ->
 
 
 def neutralize(data: bytes) -> bytes:
-    """Année des numéros (prise sur la date du jour par generate_number) remplacée par AAAA."""
-    return re.sub(rb"\b(FA|PF|AV|DV)-20\d\d-", rb"\1-AAAA-", data)
+    """Parties variables d'une exécution à l'autre : année des numéros (date du jour de generate_number)
+    et adresse mémoire que le gabarit imprime pour `cl.values` (méthode dict.values, défaut au tableau)."""
+    data = re.sub(rb"\b(FA|PF|AV|DV)-20\d\d-", rb"\1-AAAA-", data)
+    return re.sub(rb"at 0x[0-9a-f]+", rb"at 0xADRESSE", data)
