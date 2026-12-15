@@ -4,8 +4,11 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+VatExemptionReason = Literal["reverse_charge", "franchise", "intra_eu_goods", "export_goods", "exempt"]
 
 
 class InvoiceLineIn(BaseModel):
@@ -58,6 +61,8 @@ class InvoiceCreate(BaseModel):
     notes: str | None = None
     footer: str | None = None
     bank_details: dict | None = None
+    vat_exemption_reason: VatExemptionReason | None = None
+    vat_exemption_text: str | None = Field(None, max_length=300)
     lines: list[InvoiceLineIn] = []
 
 
@@ -75,6 +80,8 @@ class InvoiceUpdate(BaseModel):
     notes: str | None = None
     footer: str | None = None
     bank_details: dict | None = None
+    vat_exemption_reason: VatExemptionReason | None = None
+    vat_exemption_text: str | None = Field(None, max_length=300)
     lines: list[InvoiceLineIn] | None = None
 
 
@@ -113,6 +120,8 @@ class InvoiceOut(BaseModel):
     notes: str | None = None
     footer: str | None = None
     legal_mentions: str | None = None
+    vat_exemption_reason: str | None = None
+    vat_exemption_text: str | None = None
     client_snapshot: dict | None = None
     seller_snapshot: dict | None = None
     pdf_url: str | None = None

@@ -31,6 +31,30 @@ DISCOUNT_FIXED_ON_PROGRESS = (
 )
 DISCOUNT_NOT_SPLITTABLE = "Une remise globale ne peut pas être répartie sur plusieurs factures."
 
+# Motif de la TVA à 0 % (docs/usine/facturx-tva-zero/spec.md, « Les motifs ») :
+# motif -> (catégorie BT-151 / BT-118, code BT-121, mention BT-120 ; None = référence saisie)
+VAT_EXEMPTION_RULES: dict[str, tuple[str, str | None, str | None]] = {
+    "reverse_charge": ("AE", "VATEX-EU-AE", "Autoliquidation"),
+    "franchise": ("E", "VATEX-FR-FRANCHISE", "TVA non applicable, article 293 B du CGI"),
+    "intra_eu_goods": ("K", "VATEX-EU-IC", "Exonération de TVA, article 262 ter, I du CGI"),
+    "export_goods": ("G", "VATEX-EU-G", "Exonération de TVA, article 262, I du CGI"),
+    "exempt": ("E", None, None),
+}
+EXEMPTION_MISSING = "Indiquez le motif de la TVA à 0 % avant de valider la facture."
+EXEMPTION_REFERENCE_MISSING = "Indiquez la référence de l'exonération avant de valider la facture."
+SELLER_VAT_REQUIRED = (
+    "Le numéro de TVA intracommunautaire de votre structure est obligatoire pour ce motif "
+    "(à renseigner dans Ma structure)."
+)
+SELLER_ID_REQUIRED = (
+    "Le SIREN ou le numéro de TVA de votre structure est obligatoire pour ce motif (à renseigner dans Ma structure)."
+)
+BUYER_VAT_REQUIRED = "Le numéro de TVA intracommunautaire du client est obligatoire pour ce motif."
+INTRA_EU_CLIENT_IN_FRANCE = (
+    "Une livraison intracommunautaire suppose un client établi dans un autre pays de l'Union européenne."
+)
+EXPORT_CLIENT_IN_FRANCE = "Une exportation suppose un client établi hors de France."
+
 
 @dataclass(frozen=True)
 class RateTotals:
@@ -159,6 +183,79 @@ async def updated_document_totals(
     check_global_discount(discount_type, discount_value, totals.gross_ht)
     return totals
 
+
+@dataclass(frozen=True)
+class VatExemption:
+    reason: str  # valeur d'API
+    category: str  # BT-151 / BT-118 : AE, E, K, G
+    code: str | None  # BT-121, None pour exempt
+    text: str  # BT-120 = mention imprimée après « TVA à 0 % : »
+
+
+def check_vat_exemption(
+    reason: str | None,
+    reference: str | None,
+    *,
+    franchise: bool,
+    seller_vat: str | None,
+    seller_siren: str | None,
+    buyer_vat: str | None,
+    buyer_country: str,
+) -> VatExemption:
+    """Motif effectif d'un document à ligne à 0 % ; 422 au premier refus, dans l'ordre de la règle 2 de « Valider »."""
+    effective = "franchise" if franchise else reason
+    if effective is None:
+        raise HTTPException(422, EXEMPTION_MISSING)
+    category, code, mention = VAT_EXEMPTION_RULES[effective]
+    if mention is None:
+        mention = (reference or "").strip()
+        if not mention:
+            raise HTTPException(422, EXEMPTION_REFERENCE_MISSING)
+    if effective in ("reverse_charge", "intra_eu_goods", "export_goods") and not seller_vat:
+        raise HTTPException(422, SELLER_VAT_REQUIRED)
+    if effective in ("franchise", "exempt") and not (seller_vat or seller_siren):
+        raise HTTPException(422, SELLER_ID_REQUIRED)
+    if effective in ("reverse_charge", "intra_eu_goods") and not buyer_vat:
+        raise HTTPException(422, BUYER_VAT_REQUIRED)
+    if effective == "intra_eu_goods" and buyer_country == "FR":
+        raise HTTPException(422, INTRA_EU_CLIENT_IN_FRANCE)
+    if effective == "export_goods" and buyer_country == "FR":
+        raise HTTPException(422, EXPORT_CLIENT_IN_FRANCE)
+    return VatExemption(effective, category, code, mention)
+
+
+async def _vat_exemption_to_freeze(
+    org_id: uuid.UUID, invoice_id: str, db: AsyncSession
+) -> tuple[str | None, str | None]:
+    """(motif effectif, mention) à figer à la validation ; (None, None) sans ligne à 0 %. Refus 422 avant toute écriture."""
+    row = (
+        await db.execute(
+            text("""
+                SELECT EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.vat_rate = 0),
+                       i.vat_exemption_reason, i.vat_exemption_text,
+                       o.vat_regime, o.vat_number, o.siren,
+                       c.vat_number, c.country_code
+                FROM invoices i
+                JOIN organizations o ON o.id = i.organization_id
+                LEFT JOIN clients c ON c.id = i.client_id AND c.organization_id = i.organization_id
+                WHERE i.id = :iid AND i.organization_id = :org_id
+            """),
+            {"iid": invoice_id, "org_id": str(org_id)},
+        )
+    ).fetchone()
+    if not row[0]:
+        return None, None
+    exemption = check_vat_exemption(
+        row[1],
+        row[2],
+        franchise=row[3] == "none",
+        seller_vat=row[4],
+        seller_siren=row[5],
+        buyer_vat=row[6],
+        buyer_country=row[7] or "FR",
+    )
+    return exemption.reason, exemption.text
+
 # Document d'exécution source, lu à la demande et filtré par l'organisation de la facture :
 # absent, supprimé ou d'une autre organisation = trois null.
 EXECUTION_SOURCE_COLUMNS = (
@@ -267,6 +364,7 @@ async def list_invoices(
                    i.payment_terms, i.payment_method,
                    i.customer_reference, i.purchase_order_number,
                    i.notes, i.pdf_url, i.sent_at, i.paid_at,
+                   i.vat_exemption_reason, i.vat_exemption_text,
                    i.created_at, i.updated_at
             FROM invoices i
             LEFT JOIN clients c ON c.id = i.client_id
@@ -360,7 +458,8 @@ async def create_invoice(
                 currency, subtotal_ht, total_vat, total_ttc,
                 amount_paid, discount_type, discount_value,
                 payment_terms, payment_method, bank_details,
-                notes, footer, assigned_to, created_at, updated_at
+                notes, footer, vat_exemption_reason, vat_exemption_text,
+                assigned_to, created_at, updated_at
             ) VALUES (
                 :id, :org_id, :client_id, :client_name,
                 :proforma_number,
@@ -372,7 +471,8 @@ async def create_invoice(
                 'EUR', :ht, :vat, :ttc,
                 0, :disc_type, :disc_val,
                 :terms, :method, CAST(:bank AS jsonb),
-                :notes, :footer, :assigned_to, now(), now()
+                :notes, :footer, :vx_reason, :vx_text,
+                :assigned_to, now(), now()
             )
         """),
         {
@@ -402,6 +502,8 @@ async def create_invoice(
             "purchase_order_number": data.purchase_order_number,
             "notes": data.notes,
             "footer": data.footer,
+            "vx_reason": data.vat_exemption_reason,
+            "vx_text": data.vat_exemption_text,
             "assigned_to": str(user_id),
         },
     )
@@ -465,6 +567,7 @@ async def get_invoice(
                    i.customer_reference, i.purchase_order_number,
                    i.bank_details, i.notes, i.footer,
                    i.legal_mentions, i.client_snapshot, i.seller_snapshot,
+                   i.vat_exemption_reason, i.vat_exemption_text,
                    i.pdf_url, i.sent_at, i.paid_at,
                    i.created_at, i.updated_at
             FROM invoices i
@@ -701,6 +804,9 @@ async def validate_invoice(
     if row[0] != "draft":
         raise HTTPException(409, "Seules les factures en brouillon peuvent être validées")
 
+    # Motif de la TVA à 0 % contrôlé avant de prendre un numéro (refus = rien d'écrit)
+    vx_reason, vx_text = await _vat_exemption_to_freeze(org_id, invoice_id, db)
+
     # Générer le numéro définitif (FA pour facture, AV pour avoir)
     doc_type = "credit_note" if row[1] else "invoice"
     number = await generate_number(doc_type, org_id, db)
@@ -717,7 +823,9 @@ async def validate_invoice(
                 updated_at = now(),
                 client_snapshot = CAST(:client_snap AS jsonb),
                 seller_snapshot = CAST(:seller_snap AS jsonb),
-                legal_mentions = COALESCE(:legal_mentions, legal_mentions)
+                legal_mentions = COALESCE(:legal_mentions, legal_mentions),
+                vat_exemption_reason = :vx_reason,
+                vat_exemption_text = :vx_text
             WHERE id = :iid AND organization_id = :org_id
         """),
         {
@@ -727,6 +835,8 @@ async def validate_invoice(
             "client_snap": client_snap,
             "seller_snap": seller_snap,
             "legal_mentions": legal_mentions,
+            "vx_reason": vx_reason,
+            "vx_text": vx_text,
         },
     )
     await db.commit()
@@ -752,6 +862,11 @@ async def send_invoice(
 
     # Si on envoie depuis draft, générer le numéro définitif + figer les snapshots
     if row[0] == "draft":
+        vx_reason, vx_text = await _vat_exemption_to_freeze(org_id, invoice_id, db)
+        set_parts.append("vat_exemption_reason = :vx_reason, vat_exemption_text = :vx_text")
+        params["vx_reason"] = vx_reason
+        params["vx_text"] = vx_text
+
         doc_type = "credit_note" if row[1] else "invoice"
         number = await generate_number(doc_type, org_id, db)
         set_parts.append("number = :number")
@@ -811,7 +926,7 @@ async def create_credit_note(
         text("""
             SELECT id::text, client_id::text, contract_id::text,
                    subtotal_ht, total_vat, total_ttc, status, client_name,
-                   discount_type, discount_value
+                   discount_type, discount_value, vat_exemption_reason, vat_exemption_text
             FROM invoices
             WHERE id = :iid AND organization_id = :org_id
         """),
@@ -839,7 +954,8 @@ async def create_credit_note(
                 status, issue_date, currency,
                 subtotal_ht, total_vat, total_ttc,
                 amount_paid, discount_type, discount_value,
-                payment_terms, notes, created_at, updated_at
+                payment_terms, notes, vat_exemption_reason, vat_exemption_text,
+                created_at, updated_at
             ) VALUES (
                 :id, :org_id, :client_id, :client_name,
                 :proforma_number,
@@ -847,7 +963,8 @@ async def create_credit_note(
                 'draft', CURRENT_DATE, 'EUR',
                 :ht, :vat, :ttc,
                 0, :disc_type, :disc_val,
-                0, :notes, now(), now()
+                0, :notes, :vx_reason, :vx_text,
+                now(), now()
             )
         """),
         {
@@ -865,6 +982,8 @@ async def create_credit_note(
             "disc_type": inv[8],
             "disc_val": str(inv[9]),
             "notes": f"Avoir pour facture {invoice_id}",
+            "vx_reason": inv[10],
+            "vx_text": inv[11],
         },
     )
 
