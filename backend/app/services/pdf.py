@@ -28,7 +28,13 @@ from lxml import etree
 
 from app.services import storage as storage_svc
 from app.services import billing as billing_svc
-from app.services.invoices import DocumentTotals, compute_document_totals
+from app.services.invoices import (
+    DocumentTotals,
+    VatExemption,
+    compute_document_totals,
+    draft_vat_exemption,
+    frozen_vat_exemption,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -393,17 +399,20 @@ def _fr_number(value) -> str:
     return format(Decimal(str(value)).normalize(), "f").replace(".", ",")
 
 
-def _compute_vat_breakdown(totals: DocumentTotals) -> list[dict]:
-    """Lignes de TVA du bloc des totaux : taux positifs, décroissants, sur base nette si remise."""
+def _compute_vat_breakdown(totals: DocumentTotals, exemption: VatExemption | None = None) -> list[dict]:
+    """Lignes de TVA du bloc des totaux : taux positifs, décroissants, sur base nette si remise.
+
+    Avec un motif de TVA à 0 % : chaque taux sur sa base, le taux 0 % en dernier."""
+    with_base = totals.has_discount or exemption is not None
     return [
         {
             "label": f"TVA {_fr_number(r.rate)} % sur {_fmt_currency(r.base)}"
-            if totals.has_discount
+            if with_base
             else f"TVA {_dec(r.rate)}%",
             "amount": str(r.vat),
         }
         for r in totals.rates
-        if r.rate > 0
+        if r.rate > 0 or (r.rate == 0 and exemption is not None)
     ]
 
 
@@ -549,6 +558,7 @@ def _build_document_xml(
     *,
     type_code: str = "380",
     totals: DocumentTotals,
+    exemption: VatExemption | None = None,
 ) -> bytes:
     """Construit le XML CII (structure Factur-X EN 16931) pour tout document.
 
@@ -562,10 +572,16 @@ def _build_document_xml(
         lines: lignes du document formatees
         totals: totaux du document recalculés depuis ses lignes et sa remise globale
         type_code: code UNTDID 1001 (380=facture, 381=avoir, 325=proforma, 310=devis)
+        exemption: motif de la TVA à 0 % (catégorie des lignes et de la BG-23 du taux 0) ;
+            None = XML inchangé, taux 0 en catégorie `S` et sans BG-23
 
     Returns:
         XML CII en bytes UTF-8
     """
+    def _category(rate) -> str:
+        """BT-151 / BT-95 : catégorie du motif au taux 0, `S` sinon."""
+        return exemption.category if exemption and rate == 0 else "S"
+
     root = etree.Element(
         f"{{{_NS['rsm']}}}CrossIndustryInvoice",
         nsmap=_NS,
@@ -634,7 +650,7 @@ def _build_document_xml(
         line_settlement = _el(item, "ram:SpecifiedLineTradeSettlement")
         line_tax = _el(line_settlement, "ram:ApplicableTradeTax")
         _el(line_tax, "ram:TypeCode", "VAT")
-        _el(line_tax, "ram:CategoryCode", "S")
+        _el(line_tax, "ram:CategoryCode", _category(line.get("vat_rate")))
         _el(line_tax, "ram:RateApplicablePercent", _dec(line.get("vat_rate"), "0"))
 
         line_summation = _el(line_settlement, "ram:SpecifiedTradeSettlementLineMonetarySummation")
@@ -676,6 +692,10 @@ def _build_document_xml(
     if seller.get("vat_number"):
         seller_tax = _el(seller_party, "ram:SpecifiedTaxRegistration")
         _el(seller_tax, "ram:ID", seller["vat_number"], schemeID="VA")
+    elif exemption and exemption.category == "E" and seller_siren:
+        # BT-32 : sans numéro de TVA, le SIREN identifie le vendeur exonéré (BR-E-02)
+        seller_tax = _el(seller_party, "ram:SpecifiedTaxRegistration")
+        _el(seller_tax, "ram:ID", seller_siren, schemeID="FC")
 
     # Acheteur
     buyer_party = _el(agreement, "ram:BuyerTradeParty")
@@ -717,6 +737,11 @@ def _build_document_xml(
 
     # --- HeaderTradeDelivery (ne doit pas etre vide - PEPPOL-EN16931-R008) ---
     delivery = _el(txn, "ram:ApplicableHeaderTradeDelivery")
+    # BT-80 : pays de livraison d'une livraison intracommunautaire (BR-IC-12), avant la date de livraison
+    ship_to_country = exemption is not None and exemption.category == "K"
+    if ship_to_country:
+        ship_to = _el(delivery, "ram:ShipToTradeParty")
+        _el(_el(ship_to, "ram:PostalTradeAddress"), "ram:CountryID", client.get("country_code") or "FR")
     # Date de livraison effective si disponible, sinon date d'emission comme fallback
     # En Factur-X, l'element ActualDeliverySupplyChainEvent est obligatoire
     # pour eviter PEPPOL-EN16931-R008 (element vide)
@@ -725,7 +750,7 @@ def _build_document_xml(
         del_event = _el(delivery, "ram:ActualDeliverySupplyChainEvent")
         del_occ = _el(del_event, "ram:OccurrenceDateTime")
         _el(del_occ, "udt:DateTimeString", str(delivery_date).replace("-", ""), format="102")
-    else:
+    elif not ship_to_country:
         # Dernier recours : ShipToTradeParty vide est accepte par le XSD
         # pour eviter un element delivery totalement vide
         _el(delivery, "ram:ShipToTradeParty")
@@ -752,15 +777,21 @@ def _build_document_xml(
             payee_institution = _el(means, "ram:PayeeSpecifiedCreditorFinancialInstitution")
             _el(payee_institution, "ram:BICID", bank["bic"])
 
-    # Ventilation TVA BG-23 sur base nette, taux positifs (AVANT SpecifiedTradePaymentTerms dans le XSD)
+    # Ventilation TVA BG-23 sur base nette (AVANT SpecifiedTradePaymentTerms dans le XSD) : taux positifs,
+    # puis le taux 0 seulement avec un motif, en dernier (taux décroissants)
     for r in totals.rates:
-        if r.rate <= 0:
+        exempt = r.rate == 0 and exemption is not None
+        if r.rate <= 0 and not exempt:
             continue
         tax = _el(settlement, "ram:ApplicableTradeTax")
         _el(tax, "ram:CalculatedAmount", _dec(r.vat))
         _el(tax, "ram:TypeCode", "VAT")
+        if exempt:
+            _el(tax, "ram:ExemptionReason", exemption.text)  # BT-120
         _el(tax, "ram:BasisAmount", _dec(r.base))
-        _el(tax, "ram:CategoryCode", "S")
+        _el(tax, "ram:CategoryCode", _category(r.rate))
+        if exempt and exemption.code:
+            _el(tax, "ram:ExemptionReasonCode", exemption.code)  # BT-121
         _el(tax, "ram:RateApplicablePercent", _dec(r.rate, "0"))
 
     # Remise globale BG-20, une par taux (APRES ApplicableTradeTax dans le XSD)
@@ -774,7 +805,7 @@ def _build_document_xml(
         _el(allowance, "ram:Reason", "Remise globale")
         category = _el(allowance, "ram:CategoryTradeTax")
         _el(category, "ram:TypeCode", "VAT")
-        _el(category, "ram:CategoryCode", "S")
+        _el(category, "ram:CategoryCode", _category(r.rate))
         _el(category, "ram:RateApplicablePercent", _dec(r.rate, "0"))
 
     # Conditions de paiement (APRES ApplicableTradeTax dans le XSD)
@@ -855,6 +886,7 @@ async def _build_common_context(
     notes: str | None = None,
     footer_override: str | None = None,
     profile_id: str | None = None,
+    vat_exemption: VatExemption | None = None,
 ) -> tuple[dict, str]:
     """Construit le contexte Jinja2 commun a tous les documents PDF.
 
@@ -975,7 +1007,8 @@ async def _build_common_context(
         "gross_ht": str(totals.gross_ht),
         "discount_label": discount_label,
         "discount_amount": str(-totals.discount),
-        "vat_breakdown": _compute_vat_breakdown(totals),
+        "vat_breakdown": _compute_vat_breakdown(totals, vat_exemption),
+        "vat_exemption_mention": vat_exemption.text if vat_exemption else None,
         "totals": totals,
         "payment_terms_label": payment_terms_label,
         "payment_method": payment_method,
@@ -1020,7 +1053,8 @@ async def generate_invoice_pdf(
                    i.customer_reference, i.purchase_order_number,
                    i.bank_details, i.notes, i.footer,
                    i.client_snapshot, i.seller_snapshot,
-                   i.billing_profile_id::text
+                   i.billing_profile_id::text,
+                   i.vat_exemption_reason, i.vat_exemption_text
             FROM invoices i
             WHERE i.id = :iid AND i.organization_id = :org_id
         """),
@@ -1085,6 +1119,22 @@ async def generate_invoice_pdf(
 
     doc_type_key = "avoir" if inv["is_credit_note"] else "facture"
 
+    # Motif de la TVA à 0 %, seulement si une ligne est à 0 % : figé hors brouillon, sinon déduit du brouillon
+    exemption = None
+    if any(line["vat_rate"] == 0 for line in lines):
+        if inv["status"] == "draft":
+            regime = (
+                await db.execute(
+                    text("SELECT vat_regime FROM organizations WHERE id = :org_id"),
+                    {"org_id": str(org_id)},
+                )
+            ).scalar()
+            exemption = draft_vat_exemption(
+                inv["vat_exemption_reason"], inv["vat_exemption_text"], regime == "none"
+            )
+        else:
+            exemption = frozen_vat_exemption(inv["vat_exemption_reason"], inv["vat_exemption_text"])
+
     context, template_name = await _build_common_context(
         org_id, db,
         doc_type_label=doc_type_label,
@@ -1109,6 +1159,7 @@ async def generate_invoice_pdf(
         notes=inv.get("notes"),
         footer_override=inv.get("footer"),
         profile_id=inv.get("billing_profile_id"),
+        vat_exemption=exemption,
     )
 
     pdf_bytes = _render_pdf(template_name, context)
@@ -1123,7 +1174,7 @@ async def generate_invoice_pdf(
             xml_type_code = "380"  # facture
         xml_bytes = _build_document_xml(
             inv, seller, client, lines,
-            type_code=xml_type_code, totals=context["totals"],
+            type_code=xml_type_code, totals=context["totals"], exemption=exemption,
         )
         pdf_bytes = _embed_facturx(pdf_bytes, xml_bytes)
     except Exception:

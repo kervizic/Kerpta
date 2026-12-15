@@ -192,6 +192,28 @@ class VatExemption:
     text: str  # BT-120 = mention imprimée après « TVA à 0 % : »
 
 
+def draft_vat_exemption(reason: str | None, reference: str | None, franchise: bool) -> VatExemption | None:
+    """Motif effectif d'un brouillon : franchise si la structure l'est, sinon le motif enregistré ; mention du
+    tableau, référence saisie pour `exempt`. None sans motif, ou `exempt` sans référence (brouillon incomplet)."""
+    effective = "franchise" if franchise else reason
+    if effective is None:
+        return None
+    category, code, mention = VAT_EXEMPTION_RULES[effective]
+    if mention is None:
+        mention = (reference or "").strip()
+        if not mention:
+            return None
+    return VatExemption(effective, category, code, mention)
+
+
+def frozen_vat_exemption(reason: str | None, text: str | None) -> VatExemption | None:
+    """Motif figé à la validation, relu tel quel (texte enregistré, jamais celui du tableau) ; None si colonnes nulles."""
+    if reason is None or text is None:
+        return None
+    category, code, _ = VAT_EXEMPTION_RULES[reason]
+    return VatExemption(reason, category, code, text)
+
+
 def check_vat_exemption(
     reason: str | None,
     reference: str | None,
@@ -203,14 +225,10 @@ def check_vat_exemption(
     buyer_country: str,
 ) -> VatExemption:
     """Motif effectif d'un document à ligne à 0 % ; 422 au premier refus, dans l'ordre de la règle 2 de « Valider »."""
-    effective = "franchise" if franchise else reason
-    if effective is None:
-        raise HTTPException(422, EXEMPTION_MISSING)
-    category, code, mention = VAT_EXEMPTION_RULES[effective]
-    if mention is None:
-        mention = (reference or "").strip()
-        if not mention:
-            raise HTTPException(422, EXEMPTION_REFERENCE_MISSING)
+    exemption = draft_vat_exemption(reason, reference, franchise)
+    if exemption is None:
+        raise HTTPException(422, EXEMPTION_MISSING if not (franchise or reason) else EXEMPTION_REFERENCE_MISSING)
+    effective = exemption.reason
     if effective in ("reverse_charge", "intra_eu_goods", "export_goods") and not seller_vat:
         raise HTTPException(422, SELLER_VAT_REQUIRED)
     if effective in ("franchise", "exempt") and not (seller_vat or seller_siren):
@@ -221,7 +239,7 @@ def check_vat_exemption(
         raise HTTPException(422, INTRA_EU_CLIENT_IN_FRANCE)
     if effective == "export_goods" and buyer_country == "FR":
         raise HTTPException(422, EXPORT_CLIENT_IN_FRANCE)
-    return VatExemption(effective, category, code, mention)
+    return exemption
 
 
 async def _vat_exemption_to_freeze(

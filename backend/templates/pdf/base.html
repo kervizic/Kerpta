@@ -287,8 +287,11 @@ table { border-collapse: collapse; width: 100%; }
 </div>
 
 <!-- ── Reglement + Mentions legales + Notes ─────────────────────── -->
-{% if payment_terms_label or payment_method or bank_details or footer or payment_note or notes %}
+{% if vat_exemption_mention or payment_terms_label or payment_method or bank_details or footer or payment_note or notes %}
 <div class="bottom-info clearfix">
+  {%- if vat_exemption_mention %}
+  <div class="info-line"><strong>TVA à 0 % :</strong> {{ vat_exemption_mention }}</div>
+  {%- endif %}
   {% if (ss.payment_terms | default(true)) and payment_terms_label %}
   <div class="info-line"><strong>{{ lb.payment_terms | default("Conditions de règlement") }} :</strong> {{ payment_terms_label }}</div>
   {% endif %}
