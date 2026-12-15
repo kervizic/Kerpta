@@ -14,11 +14,17 @@ from fastapi import HTTPException
 from app.services.executions import assert_owned
 from tests.isolation_support import (
     EXECUTIONS,
+    call,
     create_execution,
     missing,
+    outcome,
     progress_line,
+    rows,
     same_as_missing,
+    set_in_db,
+    snapshot,
     two_orgs,  # noqa: F401 (fixture)
+    validate,
 )
 
 # Table -> (clé de l'identifiant dans la société, message de la règle I1)
@@ -96,3 +102,50 @@ async def test_identifiant_refuse_avant_le_refus_d_un_pourcentage(main_client, t
         EXECUTIONS, {**body, "source_quote_id": missing()},
         "Devis introuvable",
     )
+
+
+# ── T2 : liens enregistrés lus comme absents ────────────────────────────────
+
+CLIENT_NOT_FOUND = (404, {"detail": "Client introuvable"})
+COUNTS_SQL = "SELECT (SELECT COUNT(*) FROM execution_documents), (SELECT COUNT(*) FROM invoices)"
+
+
+async def _lines(db, exec_id: str) -> list[tuple]:
+    return await rows(
+        db,
+        "SELECT id::text, product_id::text, source_quote_id::text FROM execution_lines "
+        "WHERE execution_document_id = :id ORDER BY position",
+        {"id": exec_id},
+    )
+
+
+@pytest.mark.asyncio
+async def test_duplication_sans_article_devis_ni_profil_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    doc = await create_execution(main_client, a, "progress")
+    [(line_id, _, _)] = await _lines(db, doc)
+    await set_in_db(db, "execution_lines", line_id, product_id=b["product_id"], source_quote_id=b["quote_id"])
+    await set_in_db(db, "execution_documents", doc, billing_profile_id=b["billing_profile_id"])
+    before_b = await snapshot(db, b)
+
+    copy = await call(main_client, a, "POST", f"{EXECUTIONS}/{doc}/duplicate", None, 201)
+
+    assert [line[1:] for line in await _lines(db, copy["id"])] == [(None, None)]
+    profile = await rows(db, "SELECT billing_profile_id::text FROM execution_documents WHERE id = :id", {"id": copy["id"]})
+    assert profile == [(a["billing_profile_id"],)], "profil de B recopié au lieu du profil par défaut de A"
+    assert await snapshot(db, b) == before_b
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["duplicate", "invoice"])
+async def test_document_au_client_d_une_autre_societe_refuse(main_client, db, two_orgs, action):
+    a, b = two_orgs["a"], two_orgs["b"]
+    doc = await create_execution(main_client, a)
+    await validate(main_client, a, doc)
+    await set_in_db(db, "execution_documents", doc, client_id=b["client_id"])
+    before = (await rows(db, COUNTS_SQL), await snapshot(db, a), await snapshot(db, b))
+
+    response = await main_client.post(f"{EXECUTIONS}/{doc}/{action}", json={"grouping_mode": "global"}, headers=a["headers"])
+
+    assert outcome(response) == CLIENT_NOT_FOUND
+    assert (await rows(db, COUNTS_SQL), await snapshot(db, a), await snapshot(db, b)) == before

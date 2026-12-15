@@ -77,6 +77,27 @@ def _line_refs(lines: list[ExecutionLineIn]) -> list[tuple[str, str | None]]:
     return [ref for line in lines for ref in (("quotes", line.source_quote_id), ("products", line.product_id))]
 
 
+# Regle I2 : un lien vers une autre societe se lit comme absent (identifiant et valeurs lues a null)
+_CLIENT_JOIN = "LEFT JOIN clients c ON c.id = ed.client_id AND c.organization_id = ed.organization_id"
+_DOC_JOINS = _CLIENT_JOIN + """
+    LEFT JOIN quotes q ON q.id = ed.source_quote_id AND q.organization_id = ed.organization_id
+    LEFT JOIN contracts ct ON ct.id = ed.contract_id AND ct.organization_id = ed.organization_id
+    LEFT JOIN invoices inv ON inv.id = ed.invoice_id AND inv.organization_id = ed.organization_id
+"""
+_DOC_REFS = (
+    "c.id::text AS client_id, c.name AS client_name, q.id::text AS source_quote_id, "
+    "ct.id::text AS contract_id, inv.id::text AS invoice_id"
+)
+
+
+def _doc_client(doc: dict) -> str:
+    """Client d'un document lu par get_execution, obligatoire pour une creation derivee ou une facture :
+    HTTPException(404, "Client introuvable") s'il est absent ou d'une autre societe (D3)."""
+    if not doc["client_id"]:
+        raise HTTPException(404, _NOT_FOUND["clients"])
+    return doc["client_id"]
+
+
 # ── Numerotation ────────────────────────────────────────────────────────────
 
 
@@ -530,7 +551,7 @@ async def list_executions(
     count_result = await db.execute(
         text(f"""
             SELECT COUNT(*) FROM execution_documents ed
-            LEFT JOIN clients c ON c.id = ed.client_id
+            {_CLIENT_JOIN}
             WHERE {where}
         """),
         params,
@@ -543,16 +564,15 @@ async def list_executions(
 
     result = await db.execute(
         text(f"""
-            SELECT ed.id::text, ed.exec_type, ed.number, ed.client_id::text,
-                   c.name AS client_name, ed.status, ed.period_label,
+            SELECT ed.id::text, ed.exec_type, ed.number, {_DOC_REFS},
+                   ed.status, ed.period_label,
                    ed.client_reference, ed.observation_date,
-                   ed.source_quote_id::text, ed.contract_id::text,
-                   ed.invoice_id::text, ed.situation_number,
+                   ed.situation_number,
                    ed.subtotal_ht, ed.total_vat, ed.total_ttc,
                    ed.discount_type, ed.discount_value,
                    ed.is_archived, ed.created_at, ed.updated_at
             FROM execution_documents ed
-            LEFT JOIN clients c ON c.id = ed.client_id
+            {_DOC_JOINS}
             WHERE {where}
             ORDER BY ed.created_at DESC
             LIMIT :limit OFFSET :offset
@@ -576,13 +596,12 @@ async def get_execution(
 ) -> dict:
     """Detail complet avec lignes, liens et chaine."""
     result = await db.execute(
-        text("""
-            SELECT ed.id::text, ed.exec_type, ed.number, ed.client_id::text,
-                   c.name AS client_name, ed.status, ed.period_label,
+        text(f"""
+            SELECT ed.id::text, ed.exec_type, ed.number, {_DOC_REFS},
+                   ed.status, ed.period_label,
                    ed.client_reference, ed.observation_date, ed.notes,
-                   ed.source_quote_id::text, ed.contract_id::text,
-                   ed.invoice_id::text, ed.situation_number,
-                   ed.billing_profile_id::text,
+                   ed.situation_number,
+                   bp.id::text AS billing_profile_id,
                    ed.subtotal_ht, ed.total_vat, ed.total_ttc,
                    ed.discount_type, ed.discount_value,
                    ed.is_archived, ed.validated_at, ed.created_by::text,
@@ -591,10 +610,8 @@ async def get_execution(
                    ct.reference AS contract_reference,
                    inv.number AS invoice_number
             FROM execution_documents ed
-            LEFT JOIN clients c ON c.id = ed.client_id
-            LEFT JOIN quotes q ON q.id = ed.source_quote_id
-            LEFT JOIN contracts ct ON ct.id = ed.contract_id
-            LEFT JOIN invoices inv ON inv.id = ed.invoice_id
+            {_DOC_JOINS}
+            LEFT JOIN billing_profiles bp ON bp.id = ed.billing_profile_id AND bp.organization_id = ed.organization_id
             WHERE ed.id = :eid AND ed.organization_id = :org_id
         """),
         {"eid": exec_id, "org_id": str(org_id)},
@@ -608,18 +625,20 @@ async def get_execution(
     lines_result = await db.execute(
         text("""
             SELECT el.id::text, el.position, el.reference, el.description,
-                   el.unit, el.product_id::text, el.unit_price, el.vat_rate,
+                   el.unit, p.id::text AS product_id, el.unit_price, el.vat_rate,
                    el.discount_percent, el.source_line_id::text,
-                   el.source_quote_id::text,
+                   lq.id::text AS source_quote_id,
                    el.quantity, el.total_ht, el.total_vat,
                    el.total_contract, el.previous_pct, el.current_pct,
                    el.cumulative_amount, el.previously_invoiced,
                    el.line_invoice_amount
             FROM execution_lines el
+            LEFT JOIN quotes lq ON lq.id = el.source_quote_id AND lq.organization_id = :org_id
+            LEFT JOIN products p ON p.id = el.product_id AND p.organization_id = :org_id
             WHERE el.execution_document_id = :eid
             ORDER BY el.position
         """),
-        {"eid": exec_id},
+        {"eid": exec_id, "org_id": str(org_id)},
     )
     doc["lines"] = [dict(r._mapping) for r in lines_result.fetchall()]
     for line in doc["lines"]:
@@ -973,7 +992,7 @@ async def duplicate_execution(
     ]
     data = ExecutionCreate(
         exec_type=doc["exec_type"],
-        client_id=doc["client_id"],
+        client_id=_doc_client(doc),
         source_quote_id=doc.get("source_quote_id"),
         contract_id=doc.get("contract_id"),
         period_label=doc.get("period_label"),
@@ -1177,7 +1196,7 @@ async def create_from_execution(
 
     create_data = ExecutionCreate(
         exec_type=data.exec_type,
-        client_id=source["client_id"],
+        client_id=_doc_client(source),
         source_quote_id=source.get("source_quote_id"),
         contract_id=source.get("contract_id"),
         period_label=data.period_label,
@@ -1344,6 +1363,7 @@ async def invoice_execution(
     doc = await get_execution(org_id, exec_id, db)
     if doc["status"] != "validated":
         raise HTTPException(409, "Seuls les documents valides peuvent etre factures")
+    client_id = _doc_client(doc)
 
     exec_type = doc["exec_type"]
     is_situation = exec_type == "progress"
@@ -1416,7 +1436,7 @@ async def invoice_execution(
     invoices_created = []
     for invoice_lines in invoice_groups:
         invoice_data = InvoiceCreate(
-            client_id=doc["client_id"],
+            client_id=client_id,
             quote_id=doc.get("source_quote_id"),
             contract_id=doc.get("contract_id"),
             execution_document_id=exec_id,
@@ -1512,16 +1532,16 @@ async def get_linked_documents(
         r = dict(row._mapping)
         other_id = str(r["other_id"])
         other_result = await db.execute(
-            text("""
+            text(f"""
                 SELECT ed.id::text, ed.exec_type, ed.number, ed.status,
                        ed.subtotal_ht, ed.total_vat, ed.total_ttc,
-                       ed.client_id::text, c.name AS client_name,
+                       c.id::text AS client_id, c.name AS client_name,
                        ed.created_at, ed.updated_at
                 FROM execution_documents ed
-                LEFT JOIN clients c ON c.id = ed.client_id
-                WHERE ed.id = :oid
+                {_CLIENT_JOIN}
+                WHERE ed.id = :oid AND ed.organization_id = :org_id
             """),
-            {"oid": other_id},
+            {"oid": other_id, "org_id": str(org_id)},
         )
         other_row = other_result.fetchone()
         if other_row:
@@ -1546,9 +1566,9 @@ async def get_chain(
         q = await db.execute(
             text("""
                 SELECT id::text, number, status, subtotal_ht, total_ttc
-                FROM quotes WHERE id = :qid
+                FROM quotes WHERE id = :qid AND organization_id = :org_id
             """),
-            {"qid": doc["source_quote_id"]},
+            {"qid": doc["source_quote_id"], "org_id": str(org_id)},
         )
         row = q.fetchone()
         if row:
@@ -1572,10 +1592,10 @@ async def get_chain(
         text(f"""
             SELECT ed.id::text, ed.exec_type, ed.number, ed.status,
                    ed.subtotal_ht, ed.total_vat, ed.total_ttc,
-                   ed.client_id::text, c.name AS client_name,
+                   c.id::text AS client_id, c.name AS client_name,
                    ed.created_at, ed.updated_at
             FROM execution_documents ed
-            LEFT JOIN clients c ON c.id = ed.client_id
+            {_CLIENT_JOIN}
             WHERE {where}
             ORDER BY ed.created_at
         """),
@@ -1588,9 +1608,9 @@ async def get_chain(
         inv = await db.execute(
             text("""
                 SELECT id::text, number, status, total_ttc
-                FROM invoices WHERE id = :iid
+                FROM invoices WHERE id = :iid AND organization_id = :org_id
             """),
-            {"iid": doc["invoice_id"]},
+            {"iid": doc["invoice_id"], "org_id": str(org_id)},
         )
         row = inv.fetchone()
         if row:
