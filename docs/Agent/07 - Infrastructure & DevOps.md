@@ -66,9 +66,9 @@ construits localement (`pull_policy: build`, images `kerpta/*`).
     reconstruction et même si seul le frontend devait être déployé (déduit du code, non essayé). Le `worker` ne
     l'applique qu'à son redémarrage.
   Alembic passe toutes les migrations d'une montée dans une seule transaction : une migration qui échoue ne
-  laisse rien. Tête du dépôt : `0031` (31 migrations) ; **serveur de test en `0030`**, `0031` non appliquée
-  (2026-12-15) : tant qu'elle ne l'est pas, `beta` ne se déploie pas par `git pull` (voir « Déploiement d'une
-  migration »).
+  laisse rien. Tête du dépôt : `0032` (32 migrations) ; **serveur de test en `0031`** (appliquée le 2026-12-15 avec
+  `ddad12d`, sur autorisation écrite d'Emmanuel), `0032` non appliquée : tant qu'elle ne l'est pas, `beta` ne se
+  déploie pas par `git pull` (voir « Déploiement d'une migration »).
 - Configuration de développement encore active sur le VPS : `uvicorn --reload`, montage
   `./backend:/app`, `DEBUG=true` par défaut, `KERPTA_DEV_RESET_CONTENT=true` (réécrit la table
   `platform_content` depuis `app/platform/seed.py` à chaque démarrage ; sans effet visible depuis
@@ -287,6 +287,10 @@ Référence des tests. Rien ne se lance en local (ni `npm`, ni `tsc`, ni `pytest
   (`alembic upgrade 0001`, `stamp 0005`, `upgrade head`), les tables sont vidées avant chaque
   test. Ils refusent toute base qui n'a pas `APP_ENV=test` et un nom finissant par `_test`
   (échec, pas saut). Règles : `.claude/rules/testing.md`.
+  Avant les tests, une étape télécharge **Mustang-CLI 2.27.0** (validateur Factur-X EN 16931) depuis
+  Maven Central, vérifie son SHA-256 (échec du job si l'empreinte ou le téléchargement échoue) et passe
+  son chemin aux tests par `MUSTANG_CLI_JAR` ; il tourne sur le Java du runner (25, non figé). Détail :
+  spec 06, « Validateur EN 16931 ». `ci.yml` ne le télécharge pas (au tableau).
 - **Non lancés ici** : ruff, mypy `--strict`, couverture (décision D1 de
   `docs/usine/integration-continue/spec.md`) ; ESLint (inutilisable sans `eslint.config.*`) ;
   construction des images Docker.

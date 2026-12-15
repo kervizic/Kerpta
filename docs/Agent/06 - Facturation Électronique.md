@@ -58,8 +58,8 @@ par Doctext ou tout autre outil d'extraction.
 | Type de document | TypeCode UNTDID 1001 | Embarque |
 |---|---|---|
 | Facture validee | 380 | Oui (Factur-X officiel) |
-| Avoir valide | 381 | Oui (Factur-X officiel) |
-| Proforma / brouillon | 325 | Oui (meme structure) |
+| Avoir (brouillon ou valide) | 381, montants positifs, voir « Avoirs » | Oui (Factur-X officiel) |
+| Proforma / brouillon de facture | 325 | Oui (meme structure) |
 | Devis | 310 | Oui (meme structure) |
 | Bordereau de prix | 310 | Oui (meme structure) |
 | Attachement | 310 | Oui (meme structure) |
@@ -113,7 +113,7 @@ omis du XML quand ils sont absents (cas des devis).
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax>
           <ram:TypeCode>VAT</ram:TypeCode>
-          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:CategoryCode>{S si taux > 0 ; categorie du motif (AE|E|K|G) si taux 0 et motif}</ram:CategoryCode>
           <ram:RateApplicablePercent>{vat_rate}</ram:RateApplicablePercent>
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
@@ -132,6 +132,7 @@ omis du XML quand ils sont absents (cas des devis).
         <ram:PostalTradeAddress>...</ram:PostalTradeAddress>
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">{organization.vat_number}</ram:ID>
+          <!-- sans numero de TVA, motif de categorie E : <ram:ID schemeID="FC">{organization.siren}</ram:ID> (BT-32) -->
         </ram:SpecifiedTaxRegistration>
       </ram:SellerTradeParty>
 
@@ -142,7 +143,11 @@ omis du XML quand ils sont absents (cas des devis).
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
 
-    <ram:ApplicableHeaderTradeDelivery/>
+    <ram:ApplicableHeaderTradeDelivery>
+      <!-- motif K seulement : BT-80, pays de livraison = pays du client -->
+      <ram:ShipToTradeParty><ram:PostalTradeAddress><ram:CountryID>{client.country_code}</ram:CountryID></ram:PostalTradeAddress></ram:ShipToTradeParty>
+      <ram:ActualDeliverySupplyChainEvent>...{delivery_date ou issue_date}...</ram:ActualDeliverySupplyChainEvent>
+    </ram:ApplicableHeaderTradeDelivery>
 
     <!-- Reglement (optionnel - absent pour devis) -->
     <ram:ApplicableHeaderTradeSettlement>
@@ -163,6 +168,17 @@ omis du XML quand ils sont absents (cas des devis).
         <ram:RateApplicablePercent>{rate}</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
 
+      <!-- BG-23 du taux 0 % : seulement si une ligne est a 0 % ET le document a un motif (voir « TVA a 0 % ») -->
+      <ram:ApplicableTradeTax>
+        <ram:CalculatedAmount>0.00</ram:CalculatedAmount>
+        <ram:TypeCode>VAT</ram:TypeCode>
+        <ram:ExemptionReason>{mention, BT-120}</ram:ExemptionReason>
+        <ram:BasisAmount>{N_0, base nette du taux 0 %}</ram:BasisAmount>
+        <ram:CategoryCode>{AE|E|K|G}</ram:CategoryCode>
+        <ram:ExemptionReasonCode>{code VATEX, BT-121, absent pour exempt}</ram:ExemptionReasonCode>
+        <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+      </ram:ApplicableTradeTax>
+
       <!-- Remise globale BG-20 : une par taux dont la remise R_t n'est pas nulle (document remise seulement) -->
       <ram:SpecifiedTradeAllowanceCharge>
         <ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator>
@@ -170,7 +186,7 @@ omis du XML quand ils sont absents (cas des devis).
         <ram:Reason>Remise globale</ram:Reason>
         <ram:CategoryTradeTax>
           <ram:TypeCode>VAT</ram:TypeCode>
-          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:CategoryCode>{S si taux > 0 ; categorie du motif si taux 0 et motif}</ram:CategoryCode>
           <ram:RateApplicablePercent>{rate}</ram:RateApplicablePercent>
         </ram:CategoryTradeTax>
       </ram:SpecifiedTradeAllowanceCharge>
@@ -186,6 +202,12 @@ omis du XML quand ils sont absents (cas des devis).
         <ram:GrandTotalAmount>{total_ttc}</ram:GrandTotalAmount>
         <ram:DuePayableAmount>{total_ttc - amount_paid}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+
+      <!-- Avoir seulement : facture d'origine (BT-25, BT-26), absente si introuvable dans l'organisation -->
+      <ram:InvoiceReferencedDocument>
+        <ram:IssuerAssignedID>{numero FA d'origine}</ram:IssuerAssignedID>
+        <ram:FormattedIssueDateTime><qdt:DateTimeString format="102">{YYYYMMDD}</qdt:DateTimeString></ram:FormattedIssueDateTime>
+      </ram:InvoiceReferencedDocument>
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>
@@ -211,22 +233,76 @@ la meme construction.
   - document remise : « Total HT avant remise » (B), « Remise globale (10 %) » ou « Remise globale » (montant
     negatif ; positif sur un avoir), « Total HT », puis pour chaque taux positif decroissant « TVA 20 % sur
     66,67 € » avec T_t, puis « Total TTC » ;
-  - sans remise : « Total HT », « TVA 20.00% » par taux positif, « Total TTC » (inchange).
+  - sans remise et sans motif de TVA a 0 % : « Total HT », « TVA 20.00% » par taux positif, « Total TTC » ;
+  - document a ligne a 0 % avec motif (remise ou non) : chaque taux sur sa base, au format du document remise
+    (« TVA 20 % sur 90,00 € »), le taux 0 % en dernier (« TVA 0 % sur 900,00 € » : 0,00 €, jamais « -0,00 € »).
   - Le reste a payer n'est pas imprime, avec ou sans remise ; il est declare dans BT-115.
 - Ventilation du PDF et du XML : chaque taux **positif** present dans les lignes y figure, meme a TVA 0,00 (une
-  BG-20 de categorie `S` exige une BG-23 de categorie `S`). Le taux 0 % en reste absent.
-- Avoir : montants negatifs, BG-20 comprises (BT-92 negatif, oppose de la facture).
+  BG-20 de categorie `S` exige une BG-23 de categorie `S`). Le taux 0 % n'y figure que si le document a un motif
+  (section suivante).
+- Avoir : montants negatifs en base et sur le PDF ; positifs dans le XML (section « Avoirs »).
+
+### TVA a 0 % : motif, categorie et mention
+
+Regles metier (motifs, controles a la validation, gel) : spec 01, « Factures », « Motif de la TVA a 0 % ». Le motif
+est lu par `services/pdf.py` : **fige** (`invoices.vat_exemption_reason`, `vat_exemption_text`) pour un document
+sorti du brouillon ; pour un brouillon, deduit (franchise si `organizations.vat_regime = 'none'`, sinon le motif
+enregistre ; `exempt` sans reference = pas de motif). Il ne sert que si une ligne est a 0 %.
+
+| Motif | Categorie (BT-151, BT-118, BT-95) | BT-121 | BT-120 = mention imprimee |
+|---|---|---|---|
+| `reverse_charge` | `AE` | `VATEX-EU-AE` | Autoliquidation |
+| `franchise` | `E` | `VATEX-FR-FRANCHISE` | TVA non applicable, article 293 B du CGI |
+| `intra_eu_goods` | `K` | `VATEX-EU-IC` | Exonération de TVA, article 262 ter, I du CGI |
+| `export_goods` | `G` | `VATEX-EU-G` | Exonération de TVA, article 262, I du CGI |
+| `exempt` | `E` | absent | reference saisie par l'utilisateur |
+
+- Lignes a 0 % et BG-20 du taux 0 % : categorie du motif ; lignes et BG-20 a taux positif : `S`.
+- Une BG-23 du taux 0 % : categorie du motif, `BasisAmount` = base nette du taux 0 % (lignes moins remise du
+  taux), `CalculatedAmount` 0.00, `ExemptionReason` (texte), `ExemptionReasonCode` (si code).
+- `K` : `ShipToTradeParty` porte le pays du client (BT-80).
+- Categorie `E` et structure sans numero de TVA : BT-32 `schemeID="FC"` = SIREN (a confirmer par un
+  expert-comptable ou une plateforme agreee, au tableau).
+- PDF, bloc « Reglement, mentions, notes » : premiere ligne « **TVA a 0 % :** <mention> ». Structure en
+  franchise : la mention peut figurer deux fois (pied automatique « art. 293 B » et ligne du motif), accepte.
+- **Sans motif** (brouillon incomplet, ou facture validee avant l'existence du motif, sans valeur figee) : PDF et
+  XML sans aucun element du motif, lignes a 0 % en categorie `S` et taux 0 % absent de la BG-23 : **non
+  conforme**, jamais complete par un motif devine. Une facture validee avant le 2026-12-15 avec une ligne a 0 %
+  se regenere donc a l'identique (non conforme) ; la voie legale pour la remplacer est un avoir puis une
+  nouvelle facture avec motif (decision d'Emmanuel, facture par facture).
+
+### Avoirs
+
+- Type 381, brouillon comme valide. Base, ecran et PDF : montants negatifs (inchanges). XML : chaque quantite
+  (BT-129) et chaque montant (BT-131, BG-20, BG-23, BT-106, BT-107, BT-109, BT-110, BT-112, BT-115) est l'oppose
+  du montant enregistre, donc positif ; prix unitaires (BT-146) inchanges ; jamais « -0.00 ».
+- Facture d'origine (`invoices.credit_note_for`), lue avec le filtre `organization_id` de l'avoir et seulement si
+  elle est numerotee : BT-25 (numero) et BT-26 (date d'emission) dans `InvoiceReferencedDocument` ; sur le PDF,
+  ligne « Avoir sur la facture FA-2026-0003 du 12/12/2026 » sous les dates. Introuvable : ni l'un ni l'autre,
+  aucune erreur.
+- Motif de TVA a 0 % : recopie de la facture d'origine a la creation de l'avoir.
+
+### Validateur EN 16931
+
+- Le job `backend` de `.github/workflows/verification.yml` telecharge **Mustang-CLI 2.27.0** depuis Maven Central
+  et verifie son SHA-256 (`b1e6b4acc5ff0ea9458d3c57f21291f2614560a10e9ac9bb47df826b5b7641b0`) ; chemin passe aux
+  tests par `MUSTANG_CLI_JAR`. Profil EN 16931 : XSD Factur-X, schematron Factur-X 1.09.2, schematron CEN EN 16931
+  CII 1.3.17. Les regles francaises BR-FR (schematron FNFE) ne sont **pas** controlees (au tableau).
+- Les tests passent au validateur le XML **extrait du PDF reel** produit par la route HTTP (ce qui prouve aussi
+  l'embarquement) : factures a taux positifs (avec et sans remise), les cinq motifs, avoirs. « Valide » = code de
+  sortie 0, dernier `<summary` a `status="valid"`, aucun `<error`, `<fatal`, `<exception`. Java ou le fichier
+  absents : echec du test.
+- `ci.yml` (demande de fusion vers `main`) ne telecharge pas le fichier : les tests du validateur y echoueraient
+  (au tableau, modification du workflow soumise a l'accord d'Emmanuel).
+- Conformite PDF/A-3 du fichier : non exigee ; veraPDF y signale 6.1.3 et 6.2.4.3 (au tableau).
 
 Limites connues (au tableau, `docs/usine/TABLEAU.md`) :
-- **RB1** : toute ligne et toute BG-20 portent la categorie `S`, y compris a taux 0 % (interdit, BR-S-05 et
-  BR-S-06), et le taux 0 % est absent de la BG-23 : le Factur-X d'un document avec une ligne a 0 % est non
-  conforme, avec ou sans remise.
-- **RB2** : un avoir est un type 381 a quantites et montants negatifs (convention EN 16931 : positifs).
-- Aucun XML produit n'a ete passe dans un validateur EN 16931 officiel ; les regles BR-CO-10, 11, 13, 14, 15,
-  17 et BR-S-08 sont verifiees par les tests (`backend/tests/test_global_discount_pdf.py`) sur des documents
-  sans ligne a 0 %.
+- Factures sans motif a ligne a 0 % (voir plus haut) : non conformes par construction.
+- Devis, BPU, attachements en type 310 : hors des listes EN 16931, non conformes par construction.
+- Factures a taux positif d'une structure sans numero de TVA : BR-S-02 non respectee.
 - TVA par taux d'un document sans remise = somme des TVA de ligne (et non arrondi(base x taux), BR-CO-17) :
-  ecart possible d'un centime, inchange (question Q4 au tableau).
+  ecart possible d'un centime, inchange (question Q4 au tableau) ; les factures de reference R1 a R3 (taux
+  positifs, avec ou sans remise) passent le validateur.
 
 ---
 
@@ -253,6 +329,8 @@ pdp_submitted_at TIMESTAMP     -- nullable
 - [x] Embarquement XML dans PDF via lib `factur-x`
 - [x] XML embarque dans tous les documents (factures, avoirs, proformas, devis)
 - [x] Stockage via StorageAdapter (FTP/SFTP/GDrive/OneDrive/Dropbox/S3)
+- [x] TVA a 0 % avec motif (categories `AE`, `E`, `K`, `G`, BT-120, BT-121) ; avoirs 381 en montants positifs avec BT-25 et BT-26
+- [x] Validation XML (outil officiel EN 16931 : Mustang-CLI 2.27.0 dans les controles GitHub, regles CEN ; regles francaises BR-FR non controlees)
 
 ### Phase 5
 
@@ -260,4 +338,4 @@ pdp_submitted_at TIMESTAMP     -- nullable
 - [ ] Gestion des statuts retour PDP (webhooks)
 - [ ] E-reporting B2C et international (flux DGFIP)
 - [ ] Support format UBL (Chorus Pro / marches publics)
-- [ ] Validation XML (outil officiel EN 16931)
+- [ ] Regles francaises de la facture electronique (schematron FNFE BR-FR, cadre de facturation BT-23)

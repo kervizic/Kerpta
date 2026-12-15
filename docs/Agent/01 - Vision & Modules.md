@@ -147,8 +147,39 @@ Document commercial adressé à un client avant toute commande ou contrat.
 - Aucune saisie de paiement partiel n'existe (table `payments` inutilisée, `amount_paid` ne vaut que 0 ou `total_ttc`) : « Partiel » ne s'affiche donc aujourd'hui pour aucune facture créée par l'application. Les factures créées par « Facturer » un document d'exécution n'ont pas d'échéance : elles ne sont jamais « En retard » (questions au propriétaire, `docs/usine/TABLEAU.md`)
 - Marquer payée (`POST /invoices/{id}/mark-paid`, permission `invoices:write`) : possible seulement depuis `sent`, `partial` ou `overdue`. La facture passe à `paid`, `amount_paid` prend la valeur de `total_ttc` et `paid_at` la date et l'heure du marquage. Depuis tout autre statut, refus 409 et rien ne change. Le marquage ne modifie aucun autre document (devis, document d'exécution, contrat) : le statut d'un document d'exécution s'arrête à `invoiced` (spec 18).
 - Document d'exécution source : une facture créée par « Facturer » un document d'exécution garde ce document ; sa fiche affiche « Document d'exécution source » (type et numéro, par exemple « Situation SA-2026-0003 »). `GET /invoices` et `GET /invoices/{id}` rendent `execution_document_id`, `execution_document_type`, `execution_document_number`, à `null` sans source, source supprimée ou source d'une autre organisation (rien n'en est révélé). Règle complète : spec 18, « Source d'une facture, en lecture »
-- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine ; sans document d'exécution source. Il reprend la remise globale de la facture (`discount_type` et `discount_value` recopiés, valeur positive) et ses totaux sont l'opposé exact des totaux enregistrés de la facture (règle de la remise globale ci-dessous)
+- Avoir : `AV-YYYY-NNNN` - attribué à la validation, reprend les lignes en négatif, lié à la facture d'origine ; sans document d'exécution source. Il reprend la remise globale de la facture (`discount_type` et `discount_value` recopiés, valeur positive) et ses totaux sont l'opposé exact des totaux enregistrés de la facture (règle de la remise globale ci-dessous). Il recopie aussi le motif de TVA à 0 % et son texte. Montants négatifs en base, à l'écran et sur le PDF ; le Factur-X les déclare en positif (type 381) avec le numéro et la date de la facture d'origine, et le PDF imprime « Avoir sur la facture FA-AAAA-NNNN du JJ/MM/AAAA » (spec 06, « Avoirs »)
 - Relances automatiques configurables
+
+**Motif de la TVA à 0 % (factures et avoirs).** Un document qui a au moins une ligne à 0 % porte **un** motif,
+valable pour toutes ses lignes à 0 % (`invoices.vat_exemption_reason`, `vat_exemption_text`) :
+`reverse_charge` (« Autoliquidation » : sous-traitance du bâtiment, ou services à un professionnel d'un autre pays
+de l'UE), `intra_eu_goods` (« Livraison de biens dans un autre pays de l'UE »), `export_goods` (« Exportation de
+biens hors de l'UE »), `exempt` (« Autre opération exonérée », référence de l'exonération saisie, 300 caractères
+au plus) et `franchise` (jamais choisi : déduit de `organizations.vat_regime = 'none'`, quel que soit le motif
+enregistré). Mention de chaque motif, catégorie et code Factur-X : spec 06, « TVA à 0 % ».
+- Brouillon (`POST /invoices`, `PATCH /invoices/{id}`) : motif et référence facultatifs ; motif hors liste ou
+  référence de plus de 300 caractères : 422. Facture validée : 409 « Champs non modifiables après validation :
+  ... » ; envoyée ou au-delà : 409 comme toute modification.
+- Validation (`POST /invoices/{id}/validate`, et `POST /invoices/{id}/send` depuis un brouillon), document à ligne
+  à 0 % : contrôle **avant** de prendre le numéro ou de figer quoi que ce soit ; refus 422, rien d'écrit, premier
+  refus seulement, dans cet ordre :
+  1. pas de motif : « Indiquez le motif de la TVA à 0 % avant de valider la facture. » ;
+  2. `exempt` sans référence : « Indiquez la référence de l'exonération avant de valider la facture. » ;
+  3. `reverse_charge`, `intra_eu_goods`, `export_goods` sans numéro de TVA de la structure : « Le numéro de TVA
+     intracommunautaire de votre structure est obligatoire pour ce motif (à renseigner dans Ma structure). » ;
+  4. `franchise`, `exempt` sans numéro de TVA ni SIREN de la structure : « Le SIREN ou le numéro de TVA de votre
+     structure est obligatoire pour ce motif (à renseigner dans Ma structure). » ;
+  5. `reverse_charge`, `intra_eu_goods` sans numéro de TVA du client : « Le numéro de TVA intracommunautaire du
+     client est obligatoire pour ce motif. » ;
+  6. `intra_eu_goods` et client en France (`country_code` `FR`, ou absent) : « Une livraison intracommunautaire
+     suppose un client établi dans un autre pays de l'Union européenne. » ;
+  7. `export_goods` et client en France : « Une exportation suppose un client établi hors de France. »
+- Accepté : motif effectif et texte de la mention **figés** avec le numéro et les copies ; les PDF et Factur-X
+  suivants les relisent tels quels (changement de régime de la structure ou des textes de loi sans effet).
+  Document sans ligne à 0 % : aucun motif exigé, colonnes vides après validation.
+- Aucune liste des pays de l'UE : un client hors UE en « livraison UE » n'est pas détecté. Devis, BPU et
+  documents d'exécution n'ont pas de motif. Une facture validée avant l'existence du motif n'en a pas : elle se
+  régénère sans (spec 06).
 
 **Remise globale (règle commune aux devis, factures, avoirs et documents d'exécution).** Un document porte
 une remise globale `discount_type` (`none`, `percent`, `fixed`) et `discount_value`. Calcul unique pour

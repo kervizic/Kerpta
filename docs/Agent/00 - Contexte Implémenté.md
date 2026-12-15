@@ -1,8 +1,8 @@
 # Contexte - Ce qui a été implémenté
 
 Fichier de référence pour les sessions de développement. Liste tirée du code (branche `beta`,
-2026-12-10, Alembic `0030` ; tête du dépôt `0031` depuis le 2026-12-15, **non appliquée au serveur**, qui
-reste en `0030`) et de la base du VPS. Les intentions non codées sont dans la
+2026-12-10, Alembic `0030` ; serveur de test en `0031` depuis le 2026-12-15 (mise en ligne de `ddad12d`) ;
+tête du dépôt `0032` depuis le 2026-12-15, **non appliquée au serveur**) et de la base du VPS. Les intentions non codées sont dans la
 roadmap (`08 - Roadmap.md`), pas ici.
 
 ---
@@ -86,7 +86,9 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 - Supprimées par la migration `0030` : `orders`, `order_lines`, `order_types`, `order_quotes`,
   `order_invoices`, `situations`, `situation_lines`, et la colonne `invoices.situation_id`
   (remplacée par `invoices.execution_document_id`).
-- Migration `0031` (dépôt seulement, non appliquée au serveur) : numéros uniques par organisation. Les
+- Migration `0032` (dépôt seulement, non appliquée au serveur) : `invoices.vat_exemption_reason` et
+  `vat_exemption_text`, nullables (motif de la TVA à 0 %, spec 02).
+- Migration `0031` (appliquée au serveur de test le 2026-12-15) : numéros uniques par organisation. Les
   uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les trois `number`
   fournisseurs sont retirées ; chaque colonne de numéro (FA/AV, PF, DV, CT, PJ, BC/BL/AT/SA) est unique par
   `(organization_id, numéro)`, les numéros fournisseurs par `(organization_id, supplier_id, number)`. Détail :
@@ -133,8 +135,16 @@ Statuts affichés : `GET /quotes`, `GET /quotes/{id}`, `GET /quotes/lines` (`quo
 `services/display_status.py`. Rien n'est écrit en base, aucune tâche planifiée. Les routes d'action
 lisent la colonne. Règles : spec 01, sections Devis et Factures.
 
-Remise globale (sujet `remise-globale`, `beta` `5a782fe` à `6638d4c`, relu, contrôles verts, non
-déployé au 2026-12-14) : les totaux enregistrés (`subtotal_ht`, `total_vat`, `total_ttc`) des devis,
+Factur-X, TVA à 0 % et avoirs (sujet `facturx-tva-zero`, `beta` `e897ab0` à `eb72e94`, relu,
+contrôles verts, migration `0032`, **non déployé** au 2026-12-15) : motif de la TVA à 0 % par facture
+(`invoices.vat_exemption_reason`, `vat_exemption_text`), contrôlé à la validation (422 avant le
+numéro) et figé avec lui (`check_vat_exemption`, `services/invoices.py`) ; catégories `AE`, `E`, `K`,
+`G`, BG-23 du taux 0 % et mention au PDF et au Factur-X (`services/pdf.py`) ; avoirs déclarés en
+positif dans le XML avec la facture d'origine (BT-25, BT-26) ; validateur Mustang-CLI 2.27.0 dans le
+job `backend`. Règles : spec 01 « Motif de la TVA à 0 % », spec 06.
+
+Remise globale (sujet `remise-globale`, `beta` `5a782fe` à `6638d4c`, relu, contrôles verts,
+déployé sur le serveur de test le 2026-12-15 avec `ddad12d`) : les totaux enregistrés (`subtotal_ht`, `total_vat`, `total_ttc`) des devis,
 factures, avoirs et documents d'exécution déduisent la remise globale, répartie par taux, TVA de
 chaque taux recalculée sur sa base nette. Calcul unique `compute_document_totals` et contrôle
 `check_global_discount` (`services/invoices.py`), appelés par `quotes.py`, `invoices.py`,

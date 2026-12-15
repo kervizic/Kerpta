@@ -366,6 +366,8 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | bank_details | JSONB | {iban, bic} |
 | notes | TEXT | |
 | footer | TEXT | mentions légales obligatoires |
+| vat_exemption_reason | VARCHAR(20) | nullable (0032) ; motif de la TVA à 0 % : `reverse_charge`, `franchise`, `intra_eu_goods`, `export_goods`, `exempt` (contrôlé par l'API, sans contrainte en base). Brouillon : motif saisi ; à la validation d'un document à ligne à 0 %, remplacé par le motif effectif figé (`franchise` si la structure l'est) ; vide si aucune ligne à 0 % ; un avoir recopie celui de la facture. Règle : spec 01, « Motif de la TVA à 0 % » |
+| vat_exemption_text | TEXT | nullable (0032) ; brouillon : référence saisie pour `exempt` (300 caractères au plus) ; après validation : texte de la mention figé, relu tel quel par le PDF et le Factur-X (BT-120). Factures validées avant 0032 : vide |
 | pdf_url | TEXT | URL dans le storage externe de l'organisation — Factur-X EN 16931 |
 | pdp_reference | VARCHAR(255) | nullable, pour v2 |
 | pdp_status | ENUM | nullable, pour v2 |
@@ -1284,10 +1286,15 @@ peuvent avoir le même numéro, un même fournisseur ne peut pas l'avoir deux fo
   `supplier_invoices.number`.
 - Vérifié sur la base jetable des contrôles par `backend/tests/test_numbering_per_organization.py`,
   `test_unique_numbers.py`, `test_migration_0031.py` et `test_migration_0031_populated.py`.
-- **Serveur de test : `0031` non appliquée** (2026-12-15). Les sortes de ses règles d'unicité ont été lues le
-  2026-12-14, pas leurs noms ; elles restent celles de `0030` (uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les
-  trois `number` fournisseurs, aucune règle sur PF et PJ). Mise en ligne sur autorisation d'Emmanuel, procédure
-  dans spec 07 et au tableau de l'usine.
+- **Serveur de test : `0031` appliquée** le 2026-12-15 vers 16 h 48 UTC (mise en ligne de `ddad12d` par
+  l'exploitant sur autorisation écrite d'Emmanuel, sauvegarde faite avant, contrôles bons ; information du
+  propriétaire transmise à l'analyste, journal de l'exploitant non relu par l'analyste).
+
+**Migration `0032`** (`invoices.vat_exemption_reason` VARCHAR(20) et `vat_exemption_text` TEXT, nullables, sans
+valeur écrite dans les lignes existantes ; descente : retrait de ces deux colonnes seulement). Testée sur la base
+jetable (`backend/tests/test_migration_0032.py` : montée, descente, remontée, facture existante inchangée).
+**Non appliquée au serveur de test** (resté en `0031`) : sur autorisation écrite d'Emmanuel seulement, procédure
+de spec 07.
 
 **Copies des PDF sur le stockage** : leur chemin (SIREN de l'organisation, dossier du client, numéro) ne
 contient pas l'identifiant de l'organisation ; deux organisations sans SIREN ou de même SIREN, qui facturent un
