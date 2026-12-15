@@ -14,8 +14,11 @@ from fastapi import HTTPException
 from app.services.executions import assert_owned
 from tests.isolation_support import (
     EXECUTIONS,
+    QUOTES,
     call,
     create_execution,
+    detail,
+    from_contract,
     missing,
     outcome,
     progress_line,
@@ -149,3 +152,62 @@ async def test_document_au_client_d_une_autre_societe_refuse(main_client, db, tw
 
     assert outcome(response) == CLIENT_NOT_FOUND
     assert (await rows(db, COUNTS_SQL), await snapshot(db, a), await snapshot(db, b)) == before
+
+
+# ── T3 : créations depuis un contrat, un devis ou un document ───────────────
+
+
+@pytest.mark.asyncio
+async def test_from_quote_sans_contrat_ni_profil_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    await set_in_db(db, "quotes", a["quote_id"], contract_id=b["contract_id"], billing_profile_id=b["billing_profile_id"])
+    before_b = await snapshot(db, b)
+
+    created = await call(main_client, a, "POST", f"{EXECUTIONS}/from-quote/{a['quote_id']}", {"exec_type": "order"}, 201)
+
+    doc = await detail(main_client, a, created["id"])
+    assert (doc["contract_id"], doc["billing_profile_id"]) == (None, a["billing_profile_id"])
+    assert await snapshot(db, b) == before_b
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["from-quote", "accept"])
+async def test_devis_au_client_d_une_autre_societe_refuse(main_client, db, two_orgs, action):
+    a, b = two_orgs["a"], two_orgs["b"]
+    await set_in_db(db, "quotes", a["quote_id"], client_id=b["client_id"])
+    before = (await rows(db, COUNTS_SQL), await snapshot(db, b))
+    url = f"{EXECUTIONS}/from-quote/{a['quote_id']}" if action == "from-quote" else f"{QUOTES}/{a['quote_id']}/accept"
+
+    response = await main_client.post(url, json={"exec_type": "order"}, headers=a["headers"])
+
+    assert outcome(response) == CLIENT_NOT_FOUND
+    status = await rows(db, "SELECT status FROM quotes WHERE id = :id", {"id": a["quote_id"]})
+    assert status == [("draft",)], "devis accepté malgré le refus"
+    assert (await rows(db, COUNTS_SQL), await snapshot(db, b)) == before
+
+
+@pytest.mark.asyncio
+async def test_from_contract_au_client_d_une_autre_societe_refuse(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    await set_in_db(db, "contracts", a["contract_id"], client_id=b["client_id"])
+    before = await rows(db, COUNTS_SQL)
+
+    response = await main_client.post(
+        f"{EXECUTIONS}/from-contract/{a['contract_id']}", json={"exec_type": "progress"}, headers=a["headers"]
+    )
+
+    assert outcome(response) == CLIENT_NOT_FOUND
+    assert await rows(db, COUNTS_SQL) == before
+
+
+@pytest.mark.asyncio
+async def test_from_contract_sans_article_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    [(line_id,)] = await rows(
+        db, "SELECT id::text FROM quote_lines WHERE quote_id = :id ORDER BY position LIMIT 1", {"id": a["bpu_id"]}
+    )
+    await set_in_db(db, "quote_lines", line_id, product_id=b["product_id"])
+
+    situation = await detail(main_client, a, await from_contract(main_client, a, a["contract_id"]))
+
+    assert [line["product_id"] for line in situation["lines"]] == [None, None]

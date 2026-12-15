@@ -1040,9 +1040,11 @@ async def create_from_quote(
     # Charger le devis
     q = await db.execute(
         text("""
-            SELECT q.id::text, q.client_id::text, q.contract_id::text,
-                   q.billing_profile_id::text, q.discount_type, q.discount_value
+            SELECT q.id::text, q.client_id::text, ct.id::text AS contract_id,
+                   bp.id::text AS billing_profile_id, q.discount_type, q.discount_value
             FROM quotes q
+            LEFT JOIN contracts ct ON ct.id = q.contract_id AND ct.organization_id = q.organization_id
+            LEFT JOIN billing_profiles bp ON bp.id = q.billing_profile_id AND bp.organization_id = q.organization_id
             WHERE q.id = :qid AND q.organization_id = :org_id
         """),
         {"qid": quote_id, "org_id": str(org_id)},
@@ -1058,12 +1060,13 @@ async def create_from_quote(
             SELECT ql.id::text AS line_id, ql.position, ql.reference,
                    ql.description, ql.quantity, ql.unit,
                    ql.unit_price, ql.vat_rate, ql.discount_percent,
-                   ql.total_ht, ql.product_id::text
+                   ql.total_ht, p.id::text AS product_id
             FROM quote_lines ql
+            LEFT JOIN products p ON p.id = ql.product_id AND p.organization_id = :org_id
             WHERE ql.quote_id = :qid
             ORDER BY ql.position
         """),
-        {"qid": quote_id},
+        {"qid": quote_id, "org_id": str(org_id)},
     )
     quote_lines = [dict(r._mapping) for r in lines_result.fetchall()]
 
@@ -1148,11 +1151,12 @@ async def create_from_execution(
                     (lk.execution_a_id = :src_id AND lk.execution_b_id = ed.id)
                     OR (lk.execution_b_id = :src_id AND lk.execution_a_id = ed.id)
                 )
-                WHERE ed.exec_type = 'delivery'
+                WHERE ed.organization_id = :org_id
+                  AND ed.exec_type = 'delivery'
                   AND ed.status != 'draft'
                 GROUP BY el.source_line_id
             """),
-            {"src_id": exec_id},
+            {"src_id": exec_id, "org_id": str(org_id)},
         )
         delivered = {}
         for row in prev_result.fetchall():
@@ -1222,8 +1226,9 @@ async def create_from_contract(
     # Charger le contrat et son BPU
     ct = await db.execute(
         text("""
-            SELECT ct.id::text, ct.client_id::text, ct.bpu_quote_id::text
+            SELECT ct.id::text, ct.client_id::text, bq.id::text AS bpu_quote_id
             FROM contracts ct
+            LEFT JOIN quotes bq ON bq.id = ct.bpu_quote_id AND bq.organization_id = ct.organization_id
             WHERE ct.id = :cid AND ct.organization_id = :org_id
         """),
         {"cid": contract_id, "org_id": str(org_id)},
@@ -1242,9 +1247,9 @@ async def create_from_contract(
         draft_check = await db.execute(
             text("""
                 SELECT COUNT(*) FROM execution_documents
-                WHERE contract_id = :cid AND exec_type = 'progress' AND status = 'draft'
+                WHERE organization_id = :org_id AND contract_id = :cid AND exec_type = 'progress' AND status = 'draft'
             """),
-            {"cid": contract_id},
+            {"cid": contract_id, "org_id": str(org_id)},
         )
         if (draft_check.scalar() or 0) > 0:
             raise HTTPException(
@@ -1257,13 +1262,15 @@ async def create_from_contract(
             SELECT ql.id::text AS line_id, ql.position, ql.reference,
                    ql.description, ql.quantity, ql.unit,
                    ql.unit_price, ql.vat_rate, ql.discount_percent,
-                   ql.product_id::text, q.id::text AS quote_id
+                   p.id::text AS product_id, q.id::text AS quote_id
             FROM quote_lines ql
             JOIN quotes q ON q.id = ql.quote_id
-            WHERE (q.id = :bpu_id OR (q.contract_id = :cid AND q.is_avenant = true AND q.status = 'accepted'))
+            LEFT JOIN products p ON p.id = ql.product_id AND p.organization_id = :org_id
+            WHERE q.organization_id = :org_id
+              AND (q.id = :bpu_id OR (q.contract_id = :cid AND q.is_avenant = true AND q.status = 'accepted'))
             ORDER BY q.created_at, ql.position
         """),
-        {"bpu_id": bpu_id, "cid": contract_id},
+        {"bpu_id": bpu_id, "cid": contract_id, "org_id": str(org_id)},
     )
     bpu_lines = [dict(r._mapping) for r in bpu_lines_result.fetchall()]
 
@@ -1274,9 +1281,9 @@ async def create_from_contract(
             text("""
                 SELECT COALESCE(MAX(situation_number), 0) + 1
                 FROM execution_documents
-                WHERE contract_id = :cid AND exec_type = 'progress'
+                WHERE organization_id = :org_id AND contract_id = :cid AND exec_type = 'progress'
             """),
-            {"cid": contract_id},
+            {"cid": contract_id, "org_id": str(org_id)},
         )
         situation_number = sn_result.scalar()
 
@@ -1336,9 +1343,9 @@ async def create_from_contract(
             text("""
                 UPDATE execution_documents
                 SET situation_number = :sn
-                WHERE id = :eid
+                WHERE id = :eid AND organization_id = :org_id
             """),
-            {"sn": situation_number, "eid": result["id"]},
+            {"sn": situation_number, "eid": result["id"], "org_id": str(org_id)},
         )
         await db.commit()
 
