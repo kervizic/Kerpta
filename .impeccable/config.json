@@ -17,6 +17,114 @@
         ],
         "createdAt": "2026-12-11T13:54:09.510Z",
         "reason": "orchestrateur, étape 7 : faux positif vérifié, L518 est la bordure transparente (background-clip: content-box) de ::-webkit-scrollbar-thumb:vertical qui sert de marge à la poignée de défilement, aucun liseré visible"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R1.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.757Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R1.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.803Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R2.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.847Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R2.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.896Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R3.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.944Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R3.html"
+        ],
+        "createdAt": "2026-12-15T20:56:15.995Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R4.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.046Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R4.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.098Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R5.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.152Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R5.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.207Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R6.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.257Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
+      },
+      {
+        "rule": "all-caps-body",
+        "value": "*",
+        "files": [
+          "backend/tests/facturx_references/R6.html"
+        ],
+        "createdAt": "2026-12-15T20:56:16.306Z",
+        "reason": "orchestrateur: sortie de reference figee octet pour octet par les tests (CA2.3 de docs/usine/facturx-tva-zero/spec.md), ne doit pas changer"
       }
     ]
   }
