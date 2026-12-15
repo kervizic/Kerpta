@@ -37,6 +37,7 @@ import {
   executionTotals,
   execTypeLabel,
   isExecutionEditable,
+  withDiscountDefaults,
   type ExecutionForm,
 } from '@/lib/executions'
 import { documentErrors, hasDocumentErrors, progressLineErrors } from '@/lib/validation'
@@ -197,7 +198,7 @@ export function ExecutionOverlay({ executionId, defaultType = 'order', open, onO
             <Section title="Lignes">
               <ProgressLineEditor
                 lines={form.progressLines}
-                onChange={(progressLines) => patch({ progressLines })}
+                onChange={(progressLines) => patch({ progressLines: withDiscountDefaults(form.progressLines, progressLines) })}
                 readOnly={readOnly}
                 vatRates={vatRates}
                 errors={progressErrors}

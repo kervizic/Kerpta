@@ -5,6 +5,8 @@
 // Lignes d'une situation d'avancement : designation, total du contrat,
 // % precedent, % cumule, TVA, montant a facturer (cumule - deja facture).
 // Meme presentation que LineEditor : tableau en desktop, cartes en mobile.
+// Ligne Remise du marche (is_discount) : seul le % cumule se saisit, pas de
+// suppression ; les lignes ajoutees se placent avant les Remises.
 
 import { Plus, Trash2 } from 'lucide-react'
 import { SizeProvider } from '@/lib/size-context'
@@ -30,12 +32,24 @@ export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates
   const update = (key: string, patch: Partial<ProgressFormLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const vatOptions = vatRates.map((r) => ({ value: String(r), label: formatRate(r) }))
   const amount = (l: ProgressFormLine) => calcProgressLine(l).amount
+  const workLines = lines.filter((l) => !l.is_discount).length
+  const addLine = () => {
+    const firstDiscount = lines.findIndex((l) => l.is_discount)
+    const at = firstDiscount < 0 ? lines.length : firstDiscount
+    onChange([...lines.slice(0, at), emptyProgressLine(), ...lines.slice(at)])
+  }
 
   const fields = (l: ProgressFormLine, i: number) => ({
-    description: (
+    description: l.is_discount ? (
+      <span className="inline-flex h-7 items-center text-foreground">{l.description}</span>
+    ) : (
       <TextInput aria-label={`Désignation, ligne ${i + 1}`} value={l.description} disabled={readOnly} onChange={(e) => update(l.key, { description: e.target.value })} />
     ),
-    total: (
+    total: l.is_discount ? (
+      <span className="inline-flex h-7 items-center text-foreground">
+        <Money value={parseFloat(l.total_contract) || 0} />
+      </span>
+    ) : (
       <MoneyInput aria-label={`Total du contrat, ligne ${i + 1}`} value={l.total_contract} disabled={readOnly} onValueChange={(v) => update(l.key, { total_contract: v })} />
     ),
     previous: <span className="inline-flex h-7 items-center tabular-nums text-muted-foreground">{formatRate(parseFloat(l.previous_pct) || 0)}</span>,
@@ -50,11 +64,13 @@ export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates
         />
       </Field>
     ),
-    vat: (
+    vat: l.is_discount ? (
+      <span className="inline-flex h-7 items-center tabular-nums text-foreground">{formatRate(parseFloat(l.vat_rate) || 0)}</span>
+    ) : (
       <SelectInput aria-label={`TVA, ligne ${i + 1}`} options={vatOptions} value={String(parseFloat(l.vat_rate) || 0)} disabled={readOnly} onValueChange={(v) => update(l.key, { vat_rate: v })} />
     ),
-    remove: !readOnly && (
-      <IconButton label={`Supprimer la ligne ${i + 1}`} icon={Trash2} disabled={lines.length <= 1} onClick={() => onChange(lines.filter((x) => x.key !== l.key))} />
+    remove: !readOnly && !l.is_discount && (
+      <IconButton label={`Supprimer la ligne ${i + 1}`} icon={Trash2} disabled={workLines <= 1} onClick={() => onChange(lines.filter((x) => x.key !== l.key))} />
     ),
   })
 
@@ -84,7 +100,7 @@ export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates
                 return (
                   <tr key={l.key} className="border-b border-border align-top">
                     <Td>{f.description}</Td>
-                    <Td>{f.total}</Td>
+                    <Td className={l.is_discount ? 'text-right' : undefined}>{f.total}</Td>
                     <Td className="text-right">{f.previous}</Td>
                     <Td>{f.current}</Td>
                     <Td>{f.vat}</Td>
@@ -129,7 +145,7 @@ export function ProgressLineEditor({ lines, onChange, readOnly = false, vatRates
         </ul>
 
         {!readOnly && (
-          <Button variant="ghost" leadingIcon={Plus} className="self-start" onClick={() => onChange([...lines, emptyProgressLine()])}>
+          <Button variant="ghost" leadingIcon={Plus} className="self-start" onClick={addLine}>
             Ajouter une ligne
           </Button>
         )}
