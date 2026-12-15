@@ -163,7 +163,7 @@ export function unitPriceFromTTC(ttc: number, line: MoneyLine): string {
 // ── Situations (documents d'execution d'avancement) ──────────────────────────
 
 export interface ProgressLineInput {
-  total_contract: string | number | null | undefined
+  total_contract?: string | number | null
   current_pct: string | number | null | undefined
   previously_invoiced?: string | number | null
   /** Taux de TVA de la ligne (la facture issue de la situation l'applique). */
@@ -214,6 +214,61 @@ export function calcProgressTotals(
     discountType,
     discountValue,
   )
+}
+
+/** Ligne de situation avec son origine (remise-situations : lignes Remise du marche). */
+export interface ProgressLineWithSource extends ProgressLineInput {
+  previous_pct?: string | number | null
+  source_quote_id?: string | null
+  is_discount?: boolean
+}
+
+/** Lignes ordinaires du devis d'une ligne Remise (lignes Remise exclues). */
+export function progressQuoteLines<T extends ProgressLineWithSource>(remise: ProgressLineWithSource, lines: readonly T[]): T[] {
+  return lines.filter((l) => !l.is_discount && l.source_quote_id === remise.source_quote_id)
+}
+
+const isHundred = (pct: ProgressLineInput['current_pct']) => {
+  const d = toDecimal(pct)
+  return d.digits === 100n * pow10(d.scale)
+}
+
+/** Marche d'un devis termine dans la situation : au moins une ligne, toutes a 100 %. */
+export function isProgressMarketDone(own: readonly ProgressLineInput[]): boolean {
+  return own.length > 0 && own.every((l) => isHundred(l.current_pct))
+}
+
+/**
+ * Avancement des lignes en centiemes de % : arrondi(somme(total x %) / somme(total)) a 2 decimales ;
+ * null si la somme des totaux n'est pas positive (regle 3, G et G_prec).
+ */
+function progressHundredths(own: readonly ProgressLineWithSource[], pctOf: (l: ProgressLineWithSource) => ProgressLineInput['current_pct']): bigint | null {
+  const totals = own.map((l) => toDecimal(l.total_contract))
+  const pcts = own.map((l) => toDecimal(pctOf(l)))
+  const ts = Math.max(0, ...totals.map((d) => d.scale))
+  const ps = Math.max(0, ...pcts.map((d) => d.scale))
+  let sum = 0n
+  let weighted = 0n
+  totals.forEach((t, i) => {
+    const total = t.digits * pow10(ts - t.scale)
+    sum += total
+    weighted += total * pcts[i].digits * pow10(ps - pcts[i].scale)
+  })
+  return sum > 0n ? roundHalfUp(weighted * 100n, sum * pow10(ps)) : null
+}
+
+/**
+ * Pourcentage par defaut d'une ligne Remise (docs/usine/remise-situations/spec.md, regle 3 ;
+ * executions.py, _discount_default) : 100 si le marche du devis est termine ; max(P, G) si la remise
+ * suit l'avancement (P = G_prec) et G est defini ; sinon P.
+ */
+export function progressDiscountDefault(remise: ProgressLineWithSource, lines: readonly ProgressLineWithSource[]): string {
+  const own = progressQuoteLines(remise, lines)
+  if (isProgressMarketDone(own)) return '100'
+  const previous = toCents(remise.previous_pct)
+  const current = progressHundredths(own, (l) => l.current_pct)
+  const follows = progressHundredths(own, (l) => l.previous_pct) === previous
+  return String(centsToNumber(current !== null && follows && current > previous ? current : previous))
 }
 
 // ── Totaux ───────────────────────────────────────────────────────────────────

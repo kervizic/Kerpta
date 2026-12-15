@@ -14,7 +14,15 @@ import {
   toDiscountType,
   type EditorLine,
 } from './documentLines'
-import { calcProgressTotals, calcTotals, toAmount, type DocumentTotals, type GlobalDiscountType } from './money'
+import {
+  calcProgressTotals,
+  calcTotals,
+  progressDiscountDefault,
+  toAmount,
+  toCents,
+  type DocumentTotals,
+  type GlobalDiscountType,
+} from './money'
 import { progressPercent } from './validation'
 
 type ApiAmount = number | string
@@ -70,6 +78,8 @@ export interface ExecutionLine extends ApiDocumentLine {
   cumulative_amount?: ApiAmount | null
   previously_invoiced?: ApiAmount | null
   line_invoice_amount?: ApiAmount | null
+  /** Ligne Remise du marche d'une situation (remise-situations, regle 2). */
+  is_discount?: boolean
 }
 
 export interface LinkedExecution {
@@ -182,6 +192,10 @@ export interface ProgressFormLine {
   reference: string
   source_line_id: string | null
   source_quote_id: string | null
+  /** Ligne Remise du marche : seul son % cumule se saisit (regle 2). */
+  is_discount: boolean
+  /** % de la Remise saisi par l'utilisateur ; sinon il suit le defaut (regle 3). */
+  pct_edited: boolean
 }
 
 export interface ExecutionForm {
@@ -209,6 +223,8 @@ export function emptyProgressLine(): ProgressFormLine {
     reference: '',
     source_line_id: null,
     source_quote_id: null,
+    is_discount: false,
+    pct_edited: false,
   }
 }
 
@@ -231,6 +247,26 @@ export function emptyExecutionForm(execType: string): ExecutionForm {
 
 const str = (v: ApiAmount | null | undefined, fallback = '0') => (v == null ? fallback : String(v))
 
+/** Remise dont le % differe du defaut : saisie par l'utilisateur (regle 3, relecture d'un brouillon). */
+function markEditedDiscounts(lines: ProgressFormLine[]): ProgressFormLine[] {
+  return lines.map((l) =>
+    l.is_discount ? { ...l, pct_edited: toCents(l.current_pct) !== toCents(progressDiscountDefault(l, lines)) } : l,
+  )
+}
+
+/**
+ * Lignes d'une situation apres une saisie : une Remise dont le % vient de changer devient saisie,
+ * les Remises non saisies reprennent le defaut calcule sur les nouvelles lignes (regle 3).
+ */
+export function withDiscountDefaults(previous: readonly ProgressFormLine[], next: ProgressFormLine[]): ProgressFormLine[] {
+  const before = new Map(previous.map((l) => [l.key, l.current_pct]))
+  return next.map((l) => {
+    if (!l.is_discount || l.pct_edited) return l
+    if (before.has(l.key) && before.get(l.key) !== l.current_pct) return { ...l, pct_edited: true }
+    return { ...l, current_pct: progressDiscountDefault(l, next) }
+  })
+}
+
 export function executionToForm(d: ExecutionDetail): ExecutionForm {
   const progress = d.exec_type === 'progress'
   return {
@@ -245,19 +281,23 @@ export function executionToForm(d: ExecutionDetail): ExecutionForm {
     ),
     progressLines:
       progress && d.lines.length > 0
-        ? d.lines.map((l) => ({
-            key: l.id,
-            description: l.description ?? '',
-            unit: l.unit ?? '',
-            total_contract: str(l.total_contract),
-            current_pct: str(l.current_pct),
-            vat_rate: str(l.vat_rate),
-            previous_pct: str(l.previous_pct),
-            previously_invoiced: str(l.previously_invoiced),
-            reference: l.reference ?? '',
-            source_line_id: l.source_line_id ?? null,
-            source_quote_id: l.source_quote_id ?? null,
-          }))
+        ? markEditedDiscounts(
+            d.lines.map((l) => ({
+              key: l.id,
+              description: l.description ?? '',
+              unit: l.unit ?? '',
+              total_contract: str(l.total_contract),
+              current_pct: str(l.current_pct),
+              vat_rate: str(l.vat_rate),
+              previous_pct: str(l.previous_pct),
+              previously_invoiced: str(l.previously_invoiced),
+              reference: l.reference ?? '',
+              source_line_id: l.source_line_id ?? null,
+              source_quote_id: l.source_quote_id ?? null,
+              is_discount: l.is_discount ?? false,
+              pct_edited: false,
+            })),
+          )
         : [emptyProgressLine()],
   }
 }
@@ -279,9 +319,10 @@ export function buildExecutionPayload(form: ExecutionForm, creating: boolean) {
           vat_rate: parseFloat(l.vat_rate) || 0,
           discount_percent: 0,
           total_contract: parseFloat(l.total_contract) || 0,
-          current_pct: progressPercent(l.current_pct),
+          current_pct: l.is_discount && !l.pct_edited ? null : progressPercent(l.current_pct),
           source_line_id: l.source_line_id,
           source_quote_id: l.source_quote_id,
+          is_discount: l.is_discount,
         }))
       : form.lines.map((l, i) => ({
           ...editorLineToPayload(l, i),

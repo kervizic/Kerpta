@@ -6,7 +6,15 @@
 // fonction rend le message affiche sous le champ, ou null. Le serveur reste
 // la reference de validation.
 
-import { formatRate, type GlobalDiscountType } from './money'
+import {
+  calcProgressLine,
+  formatRate,
+  isProgressMarketDone,
+  progressQuoteLines,
+  toCents,
+  type GlobalDiscountType,
+  type ProgressLineWithSource,
+} from './money'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const WEBSITE_PATTERN = /^https?:\/\/[^\s/?#.]+(?:\.[^\s/?#.]+)+(?:[/?#]\S*)?$/i
@@ -139,14 +147,32 @@ export function progressPercentError(current: NumericInput, previous: NumericInp
   return null
 }
 
-/** Erreurs des lignes d'une situation, cle = ProgressFormLine.key de la ligne fautive. */
+/**
+ * Erreurs des lignes d'une situation, cle = ProgressFormLine.key de la ligne fautive. Lignes Remise
+ * (remise-situations, regle 5) : C5 si le marche du devis est termine et la Remise sous 100 %, C9 sur
+ * la premiere Remise du devis si ses lignes et ses Remises ont un a facturer negatif.
+ */
 export function progressLineErrors(
-  lines: readonly { key: string; current_pct: string; previous_pct: string }[],
+  lines: readonly (ProgressLineWithSource & { key: string; current_pct: string; previous_pct: string })[],
 ): Readonly<Record<string, string>> {
   const errors: Record<string, string> = {}
   for (const line of lines) {
     const error = progressPercentError(line.current_pct, line.previous_pct)
     if (error) errors[line.key] = error
+  }
+  const remises = lines.filter((l) => l.is_discount)
+  for (const quote of new Set(remises.map((l) => l.source_quote_id))) {
+    const own = remises.filter((l) => l.source_quote_id === quote)
+    const quoteLines = progressQuoteLines(own[0], lines)
+    if (isProgressMarketDone(quoteLines)) {
+      for (const remise of own) {
+        if (!errors[remise.key] && progressPercent(remise.current_pct) < 100) {
+          errors[remise.key] = 'Doit être à 100 % : toutes les lignes du marché sont à 100 %'
+        }
+      }
+    } else if ([...quoteLines, ...own].reduce((sum, l) => sum + toCents(calcProgressLine(l).amount), 0n) < 0n) {
+      errors[own[0].key] ??= 'Dépasse les travaux de cette situation ; baissez le pourcentage'
+    }
   }
   return errors
 }
