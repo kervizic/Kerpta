@@ -145,7 +145,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-- **Numérotation par société** (`docs/usine/numerotation-par-societe/spec.md`, demande d'Emmanuel du 2026-12-13, transmise le 2026-12-15) : migration 0031, règles d'unicité par société. Spec écrite sans validation préalable (à la demande d'Emmanuel). Migration NON appliquée au serveur
+- **Numérotation par société** (`docs/usine/numerotation-par-societe/spec.md`, demande d'Emmanuel du 2026-12-13, transmise le 2026-12-15) : migration 0031, règles d'unicité par société. Spec écrite sans validation préalable (à la demande d'Emmanuel). Migration NON appliquée au serveur. **ATTENTION : depuis `27239e6`, `beta` contient la migration 0031, appliquée automatiquement au démarrage de l'api et du worker (`entrypoint.sh`, `lifespan` de `main.py`) et au rechargement de l'api par `--reload` : un simple `git pull` sur le serveur l'appliquerait. Ne plus déployer `beta` sans l'autorisation écrite d'Emmanuel et la procédure de la spec (sauvegarde `pg_dump`, contrôle des doublons)**
 
 ## En attente du propriétaire
 
