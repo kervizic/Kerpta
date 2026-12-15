@@ -46,8 +46,8 @@ export interface LineEditorProps {
   readOnly?: boolean
   onEditProduct?: (productId: string) => void
   onRefreshProduct?: (lineKey: string) => void
-  /** Action jointe a l'alerte TVA a 0 % (ex. ouvrir le profil de facturation). */
-  zeroVatAction?: ReactNode
+  /** Alerte TVA a 0 % (renvoi au profil de facturation) ; la facture la remplace par le choix du motif. */
+  zeroVatNotice?: boolean
   /** Erreurs de remise par ligne (cle = EditorLine.key), affichees sous le champ. */
   errors?: Readonly<Record<string, string>>
 }
@@ -74,7 +74,7 @@ export function LineEditor({
   readOnly = false,
   onEditProduct,
   onRefreshProduct,
-  zeroVatAction,
+  zeroVatNotice = true,
   errors,
 }: LineEditorProps) {
   const cols = { ...DEFAULT_LINE_COLUMNS, ...columns }
@@ -272,11 +272,10 @@ export function LineEditor({
             Ajouter une ligne
           </Button>
         )}
-        {hasZeroVat && (
+        {zeroVatNotice && hasZeroVat && (
           <p role="note" className={cn('border px-3 py-2 text-body', shape.container, TONE_CLASSES.warning)}>
             Une ou plusieurs lignes utilisent un taux de TVA à 0 %. Vérifiez que la mention légale correspondante
             (ex. « TVA non applicable, art. 293 B du CGI ») figure dans votre profil de facturation.
-            {zeroVatAction && <> {zeroVatAction}</>}
           </p>
         )}
       </div>

@@ -20,6 +20,9 @@ import {
   invoiceSourceLabel,
   invoiceToForm,
   isInvoiceEditable,
+  VAT_EXEMPTION_OPTIONS,
+  vatExemptionLabel,
+  vatExemptionState,
   type Invoice,
   type InvoiceDetail,
 } from './invoices'
@@ -155,12 +158,87 @@ describe('factures - formulaire', () => {
     } satisfies InvoiceDetail
     const form = invoiceToForm(detail)
     expect(form.discountType).toBe('percent')
+    expect([form.vatExemptionReason, form.vatExemptionText]).toEqual(['', ''])
+    expect(invoiceToForm({ ...detail, vat_exemption_reason: 'exempt', vat_exemption_text: 'Art. 261' })).toMatchObject({
+      vatExemptionReason: 'exempt', vatExemptionText: 'Art. 261',
+    })
     expect(form.lines[0]).toMatchObject({ key: 'l1', quantity: '2.000', unit_price: '50.00' })
     expect(buildInvoicePayload(form)).toEqual({
       client_id: 'c1', issue_date: '2026-12-01', due_date: '2026-12-31', payment_terms: 30, payment_method: null,
       billing_profile_id: null, customer_reference: 'REF', purchase_order_number: null, discount_type: 'percent',
       discount_value: 5, notes: null, footer: 'Pied', bank_details: null,
+      vat_exemption_reason: null, vat_exemption_text: null,
       lines: [{ product_id: 'p1', position: 0, reference: null, description: 'Pose', quantity: 2, unit: 'h', unit_price: 50, vat_rate: 20, discount_percent: 0 }],
+    })
+  })
+})
+
+describe('factures - motif de la TVA a 0 % (CA8.1, CA8.2)', () => {
+  const zero = [{ vat_rate: '20' }, { vat_rate: '0' }]
+  const state = (o: Partial<Parameters<typeof vatExemptionState>[0]> = {}) =>
+    vatExemptionState({ lines: zero, reason: '', text: '', franchise: false, readOnly: false, ...o })
+  const MISSING = 'Choisissez le motif de la TVA à 0 % pour valider la facture.'
+  const REF_MISSING = "Indiquez la référence de l'exonération pour valider la facture."
+  const TOO_LONG = "La référence de l'exonération ne peut pas dépasser 300 caractères."
+
+  it('test_quatre_options_dans_l_ordre_de_la_spec', () => {
+    expect(VAT_EXEMPTION_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+      ['reverse_charge', 'Autoliquidation'],
+      ['intra_eu_goods', "Livraison de biens dans un autre pays de l'UE"],
+      ['export_goods', "Exportation de biens hors de l'UE"],
+      ['exempt', 'Autre opération exonérée'],
+    ])
+    expect(vatExemptionLabel('franchise')).toBe('Franchise en base de TVA')
+    expect(vatExemptionLabel('')).toBe('')
+  })
+
+  it('test_champ_present_seulement_avec_une_ligne_a_zero', () => {
+    expect(state({ lines: [{ vat_rate: '20' }, { vat_rate: '5.5' }] })).toMatchObject({ visible: false, error: null })
+    expect(state({ lines: [{ vat_rate: '0.00' }] }).visible).toBe(true)
+    // Taux vide ou illisible : envoye a 0 par la charge utile, donc a 0 % pour le serveur.
+    expect(state({ lines: [{ vat_rate: '' }] }).visible).toBe(true)
+  })
+
+  it('test_sans_motif_valider_bloque_enregistrer_permis', () => {
+    expect(state()).toMatchObject({ visible: true, readOnly: false, showReference: false, error: MISSING, referenceError: null })
+    expect(state({ reason: 'reverse_charge' })).toMatchObject({ error: null, referenceError: null, label: 'Autoliquidation' })
+  })
+
+  it('test_reference_obligatoire_pour_autre_operation_exoneree', () => {
+    expect(state({ reason: 'exempt' })).toMatchObject({ showReference: true, error: REF_MISSING, referenceError: null })
+    expect(state({ reason: 'exempt', text: '   ' }).error).toBe(REF_MISSING)
+    expect(state({ reason: 'exempt', text: 'Exonération de TVA, article 261, 4, 4° du CGI' })).toMatchObject({ error: null, referenceError: null })
+  })
+
+  it('test_reference_de_300_caracteres_acceptee_301_bloque_tout', () => {
+    expect(state({ reason: 'exempt', text: 'é'.repeat(300) })).toMatchObject({ error: null, referenceError: null })
+    expect(state({ reason: 'exempt', text: 'é'.repeat(301) })).toMatchObject({ error: null, referenceError: TOO_LONG })
+    // Compte en caracteres comme Pydantic, pas en unites UTF-16.
+    expect(state({ reason: 'exempt', text: '€'.repeat(150) + '😀'.repeat(150) }).referenceError).toBeNull()
+  })
+
+  it('test_franchise_en_lecture_seule_sans_choix_ni_blocage', () => {
+    expect(state({ franchise: true })).toMatchObject({
+      visible: true, readOnly: true, label: 'Franchise en base de TVA', showReference: false, error: null, referenceError: null,
+    })
+    expect(state({ franchise: true, lines: [{ vat_rate: '20' }] }).visible).toBe(false)
+  })
+
+  it('test_facture_emise_motif_fige_en_lecture_seule', () => {
+    const frozen = state({ readOnly: true, franchise: true, reason: 'exempt', text: 'Exonération de TVA, article 261, 4, 4° du CGI' })
+    expect(frozen).toMatchObject({ visible: true, readOnly: true, label: 'Autre opération exonérée', showReference: true, error: null, referenceError: null })
+    expect(state({ readOnly: true })).toMatchObject({ readOnly: true, error: null })
+  })
+
+  it('test_motif_et_reference_dans_la_charge_utile', () => {
+    const base = emptyInvoiceForm('2026-12-15')
+    expect(buildInvoicePayload(base)).toMatchObject({ vat_exemption_reason: null, vat_exemption_text: null })
+    expect(buildInvoicePayload({ ...base, vatExemptionReason: 'exempt', vatExemptionText: 'Art. 261' })).toMatchObject({
+      vat_exemption_reason: 'exempt', vat_exemption_text: 'Art. 261',
+    })
+    // Reference oubliee apres changement de motif : non envoyee.
+    expect(buildInvoicePayload({ ...base, vatExemptionReason: 'reverse_charge', vatExemptionText: 'Art. 261' })).toMatchObject({
+      vat_exemption_reason: 'reverse_charge', vat_exemption_text: null,
     })
   })
 })

@@ -10,7 +10,6 @@
 import { useState } from 'react'
 import { Check, FileDown, FileMinus, Lock, Send, ShieldCheck } from 'lucide-react'
 import {
-  Button,
   ConfirmDialog,
   ErrorState,
   IconButton,
@@ -30,16 +29,17 @@ import {
   ReadOnlyScope,
   useDocumentPanels,
 } from '@/components/app/documents'
-import { useBillingProfiles, useDocumentColumns } from '@/hooks/useBilling'
+import { useBillingProfiles, useDocumentColumns, useOrgVatRegime } from '@/hooks/useBilling'
 import { InvoiceFollowUpError, useInvoice, useInvoiceAction, useInvoicePdf, useSaveInvoice, type InvoiceAction } from '@/hooks/useInvoices'
 import { useFetchProduct } from '@/hooks/useProducts'
 import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
-import { invoiceActions, invoiceSourceLabel, isInvoiceEditable } from '@/lib/invoices'
+import { invoiceActions, invoiceSourceLabel, isInvoiceEditable, vatExemptionState } from '@/lib/invoices'
 import { calcTotals } from '@/lib/money'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { InvoiceHeaderFields } from './InvoiceHeaderFields'
 import { useInvoiceForm } from './useInvoiceForm'
+import { VatExemptionFields } from './VatExemptionFields'
 
 type Pending = 'save' | 'validate' | 'pdf' | InvoiceAction | null
 
@@ -60,6 +60,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   const detail = useInvoice(invoiceId)
   const profiles = useBillingProfiles()
   const globalColumns = useDocumentColumns()
+  const vatRegime = useOrgVatRegime()
   const { form, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(invoiceId, detail.data, profiles.data)
   const save = useSaveInvoice()
   const action = useInvoiceAction()
@@ -146,7 +147,14 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
           dueDate: form.dueDate,
         })
       : null
-  const locked = !form?.clientId || hasDocumentErrors(errors)
+  const exemption = vatExemptionState({
+    lines: form?.lines ?? [],
+    reason: form?.vatExemptionReason ?? '',
+    text: form?.vatExemptionText ?? '',
+    franchise: vatRegime.data?.vat_regime === 'none',
+    readOnly,
+  })
+  const locked = !form?.clientId || hasDocumentErrors(errors) || Boolean(exemption.referenceError)
 
   return (
     <Overlay
@@ -183,7 +191,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
                   ]
                 : [
                     { key: 'save', label: 'Enregistrer', disabled: locked, onClick: () => void submit(false) },
-                    { key: 'validate', label: 'Valider', icon: ShieldCheck, variant: 'primary', disabled: locked, onClick: () => void submit(true) },
+                    { key: 'validate', label: 'Valider', icon: ShieldCheck, variant: 'primary', disabled: locked || Boolean(exemption.error), onClick: () => void submit(true) },
                   ]
             }
           />
@@ -232,15 +240,10 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
             onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
             errors={errors?.lines}
-            zeroVatAction={
-              !readOnly &&
-              form.billingProfileId && (
-                <Button variant="ghost" size="compact" onClick={() => editProfile(form.billingProfileId)}>
-                  Ouvrir le profil de facturation
-                </Button>
-              )
-            }
-          />
+            zeroVatNotice={false}
+          >
+            <VatExemptionFields form={form} state={exemption} onPatch={patch} />
+          </DocumentLinesSection>
 
           <DocumentSummarySection
             totals={totals}

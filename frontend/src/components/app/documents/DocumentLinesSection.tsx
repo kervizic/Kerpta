@@ -4,7 +4,7 @@
 
 // Section « Lignes » commune aux documents : editeur de lignes (taux de TVA,
 // unites et recherche d'articles de l'organisation) et badge des articles qui
-// seront crees a l'enregistrement.
+// seront crees a l'enregistrement ; contenu propre au document sous les lignes.
 
 import type { ReactNode } from 'react'
 import { LineEditor, Section, ToneBadge, type EditorLine, type LineColumn } from '@/components/blocks'
@@ -21,11 +21,14 @@ export interface DocumentLinesSectionProps {
   columns?: Partial<Record<LineColumn, boolean>>
   onEditProduct?: (productId: string) => void
   onRefreshProduct?: (lineKey: string) => void
-  zeroVatAction?: ReactNode
+  /** Alerte TVA a 0 % de l'editeur de lignes (voir LineEditor). */
+  zeroVatNotice?: boolean
   /** Sans creation d'articles (documents d'execution) : pas de badge. */
   createsArticles?: boolean
   /** Erreurs de remise par ligne (cle = EditorLine.key). */
   errors?: Readonly<Record<string, string>>
+  /** Sous les lignes (motif de la TVA a 0 % de la facture). */
+  children?: ReactNode
 }
 
 export function DocumentLinesSection({
@@ -36,9 +39,10 @@ export function DocumentLinesSection({
   columns,
   onEditProduct,
   onRefreshProduct,
-  zeroVatAction,
+  zeroVatNotice,
   createsArticles = true,
   errors,
+  children,
 }: DocumentLinesSectionProps) {
   const vatRates = useVatRates()
   const units = useUnits()
@@ -66,9 +70,10 @@ export function DocumentLinesSection({
         readOnly={readOnly}
         onEditProduct={onEditProduct}
         onRefreshProduct={onRefreshProduct}
-        zeroVatAction={zeroVatAction}
+        zeroVatNotice={zeroVatNotice}
         errors={errors}
       />
+      {children}
     </Section>
   )
 }

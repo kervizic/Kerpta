@@ -64,6 +64,10 @@ export interface InvoiceDetail extends Invoice {
   notes: string | null
   footer: string | null
   bank_details: BankDetails | null
+  /** Brouillon : motif choisi ; validee : motif effectif fige. */
+  vat_exemption_reason?: string | null
+  /** Brouillon : reference saisie pour `exempt` ; validee : mention figee. */
+  vat_exemption_text?: string | null
   lines: ApiDocumentLine[]
 }
 
@@ -194,6 +198,8 @@ export interface InvoiceForm {
   notes: string
   footer: string
   bankDetails: BankDetails | null
+  vatExemptionReason: string
+  vatExemptionText: string
   lines: EditorLine[]
 }
 
@@ -212,6 +218,8 @@ export function emptyInvoiceForm(today: string): InvoiceForm {
     notes: '',
     footer: '',
     bankDetails: null,
+    vatExemptionReason: '',
+    vatExemptionText: '',
     lines: [emptyEditorLine()],
   }
 }
@@ -231,6 +239,8 @@ export function invoiceToForm(inv: InvoiceDetail): InvoiceForm {
     notes: inv.notes || '',
     footer: inv.footer || '',
     bankDetails: inv.bank_details || null,
+    vatExemptionReason: inv.vat_exemption_reason || '',
+    vatExemptionText: inv.vat_exemption_text || '',
     lines: apiLinesToEditorLines(inv.lines),
   }
 }
@@ -299,8 +309,63 @@ export function buildInvoicePayload(form: InvoiceForm) {
     notes: form.notes || null,
     footer: form.footer || null,
     bank_details: form.bankDetails || null,
+    vat_exemption_reason: form.vatExemptionReason || null,
+    vat_exemption_text: form.vatExemptionReason === 'exempt' ? form.vatExemptionText : null,
     lines: form.lines.map(editorLineToPayload),
   }
 }
 
 export type InvoicePayload = ReturnType<typeof buildInvoicePayload>
+
+// ── Motif de la TVA a 0 % ────────────────────────────────────────────────────
+
+/** Motifs proposes a l'ecran, dans l'ordre de la spec (`franchise` n'est jamais choisi). */
+export const VAT_EXEMPTION_OPTIONS = [
+  { value: 'reverse_charge', label: 'Autoliquidation' },
+  { value: 'intra_eu_goods', label: "Livraison de biens dans un autre pays de l'UE" },
+  { value: 'export_goods', label: "Exportation de biens hors de l'UE" },
+  { value: 'exempt', label: 'Autre opération exonérée' },
+] as const
+
+const FRANCHISE_LABEL = 'Franchise en base de TVA'
+/** Borne du serveur (Pydantic, en caracteres). */
+const REFERENCE_MAX = 300
+
+/** Libelle d'un motif d'API ; vide sans motif. */
+export function vatExemptionLabel(reason: string): string {
+  if (reason === 'franchise') return FRANCHISE_LABEL
+  return VAT_EXEMPTION_OPTIONS.find((o) => o.value === reason)?.label ?? ''
+}
+
+export interface VatExemptionInput {
+  lines: readonly Pick<EditorLine, 'vat_rate'>[]
+  reason: string
+  text: string
+  /** Structure en franchise en base (`vat_regime = 'none'`). */
+  franchise: boolean
+  /** Facture emise : motif fige, relu tel quel. */
+  readOnly: boolean
+}
+
+/**
+ * Champ du motif : visible des qu'une ligne envoyee est a 0 % (regle de la
+ * charge utile et du serveur) ; lecture seule si la facture est emise ou la
+ * structure en franchise. `error` bloque « Valider », `referenceError` bloque
+ * aussi « Enregistrer » (le serveur refuserait plus de 300 caracteres).
+ */
+export function vatExemptionState({ lines, reason, text, franchise, readOnly }: VatExemptionInput) {
+  const visible = lines.some((l) => (parseFloat(l.vat_rate) || 0) === 0)
+  const effective = !readOnly && franchise ? 'franchise' : reason
+  const editing = visible && !readOnly && !franchise
+  const showReference = effective === 'exempt'
+  let error: string | null = null
+  if (editing && !reason) error = 'Choisissez le motif de la TVA à 0 % pour valider la facture.'
+  else if (editing && showReference && !text.trim()) error = "Indiquez la référence de l'exonération pour valider la facture."
+  const referenceError =
+    !readOnly && reason === 'exempt' && [...text].length > REFERENCE_MAX
+      ? `La référence de l'exonération ne peut pas dépasser ${REFERENCE_MAX} caractères.`
+      : null
+  return { visible, readOnly: !editing, label: vatExemptionLabel(effective), showReference, error, referenceError }
+}
+
+export type VatExemptionState = ReturnType<typeof vatExemptionState>
