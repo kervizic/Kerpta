@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 VatExemptionReason = Literal["reverse_charge", "franchise", "intra_eu_goods", "export_goods", "exempt"]
 
@@ -16,12 +16,19 @@ class InvoiceLineIn(BaseModel):
     position: int = 0
     reference: str | None = Field(None, max_length=100)
     description: str | None = None
-    quantity: Decimal = Field(..., gt=0)
+    quantity: Decimal
     unit: str | None = Field(None, max_length=50)
     unit_price: Decimal
     vat_rate: Decimal = Field(..., ge=0, le=20)
     discount_percent: Decimal = Decimal("0")
     account_code: str | None = Field(None, max_length=10)
+
+    @field_validator("quantity")
+    @classmethod
+    def _quantity_not_zero(cls, value: Decimal) -> Decimal:
+        if value == 0:
+            raise ValueError("La quantité ne peut pas être nulle.")
+        return value
 
 
 class InvoiceLineOut(BaseModel):

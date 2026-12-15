@@ -1324,6 +1324,10 @@ async def invoice_execution(
             if is_situation:
                 qty = Decimal("1")
                 price = Decimal(str(ln.get("line_invoice_amount", 0) or 0))
+                if ln["is_discount"]:
+                    if price == 0:
+                        continue
+                    qty, price = Decimal("-1"), -price
                 vat_rate = Decimal(str(ln.get("vat_rate", 0)))
                 desc = ln.get("description", "")
                 prev_pct = ln.get("previous_pct", 0)
@@ -1343,7 +1347,7 @@ async def invoice_execution(
                 position=ln["position"],
                 reference=ln.get("reference"),
                 description=desc_full,
-                quantity=qty if qty > 0 else Decimal("1"),
+                quantity=qty if is_situation or qty > 0 else Decimal("1"),
                 unit=ln.get("unit"),
                 unit_price=price,
                 vat_rate=vat_rate,
