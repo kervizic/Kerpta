@@ -58,10 +58,11 @@ def validate_facturx(document: bytes, workdir: Path, *, suffix: str = ".xml") ->
         )
     except FileNotFoundError:
         pytest.fail("java introuvable : le validateur Mustang-CLI ne peut pas tourner")
-    raw = done.stdout + done.stderr
+    raw = f"code de sortie {done.returncode}\n{done.stdout}{done.stderr}"
     errors = " ".join(re.findall(r"<error\b.*?</error>", raw, re.DOTALL))
     rules = list(dict.fromkeys(re.findall(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d+\b", errors)))
-    return ValidationReport(valid=done.returncode == 0 and "<error" not in raw, rules=rules, raw=raw)
+    valid = done.returncode == 0 and re.search(r"<error\b", raw) is None  # pas <errorMessage> de veraPDF
+    return ValidationReport(valid=valid, rules=rules, raw=raw)
 
 
 def assert_valid(xml: bytes, workdir: Path) -> None:
