@@ -5,6 +5,7 @@
 """Service metier - documents d'execution (commandes, BL, attachements, situations)."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -203,13 +204,15 @@ def _line_dicts(
     exec_type: str,
     lines: list[ExecutionLineIn],
     previous: dict[str, tuple[Decimal, Decimal]] | None,
+    ranks: list[int] | None = None,
 ) -> list[dict]:
     """Lignes calculees, pretes a inserer. Le precedent d'une situation vient du serveur seul
-    (`previous`) ; leve HTTPException(422) au premier refus, avant toute ecriture."""
+    (`previous`) ; leve HTTPException(422) au premier refus, avant toute ecriture.
+    `ranks` : numero de chaque ligne dans les messages (defaut : rang dans `lines`)."""
     line_dicts = []
     seen: set[str] = set()
     for i, line in enumerate(lines):
-        n = i + 1
+        n = ranks[i] if ranks else i + 1
         ld = line.model_dump()
         ld["position"] = line.position or i
         if line.current_pct is not None and line.current_pct > 100:
@@ -265,6 +268,181 @@ async def _assert_previous_unchanged(
         recorded = (Decimal(ln["previous_pct"] or 0), Decimal(ln["previously_invoiced"] or 0))
         if recorded != previous.get(ln["source_line_id"], _NO_PREVIOUS):
             raise HTTPException(409, message)
+
+
+# ── Remise du marche (situations) ───────────────────────────────────────────
+# docs/usine/remise-situations/spec.md, regles 1 a 5. Une ligne Remise est une ligne de situation
+# ordinaire dont source_line_id est la cle synthetique de son couple (devis, taux) : le cumul par
+# source_line_id (_previous_by_line) s'applique tel quel. Espace de noms jamais modifie : il relie
+# les lignes Remise des situations deja enregistrees.
+DISCOUNT_LINE_NAMESPACE = uuid.UUID("9bb13387-677f-4863-9653-63c4a017a030")
+_HUNDRED = Decimal("100")
+
+
+def _discount_line_key(quote_id: str, vat_rate: Decimal) -> str:
+    """source_line_id de la ligne Remise du devis `quote_id` au taux `vat_rate`."""
+    return str(uuid.uuid5(DISCOUNT_LINE_NAMESPACE, f"{quote_id}:{Decimal(str(vat_rate)):.2f}"))
+
+
+@dataclass(frozen=True)
+class MarketDiscount:
+    quote_id: str
+    vat_rate: Decimal
+    amount: Decimal  # R_t > 0, ventilation imprimee par le devis
+    label: str
+    key: str
+
+
+async def _market_discounts(
+    org_id: uuid.UUID, contract_id: str | None, quote_id: str | None, db: AsyncSession
+) -> list[MarketDiscount]:
+    """Remises en montant des devis du marche : BPU, avenants acceptes par date de creation, puis devis
+    source s'il n'est ni l'un ni l'autre (sans contrat : devis source seul). Par devis, taux decroissants ;
+    R_t nuls omis."""
+    if not contract_id and not quote_id:
+        return []
+    result = await db.execute(
+        text("""
+            SELECT q.id::text, q.number, q.discount_value,
+                   COALESCE(q.id = ct.bpu_quote_id, false) AS is_bpu,
+                   COALESCE(q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted', false) AS is_avenant
+            FROM quotes q
+            LEFT JOIN contracts ct ON ct.id = :contract_id AND ct.organization_id = :org_id
+            WHERE q.organization_id = :org_id
+              AND q.discount_type = 'fixed' AND q.discount_value <> 0
+              AND (q.id = ct.bpu_quote_id
+                   OR (q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted')
+                   OR q.id = :quote_id)
+            ORDER BY is_bpu DESC, is_avenant DESC, q.created_at
+        """),
+        {"org_id": str(org_id), "contract_id": contract_id, "quote_id": quote_id},
+    )
+    found: list[tuple[str, str | None, Decimal, Decimal]] = []
+    for qid, number, value, _, _ in result.fetchall():
+        lines = await db.execute(
+            text("""
+                SELECT ql.vat_rate, ql.total_ht, ql.total_vat
+                FROM quote_lines ql JOIN quotes q ON q.id = ql.quote_id
+                WHERE ql.quote_id = :qid AND q.organization_id = :org_id
+            """),
+            {"qid": qid, "org_id": str(org_id)},
+        )
+        rates = compute_document_totals(lines.all(), "fixed", value).rates
+        found += [(qid, number, r.rate, r.discount) for r in rates if r.discount != 0]
+
+    several_quotes = len({qid for qid, *_ in found}) > 1
+    discounts = []
+    for qid, number, rate, amount in found:
+        label = ["Remise"]
+        if several_quotes and number:
+            label.append(number)
+        if sum(1 for other, *_ in found if other == qid) > 1:
+            label.append(f"TVA {_fr_pct(rate)} %")
+        discounts.append(MarketDiscount(qid, rate, amount, " ".join(label), _discount_line_key(qid, rate)))
+    return discounts
+
+
+def _market_done(pcts: list) -> bool:
+    """Marche d'un devis termine : au moins une ligne dans la situation, toutes a 100 %."""
+    return bool(pcts) and all((pct or 0) == _HUNDRED for pct in pcts)
+
+
+def _discount_default(
+    discount: MarketDiscount, others: list[ExecutionLineIn], previous: dict[str, tuple[Decimal, Decimal]]
+) -> Decimal:
+    """Pourcentage par defaut D de la ligne Remise (regle 3)."""
+    own = [line for line in others if line.source_quote_id == discount.quote_id]
+    previous_pct = previous.get(discount.key, _NO_PREVIOUS)[0]
+    if _market_done([line.current_pct for line in own]):
+        return _HUNDRED
+    total = sum((line.total_contract or Decimal("0") for line in own), Decimal("0"))
+    if total <= 0:
+        return previous_pct
+
+    def progress(pcts) -> Decimal:
+        weighted = sum(((line.total_contract or 0) * (pct or 0) for line, pct in zip(own, pcts)), Decimal("0"))
+        return (weighted / total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    if previous_pct != progress(previous.get(line.source_line_id, _NO_PREVIOUS)[0] for line in own):
+        return previous_pct
+    return max(previous_pct, progress(line.current_pct for line in own))
+
+
+def _with_discount_lines(
+    lines: list[ExecutionLineIn],
+    discounts: list[MarketDiscount],
+    previous: dict[str, tuple[Decimal, Decimal]],
+) -> tuple[list[ExecutionLineIn], list[int]]:
+    """Lignes envoyees, lignes Remise reconnues par leur source_line_id et refaites par le serveur
+    (seul le % envoye est garde, defaut D si absent), puis lignes Remise manquantes ajoutees avec D.
+    Rend aussi le numero de chaque ligne dans les messages : rang envoye, sinon rang enregistre."""
+    others = [line for line in lines if not line.is_discount]
+    base = max((line.position or i for i, line in enumerate(lines) if not line.is_discount), default=0) + 1
+    index = {d.key: j for j, d in enumerate(discounts)}
+
+    def remise(j: int, pct: Decimal | None) -> ExecutionLineIn:
+        d = discounts[j]
+        return ExecutionLineIn(
+            position=base + j,
+            description=d.label,
+            vat_rate=d.vat_rate,
+            total_contract=-d.amount,
+            current_pct=_discount_default(d, others, previous) if pct is None else pct,
+            source_line_id=d.key,
+            source_quote_id=d.quote_id,
+            is_discount=True,
+        )
+
+    completed, ranks = [], []
+    for i, line in enumerate(lines):
+        if line.is_discount:
+            j = index.get(line.source_line_id)
+            if j is None:
+                raise HTTPException(422, f"Ligne {i + 1} : cette remise ne correspond à aucune remise du marché.")
+            line = remise(j, line.current_pct)
+        completed.append(line)
+        ranks.append(i + 1)
+    sent = {line.source_line_id for line in completed if line.is_discount}
+    for j, d in enumerate(discounts):
+        if d.key not in sent:
+            completed.append(remise(j, None))
+            ranks.append(len(others) + j + 1)
+    return completed, ranks
+
+
+def _check_discount_lines(line_dicts: list[dict], discounts: list[MarketDiscount], ranks: list[int]) -> None:
+    """Refus propres aux lignes Remise (regle 5, C5 et C9), sur les lignes calculees ; 422 au premier."""
+    for qid in dict.fromkeys(d.quote_id for d in discounts):
+        own = [ld for ld in line_dicts if not ld["is_discount"] and ld["source_quote_id"] == qid]
+        remises = [(n, ld) for n, ld in zip(ranks, line_dicts) if ld["is_discount"] and ld["source_quote_id"] == qid]
+        if _market_done([ld["current_pct"] for ld in own]):
+            for n, ld in remises:
+                if ld["current_pct"] < _HUNDRED:
+                    raise HTTPException(
+                        422, f"Ligne {n} : la remise doit être à 100 % quand toutes les lignes du marché sont à 100 %."
+                    )
+        elif sum((ld["total_ht"] for ld in own + [ld for _, ld in remises]), Decimal("0")) < 0:
+            raise HTTPException(
+                422,
+                f"Ligne {min(n for n, _ in remises)} : la remise déduite dans cette situation dépasse "
+                "les travaux facturés ; baissez son pourcentage.",
+            )
+
+
+async def _progress_line_dicts(
+    org_id: uuid.UUID,
+    contract_id: str | None,
+    quote_id: str | None,
+    lines: list[ExecutionLineIn],
+    db: AsyncSession,
+) -> list[dict]:
+    """Lignes calculees d'une situation, lignes Remise du marche comprises ; 422 au premier refus."""
+    previous = await _previous_by_line(org_id, contract_id, quote_id, db)
+    discounts = await _market_discounts(org_id, contract_id, quote_id, db)
+    lines, ranks = _with_discount_lines(lines, discounts, previous or {})
+    line_dicts = _line_dicts("progress", lines, previous, ranks)
+    _check_discount_lines(line_dicts, discounts, ranks)
+    return line_dicts
 
 
 # ── CRUD ────────────────────────────────────────────────────────────────────
@@ -406,6 +584,10 @@ async def get_execution(
         {"eid": exec_id},
     )
     doc["lines"] = [dict(r._mapping) for r in lines_result.fetchall()]
+    for line in doc["lines"]:
+        line["is_discount"] = bool(line["source_quote_id"]) and line["source_line_id"] == _discount_line_key(
+            line["source_quote_id"], line["vat_rate"]
+        )
 
     # Liens
     doc["linked_documents"] = await get_linked_documents(org_id, exec_id, db)
@@ -418,11 +600,10 @@ async def create_execution(
 ) -> dict:
     """Creation manuelle avec calcul des totaux."""
     # Calculer les lignes (refus avant toute ecriture et tout numero)
-    previous = (
-        await _previous_by_line(org_id, data.contract_id, data.source_quote_id, db)
-        if data.exec_type == "progress" else None
+    line_dicts = (
+        await _progress_line_dicts(org_id, data.contract_id, data.source_quote_id, data.lines, db)
+        if data.exec_type == "progress" else _line_dicts(data.exec_type, data.lines, None)
     )
-    line_dicts = _line_dicts(data.exec_type, data.lines, previous)
     totals = _calc_document_totals(line_dicts, data.exec_type, data.discount_type, data.discount_value)
 
     exec_id = uuid.uuid4()
@@ -555,10 +736,10 @@ async def update_execution(
     # Calculer les lignes et les totaux avant toute ecriture (un refus ne change rien) :
     # lignes envoyees, sinon enregistrees ; remise envoyee, sinon enregistree
     if data.lines is not None:
-        previous = (
-            await _previous_by_line(org_id, row[2], row[3], db) if exec_type == "progress" else None
+        line_dicts = (
+            await _progress_line_dicts(org_id, row[2], row[3], data.lines, db)
+            if exec_type == "progress" else _line_dicts(exec_type, data.lines, None)
         )
-        line_dicts = _line_dicts(exec_type, data.lines, previous)
     totals = None
     if data.lines is not None or {"discount_type", "discount_value"} & data.model_fields_set:
         if data.lines is None:
@@ -731,9 +912,10 @@ async def duplicate_execution(
             discount_percent=Decimal(str(ln.get("discount_percent", 0) or 0)),
             quantity=Decimal(str(ln.get("quantity", 0) or 0)) if ln.get("quantity") else None,
             total_contract=Decimal(str(ln.get("total_contract", 0) or 0)) if ln.get("total_contract") else None,
-            current_pct=Decimal(str(ln.get("current_pct", 0) or 0)) if ln.get("current_pct") else None,
+            current_pct=Decimal(str(ln["current_pct"])) if ln.get("current_pct") is not None else None,
             source_line_id=ln.get("source_line_id") if is_progress else None,
             source_quote_id=ln.get("source_quote_id") if is_progress else None,
+            is_discount=ln["is_discount"],
         )
         for ln in doc.get("lines", [])
     ]
@@ -851,6 +1033,12 @@ async def create_from_quote(
                 source_quote_id=quote_id,
             ))
 
+    discount_type = quote_data.get("discount_type", "none")
+    discount_value = Decimal(str(quote_data.get("discount_value", 0)))
+    if data.exec_type == "progress" and discount_type == "fixed":
+        # Remise en montant du devis : portee par les lignes Remise de la situation (create_execution)
+        discount_type, discount_value = "none", Decimal("0")
+
     create_data = ExecutionCreate(
         exec_type=data.exec_type,
         client_id=quote_data["client_id"],
@@ -859,8 +1047,8 @@ async def create_from_quote(
         client_reference=data.client_reference,
         period_label=data.period_label,
         billing_profile_id=quote_data.get("billing_profile_id"),
-        discount_type=quote_data.get("discount_type", "none"),
-        discount_value=Decimal(str(quote_data.get("discount_value", 0))),
+        discount_type=discount_type,
+        discount_value=discount_value,
         lines=lines,
     )
     return await create_execution(org_id, user_id, create_data, db)

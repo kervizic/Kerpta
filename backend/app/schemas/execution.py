@@ -29,6 +29,8 @@ class ExecutionLineIn(BaseModel):
     current_pct: Decimal | None = Field(None, ge=0)
     source_line_id: str | None = None
     source_quote_id: str | None = None
+    # Ligne Remise du marche d'une situation, renvoyee telle que le serveur l'a rendue
+    is_discount: bool = False
 
 
 class ExecutionCreate(BaseModel):
@@ -106,6 +108,7 @@ class ExecutionLineOut(BaseModel):
     discount_percent: Decimal | None = None
     source_line_id: str | None = None
     source_quote_id: str | None = None
+    is_discount: bool = False
     # Quantite
     quantity: Decimal | None = None
     total_ht: Decimal | None = None
