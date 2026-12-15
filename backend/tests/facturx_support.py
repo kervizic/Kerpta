@@ -48,7 +48,7 @@ class ValidationReport:
 _FAILURE_TAG = re.compile(r"<(?:error|fatal|exception)\b")  # pas <errorMessage> de veraPDF
 _FAILURE_ELEMENT = re.compile(r"<(error|fatal|exception)\b[^>]*?(?:/>|>.*?</\1\s*>)", re.DOTALL)
 _SUMMARY = re.compile(r"<summary\b[^>]*>")
-_RULE_ID = re.compile(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d+\b")
+_RULE_ID = re.compile(r"\b(?!B[GT]-\d)[A-Z]{2,}(?:-[A-Z0-9]+)*-[A-Z]?\d+\b")  # BT-n, BG-n : termes, pas règles
 
 
 def validate_facturx(document: bytes, workdir: Path, *, suffix: str = ".xml") -> ValidationReport:
@@ -86,7 +86,7 @@ def validate_facturx(document: bytes, workdir: Path, *, suffix: str = ".xml") ->
 
 def assert_valid(xml: bytes, workdir: Path) -> None:
     report = validate_facturx(xml, workdir)
-    assert report.valid, f"Factur-X refusé par le validateur : {report.rules}\n{report.raw[-4000:]}"
+    assert report.valid, f"Factur-X refusé par le validateur : {report.rules}\n{report.raw[:6000]}"
 
 
 # ── Organisation de test ────────────────────────────────────────────────────
