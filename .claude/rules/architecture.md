@@ -16,6 +16,7 @@
 
 ## Multi-tenant
 - Chaque requete BDD DOIT filtrer par `organization_id`
+- Tout identifiant recu d'une requete (chemin ou corps) passe par `assert_owned` (`services/executions.py`) avant tout calcul : autre societe = inexistant, meme 404
 - RLS PostgreSQL actif - respecter le modele
 - Dependance FastAPI `get_current_user_info` pour upsert utilisateur
 - Dependance FastAPI `OrgContext` (get_org_context) pour org_id + user_id

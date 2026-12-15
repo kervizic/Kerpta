@@ -39,6 +39,44 @@ _TYPE_PREFIX = {
 }
 
 
+# ── Isolation entre societes ────────────────────────────────────────────────
+
+# Regle I1 (docs/usine/isolation-situations/spec.md) : table d'une societe -> message d'un identifiant absent
+_NOT_FOUND = {
+    "clients": "Client introuvable",
+    "quotes": "Devis introuvable",
+    "contracts": "Contrat introuvable",
+    "billing_profiles": "Profil introuvable",
+    "products": "Article introuvable",
+    "execution_documents": "Document d'execution introuvable",
+}
+
+
+async def assert_owned(org_id: uuid.UUID, db: AsyncSession, *refs: tuple[str, str | None]) -> None:
+    """HTTPException(404, _NOT_FOUND[table]) au premier identifiant renseigne de `refs` (dans leur ordre) qui
+    n'est pas une ligne de la societe dans `table` : autre societe ou inexistant, meme reponse. Identifiant
+    vide ignore. N'ecrit rien. Une requete par table."""
+    wanted: dict[str, list[str]] = {}
+    for table, ref in refs:
+        if ref:
+            wanted.setdefault(table, []).append(ref)
+    owned: set[tuple[str, str]] = set()
+    for table, ids in wanted.items():
+        result = await db.execute(
+            text(f"SELECT id::text FROM {table} WHERE organization_id = :org_id AND id = ANY(:ids)"),
+            {"org_id": str(org_id), "ids": ids},
+        )
+        owned |= {(table, row[0]) for row in result.fetchall()}
+    for table, ref in refs:
+        if ref and (table, str(uuid.UUID(ref))) not in owned:
+            raise HTTPException(404, _NOT_FOUND[table])
+
+
+def _line_refs(lines: list[ExecutionLineIn]) -> list[tuple[str, str | None]]:
+    """("quotes", source_quote_id), ("products", product_id) de chaque ligne, dans l'ordre des lignes."""
+    return [ref for line in lines for ref in (("quotes", line.source_quote_id), ("products", line.product_id))]
+
+
 # ── Numerotation ────────────────────────────────────────────────────────────
 
 
@@ -599,6 +637,14 @@ async def create_execution(
     org_id: uuid.UUID, user_id: uuid.UUID, data: ExecutionCreate, db: AsyncSession
 ) -> dict:
     """Creation manuelle avec calcul des totaux."""
+    await assert_owned(
+        org_id, db,
+        ("clients", data.client_id),
+        ("quotes", data.source_quote_id),
+        ("contracts", data.contract_id),
+        ("billing_profiles", data.billing_profile_id),
+        *_line_refs(data.lines),
+    )
     # Calculer les lignes (refus avant toute ecriture et tout numero)
     line_dicts = (
         await _progress_line_dicts(org_id, data.contract_id, data.source_quote_id, data.lines, db)
@@ -732,6 +778,12 @@ async def update_execution(
     if row[0] != "draft":
         raise HTTPException(409, "Seuls les brouillons peuvent etre modifies")
     exec_type = row[1]
+    await assert_owned(
+        org_id, db,
+        ("clients", data.client_id),
+        ("billing_profiles", data.billing_profile_id),
+        *_line_refs(data.lines or []),
+    )
 
     # Calculer les lignes et les totaux avant toute ecriture (un refus ne change rien) :
     # lignes envoyees, sinon enregistrees ; remise envoyee, sinon enregistree
@@ -1418,6 +1470,7 @@ async def create_link(
     db: AsyncSession,
 ) -> dict:
     """Cree un lien entre deux documents d'execution."""
+    await assert_owned(org_id, db, ("execution_documents", exec_a_id), ("execution_documents", exec_b_id))
     link_id = uuid.uuid4()
     try:
         await db.execute(
@@ -1443,6 +1496,7 @@ async def get_linked_documents(
     org_id: uuid.UUID, exec_id: str, db: AsyncSession
 ) -> list[dict]:
     """Liste les documents lies horizontalement."""
+    await assert_owned(org_id, db, ("execution_documents", exec_id))
     result = await db.execute(
         text("""
             SELECT lk.id::text, lk.link_type,
