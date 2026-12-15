@@ -117,8 +117,22 @@ Rien ne change à l'écran ni dans le format des numéros.
   `execution_documents(organization_id, number)`. Le numéro contenant le préfixe et l'année, inutile d'ajouter le
   type ou l'année à la règle. Raison : la plus petite règle qui dit exactement le besoin.
 - **D2. Les règles globales sont retirées** sur `invoices.number`, `quotes.number`, `contracts.reference` et les
-  trois `number` des documents fournisseurs. Les règles par société déjà en place sont gardées telles quelles,
-  sans renommage (`idx_invoice_number`, `idx_quote_number`, celle d'`execution_documents`) : rien à gagner à y toucher.
+  trois `number` des documents fournisseurs, et **la montée garantit qu'à sa fin chacune des neuf règles de D1 et
+  D4 existe**, y compris sur `invoices.number`, `quotes.number` et `execution_documents.number`, déjà protégées
+  dans les migrations du dépôt mais dont la présence sur le serveur n'a pas été relevée. Pour chaque règle :
+  - une règle existante est reconnue **par sa forme**, lue dans le catalogue (`pg_index`) : unique, hors clé
+    primaire, valide, non partielle, sans expression, sans `NULLS NOT DISTINCT`, colonnes clés = exactement les
+    colonnes de la règle (ordre indifférent). Elle est gardée telle quelle, contrainte ou index, **quel que soit son
+    nom**, sans renommage (cas de `idx_invoice_number`, `idx_quote_number` et de la contrainte
+    d'`execution_documents` sur la base jetable) ;
+  - sinon la règle est créée sous le nom prévu par le plan, et l'index créé est **marqué par un commentaire
+    d'index** ;
+  - si le nom prévu est déjà pris par un objet qui n'a pas cette forme, la montée refuse (message comme en D6,
+    nommant l'objet en cause) au lieu de choisir un autre nom ou de retirer cet objet ;
+  - **contrôle de fin** : avant de valider, la montée relit le catalogue ; si l'une des neuf règles manque, elle
+    échoue et ne laisse rien (base restée en `0030`).
+  Aucune règle globale n'est donc retirée sans que sa remplaçante par société soit présente dans la même
+  transaction. Décidé le 2026-12-15 par le chef d'orchestre (choix prudent), d'après le plan.
 - **D3. Proformas et pièces jointes reçoivent la règle par société.** Ils sont numérotés par la même fonction que
   les autres ; un doublon y serait aujourd'hui enregistré sans erreur.
 - **D4. Documents fournisseurs : unique par société, par fournisseur et par numéro**
@@ -130,13 +144,16 @@ Rien ne change à l'écran ni dans le format des numéros.
 - **D5. Numéros vides** : plusieurs lignes sans numéro restent permises (comportement par défaut de PostgreSQL ;
   l'option `NULLS NOT DISTINCT` est exclue).
 - **D6. Une seule migration Alembic** qui suit `0030`, réversible, sans aucune écriture de données :
-  - vérification préalable des doublons qui empêcheraient les nouvelles règles, avant tout changement ; s'il y en a,
+  - vérification préalable, avant tout changement, des doublons qui empêcheraient l'une des neuf règles de D1 et D4
+    (y compris celles qui existent déjà, pour couvrir une base où elles manqueraient) ; s'il y en a,
     elle s'arrête avec un message en français qui dit, pour chaque table et colonne, combien de numéros sont en
     double, en donne au moins un exemple (identifiant de société et numéro, jamais de nom de client) et la requête à
     lancer pour les lister, et précise que rien n'a été modifié ;
   - retrait des règles globales **d'après leur définition** (règle d'unicité, contrainte ou index, portant sur cette
     seule colonne), pas d'après un nom supposé : les noms du serveur n'ont pas été relevés ;
-  - le retour arrière remet exactement les règles d'avant (globales comprises) et retire les nouvelles ; il
+  - le retour arrière retire **seulement les index qui portent la marque de création de la montée** (D2), quel que
+    soit leur nom actuel, puis remet les règles globales : une règle par société qui existait avant la montée
+    reste, une règle que la montée a créée parce qu'elle manquait part, et la base revient aux règles d'avant ; il
     s'arrête de la même façon, sans rien changer, si deux sociétés partagent déjà un numéro (la règle globale ne
     peut plus être remise ; voir « Déploiement », retour arrière).
 - **D7. Code de numérotation inchangé** (`numbering.py`, `executions._next_number`) : il est déjà par société.
@@ -180,8 +197,13 @@ Rien ne change à l'écran ni dans le format des numéros.
   accepté (test).
 - [ ] CA2.5. Après la migration, le catalogue de PostgreSQL ne montre plus aucune règle d'unicité (contrainte ou
   index) portant sur la seule colonne `number` de `invoices`, `quotes`, `supplier_quotes`, `supplier_orders`,
-  `supplier_invoices`, ni sur la seule colonne `reference` de `contracts`, et montre les règles de D1 et D4 (test qui
-  lit `pg_index` ou `pg_constraint`).
+  `supplier_invoices`, ni sur la seule colonne `reference` de `contracts`, et montre chacune des neuf règles de D1 et
+  D4 **une seule fois** (la montée n'a pas doublé `idx_invoice_number`, `idx_quote_number` ni la contrainte
+  d'`execution_documents`) (test qui lit `pg_index` ou `pg_constraint`).
+- [ ] CA2.7. Marque de création : sur la base jetable montée normalement, les six index créés par la montée
+  (`invoices.proforma_number`, `contracts.reference`, `attachments.reference`, trois tables fournisseurs) portent le
+  commentaire de marque, et `idx_invoice_number`, `idx_quote_number` et l'index de la contrainte
+  d'`execution_documents` n'en portent aucun (test).
 - [ ] CA2.6. Pas de régression de la numérotation : la société B reçoit `FA-AAAA-0001` alors que A en est à
   `FA-AAAA-0003` ; le `PF` et le `DV` suivants de A restent `MAX + 1` de A (test).
 
@@ -194,17 +216,41 @@ Rien ne change à l'écran ni dans le format des numéros.
 - [ ] CA3.3. Aucune donnée modifiée ni supprimée : le contenu des tables concernées (nombre de lignes et empreinte de
   toutes les colonnes, ligne par ligne, triées par `id`) est identique avant la montée, après la montée et après la
   descente (test). Le fichier de migration ne contient ni `INSERT`, ni `UPDATE`, ni `DELETE`, ni `TRUNCATE` (lecture).
-- [ ] CA3.4. Base en `0030` avec un doublon dans une société (un cas par colonne nouvellement protégée :
-  `proforma_number`, `contracts.reference`, `attachments.reference`) : la montée échoue ; le message est en français,
-  nomme la table, la colonne, le nombre de numéros en double, au moins un exemple (identifiant de société et
-  numéro), la requête qui les liste, et dit que rien n'a été modifié ; après l'échec, `alembic_version` vaut toujours
-  `0030`, les règles globales sont toujours là et les données sont inchangées (test).
+- [ ] CA3.4. Base en `0030` avec un doublon dans une société, un cas par colonne nouvellement protégée :
+  `invoices.proforma_number` et `attachments.reference` (doublon posé directement, aucune règle ne l'empêche en
+  `0030`) ; `contracts.reference` : en `0030` la règle globale rend ce doublon impossible à créer, le test retire donc
+  d'abord cette règle globale (trouvée par sa forme, pas par un nom supposé), pose le doublon, et l'état de référence
+  est celui d'après ce retrait. La montée échoue ; le message est en français, nomme la table, la colonne, le nombre
+  de numéros en double, au moins un exemple (identifiant de société et numéro), la requête qui les liste, et dit que
+  rien n'a été modifié ; après l'échec, `alembic_version` vaut toujours `0030`, les règles d'unicité (comparées par
+  table et colonnes) et les données sont identiques à l'état de référence (test). Les trois tables fournisseurs sont
+  dans le même cas que `contracts` (doublon impossible en `0030` sans retirer d'abord la règle globale) : le refus y
+  est assuré par le même contrôle, sans test demandé.
 - [ ] CA3.5. Base en `0031` où deux sociétés ont le même `FA-AAAA-0001` : la descente échoue avec un message en
   français qui explique pourquoi (numéro partagé, règle globale impossible) et dit que rien n'a été modifié ; la base
   reste en `0031`, inchangée (test).
 - [ ] CA3.6. La montée retire la règle globale quel que soit son nom : test où le nom de la contrainte globale de
-  `invoices.number` est changé avant la montée (par exemple `ALTER TABLE invoices RENAME CONSTRAINT`), montée réussie,
-  CA2.5 vérifié.
+  `invoices.number` est changé avant la montée (par exemple `ALTER TABLE invoices RENAME CONSTRAINT`), et un test où
+  elle est remplacée par un simple index unique sans contrainte sur `invoices (number)` : montée réussie, CA2.5
+  vérifié.
+- [ ] CA3.8. Règle par société absente avant la montée, recréée : base en `0030` dont on retire
+  `idx_invoice_number` (règles relevées après ce retrait : R1 ; empreinte E). La montée réussit ; `invoices` a
+  exactement une règle unique sur `(organization_id, number)`, nommée `idx_invoice_number` et portant la marque de
+  création ; deux factures de même `number` dans une même société sont refusées (erreur d'unicité PostgreSQL). La
+  descente ramène les règles à R1 (l'index créé par la montée est retiré) ; la remontée redonne CA2.5. Empreinte E à
+  chaque étape. Même essai pour `quotes.number` (retrait de `idx_quote_number`) et pour
+  `execution_documents.number` (retrait de sa contrainte) (test).
+- [ ] CA3.9. Règle par société équivalente sous un autre nom, gardée : base en `0030` où `idx_quote_number` est
+  renommé et où `idx_invoice_number` est remplacé par un index unique sur `(number, organization_id)` sous un autre
+  nom. La montée réussit ; chacune de ces tables a une seule règle par société (celle d'avant, sous son nom), aucun
+  index au nom prévu n'est créé, aucune marque n'est posée sur elles ; après la descente, elles sont toujours là (test).
+- [ ] CA3.10. Nom prévu occupé par une règle d'une autre forme : base en `0030` où `idx_invoice_number` est remplacé
+  par un index unique **partiel** de même nom sur `(organization_id, number)`. La montée échoue avec un message en
+  français qui nomme `idx_invoice_number` et dit que rien n'a été modifié ; `alembic_version` vaut `0030`, règles et
+  données inchangées (test).
+- [ ] CA3.11. Contrôle de fin : la montée relit le catalogue après ses changements et échoue, sans rien laisser, si
+  l'une des neuf règles de D1 et D4 manque (lecture du fichier de migration ; le cas n'est pas reproductible par un
+  test sans modifier la migration).
 - [ ] CA3.7. Les modèles SQLAlchemy (`invoice.py`, `quote.py`, `contract.py`, `attachment.py`, `purchase.py`) ne
   déclarent plus d'unicité globale sur ces colonnes et déclarent les règles de D1 et D4 (lecture).
 
@@ -291,7 +337,9 @@ Au tableau, pas dans ce sujet :
 ## Contrats touchés
 
 - **Schéma de base** : règles d'unicité de `invoices`, `quotes`, `contracts`, `attachments`, `supplier_quotes`,
-  `supplier_orders`, `supplier_invoices` (D1, D2, D4) ; nouvelle révision Alembic `0031`, tête des migrations.
+  `supplier_orders`, `supplier_invoices` (D1, D2, D4), et d'`execution_documents` seulement si sa règle par société
+  manquait (D2) ; commentaire de marque sur les index créés par `0031`, lu par sa descente ; nouvelle révision
+  Alembic `0031`, tête des migrations.
 - **Comportement** : une deuxième société peut émettre des numéros déjà pris ailleurs ; une société ne peut plus
   enregistrer deux fois le même PF, CT ou PJ.
 - Aucun changement d'API, de format de numéro, de PDF ni de Factur-X.
@@ -343,3 +391,10 @@ Au tableau, pas dans ce sujet :
 - 2026-12-15 : création (analyste, mode 1), d'après la demande d'Emmanuel du 2026-12-13 transmise le 2026-12-15
   (avancer sans validation préalable de la spec ; principe de la modification de la base accepté, mise en ligne à
   redemander). Inventaire lu dans le dépôt à `43af62e` ; base du serveur non relue.
+- 2026-12-15 : correction après le plan (analyste, mode 2), décidée par le chef d'orchestre (choix prudent) :
+  D2 révisée (la montée garantit les neuf règles par société, règle existante reconnue par sa forme et gardée quel
+  que soit son nom, sinon créée et marquée par un commentaire d'index, contrôle de fin) ; D6 (contrôle des doublons
+  sur les neuf règles, descente limitée aux index marqués) ; CA2.5 précisé (chaque règle une seule fois), CA3.4
+  reformulé (doublon de `contracts.reference` posé après retrait de la règle globale, remarque de l'architecte ;
+  fournisseurs dans le même cas, sans test), CA3.6 étendu (règle globale en simple index) ; ajout de CA2.7, CA3.8 à
+  CA3.11.
