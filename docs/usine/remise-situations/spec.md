@@ -31,6 +31,7 @@ Numéros de ligne de `82ff84d`. Non essayé sur le serveur.
 - **Marché d'une situation** : les devis de son engagement (spec 18) : le BPU et les avenants acceptés de son contrat, sinon son devis source. Une situation autonome n'a pas de marché, donc pas de remise.
 - **Remise du marché** : la remise globale **en montant** non nulle d'un devis du marché. Chaque devis porte la sienne (un avenant peut en avoir une). Une remise en pourcentage n'est pas concernée (hors périmètre).
 - **Lignes du devis Q dans la situation** : les lignes de la situation venues de Q (`source_quote_id` = Q), hors lignes Remise.
+- **Marché de Q terminé dans la situation S** : Q a **au moins une** ligne dans S et toutes ses lignes dans S sont à 100 %. Un devis du marché dont aucune ligne n'est dans S (par exemple un avenant dont l'utilisateur a retiré les lignes) n'est jamais « terminé » dans S.
 
 ### Règle 1. Montant de la remise par taux
 Pour un devis Q à remise en montant F : R_t = remise du taux t calculée par la règle 5 de la remise globale (spec 01) **sur le devis Q lui-même** (bases = HT des lignes de Q, remises de ligne comprises ; prorata ; centime restant au taux de plus grande base, à égalité le plus élevé). C'est la ventilation que le devis imprime déjà. La somme des R_t vaut F. Un taux dont R_t vaut 0,00 n'a pas de ligne Remise.
@@ -39,11 +40,16 @@ Pour un devis Q à remise en montant F : R_t = remise du taux t calculée par la
 Chaque situation qui a un marché porte, pour chaque devis Q à remise en montant et chaque taux t de R_t non nul, une **ligne Remise** :
 - libellé « Remise » ; complété par « TVA 20 % » (taux au format de l'écran) si la remise de Q a plusieurs taux, et par le numéro du devis (« Remise DV-2026-0004 », « Remise DV-2026-0004 TVA 20 % ») si plusieurs devis du marché ont une remise ;
 - montant du marché (`total_contract`) = -R_t ; taux de TVA = t ; remise de ligne 0 ;
-- placée après les lignes du marché ;
+- placée, à l'enregistrement, après **toutes** les autres lignes de la situation (lignes du marché et lignes ajoutées à la main), quel que soit l'ordre de l'envoi ; entre elles, dans l'ordre des devis du marché (BPU puis avenants par date de création, ou devis seul), puis par taux décroissant ; le rang `n` d'un message de refus reste celui de la liste envoyée (règle 5) ;
 - pourcentage cumulé, précédent, cumulé, déjà facturé et à facturer : **règle de cumul des situations, inchangée** (spec 18, règle 9 ; sujet `cumul-situations`) : cumulé = arrondi(-R_t x % / 100), ROUND_HALF_UP en s'éloignant de zéro ; à facturer = cumulé - déjà facturé ; précédent = situations validées ou facturées de l'engagement, ligne Remise du même devis et du même taux.
 - Conséquence : le cumul de la remise ne dépasse jamais R_t (pourcentage borné à 100) et, quand la remise atteint 100 %, la somme des lignes Remise facturées d'un taux vaut exactement -R_t, donc la somme sur tous les taux vaut -F, au centime.
 
 Le serveur est la seule source du libellé, du montant, du taux et du précédent d'une ligne Remise ; le client ne choisit que son pourcentage cumulé. Une ligne Remise absente de l'envoi est ajoutée par le serveur avec le pourcentage par défaut ; une ligne envoyée comme Remise qui ne correspond à aucune remise du marché est refusée (règle 5).
+
+**Reconnaissance d'une ligne Remise envoyée.** Chaque ligne Remise porte un identifiant de ligne source propre à son couple (devis, taux), attribué par le serveur et rendu à la lecture avec la marque « Remise » ; le client renvoie les deux tels quels. Une ligne envoyée est une ligne Remise si et seulement si elle porte la marque « Remise » ; le serveur la rattache à une remise du marché **par son identifiant de ligne source seulement**, jamais par le taux, le libellé ou le montant envoyés (qui sont remplacés, CA3.2). Conséquences :
+- ligne marquée Remise dont l'identifiant ne correspond à aucune remise du marché (identifiant inconnu, absent, ou d'un devis hors du marché) : refus « cette remise ne correspond à aucune remise du marché » (C11) ;
+- ligne marquée Remise dont seul le taux envoyé diffère : acceptée, le taux du serveur est enregistré (CA3.2) ;
+- ligne **non marquée** qui porte l'identifiant d'une ligne Remise : traitée comme une ligne ordinaire du marché ; si la ligne Remise correspondante est aussi présente (envoyée ou ajoutée par le serveur), refus existant « Ligne n : cette ligne du marché figure déjà dans la situation. » (`services/executions.py`, règle et message inchangés).
 
 ### Règle 3. Pourcentage par défaut d'une ligne Remise
 Notations pour la ligne Remise (Q, t) d'une situation S :
@@ -52,9 +58,9 @@ Notations pour la ligne Remise (Q, t) d'une situation S :
 - la remise **suit l'avancement** si P = G_prec (en particulier à la première situation, où P = 0 et G_prec = 0).
 
 Pourcentage par défaut D :
-1. si toutes les lignes de Q dans S sont à 100 % (« marché terminé ») : D = 100 ;
+1. si le marché de Q est terminé dans S (au moins une ligne de Q dans S, toutes à 100 %, voir Vocabulaire) : D = 100 ;
 2. sinon, si la remise suit l'avancement et G est défini : D = max(P, G) ;
-3. sinon : D = P (la remise reste où elle était).
+3. sinon : D = P (la remise reste où elle était). En particulier, un devis du marché sans aucune ligne dans S garde sa Remise à P (G non défini, marché non terminé).
 
 D s'applique à la création (`from-contract`, `from-quote`, `accept_quote`, duplication) et à chaque envoi des lignes d'un brouillon où la ligne Remise est absente ou n'a pas de pourcentage. L'écran l'affiche et le recalcule en direct quand l'utilisateur change les autres lignes, tant qu'il n'a pas saisi lui-même le pourcentage de la Remise ; une ligne Remise relue d'un brouillon dont le pourcentage est égal à D est traitée comme non saisie.
 
@@ -69,9 +75,20 @@ Un pourcentage saisi sur une ligne Remise suit les refus existants des lignes de
 |---|---|
 | % d'une ligne Remise > 100 | « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » (existant) |
 | % d'une ligne Remise < son précédent | « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » (existant) |
-| Marché du devis Q terminé (toutes ses lignes à 100 %) et % saisi d'une ligne Remise de Q < 100 | « Ligne n : la remise doit être à 100 % quand toutes les lignes du marché sont à 100 %. » |
-| Somme des HT des lignes du devis Q dans la situation, lignes Remise comprises, négative, alors que le marché de Q n'est pas terminé | « Ligne n : la remise déduite dans cette situation dépasse les travaux facturés ; baissez son pourcentage. » (n = première ligne Remise de Q) |
-| Ligne envoyée comme Remise sans remise correspondante dans le marché (devis, taux) | « Ligne n : cette remise ne correspond à aucune remise du marché. » |
+| Marché du devis Q terminé dans la situation (Vocabulaire : au moins une ligne de Q, toutes à 100 %) et % saisi d'une ligne Remise de Q < 100 | « Ligne n : la remise doit être à 100 % quand toutes les lignes du marché sont à 100 %. » |
+| Somme des HT à facturer des lignes du devis Q dans la situation, lignes Remise de Q comprises, négative, alors que le marché de Q n'est pas terminé (y compris quand Q n'a aucune ligne dans la situation) | « Ligne n : la remise déduite dans cette situation dépasse les travaux facturés ; baissez son pourcentage. » (n = première ligne Remise de Q) |
+| Ligne marquée Remise dont l'identifiant de ligne source ne correspond à aucune remise du marché (règle 2, reconnaissance) | « Ligne n : cette remise ne correspond à aucune remise du marché. » |
+
+**Mêmes refus à l'écran**, sous le champ % cumulé de la ligne Remise, au format court des messages de ligne existants (`lib/validation.ts`) ; ils bloquent « Enregistrer » et « Valider » :
+
+| Cas | Message sous le champ |
+|---|---|
+| C4, > 100 | « Ne peut pas dépasser 100 % » (existant) |
+| C3, < précédent | « Ne peut pas être inférieur au % précédent (x %) » (existant, format de taux de l'écran) |
+| C5, marché terminé et % < 100 | « Doit être à 100 % : toutes les lignes du marché sont à 100 % » |
+| C9, remise supérieure aux travaux de la situation | « Dépasse les travaux de cette situation ; baissez le pourcentage » |
+
+Le refus C11 n'a pas de message d'écran (l'écran renvoie les lignes Remise telles que le serveur les a rendues).
 
 `n` = rang de la ligne dans la liste envoyée + 1 (règle existante) ; pour une ligne Remise ajoutée par le serveur, rang dans la liste enregistrée. La situation qui termine le marché peut avoir un total négatif (question 2).
 
@@ -84,7 +101,7 @@ Règle de la facture, inchangée : chaque ligne Remise a sa TVA, arrondi(HT de l
 - Ligne Remise à facturer non nulle : une ligne de facture **à quantité -1**, prix unitaire = montant positif (opposé du à facturer), même taux, remise de ligne 0, libellé « <libellé de la ligne Remise> (x% -> y%) » comme les autres lignes. HT de la ligne = -montant, TVA négative.
 - Ligne Remise à facturer nulle : aucune ligne de facture (pas de ligne à prix 0,00, voir BR-FR-DEC-03 dans `sources.md`). Les autres lignes à 0,00 restent comme aujourd'hui.
 - Mode `by_origin` : chaque ligne Remise va dans la facture de son devis.
-- `InvoiceLineIn.quantity` accepte toute quantité non nulle, négative comprise, pour toutes les factures (sans quoi la facture issue ne pourrait être ni créée, ni réenregistrée, ni validée depuis l'écran). Une quantité nulle reste refusée.
+- `InvoiceLineIn.quantity` accepte toute quantité non nulle, négative comprise, pour toutes les factures (sans quoi la facture issue ne pourrait être ni créée, ni réenregistrée, ni validée depuis l'écran). Une quantité nulle reste refusée : code 422 comme aujourd'hui, mais le message change (le texte générique de Pydantic « greater than 0 » disparaît avec la règle « strictement positive ») : l'erreur porte sur le champ `quantity` et son message contient « La quantité ne peut pas être nulle. ».
 - PDF et Factur-X : aucun changement de construction (constat 9) ; la ligne apparaît avec quantité -1, prix 150,00, total -150,00 ; BT-129 = -1, BT-146 = 150.00, BT-131 = -150.00 ; la base BG-23 du taux est réduite d'autant. Avoir d'une telle facture : la ligne Remise y est à quantité +1 en base, -1 dans le XML (convention des avoirs, inchangée).
 
 ### Règle 8. Ce qui n'est jamais recalculé
@@ -148,8 +165,9 @@ Totaux et ventilation par taux (base / TVA), identiques pour la situation et sa 
 | C8 Remises de ligne présentes | Devis : L1 1 x 6 000,00 à 20 % remise de ligne 50 % (HT 3 000,00) ; L2 1 x 3 000,00 à 10 % (HT 3 000,00) ; remise globale 300,00. S1 tout à 30 % | Ventilation sur les bases du devis (remises de ligne comprises, bases égales, reliquat au taux le plus élevé) : 10 % : 150,00 ; 20 % : 150,00 (et non 200,00 / 100,00 sur les montants hors remise de ligne). Lignes Remise -150,00 à 20 % et -150,00 à 10 % ; en S1 : -45,00 / TVA -9,00 et -45,00 / TVA -4,50. Lignes du marché : règle d'aujourd'hui (R4, hors périmètre), non vérifiées par ce cas |
 | C9 Remise plus grosse que les travaux | S1 : lignes 2 %, Remise saisie 100 | 422 « Ligne 2 : la remise déduite dans cette situation dépasse les travaux facturés ; baissez son pourcentage. » |
 | C10 Dernière situation négative | S1 : lignes 99 %, Remise saisie 0 ; S2 : lignes 100 % | S1 : 9 900,00 / 1 980,00 / 11 880,00. S2 : Remise forcée à 100 ; ligne 100,00 / 20,00, Remise -500,00 / -100,00 ; HT -400,00, TVA -80,00, TTC -480,00, acceptée (marché terminé, question 2). Somme 9 500,00 / 1 900,00 / 11 400,00 |
-| C11 Ligne Remise inconnue | `PATCH` d'une situation dont une ligne est envoyée comme Remise d'un taux (ou d'un devis) sans remise dans le marché | 422 « Ligne n : cette remise ne correspond à aucune remise du marché. » |
+| C11 Ligne Remise inconnue | `PATCH` d'une situation dont une ligne est marquée Remise avec un identifiant de ligne source qu'aucune remise du marché ne porte (identifiant inventé, ou identifiant d'une ligne Remise d'un autre marché) | 422 « Ligne n : cette remise ne correspond à aucune remise du marché. ». Une ligne Remise reconnue dont seul le taux envoyé est changé n'est pas ce cas : elle relève de CA3.2 |
 | C12 Devis sans remise ou remise en pourcentage | Marchés de `cumul-situations` et de `remise-globale` CA4.2 | Aucune ligne Remise ; montants identiques à aujourd'hui |
+| C13 Devis à remise sans ligne dans la situation | Contrat : BPU = devis de E1 ; avenant accepté, une ligne 2 000,00 à 20 %, remise en montant 100,00. S1 `from-contract`, puis `PATCH` avec la seule ligne du BPU à 100 % (ligne de l'avenant retirée), sans Remise ; puis `PATCH` avec, dans cet ordre, la ligne du BPU à 100 %, la Remise du BPU (100) et la Remise de l'avenant saisie 100 | 1er `PATCH` : Remise du BPU forcée à 100 (-500,00 / -100,00) ; Remise de l'avenant ajoutée par le serveur à 0 (aucune ligne de l'avenant : marché non terminé, D = P = 0), à facturer 0,00 ; HT 9 500,00, TVA 1 900,00, TTC 11 400,00. 2e `PATCH` : 422 « Ligne 3 : la remise déduite dans cette situation dépasse les travaux facturés ; baissez son pourcentage. », rien d'écrit |
 
 ## Critères d'acceptation
 
@@ -162,7 +180,10 @@ Tests backend sur la base jetable (fixtures `main_client` et `db`), montants env
 ### CA1. Preuve du défaut (critère 1 d'Emmanuel)
 - [ ] **CA1.1** Un commit qui ne contient que des tests (backend et vitest) est poussé sur `beta` avant toute correction ; son exécution `Verification` est rouge. Il reproduit l'état d'aujourd'hui et le scénario attendu dans les mêmes tests : (a) `POST /executions/from-quote/{id}` d'une situation sur le devis de E1 : aujourd'hui 422 (message de la situation), attendu 200 avec la ligne Remise ; (b) `POST /executions/from-contract/{id}` sur un contrat dont le BPU est le devis de E1 : aujourd'hui 200 sans ligne Remise, attendu la ligne Remise ; (c) le parcours complet de E1.
 - [ ] **CA1.2** Les deux tests qui figent le refus remplacé (`test_situation_a_remise_fixe_refusee_depuis_un_devis`, `test_acceptation_d_un_devis_a_remise_fixe_en_situation_refusee_et_annulee`) sont réécrits **dans ce même commit** selon la règle nouvelle (création acceptée avec lignes Remise ; acceptation du devis réussie, devis accepté, situation créée), sans autre test retiré ni affaibli. Les autres refus de `test_global_discount_executions.py` (remise de document en montant : création, duplication, modification, facturation ; `by_origin`) restent inchangés et verts.
-- [ ] **CA1.3** Après correction, l'exécution du SHA final est verte et `git diff <SHA rouge> <SHA final>` restreint aux fichiers de ce commit est vide. La note de livraison donne les deux numéros d'exécution, le nombre d'échecs de la rouge par job et la liste des tests rouges. Rouges attendus : CA1.1 a à c, CA2, CA3 (sauf C12), CA4.1, CA4.3, CA5.2, CA6.1 et CA6.3 côté vitest. Peuvent être verts avant : CA0, C12, CA7.
+- [ ] **CA1.3** Après correction, l'exécution du SHA final est verte et `git diff <SHA rouge> <SHA final>` restreint aux fichiers de ce commit est vide. La note de livraison donne les deux numéros d'exécution, le nombre d'échecs de la rouge par job et la liste des tests rouges. Le SHA rouge de référence est le dernier commit de tests seuls (un rouge pour une autre cause qu'une assertion, comme un import ou une fixture cassés, se corrige par un nouveau commit de tests seuls avant toute correction).
+  - **Exigé (critère 1 d'Emmanuel)** : dans le job `backend`, les tests de CA1.1 a, b et c sont rouges **sur une assertion** qui montre l'état d'aujourd'hui (a : code 422 et message de la situation au lieu de 200 ; b : aucune ligne Remise ; c : montants de E1 faux ou création refusée), et les deux tests réécrits de CA1.2 sont rouges ; tous verts au SHA final sans modification.
+  - **Rouges attendus aussi**, `backend` : CA2, CA3 (sauf C12), CA5.2 à CA5.4. `frontend` : l'étape `tsc` (et donc le build) est rouge parce que les tests importent des fonctions et des champs qui n'existent pas encore ; c'est la seule cause d'échec `tsc` admise (erreurs qui ne citent que ces noms absents). Dans l'étape vitest, CA4.2 et CA4.3 rouges.
+  - **Peuvent être verts avant** (pas un défaut de la preuve) : CA0, C12, CA4.1 (le calcul d'une ligne de situation à montant négatif existe déjà, constat 11), CA5.1, CA5.5, CA6.1, CA6.2, CA7.
 
 ### CA2. Exemples d'Emmanuel (critère 2)
 - [ ] **CA2.1** Parcours E1 par l'écran-type (contrat dont le BPU est le devis, `from-contract`, `PATCH` des lignes du marché sans envoyer la Remise, validation, `POST /executions/{id}/invoice` en `global`, validation de la facture avant la situation suivante) : lignes enregistrées, totaux de chaque situation et de chaque facture, et somme des trois factures exactement ceux de E1 ; lignes Remise des factures à quantité -1 et prix 150,00 / 200,00 / 150,00.
@@ -171,7 +192,7 @@ Tests backend sur la base jetable (fixtures `main_client` et `db`), montants env
 - [ ] **CA2.4** `contracts.total_invoiced` vaut 2 850,00, 6 650,00, 9 500,00 après chaque facturation de E1 ; 9 500,00 = `total_budget`.
 
 ### CA3. Cas limites (critère 3)
-- [ ] **CA3.1** Chaque cas C1 à C12 donne exactement l'attendu du tableau E3 ; pour un refus : code 422, message exact, aucun document, aucune ligne ni aucun total modifié, aucun numéro consommé.
+- [ ] **CA3.1** Chaque cas C1 à C13 donne exactement l'attendu du tableau E3 ; pour un refus : code 422, message exact, aucun document, aucune ligne ni aucun total modifié, aucun numéro consommé.
 - [ ] **CA3.2** Un `PATCH` dont la ligne Remise porte un autre libellé, un autre `total_contract`, un autre taux, un `previous_pct` ou un `previously_invoiced` enregistre quand même les valeurs du serveur (règle 2).
 - [ ] **CA3.3** Duplication de la dernière situation de E1 (S2 validée) : la copie garde ses lignes Remise avec le précédent recalculé (à facturer 0,00 à tous les % recopiés).
 - [ ] **CA3.4** `accept_quote(..., exec_type="progress")` sur le devis de E1 (service, comme `remise-globale` CA4.5) : devis accepté, situation créée avec sa ligne Remise.
@@ -181,7 +202,7 @@ Tests backend sur la base jetable (fixtures `main_client` et `db`), montants env
 ### CA4. Écran (critère 4, vitest et lecture)
 - [ ] **CA4.1** Vitest sur le fichier de cas partagé : `calcProgressLine` et `calcProgressTotals` appliqués aux lignes de E1, E2 (S1 à S3) et C6 telles que le serveur les renvoie donnent les mêmes à facturer, totaux et ventilation par taux que le backend.
 - [ ] **CA4.2** Vitest : une fonction pure de `src/lib/` donne le pourcentage par défaut de la règle 3 pour les cas de E1, C1, C2, C7 (et les cas du fichier partagé), égal à celui que le backend enregistre.
-- [ ] **CA4.3** Vitest : la règle de saisie de la ligne Remise rend les messages de C3, C4, C5 et C9 sous le champ et bloque l'envoi ; `buildExecutionPayload` d'une situation renvoie ses lignes Remise avec leur pourcentage ; `editorLineToPayload` d'une ligne de facture à quantité -1 garde -1.
+- [ ] **CA4.3** Vitest : la règle de saisie de la ligne Remise rend, pour C3, C4, C5 et C9, les messages d'écran exacts de la règle 5 (tableau « Mêmes refus à l'écran ») et bloque l'envoi ; aucun de ces messages pour un devis sans ligne dans la situation dont la Remise reste à son précédent (C13, 1er envoi) ; `buildExecutionPayload` d'une situation renvoie ses lignes Remise avec leur pourcentage ; `editorLineToPayload` d'une ligne de facture à quantité -1 garde -1.
 - [ ] **CA4.4** `ProgressLineEditor` : sur une ligne Remise, seul le % cumulé est un champ de saisie, pas de bouton de suppression ; aucune classe de couleur ni valeur en dur ajoutée ; `pages/kit/preview.test.ts` vert. Vérifié par lecture du code et un test vitest si le bloc en a ; non vu à l'écran connecté (dit tel quel).
 - [ ] **CA4.5** Contrôle `frontend` vert (vitest, `tsc`, build).
 
@@ -199,7 +220,7 @@ Tests backend sur la base jetable (fixtures `main_client` et `db`), montants env
 
 ### CA7. Non-régression
 - [ ] **CA7.1** `test_progress_vat.py`, `test_progress_cumulative.py`, `test_executions.py`, `test_global_discount_documents.py`, `test_global_discount_pdf.py`, `test_facturx_*.py` inchangés et verts ; `test_global_discount_executions.py` inchangé sauf CA1.2.
-- [ ] **CA7.2** Une facture saisie à la main avec une ligne à quantité -1 et prix positif s'enregistre (200) ; quantité 0 : 422 comme aujourd'hui.
+- [ ] **CA7.2** Une facture saisie à la main avec une ligne à quantité -1 et prix positif s'enregistre (200) ; quantité 0 : 422, erreur sur `quantity` dont le message contient « La quantité ne peut pas être nulle. » (règle 7).
 
 ### CA8. Fin (critère 6)
 - [ ] **CA8.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta` ; `usine.py verif` réussie. Rien n'est déployé (aucun accès au serveur).
@@ -217,9 +238,9 @@ Tests backend sur la base jetable (fixtures `main_client` et `db`), montants env
 
 ## Contrats touchés
 - `POST /executions/from-quote/{id}` et `accept_quote` (situation) sur un devis à remise en montant : 200 au lieu de 422 ; le document n'a pas de remise de document, il porte des lignes Remise. `from-contract` : lignes Remise ajoutées pour le BPU et les avenants à remise en montant.
-- Lignes de situation (`ExecutionLineOut`, `ExecutionLineIn`) : un champ dit qu'une ligne est une Remise et de quel devis ; renvoyé tel quel par le client. Lignes Remise : `total_contract` négatif.
-- Nouveaux refus 422 (règle 5, trois messages nouveaux).
-- `InvoiceLineIn.quantity` : toute valeur non nulle (avant : strictement positive). Effet de bord : un avoir brouillon peut être réenregistré avec ses lignes (RB8, non vérifié à l'écran).
+- Lignes de situation (`ExecutionLineOut`, `ExecutionLineIn`) : une marque dit qu'une ligne est une Remise ; son devis est `source_quote_id` et son identifiant de ligne source est propre au couple (devis, taux), attribué par le serveur et stable d'une situation à l'autre (règle 2, reconnaissance) ; les deux sont renvoyés tels quels par le client. Lignes Remise : `total_contract` négatif.
+- Nouveaux refus 422 (règle 5, trois messages nouveaux) ; deux messages d'écran nouveaux (C5, C9).
+- `InvoiceLineIn.quantity` : toute valeur non nulle (avant : strictement positive) ; message du refus de la quantité nulle changé (règle 7). Effet de bord : un avoir brouillon peut être réenregistré avec ses lignes (RB8, non vérifié à l'écran).
 - Facture issue d'une situation : lignes à quantité -1 ; ligne Remise nulle omise.
 - `contracts.total_invoiced` : somme de HT nets des remises.
 - Base : éventuellement colonnes facultatives sur `execution_lines` (migration `0033`, CA6.3). Le déploiement du sujet suppose alors `0032` et `0033` autorisées par Emmanuel (tableau).
@@ -247,6 +268,12 @@ Montants et TVA : `services/executions.py` (lignes Remise, défaut, refus, factu
 - **D9. Le serveur calcule tout de la ligne Remise** sauf son pourcentage, et la rajoute si elle manque : une remise ne peut pas disparaître d'une situation.
 - **D10. Les deux tests qui figent l'ancien refus sont réécrits dans le commit rouge** (CA1.2) : la décision qu'ils protégeaient (D5 de `remise-globale`) est remplacée par celle-ci.
 - **D11. Stockage** : ligne d'exécution ordinaire, marquée ; si une colonne est nécessaire, migration additive facultative `0033` non appliquée (CA6.3). Le choix exact (colonne ou non) est celui de l'architecte.
+- **D12. Preuve rouge précisée** (écart E1 du plan) : le critère 1 d'Emmanuel porte sur les tests backend de CA1.1 et CA1.2, rouges sur une assertion avant, verts après, inchangés ; `tsc` rouge au commit rouge admis s'il ne cite que les noms pas encore écrits ; CA4.1 peut être vert avant. Raison : ne pas exiger un rouge qui n'existe pas (le calcul d'écran gère déjà un montant négatif) sans affaiblir la preuve demandée.
+- **D13. Messages d'écran de C5 et C9** (écart E2) : « Doit être à 100 % : toutes les lignes du marché sont à 100 % » et « Dépasse les travaux de cette situation ; baissez le pourcentage », au format court des messages de ligne existants. Raison : même ton que « Ne peut pas dépasser 100 % » ; le serveur garde ses messages complets.
+- **D14. Devis du marché sans ligne dans la situation** (écart E3) : jamais « terminé » ; sa Remise reste à son précédent, n'est pas forcée à 100 %, et ne peut pas être avancée (refus C9, la remise dépasserait des travaux nuls). Raison : la plus prudente ; sinon un avenant retiré d'une situation verrait toute sa remise déduite sur des travaux d'un autre devis (cas C13).
+- **D15. Quantité nulle** (écart E4) : toujours 422, message « La quantité ne peut pas être nulle. » au lieu du texte générique. Raison : retirer « strictement positive » change le texte de toute façon ; autant en donner un lisible.
+- **D16. Ligne Remise reconnue par son identifiant de ligne source et sa marque** (écart E5), jamais par le taux ou le libellé envoyés ; une ligne non marquée qui porte cet identifiant tombe sur le refus de doublon existant. Raison : cohérent avec D9 et CA3.2 (le client ne peut rien imposer d'autre que le pourcentage).
+- **D17. Lignes Remise placées après toutes les autres lignes** (écart E6), y compris les lignes ajoutées à la main ; rang des messages = liste envoyée. Raison : la remise se lit en bas du tableau, comme sur le devis.
 
 ## Questions
 
@@ -265,3 +292,4 @@ Aucune.
 
 ## Journal
 - 2026-12-15 : création (usine-analyste, mode 1), d'après la demande d'Emmanuel du 2026-12-15 (idée, forme de la facture électronique et « ok go » sur la proposition) transmise par l'orchestrateur, et le code de `beta` à `82ff84d`. Exemples E1 et E2 calculés au centime ; cas C1 à C12. Contradiction relevée : depuis un contrat, la remise n'est pas refusée mais perdue. Garde CA0 sur BR-CO-17. Décisions D1 à D11 ; trois questions non bloquantes. Statut « prête ».
+- 2026-12-15 : correction (usine-analyste, mode 2) d'après les écarts E1 à E6 du plan de l'architecte (`plan.md`, non commité), tranchés par l'analyste au plus prudent sur délégation de l'orchestrateur (Emmanuel ne tranche pas ces détails). E1 : CA1.3 réécrit (rouges exigés, attendus, pouvant être verts ; `tsc` rouge admis ; « CA6.3 côté vitest » retiré). E2 : messages d'écran de C5 et C9 fixés (règle 5), CA4.3 précisé. E3 : « marché de Q terminé » exige au moins une ligne de Q (Vocabulaire, règles 3 et 5), cas C13 ajouté, CA3.1 étendu à C13. E4 : message de la quantité nulle (règle 7, CA7.2). E5 : reconnaissance d'une ligne Remise par sa marque et son identifiant de ligne source (règle 2), C11 précisé. E6 : place des lignes Remise (règle 2). Décisions D12 à D17. Critères touchés : CA1.3, CA3.1, CA4.3, CA7.2 ; C11 et C13 dans E3. Statut inchangé « prête ».
