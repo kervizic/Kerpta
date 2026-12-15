@@ -175,7 +175,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-Aucun sujet.
+- **Remise en montant sur un chantier facturé en situations** (`remise-situations`, demande d'Emmanuel du 2026-12-15, voie complète, zones « Montants et TVA » et « Facture électronique ») : ligne « Remise » à avancement propre dans chaque situation. Dossier : `docs/usine/remise-situations/`. Répond à Q3 du sujet B (remise globale).
 
 ## En attente du propriétaire
 
