@@ -36,6 +36,10 @@ Une seule fonctionnalité en cours à la fois.
   - **Échec silencieux de l'embarquement du Factur-X** : `_embed_facturx` (`check_xsd=False`) rend le PDF sans XML et n'écrit qu'un avertissement au journal
   - **Conformité PDF/A-3 du PDF produit** : inconnue, mesurée pour information par le sujet (CA1.3)
   - **Textes des mentions après la recodification CIBS** (TVA dans le CIBS au 1er janvier 2027, renvois au CGI admis jusqu'au 30 juin 2028) : textes à revoir avant mi-2028 ; les factures validées gardent leur texte figé
+- Relevés de T0 du sujet Factur-X, TVA à 0 % et avoirs (2026-12-15, vus dans les journaux GitHub, hors périmètre ; détail : R-FX9 et R-FX11 de `docs/usine/facturx-tva-zero/spec.md`) :
+  - **Couleur CSS invalide dans tous les PDF** : `base.html` (lignes 78, 87, 89, 99, 103) écrit `cl.values`, que Jinja lit comme la méthode `dict.values` ; le HTML contient une adresse mémoire au lieu d'une couleur, ignorée par WeasyPrint. Corriger change tous les PDF : sujet séparé, zone « facture électronique »
+  - **PDF/A-3b non conforme** d'après veraPDF (6.1.3 ID absent du trailer, 6.2.4.3 OutputIntent), alors que Mustang rend un verdict global valide
+  - Java du runner GitHub : 25 (non figé) ; avertissement de dépréciation de Node 20 sur `actions/checkout@v4` et `setup-node@v4`
 - Relevés de la recherche d'organisations (2026-12-11, hors périmètre, `docs/usine/recherche-organisations/spec.md`) :
   - Aucune limitation du nombre de requêtes dans l'application (spec 07) : un tiers peut tester un à un les SIREN de l'annuaire public pour savoir lesquels sont clients de Kerpta, par la recherche exacte gardée ou par le 409 de `POST /organizations` sur un SIRET connu (D6). Demande un choix d'architecture
   - Nombre de demandes de rattachement qu'un compte peut envoyer : illimité (`POST /organizations/{org_id}/join-requests`)

@@ -41,7 +41,8 @@ job `backend` ; jar ou Java absent = échec du test.
 
 **Dépendance nouvelle** : Mustang-CLI 2.27.0 (jar de 59 Mo, Apache-2.0), **seulement dans le job `backend` des contrôles
 GitHub**, jamais dans `requirements.txt` ni dans une image. Ne remplace rien (aucun validateur aujourd'hui) ; `factur-x`
-3.9 du projet ne contrôle que la XSD. Java 17 du runner, rien à installer.
+3.9 du projet ne contrôle que la XSD. Java 25 du runner (constaté par `java -version` dans le journal de T0), rien à
+installer.
 
 ## Contrats
 
@@ -150,18 +151,38 @@ def validate_facturx(document: bytes, workdir: Path, *, suffix: str = ".xml") ->
     # java -jar $MUSTANG_CLI_JAR --action validate --no-notices --source <fichier>, cwd=workdir, délai 180 s
     # MUSTANG_CLI_JAR absent, fichier absent ou java introuvable : pytest.fail (jamais skip)
 @dataclass
-class ValidationReport: valid: bool; rules: list[str]; raw: str   # valid = code 0 et aucun élément d'erreur
+class ValidationReport: valid: bool; rules: list[str]; raw: str
 def assert_valid(xml: bytes, workdir: Path) -> None   # message = identifiants des règles en erreur (BR-S-05...)
 ```
-Le format exact du rapport est lu dans le journal de T0 ; l'analyse des identifiants peut être ajustée dans T1 (avant le
-gel), jamais après.
+Verdict (forme T1, figée par le gel) : `valid` est vrai **seulement si** les trois conditions tiennent ensemble :
+1. code de sortie 0 ;
+2. le **dernier** élément `<summary` du rapport porte `status="valid"` (un `<summary` absent = non valide) ;
+3. aucun élément `<error`, `<fatal` ni `<exception` dans le rapport (balise suivie d'une limite de mot : `<errorMessage>`
+   de veraPDF n'en est pas un).
+
+`rules` = identifiants de règles (forme `BR-S-05`, `BR-CO-18`...) extraits du contenu de ces seuls éléments `<error`,
+`<fatal`, `<exception`, sans doublon, dans l'ordre. En T0, `validate_facturx` ne regardait que le code de sortie et
+`<error` : forme provisoire, suffisante pour la capture, durcie dans T1.
+Docstring de `validate_facturx` (obligatoire) : le verdict global de Mustang **ne compte pas le PDF/A** ; sur un PDF,
+`valid` ne prouve que le Factur-X embarqué, la conformité PDF/A se lit à part dans le rapport brut (constat de CA1.3,
+R-FX9 de la spec).
+Le format exact du rapport est lu dans le journal de T0 ; l'analyse du verdict et des identifiants est fixée dans T1
+(avant le gel), jamais après.
 
 ### Neutralisation nommée (CA2.3)
 
-Une seule partie varie d'une exécution à l'autre : l'année des numéros, prise sur `date.today()` par
-`generate_number` (T0 en 2026, commit final peut-être en 2027). `neutralize(text)` remplace `\b(FA|PF|AV|DV)-20\d\d-`
-par `\1-AAAA-` dans le XML et le HTML, à l'identique dans T0 (avant écriture au journal) et dans T1 (avant
-comparaison). Chaque document de référence est produit dans son propre test (base vidée) : ses numéros valent `-0001`.
+Deux parties varient d'une exécution à l'autre, et `neutralize(data: bytes) -> bytes` (`backend/tests/facturx_support.py`,
+commit `43e844f`) remplace exactement ces deux motifs, dans cet ordre :
+1. **Année des numéros**, prise sur `date.today()` par `generate_number` (T0 en 2026, commit final peut-être en 2027) :
+   `re.sub(rb"\b(FA|PF|AV|DV)-20\d\d-", rb"\1-AAAA-", data)`.
+2. **Adresse mémoire imprimée par le gabarit** : `backend/templates/pdf/base.html` (lignes 78 à 103) lit `cl.values`
+   comme la méthode `dict.values` et en imprime la représentation, qui contient une adresse différente à chaque
+   exécution : `re.sub(rb"at 0x[0-9a-f]+", rb"at 0xADRESSE", data)`. Vérifié : 12 empreintes identiques sur deux
+   tentatives de l'exécution 49604699575. Le défaut du gabarit (couleur CSS invalide) est **hors périmètre** (R-FX11 de
+   la spec) : le corriger changerait tous les PDF et casserait CA2.3.
+
+Les deux remplacements s'appliquent au XML et au HTML, à l'identique dans T0 (avant écriture au journal) et dans T1
+(avant comparaison) : `neutralize` n'est pas modifiée par T1. Chaque document de référence est produit dans son propre test (base vidée) : ses numéros valent `-0001`.
 Dates du document fixes (`2026-12-12`, échéance `2027-01-11`), aucune configuration d'impression, ni logo, ni profil.
 
 ## Tâches
@@ -194,7 +215,9 @@ serveur.
 - Périmètre (tests seuls, aucun fichier de `app/`, `templates/`, `migrations/`, `frontend/`) :
   - `backend/tests/facturx_references/R1.xml ... R6.xml`, `R1.html ... R6.html` : décodés du journal de T0 sans retouche
     (empreintes du journal vérifiées dans la note) ;
-  - `backend/tests/facturx_support.py` : complété (variantes de structure et de client par `UPDATE`, cas M1 à M5 et M1b,
+  - `backend/tests/facturx_support.py` : `validate_facturx` durcie selon « Verdict » des contrats (code 0, dernier
+    `<summary status="valid"/>`, aucun `<error`, `<fatal`, `<exception` ; règles extraites de ces éléments ; docstring :
+    PDF/A hors du verdict global de Mustang) ; complété (variantes de structure et de client par `UPDATE`, cas M1 à M5 et M1b,
     lecture XML : catégories de ligne, BG-20, BG-23 avec `ExemptionReason` / `ExemptionReasonCode`, BT-32, BT-80,
     BT-25, BT-26, quantités ; lecture HTML : lignes du bloc des totaux par `totals_rows` de la remise globale, lignes
     « TVA à 0 % : » et « Avoir sur la facture »). Constructeurs R1 à R6 et `neutralize` **inchangés depuis T0** ;
@@ -205,7 +228,12 @@ serveur.
 - Aucun test de T1 ne lit ni n'écrit en SQL une colonne de `0032` : le motif est envoyé dans le corps JSON (ignoré par
   le serveur d'avant, Pydantic laisse passer les champs inconnus) et relu par `GET` avec `.get(...)` (absent = `None`,
   donc un échec d'assertion, pas un `KeyError`) ; les insertions directes (R6, CA6.5) ne nomment que des colonnes
-  existantes ; CA7.1 compare `SELECT *`, quelles que soient les colonnes.
+  existantes ; CA7.1 compare `SELECT *` de `invoice_lines` et de `invoices`, quelles que soient les colonnes, **sauf
+  `invoices.pdf_url` et `invoices.updated_at`** (mises à jour par le stockage du PDF, comportement existant ; spec
+  corrigée le 2026-12-15).
+- **V1 est la première preuve d'un refus** : `test_facturx_valide[M1]` doit sortir rouge sur T1 avec BR-S-05 parmi les
+  règles du message. S'il sort vert, ce n'est pas le code qui est juste mais la logique de verdict de `validate_facturx`
+  qui est fausse : correction dans T1 (nouveau commit de tests seuls), aucun gel avant que V1 soit rouge pour BR-S-05.
 - Résultat attendu sur ce SHA (job `frontend` vert, rien n'y change) :
 
 | Test (fichier) | Critère | Sur T1 | Raison de l'échec avant correction |
@@ -213,7 +241,7 @@ serveur.
 | `test_reference_identique[R1..R6]` (references) | CA2.3 | vert | - |
 | `test_reference_acceptee_par_le_validateur[R1..R3]` | CA2.4 | vert | - (refus = arrêt dès T0) |
 | `test_motif_sans_ligne_a_zero_non_fige` | CA5.4 | vert | - (motif ignoré, sortie = R1) |
-| `test_facture_ancienne_regeneree_a_l_identique` (R6) | CA7.1 | vert | - |
+| `test_facture_ancienne_regeneree_a_l_identique` (R6) | CA7.1 | vert | - (hors `pdf_url`, `updated_at`) |
 | `test_motif_fige_a_la_validation[M1..M5, M1b, M2b]` (exemption) | CA4.1 | rouge | `GET` sans `vat_exemption_reason` : `None` au lieu du motif |
 | `test_facturx_du_motif[...]` | CA4.2 | rouge | catégorie `S` à 0 %, aucune BG-23 à 0 %, ni BT-120, BT-121, BT-80, BT-32 |
 | `test_facturx_valide[M1 (= V1), M1b, M2, M2b, M3, M4, M5]` | CA4.3, CA3.1 V1 | rouge | validateur : BR-S-05 (et BR-CO-18 quand tout est à 0 %), règles citées dans le message |
@@ -232,8 +260,8 @@ serveur.
 
   Un rouge pour une autre raison (import, fixture, 302 vers `/setup`, validateur introuvable, XML absent du PDF) se
   corrige **dans T1** par un nouveau commit de tests seuls ; le SHA rouge de référence est le dernier de T1.
-- Fait quand : exécution terminée, `backend` rouge avec exactement ces échecs, `frontend` vert ; note : numéro
-  d'exécution, nombre et liste des échecs, extrait du rapport du validateur pour V1. `usine.py verif` refusera ce SHA.
+- Fait quand : exécution terminée, `backend` rouge avec exactement ces échecs, `frontend` vert, V1 rouge pour BR-S-05 ;
+  note : numéro d'exécution, nombre et liste des échecs, extrait du rapport du validateur pour V1. `usine.py verif` refusera ce SHA.
 - Taille : 0 ligne comptée (tout sous `backend/tests/`).
 - Zone critique : non. Dépend de : T0 (R1 à R3 acceptés).
 
@@ -328,7 +356,8 @@ réponse par défaut.
 - Avoir : conversion de signe à la frontière du XML, facture d'origine lue avec le filtre de l'organisation et un numéro
   non nul.
 - Validateur dans pytest, jar vérifié par SHA-256, aucune mise en cache.
-- Neutralisation de l'année des numéros, seule partie variable des références.
+- Neutralisation de deux parties variables des références, nommées au contrat : l'année des numéros et l'adresse
+  mémoire `at 0x...` imprimée par le gabarit (défaut laissé en place, R-FX11).
 - Le test de capture de T0 est retiré par T1.
 
 ## Risques
@@ -336,6 +365,8 @@ réponse par défaut.
 - **Risque principal : la comparaison octet pour octet (CA2.3).** Un `{% if %}` ajouté au gabarit sur sa propre ligne
   émet des retours à la ligne même quand il est faux, et tous les PDF à taux positifs changeraient d'un octet : CA2.3
   rouge. Parade : contrainte écrite au contrat, relecture de T4 et T5 ; la comparaison le dira à chaque commit.
+- **Verdict du validateur trop indulgent** : un rapport mal lu donnerait des verts sans valeur à CA2.4, CA4.3 et CA6.
+  Parade : verdict à trois conditions (« Verdict » des contrats) et V1 qui doit être rouge pour BR-S-05 sur T1.
 - **Validateur et documents d'aujourd'hui** : si Mustang refuse R1, R2 ou R3 sur T0 (règle Factur-X inattendue), le sujet
   s'arrête à T0 (CA2.2). Le journal de T0 le dira avant tout test rouge.
 - **Durée du job `backend`** : une quinzaine de validations Java (environ 10 à 30 s chacune, non mesuré) et une
