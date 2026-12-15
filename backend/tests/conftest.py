@@ -57,24 +57,38 @@ async def _reset_schema() -> None:
     await engine.dispose()
 
 
-def _alembic(*args: str) -> None:
+ALEMBIC_TIMEOUT = 180  # secondes : une attente de verrou devient un échec, pas un job bloqué
+
+
+def alembic_run(*args: str) -> subprocess.CompletedProcess:
+    """Alembic sur la base acceptée par la garde, sans lever sur un code de retour non nul."""
+    assert_disposable_database(settings.DATABASE_URL, settings.APP_ENV)
     # Sous-processus : env.py appelle asyncio.run et fileConfig, hors de la boucle de pytest.
-    result = subprocess.run(
+    return subprocess.run(
         [sys.executable, "-m", "alembic", *args],
         cwd=BACKEND_DIR,
         # Alembic vise la base que la garde a acceptée, quel que soit l'environnement hérité.
-        env={**os.environ, "DATABASE_URL": settings.DATABASE_URL, "APP_ENV": settings.APP_ENV},
+        env={
+            **os.environ,
+            "DATABASE_URL": settings.DATABASE_URL,
+            "APP_ENV": settings.APP_ENV,
+            "PYTHONIOENCODING": "utf-8",
+        },
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        timeout=ALEMBIC_TIMEOUT,
     )
+
+
+def _alembic(*args: str) -> None:
+    result = alembic_run(*args)
     if result.returncode != 0:
         raise RuntimeError(
             f"alembic {' '.join(args)} a échoué :\n{result.stdout}\n{result.stderr}"
         )
 
 
-@pytest.fixture(scope="session")
-def migrated_database() -> None:
+def build_schema() -> None:
     """Base vide puis schéma créé par les migrations du dépôt."""
     assert_disposable_database(settings.DATABASE_URL, settings.APP_ENV)
     asyncio.run(_reset_schema())
@@ -84,23 +98,33 @@ def migrated_database() -> None:
     _alembic("upgrade", "head")
 
 
+@pytest.fixture(scope="session")
+def migrated_database() -> None:
+    build_schema()
+
+
+async def truncate_tables(session: AsyncSession) -> None:
+    """Vide toutes les tables du schéma sauf alembic_version."""
+    tables = (
+        await session.execute(
+            text(
+                "SELECT tablename FROM pg_tables "
+                "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+            )
+        )
+    ).scalars().all()
+    if tables:
+        names = ", ".join(f'"{name}"' for name in tables)
+        await session.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+    await session.commit()
+
+
 @pytest_asyncio.fixture
 async def db(migrated_database: None):
     """Session sur la base migrée, toutes les tables vidées sauf alembic_version."""
     engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
     async with AsyncSession(engine, expire_on_commit=False) as session:
-        tables = (
-            await session.execute(
-                text(
-                    "SELECT tablename FROM pg_tables "
-                    "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
-                )
-            )
-        ).scalars().all()
-        if tables:
-            names = ", ".join(f'"{name}"' for name in tables)
-            await session.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
-            await session.commit()
+        await truncate_tables(session)
         yield session
     await engine.dispose()
 
