@@ -99,6 +99,7 @@ async def _duplicate_refused(db, kind: str, m: dict) -> str | None:
 
 @pytest.mark.asyncio
 async def test_montee_descente_remontee(db, migration_sandbox):
+    await migration_sandbox.migrate("downgrade", "0031")
     await _populate(db)
     fingerprint = await data_fingerprint(db)
     head_rules = await unique_rules(db)
@@ -172,6 +173,7 @@ async def test_montee_refusee_sur_doublon_dans_une_societe(db, migration_sandbox
 
 @pytest.mark.asyncio
 async def test_descente_refusee_si_un_numero_est_partage(db, migration_sandbox):
+    await migration_sandbox.migrate("downgrade", "0031")
     a, b = await _populate(db)
     await insert_document(db, "FA", b, "FA-2026-0001")  # même numéro que la facture de A, permis en 0031
     await db.commit()

@@ -76,6 +76,8 @@ class Invoice(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     footer: Mapped[str | None] = mapped_column(Text, nullable=True)
     legal_mentions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vat_exemption_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    vat_exemption_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Snapshots figés au moment de l'envoi (art. L441-9 C. com.)
     # Permettent de reproduire la facture à l'identique même si les données sources changent
