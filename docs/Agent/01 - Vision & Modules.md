@@ -222,6 +222,15 @@ les lignes et la remise copiées. Une facture validée n'est jamais recalculée 
 « Envoyer », ni « Marquer payée », ni modification de ses notes). Règles propres aux documents d'exécution
 (situation à remise en montant, facturation `by_origin`) : spec 18.
 
+**Remise en montant sur un chantier facturé par situations.** Une situation ne porte jamais elle-même de remise
+de document en montant (refus, spec 18). La remise en montant d'un devis de son marché (BPU, avenant accepté,
+devis source) y devient des **lignes Remise**, une par taux, de montant négatif égal à la ventilation de la
+règle 5 ci-dessus : elles suivent le cumul des situations, sont déduites une seule fois au total et facturées en
+lignes à quantité -1 (spec 18, « Remise en montant du marché dans les situations »). Exemple : devis de
+10 000,00 € à 20 %, remise 500,00 €, situations à 30 %, 70 %, 100 % : 2 850,00, 3 800,00, 2 850,00 € HT, soit
+9 500,00 € HT au total. Une remise de devis en pourcentage reste recopiée sur la situation par `from-quote`
+et n'est pas reprise depuis un contrat (au tableau).
+
 **Numérotation des documents (règle commune).** Un numéro a la forme `<préfixe>-AAAA-NNNN`. Préfixes :
 FA, AV, PF (factures, avoirs, proformas), DV (devis), CT (contrats), PJ (pièces jointes), BC, BL, AT, SA
 (documents d'exécution, spec 18). Une **séquence** est définie par l'organisation, le préfixe et l'année :
@@ -537,6 +546,8 @@ BPU accepté → Contrat créé → Nouvelle situation
 - Situation 3 : 100% cumulé → 10 000 € - 7 000 € = 3 000 € facturés → clôture de la ligne
 
 Le cumulé est arrondi au centime, puis on retranche ce qui a déjà été facturé : la somme des factures d'une ligne égale exactement son cumulé final (règle complète : spec 18, règle 4).
+
+Une remise en montant accordée sur le devis du marché est déduite au fil des situations par des lignes Remise ; par défaut elle suit l'avancement, elle passe à 100 % quand le marché du devis est terminé (voir « Remise globale » ci-dessus et spec 18).
 
 **Tables BDD :** une situation est un document d'exécution de type `progress` : `execution_documents` (en-tête par période) + `execution_lines` (détail par ligne du marché, champs d'avancement) ; les anciennes tables `situations` et `situation_lines` ont été supprimées en 0030 (spec 18).
 

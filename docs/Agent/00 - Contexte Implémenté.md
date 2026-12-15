@@ -153,6 +153,16 @@ en 422 ; PDF (« Total HT avant remise », remise, TVA par taux sur base nette) 
 BT-107) alignés. Règle : spec 01 « Remise globale » ; Factur-X : spec 06 ; documents d'exécution :
 spec 18.
 
+Remise en montant sur les situations (sujet `remise-situations`, `beta` `be25d32` à `870124d`, relu,
+contrôles verts, aucune migration, **non déployé** au 2026-12-15) : la remise en montant d'un devis
+du marché devient dans chaque situation des lignes Remise (une par taux, `total_contract` négatif,
+`source_line_id` synthétique par devis et taux, `is_discount` dérivé à la lecture), calculées et
+complétées par le serveur (section « Remise du marché (situations) » de `services/executions.py`),
+facturées à quantité -1 ; `InvoiceLineIn.quantity` accepte toute quantité non nulle. Écran :
+`progressDiscountDefault` (`lib/money.ts`), `withDiscountDefaults` (`lib/executions.ts`), refus dans
+`progressLineErrors`, bloc `ProgressLineEditor`. Règle : spec 18 « Remise en montant du marché dans les
+situations ».
+
 Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import par le modèle VL),
 `generate_recurring_invoices` (voir bugs connus).
 

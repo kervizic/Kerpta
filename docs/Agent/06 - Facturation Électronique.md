@@ -282,6 +282,20 @@ enregistre ; `exempt` sans reference = pas de motif). Il ne sert que si une lign
   aucune erreur.
 - Motif de TVA a 0 % : recopie de la facture d'origine a la creation de l'avoir.
 
+### Lignes a quantite negative (ligne Remise d'une situation)
+
+- `InvoiceLineIn.quantity` accepte toute quantite non nulle, negative comprise, pour toute facture (saisie, issue
+  d'un document d'execution, reenregistrement depuis l'ecran) ; quantite nulle : 422, erreur sur `quantity`
+  dont le message contient « La quantité ne peut pas être nulle. ».
+- La facture issue d'une situation porte chaque ligne Remise du marche (spec 18) a **quantite -1**, prix
+  unitaire positif, HT et TVA negatifs ; une ligne Remise a 0,00 n'est pas facturee (pas de ligne a prix nul).
+  Construction du PDF et du XML inchangee : BT-129 = -1, BT-146 = montant positif, BT-131 = -montant,
+  categorie `S` et taux de la ligne ; la base BG-23 du taux en est reduite ; aucune BG-20. Avoir d'une telle
+  facture : ligne a +1 en base, -1 dans le XML (convention des avoirs).
+- Valide au validateur EN 16931 (tests `backend/tests/test_progress_discount_facturx.py`) : factures de situation
+  a une et trois taux, leurs avoirs, et la derniere situation d'un marche a total negatif (remise gardee pour la
+  fin).
+
 ### Validateur EN 16931
 
 - Le job `backend` de `.github/workflows/verification.yml` telecharge **Mustang-CLI 2.27.0** depuis Maven Central
@@ -302,7 +316,9 @@ Limites connues (au tableau, `docs/usine/TABLEAU.md`) :
 - Factures a taux positif d'une structure sans numero de TVA : BR-S-02 non respectee.
 - TVA par taux d'un document sans remise = somme des TVA de ligne (et non arrondi(base x taux), BR-CO-17) :
   ecart possible d'un centime, inchange (question Q4 au tableau) ; les factures de reference R1 a R3 (taux
-  positifs, avec ou sans remise) passent le validateur.
+  positifs, avec ou sans remise) passent le validateur, de meme qu'une facture qui porte cet ecart (deux lignes
+  1 x 10,03 a 20 % : TVA 4,02 pour arrondi(20,06 x 20 %) = 4,01 ; `backend/tests/test_facturx_vat_rounding.py`) :
+  le validateur Mustang-CLI 2.27.0 accepte l'ecart d'un centime par taux.
 
 ---
 

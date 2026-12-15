@@ -113,6 +113,7 @@ On arrondit le cumul une seule fois, puis on retranche ce qui a déjà été fac
    └─ document d'exécution progress (SA-YYYY-NNNN), situation_number auto-incrémenté par contrat
    └─ une ligne par ligne du BPU et des avenants acceptés (source_line_id = ligne du marché)
    └─ % cumulé pré-rempli au % précédent de chaque ligne (à facturer = 0 tant qu'on ne l'augmente pas)
+   └─ en fin de situation, lignes Remise des devis du marché à remise en montant (voir plus bas)
 
 3. Saisie de l'avancement (situation brouillon, modifiable autant de fois que voulu)
    └─ % précédent : lecture seule, calculé par le serveur
@@ -166,6 +167,14 @@ BPU avec 2 lignes :
 Total général facturé : 18 000 + 12 000 + 5 000 = **35 000€** = Total BPU ✓
 
 Le « déjà facturé » est la somme de ce que les situations précédentes ont réellement facturé sur la ligne. Exemple au centime avec trois taux de TVA (montants du test `backend/tests/test_progress_cumulative.py`) : marché de 14 567,90 € HT (10 000,00 à 20 %, 3 333,33 à 10 %, 1 234,57 à 5,5 %), situations à 30 / 33,33 / 50 %, 65 / 66,67 / 50 %, puis 100 % : factures de 4 728,29, 4 611,33 et 5 228,28 € HT, soit 14 567,90 € HT au total (16 969,13 € TTC).
+
+### Remise en montant du BPU ou d'un avenant
+
+Une remise globale en montant accordée sur le BPU, sur un avenant accepté ou sur le devis source de la situation est déduite au fil des situations par des **lignes Remise** que le serveur ajoute en fin de situation : une par devis et par taux, montant du marché négatif égal à la ventilation de la remise imprimée par le devis. Elles suivent la règle de cumul ci-dessus ; leur somme facturée sur un marché terminé vaut exactement la remise. Seul leur % cumulé se saisit. Par défaut il suit l'avancement des lignes du devis (moyenne pondérée par les montants) tant que l'utilisateur ne l'en a pas écarté ; s'il l'a laissé à 0 % ou mis à 100 %, il y reste ; il passe à 100 % (imposé) quand toutes les lignes du devis présentes dans la situation sont à 100 %. Une remise qui dépasserait les travaux de la situation sur ce devis est refusée, sauf sur la situation qui termine le marché du devis, qui peut alors avoir un total négatif. La facture porte chaque ligne Remise non nulle à quantité -1, prix positif. Règle complète, refus et messages : spec 18, « Remise en montant du marché dans les situations ».
+
+Exemple (test `backend/tests/test_progress_discount.py`, valeurs de `frontend/src/lib/progressDiscount.cases.json`) : BPU d'une ligne de 10 000,00 € à 20 %, remise de 500,00 € ; situations à 30 %, 70 %, 100 % : factures de 2 850,00, 3 800,00 et 2 850,00 € HT (lignes Remise -150,00, -200,00, -150,00), soit 9 500,00 € HT et 11 400,00 € TTC, égaux au BPU ; `contracts.total_invoiced` = 2 850,00, 6 650,00 puis 9 500,00.
+
+Une remise du BPU **en pourcentage** n'est pas reprise par « Nouvelle situation » (relevé au tableau).
 
 ---
 
