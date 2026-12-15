@@ -5,10 +5,8 @@
 """Règles d'unicité des numéros par société après la migration 0031
 (docs/usine/numerotation-par-societe/spec.md, CA2.1 à CA2.7, CA3.1, CA3.7), sur la base jetable à la tête."""
 
-import importlib.util
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -24,81 +22,21 @@ from app.schemas.invoices import InvoiceCreate, InvoiceLineIn
 from app.schemas.quotes import QuoteCreate, QuoteLineIn
 from app.services.invoices import create_invoice, validate_invoice
 from app.services.quotes import create_quote
-from tests.numbering_support import insert_org, unique_indexes, unique_rules
-
-MIGRATION_FILE = (
-    Path(__file__).resolve().parents[1] / "migrations" / "versions" / "20261215_0031_unique_numbers_per_org.py"
+from tests.numbering_support import (
+    CREATED_RULES,
+    DOCUMENT_SQL,
+    GLOBAL_RULES,
+    KEPT_RULES,
+    PER_ORG_RULES,
+    SUPPLIER_TABLES,
+    UNIQUE_VIOLATION,
+    insert_document,
+    insert_org,
+    insert_supplier_doc,
+    migration_module,
+    unique_indexes,
+    unique_rules,
 )
-UNIQUE_VIOLATION = "23505"
-
-# Préfixe -> insertion d'un document de ce numéro dans la société `m`.
-DOCUMENT_SQL = {
-    "FA": "INSERT INTO invoices (id, organization_id, client_id, number, issue_date) "
-    "VALUES (:id, :oid, :cid, :number, :day)",
-    "AV": "INSERT INTO invoices (id, organization_id, client_id, number, is_credit_note, issue_date) "
-    "VALUES (:id, :oid, :cid, :number, true, :day)",
-    "PF": "INSERT INTO invoices (id, organization_id, client_id, proforma_number, issue_date) "
-    "VALUES (:id, :oid, :cid, :number, :day)",
-    "DV": "INSERT INTO quotes (id, organization_id, number, issue_date) VALUES (:id, :oid, :number, :day)",
-    "CT": "INSERT INTO contracts (id, organization_id, client_id, contract_type, reference, created_by) "
-    "VALUES (:id, :oid, :cid, 'fixed_price', :number, :uid)",
-    "PJ": "INSERT INTO attachments (id, organization_id, reference, label, original_filename, s3_path) "
-    "VALUES (:id, :oid, :number, 'Pièce', 'piece.pdf', 'pieces/piece.pdf')",
-    "BC": "INSERT INTO execution_documents (id, organization_id, exec_type, number) "
-    "VALUES (:id, :oid, 'order', :number)",
-}
-SUPPLIER_TABLES = ("supplier_quotes", "supplier_orders", "supplier_invoices")
-
-GLOBAL_RULES = [
-    ("invoices", ("number",)),
-    ("quotes", ("number",)),
-    ("contracts", ("reference",)),
-    ("supplier_quotes", ("number",)),
-    ("supplier_orders", ("number",)),
-    ("supplier_invoices", ("number",)),
-]
-# Règles déjà présentes en 0030 sur la base jetable : gardées par la montée, sans marque.
-KEPT_RULES = [
-    ("invoices", ("organization_id", "number")),
-    ("quotes", ("organization_id", "number")),
-    ("execution_documents", ("organization_id", "number")),
-]
-# Règles créées par la montée : nom prévu et marque.
-CREATED_RULES = {
-    ("invoices", ("organization_id", "proforma_number")): "idx_invoice_proforma_number",
-    ("contracts", ("organization_id", "reference")): "idx_contract_reference",
-    ("attachments", ("organization_id", "reference")): "idx_attachment_reference",
-    ("supplier_quotes", ("organization_id", "supplier_id", "number")): "idx_supplier_quote_number",
-    ("supplier_orders", ("organization_id", "supplier_id", "number")): "idx_supplier_order_number",
-    ("supplier_invoices", ("organization_id", "supplier_id", "number")): "idx_supplier_invoice_number",
-}
-PER_ORG_RULES = KEPT_RULES + list(CREATED_RULES)
-
-
-def _migration():
-    spec = importlib.util.spec_from_file_location("migration_0031", MIGRATION_FILE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-async def _insert(db, kind: str, m: dict, number: str) -> None:
-    params = {
-        "id": str(uuid4()), "oid": str(m["org_id"]), "cid": m["client_id"], "uid": str(m["user_id"]),
-        "number": number, "day": date.today(),
-    }
-    await db.execute(text(DOCUMENT_SQL[kind]), params)
-
-
-async def _insert_supplier_doc(db, table: str, org_id: UUID, supplier_id: str, number: str) -> None:
-    await db.execute(
-        text(
-            f"INSERT INTO {table} (id, organization_id, supplier_id, number, issue_date) "
-            "VALUES (:id, :oid, :sid, :number, :day)"
-        ),
-        {"id": str(uuid4()), "oid": str(org_id), "sid": supplier_id, "number": number, "day": date.today()},
-    )
-
 
 async def _insert_supplier(db, org_id: UUID) -> str:
     """Fiche fournisseur de même nom et de même SIREN dans chaque société qui la crée."""
@@ -140,8 +78,8 @@ async def _count(db, table: str, org_id: UUID) -> int:
 async def test_meme_numero_meme_societe_refuse(db, kind):
     a = await insert_org(db, "Société A")
     number = f"{kind}-2026-0001"
-    assert await _refused(db, _insert(db, kind, a, number)) is None
-    assert await _refused(db, _insert(db, kind, a, number)) == UNIQUE_VIOLATION
+    assert await _refused(db, insert_document(db, kind, a, number)) is None
+    assert await _refused(db, insert_document(db, kind, a, number)) == UNIQUE_VIOLATION
 
 
 @pytest.mark.asyncio
@@ -149,17 +87,17 @@ async def test_meme_numero_meme_societe_refuse(db, kind):
 async def test_meme_numero_deux_societes_accepte(db, kind):
     a, b = await insert_org(db, "Société A"), await insert_org(db, "Société B")
     number = f"{kind}-2026-0001"
-    assert await _refused(db, _insert(db, kind, a, number)) is None
-    assert await _refused(db, _insert(db, kind, b, number)) is None
+    assert await _refused(db, insert_document(db, kind, a, number)) is None
+    assert await _refused(db, insert_document(db, kind, b, number)) is None
 
 
 @pytest.mark.asyncio
 async def test_factures_sans_numero_acceptees(db):
     a = await insert_org(db, "Société A")
     for proforma in ("PF-2026-0001", "PF-2026-0002"):
-        assert await _refused(db, _insert(db, "PF", a, proforma)) is None  # number vide
+        assert await _refused(db, insert_document(db, "PF", a, proforma)) is None  # number vide
     for number in ("FA-2026-0001", "FA-2026-0002"):
-        assert await _refused(db, _insert(db, "FA", a, number)) is None  # proforma_number vide
+        assert await _refused(db, insert_document(db, "FA", a, number)) is None  # proforma_number vide
     assert await _count(db, "invoices", a["org_id"]) == 4
 
 
@@ -174,14 +112,14 @@ async def test_documents_fournisseurs_par_societe_et_fournisseur(db, table):
     await db.commit()
 
     # Même numéro, même société, deux fournisseurs : accepté.
-    assert await _refused(db, _insert_supplier_doc(db, table, a["org_id"], a["supplier_id"], "F-0001")) is None
-    assert await _refused(db, _insert_supplier_doc(db, table, a["org_id"], common_a, "F-0001")) is None
+    assert await _refused(db, insert_supplier_doc(db, table, a["org_id"], a["supplier_id"], "F-0001")) is None
+    assert await _refused(db, insert_supplier_doc(db, table, a["org_id"], common_a, "F-0001")) is None
     # Même numéro, même société, même fournisseur : refusé.
     assert (
-        await _refused(db, _insert_supplier_doc(db, table, a["org_id"], common_a, "F-0001")) == UNIQUE_VIOLATION
+        await _refused(db, insert_supplier_doc(db, table, a["org_id"], common_a, "F-0001")) == UNIQUE_VIOLATION
     )
     # Même numéro du même fournisseur dans une autre société : accepté.
-    assert await _refused(db, _insert_supplier_doc(db, table, b["org_id"], common_b, "F-0001")) is None
+    assert await _refused(db, insert_supplier_doc(db, table, b["org_id"], common_b, "F-0001")) is None
     assert await _count(db, table, a["org_id"]) == 2
 
 
@@ -200,7 +138,7 @@ async def test_regles_globales_retirees_et_regles_par_societe_uniques(db):
 
 @pytest.mark.asyncio
 async def test_marque_sur_les_seuls_index_crees(db):
-    mark = _migration().CREATED_MARK
+    mark = migration_module().CREATED_MARK
     found = {(table, tuple(sorted(cols))): (name, comment) for table, cols, _, name, comment in await unique_indexes(db)}
     for (table, columns), name in CREATED_RULES.items():
         assert found[(table, tuple(sorted(columns)))] == (name, mark)
@@ -258,7 +196,7 @@ async def test_chaque_societe_garde_sa_sequence(db):
 
 
 def test_migration_0031_suit_0030_et_se_descend():
-    migration = _migration()
+    migration = migration_module()
     assert (migration.revision, migration.down_revision) == ("0031", "0030")
     assert callable(migration.upgrade) and callable(migration.downgrade)
 

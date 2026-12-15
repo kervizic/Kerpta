@@ -4,19 +4,97 @@
 
 """Outils des tests de la numérotation par société (docs/usine/numerotation-par-societe/), non collectés.
 
-Les règles d'unicité sont lues dans le catalogue de PostgreSQL, sans rien importer de la migration.
+Les règles d'unicité sont lues dans le catalogue de PostgreSQL ; de la migration, seule sa marque est lue
+(`migration_module`).
 """
 
 import asyncio
+import importlib.util
 import subprocess
 from dataclasses import dataclass
-from uuid import uuid4
+from datetime import date
+from pathlib import Path
+from uuid import UUID, uuid4
 
 import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.conftest import alembic_run, build_schema, truncate_tables
+
+MIGRATION_FILE = (
+    Path(__file__).resolve().parents[1] / "migrations" / "versions" / "20261215_0031_unique_numbers_per_org.py"
+)
+UNIQUE_VIOLATION = "23505"
+
+# Préfixe -> insertion d'un document de ce numéro dans la société `m`.
+DOCUMENT_SQL = {
+    "FA": "INSERT INTO invoices (id, organization_id, client_id, number, issue_date) "
+    "VALUES (:id, :oid, :cid, :number, :day)",
+    "AV": "INSERT INTO invoices (id, organization_id, client_id, number, is_credit_note, issue_date) "
+    "VALUES (:id, :oid, :cid, :number, true, :day)",
+    "PF": "INSERT INTO invoices (id, organization_id, client_id, proforma_number, issue_date) "
+    "VALUES (:id, :oid, :cid, :number, :day)",
+    "DV": "INSERT INTO quotes (id, organization_id, number, issue_date) VALUES (:id, :oid, :number, :day)",
+    "CT": "INSERT INTO contracts (id, organization_id, client_id, contract_type, reference, created_by) "
+    "VALUES (:id, :oid, :cid, 'fixed_price', :number, :uid)",
+    "PJ": "INSERT INTO attachments (id, organization_id, reference, label, original_filename, s3_path) "
+    "VALUES (:id, :oid, :number, 'Pièce', 'piece.pdf', 'pieces/piece.pdf')",
+    "BC": "INSERT INTO execution_documents (id, organization_id, exec_type, number) "
+    "VALUES (:id, :oid, 'order', :number)",
+}
+SUPPLIER_TABLES = ("supplier_quotes", "supplier_orders", "supplier_invoices")
+
+GLOBAL_RULES = [
+    ("invoices", ("number",)),
+    ("quotes", ("number",)),
+    ("contracts", ("reference",)),
+    ("supplier_quotes", ("number",)),
+    ("supplier_orders", ("number",)),
+    ("supplier_invoices", ("number",)),
+]
+# Règles déjà présentes en 0030 sur la base jetable : gardées par la montée, sans marque.
+KEPT_RULES = [
+    ("invoices", ("organization_id", "number")),
+    ("quotes", ("organization_id", "number")),
+    ("execution_documents", ("organization_id", "number")),
+]
+# Règles créées par la montée : nom prévu et marque.
+CREATED_RULES = {
+    ("invoices", ("organization_id", "proforma_number")): "idx_invoice_proforma_number",
+    ("contracts", ("organization_id", "reference")): "idx_contract_reference",
+    ("attachments", ("organization_id", "reference")): "idx_attachment_reference",
+    ("supplier_quotes", ("organization_id", "supplier_id", "number")): "idx_supplier_quote_number",
+    ("supplier_orders", ("organization_id", "supplier_id", "number")): "idx_supplier_order_number",
+    ("supplier_invoices", ("organization_id", "supplier_id", "number")): "idx_supplier_invoice_number",
+}
+PER_ORG_RULES = KEPT_RULES + list(CREATED_RULES)
+
+
+def migration_module():
+    spec = importlib.util.spec_from_file_location("migration_0031", MIGRATION_FILE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def insert_document(db, kind: str, m: dict, number: str) -> None:
+    params = {
+        "id": str(uuid4()), "oid": str(m["org_id"]), "cid": m["client_id"], "uid": str(m["user_id"]),
+        "number": number, "day": date.today(),
+    }
+    await db.execute(text(DOCUMENT_SQL[kind]), params)
+
+
+async def insert_supplier_doc(db, table: str, org_id: UUID, supplier_id: str, number: str) -> None:
+    await db.execute(
+        text(
+            f"INSERT INTO {table} (id, organization_id, supplier_id, number, issue_date) "
+            "VALUES (:id, :oid, :sid, :number, :day)"
+        ),
+        {"id": str(uuid4()), "oid": str(org_id), "sid": supplier_id, "number": number, "day": date.today()},
+    )
+
 
 RULE_TABLES = (
     "invoices",
@@ -86,8 +164,20 @@ async def unique_indexes(db) -> list[tuple[str, tuple[str, ...], str | None, str
 
 async def unique_rules(db) -> list[tuple[str, tuple[str, ...], str | None]]:
     """(table, colonnes clés dans l'ordre, prédicat) de chaque règle d'unicité, sans les noms."""
-    rules = [(table, columns, predicate) for table, columns, predicate, _, _ in await unique_indexes(db)]
+    return _sorted_rules((table, columns, predicate) for table, columns, predicate, _, _ in await unique_indexes(db))
+
+
+def _sorted_rules(rules) -> list[tuple[str, tuple[str, ...], str | None]]:
     return sorted(rules, key=lambda r: (r[0], r[1], r[2] or ""))
+
+
+def rules_at_0030(head_rules) -> list[tuple[str, tuple[str, ...], str | None]]:
+    """Règles attendues après la descente à 0030, déduites de celles de la tête selon la spec (D2, CA3.2) :
+    sans les règles créées par la montée, avec les règles globales sur une seule colonne, sans prédicat."""
+    rules = list(head_rules)
+    for table, columns in CREATED_RULES:
+        rules.remove((table, columns, None))
+    return _sorted_rules(rules + [(table, columns, None) for table, columns in GLOBAL_RULES])
 
 
 async def per_org_rule_names(db, table: str, columns: tuple[str, ...]) -> list[str]:

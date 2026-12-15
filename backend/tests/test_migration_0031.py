@@ -15,25 +15,24 @@ from sqlalchemy.exc import IntegrityError
 
 from tests.conftest import BACKEND_DIR
 from tests.numbering_support import (
-    alembic_version,
-    data_fingerprint,
-    index_comment,
-    insert_org,
-    migration_sandbox,  # noqa: F401 (fixture)
-    per_org_rule_names,
-    single_column_rule_names,
-    unique_rules,
-)
-from tests.test_unique_numbers import (
     DOCUMENT_SQL,
     GLOBAL_RULES,
     MIGRATION_FILE,
     PER_ORG_RULES,
     SUPPLIER_TABLES,
     UNIQUE_VIOLATION,
-    _insert,
-    _insert_supplier_doc,
-    _migration,
+    alembic_version,
+    data_fingerprint,
+    index_comment,
+    insert_document,
+    insert_org,
+    insert_supplier_doc,
+    migration_module,
+    migration_sandbox,  # noqa: F401 (fixture)
+    per_org_rule_names,
+    rules_at_0030,
+    single_column_rule_names,
+    unique_rules,
 )
 
 UPGRADE_REFUSED = "Rien n'a été modifié : la base est restée en 0030."
@@ -45,9 +44,9 @@ async def _populate(db) -> list[dict]:
     orgs = [await insert_org(db, "Société A"), await insert_org(db, "Société B")]
     for n, m in enumerate(orgs, start=1):
         for kind in DOCUMENT_SQL:
-            await _insert(db, kind, m, f"{kind}-2026-000{n}")
+            await insert_document(db, kind, m, f"{kind}-2026-000{n}")
         for table in SUPPLIER_TABLES:
-            await _insert_supplier_doc(db, table, m["org_id"], m["supplier_id"], f"F-000{n}")
+            await insert_supplier_doc(db, table, m["org_id"], m["supplier_id"], f"F-000{n}")
     await db.commit()
     return orgs
 
@@ -87,8 +86,8 @@ async def _duplicate_refused(db, kind: str, m: dict) -> str | None:
     """Code SQLSTATE du refus d'un second document de même numéro dans la société ; rien n'est gardé."""
     code = None
     try:
-        await _insert(db, kind, m, f"{kind}-2026-0099")
-        await _insert(db, kind, m, f"{kind}-2026-0099")
+        await insert_document(db, kind, m, f"{kind}-2026-0099")
+        await insert_document(db, kind, m, f"{kind}-2026-0099")
     except IntegrityError as exc:
         code = exc.orig.sqlstate
     await db.rollback()
@@ -107,7 +106,7 @@ async def test_montee_descente_remontee(db, migration_sandbox):
     await migration_sandbox.migrate("downgrade", "0030")
     assert await alembic_version(db) == "0030"
     rules_0030 = await unique_rules(db)
-    assert rules_0030 != head_rules
+    assert rules_0030 == rules_at_0030(head_rules)
     assert await data_fingerprint(db) == fingerprint
 
     for _ in range(2):
@@ -151,7 +150,7 @@ async def test_montee_refusee_sur_doublon_dans_une_societe(db, migration_sandbox
         # En 0030 la règle globale interdit ce doublon : elle est retirée d'abord (CA3.4).
         await _drop_global_rule(db, table, column)
     number = f"{kind}-2026-0001"
-    await _insert(db, kind, a, number)
+    await insert_document(db, kind, a, number)
     await db.commit()
     rules, fingerprint = await unique_rules(db), await data_fingerprint(db)
 
@@ -174,7 +173,7 @@ async def test_montee_refusee_sur_doublon_dans_une_societe(db, migration_sandbox
 @pytest.mark.asyncio
 async def test_descente_refusee_si_un_numero_est_partage(db, migration_sandbox):
     a, b = await _populate(db)
-    await _insert(db, "FA", b, "FA-2026-0001")  # même numéro que la facture de A, permis en 0031
+    await insert_document(db, "FA", b, "FA-2026-0001")  # même numéro que la facture de A, permis en 0031
     await db.commit()
     rules, fingerprint = await unique_rules(db), await data_fingerprint(db)
 
@@ -234,14 +233,17 @@ async def test_regle_globale_retiree_quel_que_soit_son_nom(db, migration_sandbox
 async def test_regle_par_societe_absente_creee(db, migration_sandbox, kind, table, name):
     columns = ("organization_id", "number")
     a, _ = await _populate(db)
+    expected_before = rules_at_0030(await unique_rules(db))
+    expected_before.remove(next(r for r in expected_before if r[0] == table and sorted(r[1]) == sorted(columns)))
     await migration_sandbox.migrate("downgrade", "0030")
     [existing] = await per_org_rule_names(db, table, columns)
     await _drop_rule(db, table, existing)
     rules_before, fingerprint = await unique_rules(db), await data_fingerprint(db)
+    assert rules_before == expected_before
 
     await migration_sandbox.migrate("upgrade", "0031")
     assert await per_org_rule_names(db, table, columns) == [name]
-    assert await index_comment(db, name) == _migration().CREATED_MARK
+    assert await index_comment(db, name) == migration_module().CREATED_MARK
     assert await _duplicate_refused(db, kind, a) == UNIQUE_VIOLATION
     assert await data_fingerprint(db) == fingerprint
 
