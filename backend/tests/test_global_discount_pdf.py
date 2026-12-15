@@ -26,6 +26,7 @@ from tests.global_discount_support import (  # noqa: F401 (fixture)
     expected_totals,
     facturx_views,
     generated,
+    opposite,
     parse_amount,
     plain_rows,
     read_facturx,
@@ -65,6 +66,15 @@ async def _generate(main_client, db, org: dict, kind: str, case: dict, capture) 
     }
 
 
+def _facturx(doc: dict, kind: str, **options) -> tuple[dict, dict]:
+    """Vue Factur-X (lu, attendu). Avoir : l'opposé des montants enregistrés, positifs
+    (docs/usine/facturx-tva-zero/spec.md, CA6.3, écart E1) ; la base et le HTML restent négatifs."""
+    result, stored, paid = doc["rule"], doc["stored"], doc["amount_paid"]
+    if kind == "avoir":
+        result, stored, paid = opposite(result), tuple(-amount for amount in stored), -paid
+    return facturx_views(doc["xml"], result, stored, paid, **options)
+
+
 # ── CA6.1, CA6.2 : document remisé ──────────────────────────────────────────
 
 
@@ -77,9 +87,7 @@ async def test_pdf_et_facturx_d_un_document_remise(main_client, db, discount_org
     result, stored = doc["rule"], doc["stored"]
 
     rows = totals_rows(doc["html"])
-    xml, wanted_xml = facturx_views(
-        doc["xml"], result, stored, doc["amount_paid"], full=all(rate > 0 for rate in result["rates"])
-    )
+    xml, wanted_xml = _facturx(doc, kind, full=all(rate > 0 for rate in result["rates"]))
 
     assert (rows, xml) == (discounted_rows(result, stored, *doc["discount"]), wanted_xml)
     assert result["totals"] == stored
@@ -99,7 +107,7 @@ async def test_pdf_et_facturx_sans_remise_inchanges(main_client, db, discount_or
     case = {**CASES[case_id], "discount_type": "none", "discount_value": "0"} if case_id == "B9" else CASES[case_id]
     doc = await _generate(main_client, db, discount_org, kind, case, capture)
 
-    xml, wanted_xml = facturx_views(doc["xml"], doc["rule"], doc["stored"], doc["amount_paid"])
+    xml, wanted_xml = _facturx(doc, kind)
 
     assert (totals_rows(doc["html"]), xml) == (plain_rows(doc["rule"], doc["stored"]), wanted_xml)
 

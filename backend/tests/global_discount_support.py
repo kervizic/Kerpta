@@ -241,6 +241,19 @@ def negated(rates: dict) -> dict:
     return {t: (-b, -v, None if d is None else -d) for t, (b, v, d) in rates.items()}
 
 
+def opposite(result: dict) -> dict:
+    """Règle d'un avoir telle que son Factur-X la déclare : opposé de chaque montant enregistré
+    (docs/usine/facturx-tva-zero/spec.md, CA6.3, écart E1 du plan)."""
+    subtotal, vat, ttc = result["totals"]
+    return {
+        **result,
+        "gross_ht": -result["gross_ht"],
+        "discount": -result["discount"],
+        "totals": (-subtotal, -vat, -ttc),
+        "rates": negated(result["rates"]),
+    }
+
+
 # ── PDF : capture et bloc des totaux ────────────────────────────────────────
 
 
