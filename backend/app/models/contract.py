@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -45,7 +46,7 @@ class Contract(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     status: Mapped[str] = mapped_column(
         String(20), default="draft", nullable=False
     )  # draft/active/completed/terminated/cancelled
-    reference: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    reference: Mapped[str] = mapped_column(String(50), nullable=False)
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     start_date: Mapped[datetime | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[datetime | None] = mapped_column(Date, nullable=True)
@@ -61,6 +62,9 @@ class Contract(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     created_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_contract_reference", "organization_id", "reference", unique=True),)
 
     # Relations
     organization: Mapped["Organization"] = relationship(back_populates="contracts")

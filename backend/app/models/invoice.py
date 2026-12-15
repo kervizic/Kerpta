@@ -5,7 +5,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import CHAR, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,7 +40,7 @@ class Invoice(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     is_situation: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     situation_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    number: Mapped[str | None] = mapped_column(String(50), unique=True, nullable=True)
+    number: Mapped[str | None] = mapped_column(String(50), nullable=True)
     proforma_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
     is_credit_note: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     credit_note_for: Mapped[uuid.UUID | None] = mapped_column(
@@ -104,6 +104,12 @@ class Invoice(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     )
 
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (
+        Index("idx_invoice_number", "organization_id", "number", unique=True),
+        Index("idx_invoice_proforma_number", "organization_id", "proforma_number", unique=True),
+    )
 
     # Relations
     organization: Mapped["Organization"] = relationship(back_populates="invoices")

@@ -5,7 +5,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import CHAR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,7 +24,7 @@ class Quote(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     client_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("clients.id"), nullable=True
     )
-    number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    number: Mapped[str] = mapped_column(String(50), nullable=False)
     document_type: Mapped[str] = mapped_column(
         String(20), default="devis", nullable=False
     )  # devis/bpu/attachement
@@ -82,6 +82,9 @@ class Quote(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     signed_pdf_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_quote_number", "organization_id", "number", unique=True),)
 
     # Relations
     organization: Mapped["Organization"] = relationship(back_populates="quotes")

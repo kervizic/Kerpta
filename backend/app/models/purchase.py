@@ -5,7 +5,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Date, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -29,7 +29,7 @@ class SupplierQuote(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     supplier_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("suppliers.id"), nullable=False
     )
-    number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    number: Mapped[str] = mapped_column(String(50), nullable=False)
     supplier_reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default="received", nullable=False
@@ -44,6 +44,9 @@ class SupplierQuote(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     supplier_order_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("supplier_orders.id"), nullable=True
     )
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_supplier_quote_number", "organization_id", "supplier_id", "number", unique=True),)
 
     # Relations
     supplier: Mapped["Supplier"] = relationship(back_populates="supplier_quotes")
@@ -91,7 +94,7 @@ class SupplierOrder(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     supplier_quote_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("supplier_quotes.id"), nullable=True
     )
-    number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    number: Mapped[str] = mapped_column(String(50), nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), default="draft", nullable=False
     )  # draft/sent/confirmed/cancelled
@@ -102,6 +105,9 @@ class SupplierOrder(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     total_ttc: Mapped[float] = mapped_column(Numeric(15, 2), default=0, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     pdf_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_supplier_order_number", "organization_id", "supplier_id", "number", unique=True),)
 
     # Relations
     supplier: Mapped["Supplier"] = relationship(back_populates="supplier_orders")
@@ -150,7 +156,7 @@ class SupplierInvoice(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     supplier_order_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("supplier_orders.id"), nullable=True
     )
-    number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    number: Mapped[str] = mapped_column(String(50), nullable=False)
     supplier_reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default="received", nullable=False
@@ -166,6 +172,9 @@ class SupplierInvoice(Base, UUIDPrimaryKeyMixin, TimestampUpdateMixin):
     journal_entry_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("journal_entries.id"), nullable=True
     )
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_supplier_invoice_number", "organization_id", "supplier_id", "number", unique=True),)
 
     # Relations
     supplier: Mapped["Supplier"] = relationship(back_populates="supplier_invoices")

@@ -11,7 +11,7 @@ une PJ à plusieurs documents (devis, facture, BL…) sans duplication.
 
 import uuid
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -57,6 +57,9 @@ class Attachment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     supplier_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True
     )
+
+    # Numéros uniques par société (migration 0031)
+    __table_args__ = (Index("idx_attachment_reference", "organization_id", "reference", unique=True),)
 
 
 class DocumentAttachment(Base, TimestampMixin):
