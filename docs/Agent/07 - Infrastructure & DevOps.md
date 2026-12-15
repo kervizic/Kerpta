@@ -63,7 +63,8 @@ construits localement (`pull_policy: build`, images `kerpta/*`).
     échec n'y est qu'un avertissement, l'application continue sur l'ancien schéma ;
   - par le seul `git pull` : `./backend` est monté dans `/app` et uvicorn tourne en `--reload`, un fichier
     Python nouveau de `backend/` (une migration en est un) recharge l'api, qui relance `lifespan`, avant toute
-    reconstruction et même si seul le frontend devait être déployé. Le `worker` ne l'applique qu'à son redémarrage.
+    reconstruction et même si seul le frontend devait être déployé (déduit du code, non essayé). Le `worker` ne
+    l'applique qu'à son redémarrage.
   Alembic passe toutes les migrations d'une montée dans une seule transaction : une migration qui échoue ne
   laisse rien. Tête du dépôt : `0031` (31 migrations) ; **serveur de test en `0030`**, `0031` non appliquée
   (2026-12-15) : tant qu'elle ne l'est pas, `beta` ne se déploie pas par `git pull` (voir « Déploiement d'une
@@ -241,7 +242,7 @@ ssh -i ~/.ssh/kerpta_deploy claude@kerpta.fr \
 
 ### Déploiement d'une migration
 
-Un `git pull` qui apporte une migration l'applique (voir « Services Docker Compose »). Une migration ne se déploie que
+Un `git pull` qui apporte une migration l'applique (voir « Services Docker Compose » ; déduit du code, non essayé). Une migration ne se déploie que
 sur autorisation écrite d'Emmanuel, par l'exploitant, dans cet ordre :
 
 1. **Avant tout `git pull`** : sauvegarde de la base hors du dépôt, puis contrôle qu'elle n'est pas vide :
@@ -251,7 +252,7 @@ sur autorisation écrite d'Emmanuel, par l'exploitant, dans cet ordre :
    alembic_version;` (révision précédente attendue) et les contrôles propres à la migration (pour `0031` :
    requêtes de doublons de `docs/usine/numerotation-par-societe/spec.md`, « Déploiement », attendu aucune ligne).
    Une anomalie : ne pas déployer.
-3. `git pull` (la migration s'applique), vérifier aussitôt `alembic_version`, le journal de l'api (pas de
+3. `git pull` (la migration s'applique ; déduit du code, non essayé), vérifier aussitôt `alembic_version`, le journal de l'api (pas de
    « Alembic a retourné une erreur ») et l'effet attendu de la migration ; puis reconstruire les services
    modifiés (leur `entrypoint.sh` ne fait plus rien, base déjà en tête).
 4. **Retour arrière, dans cet ordre** : d'abord, avec le code qui contient encore la migration,
@@ -261,7 +262,8 @@ sur autorisation écrite d'Emmanuel, par l'exploitant, dans cet ordre :
    encore la migration la réappliquerait (`entrypoint.sh`, `lifespan` ; déduction, non essayée).
    L'ordre inverse laisse la base à une révision que l'ancien code ne connaît pas : au redémarrage suivant,
    `entrypoint.sh` échoue et `api` et `worker` ne démarrent plus. Si la descente refuse (pour `0031` : un
-   même numéro déjà utilisé par deux sociétés), ne rien forcer : Emmanuel décide ; restaurer la sauvegarde
+   même numéro apparaît plusieurs fois dans l'une des six colonnes à unique globale, deux sociétés, ou pour les
+   documents fournisseurs deux fournisseurs d'une même société), ne rien forcer : Emmanuel décide ; restaurer la sauvegarde
    perdrait tout ce qui a été écrit depuis.
 
 ### Contrôles automatiques (GitHub Actions, toute branche sauf `main`)

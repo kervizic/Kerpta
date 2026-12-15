@@ -1275,15 +1275,17 @@ peuvent avoir le même numéro, un même fournisseur ne peut pas l'avoir deux fo
   manque, la montée échoue et ne laisse rien.
 - Sur une base construite par les migrations du dépôt, `idx_invoice_number`, `idx_quote_number` et la
   contrainte d'`execution_documents` existent déjà : gardées, sans marque ; les six autres sont créées et marquées.
-- Descente : refus, sans rien changer, si un même numéro existe dans deux organisations sur l'une des six
-  colonnes à unique globale (l'ancienne règle ne peut plus être remise) ; retrait des seuls index qui portent
+- Descente : refus, sans rien changer, si un même numéro apparaît plusieurs fois dans l'une des six colonnes à
+  unique globale, toutes organisations et tous fournisseurs confondus (deux organisations, ou pour les documents
+  fournisseurs deux fournisseurs d'une même organisation : l'ancienne règle ne peut plus être remise) ; le message
+  donne en exemple l'identifiant d'une des organisations concernées ; retrait des seuls index qui portent
   la marque ; remise des uniques globales sous les noms `<table>_<colonne>_key` sur `invoices.number`,
   `quotes.number`, `contracts.reference`, `supplier_quotes.number`, `supplier_orders.number`,
   `supplier_invoices.number`.
 - Vérifié sur la base jetable des contrôles par `backend/tests/test_numbering_per_organization.py`,
   `test_unique_numbers.py`, `test_migration_0031.py` et `test_migration_0031_populated.py`.
-- **Serveur de test : `0031` non appliquée** (2026-12-15). Ses règles réelles n'ont pas été relues ; elles
-  restent celles de `0030` (uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les
+- **Serveur de test : `0031` non appliquée** (2026-12-15). Les sortes de ses règles d'unicité ont été lues le
+  2026-12-14, pas leurs noms ; elles restent celles de `0030` (uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les
   trois `number` fournisseurs, aucune règle sur PF et PJ). Mise en ligne sur autorisation d'Emmanuel, procédure
   dans spec 07 et au tableau de l'usine.
 

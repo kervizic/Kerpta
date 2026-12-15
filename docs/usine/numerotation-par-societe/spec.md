@@ -90,8 +90,8 @@ Recherches faites le 2026-12-15 dans `backend/app/` (services, routes, tâches, 
   sur l'ancien schéma.
 - `docker-compose.yml` ligne 127 : `./backend` monté dans `/app` ; ligne 135 : `uvicorn ... --reload`. Un `git pull`
   qui apporte un fichier Python de `backend/` (la migration en est un) recharge uvicorn, qui relance `lifespan`,
-  donc **la migration est appliquée par le seul `git pull`**, avant toute reconstruction, même si l'exploitant ne
-  pensait déployer que le frontend. Le `worker` (Celery, sans rechargement) ne l'applique qu'à son redémarrage.
+  donc **la migration est appliquée par le seul `git pull`** (déduit du code, non essayé), avant toute
+  reconstruction, même si l'exploitant ne pensait déployer que le frontend. Le `worker` (Celery, sans rechargement) ne l'applique qu'à son redémarrage.
 - Alembic passe toutes les migrations dans une seule transaction (`migrations/env.py` lignes 42 à 49) et
   PostgreSQL annule aussi les changements de structure : une migration qui échoue ne laisse rien.
 
@@ -155,8 +155,10 @@ Rien ne change à l'écran ni dans le format des numéros.
   - le retour arrière retire **seulement les index qui portent la marque de création de la montée** (D2), quel que
     soit leur nom actuel, puis remet les règles globales : une règle par société qui existait avant la montée
     reste, une règle que la montée a créée parce qu'elle manquait part, et la base revient aux règles d'avant ; il
-    s'arrête de la même façon, sans rien changer, si deux sociétés partagent déjà un numéro (la règle globale ne
-    peut plus être remise ; voir « Déploiement », retour arrière).
+    s'arrête de la même façon, sans rien changer, si un même numéro apparaît plusieurs fois dans l'une des six
+    colonnes à unique globale, toutes sociétés et tous fournisseurs confondus (deux sociétés, ou pour les documents
+    fournisseurs deux fournisseurs d'une même société) : la règle globale ne peut plus être remise ; voir
+    « Déploiement », retour arrière.
 - **D7. Code de numérotation inchangé** (`numbering.py`, `executions._next_number`) : il est déjà par société.
   Les modèles SQLAlchemy sont alignés sur la base (plus d'`unique=True` global sur ces colonnes, nouvelles règles
   déclarées), pour que la description du schéma dans le code reste vraie.
@@ -276,7 +278,8 @@ Rien ne change à l'écran ni dans le format des numéros.
 - [x] CA6.2. Specs de référence à jour à la clôture (liste plus bas). Le tableau porte la ligne
   « migration prête, NON appliquée au serveur », avec la procédure de « Déploiement ».
 - [x] CA6.3. Aucun fichier de `.github/workflows/` modifié, rien sur `main`, aucun accès au serveur pendant le sujet.
-  (Déclaré par les notes de livraison et les revues ; non revérifié par l'analyste, sans accès à `git log`.)
+  (Déclaré par les notes de livraison et les revues ; `.github/` inchangé entre `43af62e` et `8f5c6c4` revérifié par
+  le relecteur à la revue de la clôture ; non revérifié par l'analyste, sans accès à `git log`.)
 
 ### Preuves (clôture du 2026-12-15)
 
@@ -323,7 +326,7 @@ Pas dans ce sujet : la migration n'est **pas** appliquée au serveur. Quand Emma
    ```
    Une ligne rendue : ne pas déployer, revenir à l'analyste (le `git pull` appliquerait une migration qui échoue, et
    le prochain redémarrage d'`api` ou de `worker` les laisserait hors service, voir « Constat »).
-3. Le `git pull` **applique la migration** (rechargement d'uvicorn). Vérifier aussitôt : `alembic_version` = `0031`,
+3. Le `git pull` **applique la migration** (rechargement d'uvicorn ; déduit du code, non essayé). Vérifier aussitôt : `alembic_version` = `0031`,
    journal de l'api sans « Alembic a retourné une erreur », règles d'unicité de CA2.5. Puis reconstruire les services
    modifiés comme d'habitude ; leur `entrypoint.sh` ne fera plus rien (base déjà en tête).
 4. **Retour arrière**, dans cet ordre (l'inverse casse l'api) :
@@ -332,7 +335,8 @@ Pas dans ce sujet : la migration n'est **pas** appliquée au serveur. Quand Emma
       (`git reset --hard <SHA d'avant>` puis `docker compose up -d --build api worker frontend`).
    Si le code est ramené avant la descente, la base reste en `0031`, révision que l'ancien code ne connaît pas :
    au prochain redémarrage, `entrypoint.sh` échoue et `api` et `worker` ne démarrent plus.
-   Si la descente refuse (deux sociétés partagent déjà un numéro, CA3.5) : ne rien forcer, Emmanuel décide ; la
+   Si la descente refuse (un même numéro apparaît plusieurs fois dans l'une des six colonnes : deux sociétés, ou pour
+   les documents fournisseurs deux fournisseurs d'une même société ; CA3.5) : ne rien forcer, Emmanuel décide ; la
    restauration de la sauvegarde perdrait tout ce qui a été écrit depuis.
 
 ## Hors périmètre
@@ -402,10 +406,12 @@ Au tableau, pas dans ce sujet :
      numéro, par exemple « 0001 » en 2026 puis encore « 0001 » en 2027 ? **Réponse par défaut** : non ; Kerpta
      refusera la seconde saisie du même numéro pour le même fournisseur, ce qui évite de compter deux fois la même
      facture. Deux fournisseurs différents peuvent avoir le même numéro.
-  3. **Retour en arrière limité.** Une fois la modification en ligne, dès que deux sociétés auront chacune leur
-     « FA-2026-0001 », on ne pourra plus revenir à l'ancienne règle (elle l'interdit) sans restaurer la sauvegarde
-     et perdre ce qui a été saisi depuis. **Réponse par défaut** : accepté ; le retour arrière reste possible tant
-     qu'aucune autre société n'a réutilisé un numéro, ce qui est le cas aujourd'hui (une seule société).
+  3. **Retour en arrière limité.** Une fois la modification en ligne, dès qu'un même numéro existera deux fois (deux
+     sociétés avec chacune leur « FA-2026-0001 », ou deux fournisseurs d'une même société qui lui ont chacun envoyé
+     une facture « F-0001 »), on ne pourra plus revenir à l'ancienne règle (elle l'interdit) sans restaurer la
+     sauvegarde et perdre ce qui a été saisi depuis. **Réponse par défaut** : accepté ; le retour arrière reste
+     possible tant qu'aucun numéro n'apparaît deux fois, ce qui est le cas aujourd'hui (une seule société, et aucun
+     écran ne permet encore de saisir un document fournisseur).
 
 ## Écarts entre prévu et livré
 
@@ -435,17 +441,25 @@ fichiers livrés lus en entier). Aucun ne change un critère.
    deux-points du plan) ; en-tête du refus de montée « Migration 0031 refusée : la règle d'unicité par société ne peut
    pas être posée. » (le plan citait les numéros en double) ; « 1 numéros en double » au singulier comme au pluriel.
    Les critères ne fixent pas ces textes.
-5. **Descente refusée au-delà de « deux sociétés »** : D6 et CA3.5 parlent d'un numéro partagé par deux sociétés.
-   La descente refuse dès qu'un même numéro apparaît deux fois dans l'une des six colonnes à unique globale, y compris
-   **dans une seule société entre deux fournisseurs** (`supplier_*.number`, permis par `0031`). C'est la conséquence
-   exacte de « l'ancienne règle ne peut pas être remise » ; le texte de D6 était trop étroit. Non testé pour les
-   fournisseurs.
+5. **Descente refusée au-delà de « deux sociétés »** : D6 parlait d'un numéro partagé par deux sociétés.
+   `_shared_listing_sql` regroupe par la seule colonne, toutes sociétés et tous fournisseurs confondus : la descente
+   refuse dès qu'un même numéro apparaît deux fois dans l'une des six colonnes à unique globale, y compris **dans une
+   seule société entre deux fournisseurs** (`supplier_*.number`, permis par `0031`). C'est la conséquence exacte de
+   « l'ancienne règle ne peut pas être remise » ; D6, le retour arrière de « Déploiement », la question 3, les specs
+   02 et 07 et le tableau ont été élargis en conséquence (correction après revue de `8f5c6c4`). CA3.5 ne teste que
+   le cas de deux sociétés ; le cas des fournisseurs n'est pas testé.
 6. **CA3.8** : les règles R1 sont comparées à une référence déduite (`rules_at_0030` moins la règle retirée), en plus
    de leur relevé ; plus strict que demandé.
 
 Comportements trouvés dans le code et décrits par aucune spec : aucun.
 
 ## Journal
+- 2026-12-15 : correction de la clôture après refus du relecteur sur `8f5c6c4` (analyste, mode 3) : refus de la
+  descente décrit tel que le code le fait (numéro présent plusieurs fois dans une colonne, toutes sociétés et tous
+  fournisseurs confondus, vérifié dans `_shared_listing_sql`) dans D6, « Déploiement » point 4, question 3, écart 5,
+  specs 02 et 07, tableau ; « déduit du code, non essayé » ajouté là où le `git pull` est dit appliquer la migration
+  (Constat, Déploiement point 3, spec 07, `CLAUDE.md`, fiche) ; spec 02 : seuls les noms des règles du serveur n'ont
+  pas été relevés ; CA6.3 : revérification du relecteur notée. Aucun critère d'acceptation changé.
 - 2026-12-15 : clôture (analyste, mode 3) sur `a6a0778` : critères cochés avec leurs preuves, écarts relevés,
   statut « livrée », migration non appliquée au serveur. Specs de référence mises à jour : `docs/Agent/` 00, 01, 02,
   07 (« Services Docker Compose », nouvelle section « Déploiement d'une migration »), 18 ; `docs/Humain/` 02 et 07 ;
