@@ -145,7 +145,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-Aucun.
+- **Numérotation par société** (`docs/usine/numerotation-par-societe/spec.md`, demande d'Emmanuel du 2026-12-13, transmise le 2026-12-15) : migration 0031, règles d'unicité par société. Spec écrite sans validation préalable (à la demande d'Emmanuel). Migration NON appliquée au serveur
 
 ## En attente du propriétaire
 
