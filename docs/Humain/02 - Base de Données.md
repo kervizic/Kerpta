@@ -188,7 +188,7 @@ Décomposition d'un article en composants. Activé uniquement si l'article a `is
 
 Un devis est une proposition commerciale envoyée à un client avant facturation.
 
-- **number** — numéro unique au format DV-2026-0001, généré automatiquement et séquentiel. Ne peut pas être modifié manuellement.
+- **number** : numéro au format DV-2026-0001, généré automatiquement et séquentiel, unique dans la société (une autre société peut avoir le même). Ne peut pas être modifié manuellement. Même règle pour les factures, avoirs, proformas, contrats, pièces jointes et documents de suivi (migration 0031, pas encore appliquée au serveur de test).
 - **document_type** — intitulé choisi pour ce document parmi la liste de l'organisation (ex : "Devis", "Attachement", "BPU"). C'est cet intitulé qui apparaît en titre sur le PDF généré.
 - **show_quantity** — indique si la colonne quantité doit être affichée dans le formulaire et sur le PDF. Activé par défaut. Quand ce champ est désactivé, les totaux par ligne et les totaux globaux sont automatiquement masqués également — sans quantité, les montants n'ont pas de sens et n'apportent rien. C'est le mode typique d'un BPU (Bordereau de Prix Unitaire) : chaque prestation est listée avec sa description et son prix unitaire HT uniquement, sans engagement sur les volumes ni sur le montant total.
 - **status** — état du devis : brouillon, envoyé, accepté, refusé, expiré.
@@ -249,7 +249,7 @@ Document reçu d'un client confirmant une commande, généralement en réponse �
 
 Devis envoyé par un fournisseur en réponse à une demande de prix.
 
-- **number** — référence du fournisseur (pas de numérotation interne Kerpta).
+- **number** : référence du fournisseur (pas de numérotation interne Kerpta). Un même fournisseur ne peut pas avoir deux fois le même numéro dans une société ; deux fournisseurs différents le peuvent.
 - **supplier_reference** — référence du devis chez le fournisseur, pour les échanges avec lui.
 - **status** — état : reçu, accepté, refusé, expiré.
 - **expiry_date** — date limite de validité du devis fournisseur.
@@ -262,7 +262,7 @@ Devis envoyé par un fournisseur en réponse à une demande de prix.
 
 Document envoyé à un fournisseur pour passer commande.
 
-- **number** — référence du fournisseur (pas de numérotation interne Kerpta).
+- **number** : référence du fournisseur (pas de numérotation interne Kerpta). Un même fournisseur ne peut pas avoir deux fois le même numéro dans une société ; deux fournisseurs différents le peuvent.
 - **supplier_quote_id** — lien vers le devis fournisseur retenu, si applicable.
 - **status** — état : brouillon, envoyé, confirmé par le fournisseur, annulé.
 - **expected_delivery_date** — date de livraison attendue.
@@ -273,7 +273,7 @@ Document envoyé à un fournisseur pour passer commande.
 
 Facture reçue d'un fournisseur à la suite d'une commande ou d'une prestation.
 
-- **number** — référence du fournisseur (pas de numérotation interne Kerpta).
+- **number** : référence du fournisseur (pas de numérotation interne Kerpta). Un même fournisseur ne peut pas avoir deux fois le même numéro dans une société ; deux fournisseurs différents le peuvent.
 - **supplier_reference** — le numéro de facture du fournisseur (leur référence propre), indispensable pour les échanges et le rapprochement.
 - **supplier_order_id** — lien vers le bon de commande correspondant, si applicable.
 - **status** — état : reçue, validée (écriture comptable générée), payée, contestée.

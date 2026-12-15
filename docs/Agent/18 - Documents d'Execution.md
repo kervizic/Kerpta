@@ -34,7 +34,7 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | id | UUID PK | |
 | organization_id | UUID FK organizations | Multi-tenant |
 | exec_type | VARCHAR(20) NOT NULL | `order` / `delivery` / `work_report` / `progress` |
-| number | VARCHAR(50) UNIQUE | Auto-genere : BC-YYYY-NNNN, BL-YYYY-NNNN, AT-YYYY-NNNN, SA-YYYY-NNNN |
+| number | VARCHAR(50) NOT NULL | Auto-genere : BC-YYYY-NNNN, BL-YYYY-NNNN, AT-YYYY-NNNN, SA-YYYY-NNNN ; unique par organisation (voir Index), deux organisations peuvent avoir le meme numero |
 | client_id | UUID FK clients | Client concerne |
 | source_quote_id | UUID FK quotes NULL | Devis/BPU d'origine (lien vertical vers l'engagement) |
 | contract_id | UUID FK contracts NULL | Contrat rattache (lien vertical vers l'engagement) |
@@ -59,7 +59,7 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 
 **Index :**
 - `ix_exec_docs_org_type` : (organization_id, exec_type)
-- `ix_exec_docs_org_number` : (organization_id, number) UNIQUE
+- (organization_id, number) UNIQUE : contrainte sans nom de la migration 0030 (`UniqueConstraint` du modele, nom par defaut `execution_documents_organization_id_number_key`) ; gardee par la migration 0031, qui ne cree `idx_execution_document_number` que sur une base ou cette regle manquerait (spec 02, « Numerotation : unicite et verrou »)
 - `ix_exec_docs_source_quote` : (source_quote_id) WHERE NOT NULL
 - `ix_exec_docs_contract` : (contract_id) WHERE NOT NULL
 - `ix_exec_docs_invoice` : (invoice_id) WHERE NOT NULL

@@ -203,7 +203,12 @@ FA, AV, PF (factures, avoirs, proformas), DV (devis), CT (contrats), PJ (pièces
   s'attendent pas, sauf rarement (attente inutile, jamais un numéro faux). Mécanisme : spec 02, « Numérotation :
   unicité et verrou » ;
 - une transaction annulée ne consomme pas de numéro ; l'année est celle du jour où le numéro est attribué
-  (horloge du serveur), pas la date d'émission saisie.
+  (horloge du serveur), pas la date d'émission saisie ;
+- chaque organisation a ses propres séquences : deux organisations peuvent avoir le même numéro (chacune sa
+  `FA-2026-0001`) ; dans une organisation, la base refuse un deuxième document de même numéro, proformas et
+  pièces jointes compris (filet de sécurité, le calcul sous verrou n'en produit pas). Règles en base : spec 02
+  (migration `0031`, **non appliquée au serveur de test au 2026-12-15** : celui-ci refuse encore un numéro
+  déjà pris par une autre organisation).
 
 **Mentions obligatoires (art. L441-9 Code de commerce) :** numéro unique, date émission, date prestation, identité vendeur (SIRET + TVA), identité acheteur, description, quantité, PU HT, taux TVA, total HT/TVA/TTC, échéance, pénalités de retard, indemnité forfaitaire 40€.
 
@@ -243,6 +248,8 @@ Gestion complète du cycle achat en trois étapes.
 
 **Facture fournisseur reçue**
 - Pas de numérotation interne Kerpta (référence propre du fournisseur conservée)
+- Un même fournisseur ne peut pas avoir deux fois le même numéro dans une organisation, pour chaque type de
+  document fournisseur (protection contre la double saisie) ; deux fournisseurs différents le peuvent (spec 02)
 - Statuts : `received → validated → paid / contested`
 - Lié au bon de commande fournisseur (optionnel)
 - Génération automatique des écritures comptables (401xxx Fournisseurs + 6xxxxx Charges + 44566x TVA déductible)

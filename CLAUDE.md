@@ -44,6 +44,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 - Phase beta : git push origin beta -> controles GitHub verts -> deploy manuel sur VPS (`git pull` + `docker compose up -d --build`)
 - Phase prod : git push origin main -> GitHub Actions -> VPS
 - Rebuild selectif : seuls les services modifies sont rebuildes (api, worker, frontend)
+- Migrations : le seul `git pull` sur le VPS applique toute migration nouvelle (`uvicorn --reload` sur `./backend` monte), meme pour un deploiement frontend seul. Une migration ne se deploie que sur autorisation d'Emmanuel, procedure de `docs/Agent/07`, « Deploiement d'une migration ». Au 2026-12-15, `0031` est sur `beta` et non autorisee : pas de `git pull` de `beta` sur le VPS (voir `docs/usine/TABLEAU.md`)
 
 ## Workflow
 

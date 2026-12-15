@@ -1,5 +1,6 @@
 # Numérotation des documents propre à chaque société
-Statut : prête
+Statut : livrée (2026-12-15, `beta` à `a6a0778`) ; **migration `0031` NON appliquée au serveur**, mise en ligne en
+attente de l'autorisation écrite d'Emmanuel (D8)
 
 ## Besoin
 Une société qui facture avec Kerpta doit pouvoir émettre sa facture FA-2026-0001, son devis DV-2026-0001
@@ -175,48 +176,48 @@ Rien ne change à l'écran ni dans le format des numéros.
 ## Critères d'acceptation
 
 **1. Reproduction (test rouge puis vert)**
-- [ ] CA1.1. Sur la base jetable des contrôles, un test crée deux sociétés A et B ; chacune crée et **valide** sa
+- [x] CA1.1. Sur la base jetable des contrôles, un test crée deux sociétés A et B ; chacune crée et **valide** sa
   première facture de l'année, crée son premier devis et son premier contrat de l'année, par les fonctions ou routes
   existantes. Attendu après correction : les six documents sont enregistrés sans erreur ; A et B ont chacune
   `FA-AAAA-0001`, `DV-AAAA-0001`, `CT-AAAA-0001` (AAAA = année du jour) ; chaque document relu en base appartient à
   sa société.
-- [ ] CA1.2. Ce test échoue sur le commit de tests seuls (exécution des contrôles GitHub citée par son numéro), et
+- [x] CA1.2. Ce test échoue sur le commit de tests seuls (exécution des contrôles GitHub citée par son numéro), et
   l'échec est le refus d'unicité de la base pour la société B (pas une erreur d'import, de fixture ou de
   préparation) ; il passe sur le commit de la migration, sans modification entre les deux
   (`git diff <rouge> <final> -- <fichier du test>` vide). Les deux exécutions sont citées dans la note de livraison.
 
 **2. Règle par société, proformas compris**
-- [ ] CA2.1. Pour chaque colonne `invoices.number` (un FA et un AV), `invoices.proforma_number`, `quotes.number`,
+- [x] CA2.1. Pour chaque colonne `invoices.number` (un FA et un AV), `invoices.proforma_number`, `quotes.number`,
   `contracts.reference`, `attachments.reference`, `execution_documents.number` : écrire en base deux documents de
   même numéro dans **la même société** est refusé par la base (erreur d'unicité PostgreSQL), test par colonne.
-- [ ] CA2.2. Pour les mêmes colonnes, le même numéro dans **deux sociétés** est accepté (test).
-- [ ] CA2.3. Dans une même société, deux factures sans `number` sont acceptées, et deux factures sans
+- [x] CA2.2. Pour les mêmes colonnes, le même numéro dans **deux sociétés** est accepté (test).
+- [x] CA2.3. Dans une même société, deux factures sans `number` sont acceptées, et deux factures sans
   `proforma_number` aussi (test).
-- [ ] CA2.4. Documents fournisseurs, pour chacune des trois tables : même numéro, même société, deux fournisseurs :
+- [x] CA2.4. Documents fournisseurs, pour chacune des trois tables : même numéro, même société, deux fournisseurs :
   accepté ; même numéro, même société, même fournisseur : refusé ; même numéro, même fournisseur, deux sociétés :
   accepté (test).
-- [ ] CA2.5. Après la migration, le catalogue de PostgreSQL ne montre plus aucune règle d'unicité (contrainte ou
+- [x] CA2.5. Après la migration, le catalogue de PostgreSQL ne montre plus aucune règle d'unicité (contrainte ou
   index) portant sur la seule colonne `number` de `invoices`, `quotes`, `supplier_quotes`, `supplier_orders`,
   `supplier_invoices`, ni sur la seule colonne `reference` de `contracts`, et montre chacune des neuf règles de D1 et
   D4 **une seule fois** (la montée n'a pas doublé `idx_invoice_number`, `idx_quote_number` ni la contrainte
   d'`execution_documents`) (test qui lit `pg_index` ou `pg_constraint`).
-- [ ] CA2.7. Marque de création : sur la base jetable montée normalement, les six index créés par la montée
+- [x] CA2.7. Marque de création : sur la base jetable montée normalement, les six index créés par la montée
   (`invoices.proforma_number`, `contracts.reference`, `attachments.reference`, trois tables fournisseurs) portent le
   commentaire de marque, et `idx_invoice_number`, `idx_quote_number` et l'index de la contrainte
   d'`execution_documents` n'en portent aucun (test).
-- [ ] CA2.6. Pas de régression de la numérotation : la société B reçoit `FA-AAAA-0001` alors que A en est à
+- [x] CA2.6. Pas de régression de la numérotation : la société B reçoit `FA-AAAA-0001` alors que A en est à
   `FA-AAAA-0003` ; le `PF` et le `DV` suivants de A restent `MAX + 1` de A (test).
 
 **3. Migration réversible, sans toucher aux données**
-- [ ] CA3.1. Une migration Alembic `0031` (`down_revision = "0030"`) a un `upgrade` et un `downgrade`.
-- [ ] CA3.2. Dans les contrôles GitHub, sur la base jetable : montée, descente à `0030`, remontée. Après la
+- [x] CA3.1. Une migration Alembic `0031` (`down_revision = "0030"`) a un `upgrade` et un `downgrade`.
+- [x] CA3.2. Dans les contrôles GitHub, sur la base jetable : montée, descente à `0030`, remontée. Après la
   descente, les règles d'unicité des tables concernées sont celles d'avant la montée (comparées par table et
   colonnes) ; après la remontée, celles de CA2.5. À la fin du test, la base jetable est revenue à la tête, schéma
   complet, pour les tests suivants.
-- [ ] CA3.3. Aucune donnée modifiée ni supprimée : le contenu des tables concernées (nombre de lignes et empreinte de
+- [x] CA3.3. Aucune donnée modifiée ni supprimée : le contenu des tables concernées (nombre de lignes et empreinte de
   toutes les colonnes, ligne par ligne, triées par `id`) est identique avant la montée, après la montée et après la
   descente (test). Le fichier de migration ne contient ni `INSERT`, ni `UPDATE`, ni `DELETE`, ni `TRUNCATE` (lecture).
-- [ ] CA3.4. Base en `0030` avec un doublon dans une société, un cas par colonne nouvellement protégée :
+- [x] CA3.4. Base en `0030` avec un doublon dans une société, un cas par colonne nouvellement protégée :
   `invoices.proforma_number` et `attachments.reference` (doublon posé directement, aucune règle ne l'empêche en
   `0030`) ; `contracts.reference` : en `0030` la règle globale rend ce doublon impossible à créer, le test retire donc
   d'abord cette règle globale (trouvée par sa forme, pas par un nom supposé), pose le doublon, et l'état de référence
@@ -226,55 +227,74 @@ Rien ne change à l'écran ni dans le format des numéros.
   table et colonnes) et les données sont identiques à l'état de référence (test). Les trois tables fournisseurs sont
   dans le même cas que `contracts` (doublon impossible en `0030` sans retirer d'abord la règle globale) : le refus y
   est assuré par le même contrôle, sans test demandé.
-- [ ] CA3.5. Base en `0031` où deux sociétés ont le même `FA-AAAA-0001` : la descente échoue avec un message en
+- [x] CA3.5. Base en `0031` où deux sociétés ont le même `FA-AAAA-0001` : la descente échoue avec un message en
   français qui explique pourquoi (numéro partagé, règle globale impossible) et dit que rien n'a été modifié ; la base
   reste en `0031`, inchangée (test).
-- [ ] CA3.6. La montée retire la règle globale quel que soit son nom : test où le nom de la contrainte globale de
+- [x] CA3.6. La montée retire la règle globale quel que soit son nom : test où le nom de la contrainte globale de
   `invoices.number` est changé avant la montée (par exemple `ALTER TABLE invoices RENAME CONSTRAINT`), et un test où
   elle est remplacée par un simple index unique sans contrainte sur `invoices (number)` : montée réussie, CA2.5
   vérifié.
-- [ ] CA3.8. Règle par société absente avant la montée, recréée : base en `0030` dont on retire
+- [x] CA3.8. Règle par société absente avant la montée, recréée : base en `0030` dont on retire
   `idx_invoice_number` (règles relevées après ce retrait : R1 ; empreinte E). La montée réussit ; `invoices` a
   exactement une règle unique sur `(organization_id, number)`, nommée `idx_invoice_number` et portant la marque de
   création ; deux factures de même `number` dans une même société sont refusées (erreur d'unicité PostgreSQL). La
   descente ramène les règles à R1 (l'index créé par la montée est retiré) ; la remontée redonne CA2.5. Empreinte E à
   chaque étape. Même essai pour `quotes.number` (retrait de `idx_quote_number`) et pour
   `execution_documents.number` (retrait de sa contrainte) (test).
-- [ ] CA3.9. Règle par société équivalente sous un autre nom, gardée : base en `0030` où `idx_quote_number` est
+- [x] CA3.9. Règle par société équivalente sous un autre nom, gardée : base en `0030` où `idx_quote_number` est
   renommé et où `idx_invoice_number` est remplacé par un index unique sur `(number, organization_id)` sous un autre
   nom. La montée réussit ; chacune de ces tables a une seule règle par société (celle d'avant, sous son nom), aucun
   index au nom prévu n'est créé, aucune marque n'est posée sur elles ; après la descente, elles sont toujours là (test).
-- [ ] CA3.10. Nom prévu occupé par une règle d'une autre forme : base en `0030` où `idx_invoice_number` est remplacé
+- [x] CA3.10. Nom prévu occupé par une règle d'une autre forme : base en `0030` où `idx_invoice_number` est remplacé
   par un index unique **partiel** de même nom sur `(organization_id, number)`. La montée échoue avec un message en
   français qui nomme `idx_invoice_number` et dit que rien n'a été modifié ; `alembic_version` vaut `0030`, règles et
   données inchangées (test).
-- [ ] CA3.11. Contrôle de fin : la montée relit le catalogue après ses changements et échoue, sans rien laisser, si
+- [x] CA3.11. Contrôle de fin : la montée relit le catalogue après ses changements et échoue, sans rien laisser, si
   l'une des neuf règles de D1 et D4 manque (lecture du fichier de migration ; le cas n'est pas reproductible par un
   test sans modifier la migration).
-- [ ] CA3.7. Les modèles SQLAlchemy (`invoice.py`, `quote.py`, `contract.py`, `attachment.py`, `purchase.py`) ne
+- [x] CA3.7. Les modèles SQLAlchemy (`invoice.py`, `quote.py`, `contract.py`, `attachment.py`, `purchase.py`) ne
   déclarent plus d'unicité globale sur ces colonnes et déclarent les règles de D1 et D4 (lecture).
 
 **4. Essai sur une base peuplée comme le serveur**
-- [ ] CA4.1. Base en `0030` peuplée comme le serveur de test : une société, 3 factures validées (FA), 4 brouillons
+- [x] CA4.1. Base en `0030` peuplée comme le serveur de test : une société, 3 factures validées (FA), 4 brouillons
   sans FA, 6 proformas, 7 devis, plus un contrat et une pièce jointe. Montée réussie, données identiques (CA3.3), puis
   la société continue sa numérotation : facture suivante `FA-AAAA-0004`, proforma suivant `PF-AAAA-0007`, devis
   suivant `DV-AAAA-0008` (test, exécuté chez GitHub).
-- [ ] CA4.2. Même essai avec deux sociétés en `0030` : B a ses propres documents, dont un proforma de même numéro
+- [x] CA4.2. Même essai avec deux sociétés en `0030` : B a ses propres documents, dont un proforma de même numéro
   qu'un proforma de A (possible avant la migration) ; montée réussie ; B valide ensuite une facture qui reçoit le même
   numéro FA qu'une facture de A, acceptée (test, exécuté chez GitHub).
 
 **5. Rien d'autre ne dépend de l'unicité globale**
-- [ ] CA5.1. L'inventaire de cette spec est revérifié à la clôture sur le diff final : aucune requête de
+- [x] CA5.1. L'inventaire de cette spec est revérifié à la clôture sur le diff final : aucune requête de
   `backend/app/` ne cherche une facture, un avoir, un proforma, un devis, un contrat, une pièce jointe, un document
   d'exécution ou fournisseur par son numéro sans filtre de société (recherches citées dans la note de livraison).
-- [ ] CA5.2. Le point 4 de l'inventaire (copies sur le S3) et les autres relevés hors périmètre sont au tableau.
+- [x] CA5.2. Le point 4 de l'inventaire (copies sur le S3) et les autres relevés hors périmètre sont au tableau.
 
 **6. Contrôles, specs, tableau**
-- [ ] CA6.1. Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta`,
+- [x] CA6.1. Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta`,
   `python3 scripts/ci_status.py` accepté (`usine.py verif`).
-- [ ] CA6.2. Specs de référence à jour à la clôture (liste plus bas). Le tableau porte la ligne
+- [x] CA6.2. Specs de référence à jour à la clôture (liste plus bas). Le tableau porte la ligne
   « migration prête, NON appliquée au serveur », avec la procédure de « Déploiement ».
-- [ ] CA6.3. Aucun fichier de `.github/workflows/` modifié, rien sur `main`, aucun accès au serveur pendant le sujet.
+- [x] CA6.3. Aucun fichier de `.github/workflows/` modifié, rien sur `main`, aucun accès au serveur pendant le sujet.
+  (Déclaré par les notes de livraison et les revues ; non revérifié par l'analyste, sans accès à `git log`.)
+
+### Preuves (clôture du 2026-12-15)
+
+- CA1.1, CA1.2 : `backend/tests/test_numbering_per_organization.py`, commit seul `b65a0a3`, exécution 49577456187
+  rouge (1 échec, 472 passés : refus `invoices_number_key`, `quotes_number_key`, `contracts_reference_key` pour B),
+  vert sans modification sur `27239e6`, exécution 49579817120 (`git diff` vide constaté en revue, non relancé par
+  l'analyste).
+- CA2.1 à CA2.7, CA3.1, CA3.7 : `backend/tests/test_unique_numbers.py` (29 cas, exécution 49579817120).
+- CA3.2 à CA3.6, CA3.8 à CA3.10 : `backend/tests/test_migration_0031.py` (14 cas, exécution 49584359131 sur
+  `d802193`) ; CA3.3 (lecture) et CA3.11 (étape 4 de `upgrade`) lus dans le fichier de migration.
+- CA4.1, CA4.2 : `backend/tests/test_migration_0031_populated.py` (2 cas, exécution 49585935692 sur `a6a0778`).
+- CA5.1 : revérifié par l'analyste sur `a6a0778` dans `backend/app/` : seuls filtres sur un numéro, la recherche des
+  listes (`invoices.py` 230, `quotes.py` 66 et 134, `executions.py` 309, toutes après `organization_id = :org_id`) et
+  le calcul du prochain numéro (`executions.py` 62, par société) ; les autres `number = :number` sont des `SET`
+  (`invoices.py` 714, 757, 771) ; aucun `ON CONFLICT` ni `IntegrityError` sur un numéro (seul `IntegrityError` :
+  `organizations/service.py`, SIRET). Inventaire inchangé.
+- CA6.1 : exécution 49585935692 verte, `usine.py verif` réussie sur `a6a0778` (d'après l'orchestrateur).
+- CA6.2 : specs et tableau mis à jour à la clôture (journal).
 
 ## Déploiement (pour l'exploitant, plus tard, sur autorisation écrite d'Emmanuel)
 
@@ -387,7 +407,53 @@ Au tableau, pas dans ce sujet :
      et perdre ce qui a été saisi depuis. **Réponse par défaut** : accepté ; le retour arrière reste possible tant
      qu'aucune autre société n'a réutilisé un numéro, ce qui est le cas aujourd'hui (une seule société).
 
+## Écarts entre prévu et livré
+
+Constatés à la clôture sur les fichiers de `a6a0778` (diff complet non lu par `git`, l'analyste n'y a pas accès :
+fichiers livrés lus en entier). Aucun ne change un critère.
+
+1. **CA4.1, bon de commande ajouté au peuplement** : la base peuplée contient aussi un `BC-AAAA-0001` posé par SQL
+   (`test_migration_0031_populated.py`), non demandé par CA4.1 ni par le plan. Il ajoute `execution_documents` à
+   l'empreinte comparée ; aucun critère n'en dépend. Gardé.
+2. **Démontage de `migration_sandbox` différent du plan.** Prévu : retour en arrière, vidage, `upgrade head`, et si
+   échec reconstruction complète **puis échec signalé**. Livré (`numbering_support.py`) : la fixture relève au début
+   l'état du schéma (version Alembic et chaque index unique des huit tables, avec son nom et son commentaire) ;
+   au démontage, vidage, puis `upgrade head` si l'état diffère, puis reconstruction complète (`build_schema`) s'il
+   diffère encore, puis assertion que l'état est celui du début. Plus strict sur le critère (noms et marques
+   comparés, pas seulement le succès d'`upgrade head`) ; **moins strict sur le signal** : un essai qui laisse la base
+   abîmée, réparée par la reconstruction, passe sans échec (seul un échec de la reconstruction est signalé). Le test
+   témoin final de `test_migration_0031.py` reste en place.
+3. **Noms et formes des aides de test** : `numbering_support.py` contient, en plus du plan, `unique_indexes` (règles
+   avec nom et commentaire), `rules_at_0030` (règles attendues après descente, déduites de la tête selon D2 : c'est la
+   référence indépendante demandée par la revue de `5face2c`), `insert_document`, `insert_supplier_doc`,
+   `migration_module` (lit `CREATED_MARK` dans la migration), `DOCUMENT_SQL`, et ses propres listes `GLOBAL_RULES`,
+   `KEPT_RULES`, `CREATED_RULES`, `PER_ORG_RULES` (réécrites, non importées de la migration) ; `Sandbox.migrate`
+   (Alembic qui doit réussir) s'ajoute à `Sandbox.alembic`. `conftest.py` expose en plus `truncate_tables` (corps du
+   vidage de la fixture `db`, extrait pour la fixture). Dans la migration, `_created_by_0031` rend les seuls noms
+   d'index (le plan prévoyait des couples table, index) et une aide `_shared_listing_sql` sert à la descente.
+4. **Textes de la migration** : marque `kerpta-0031 index cree par la migration 0031, retire par sa descente` (sans le
+   deux-points du plan) ; en-tête du refus de montée « Migration 0031 refusée : la règle d'unicité par société ne peut
+   pas être posée. » (le plan citait les numéros en double) ; « 1 numéros en double » au singulier comme au pluriel.
+   Les critères ne fixent pas ces textes.
+5. **Descente refusée au-delà de « deux sociétés »** : D6 et CA3.5 parlent d'un numéro partagé par deux sociétés.
+   La descente refuse dès qu'un même numéro apparaît deux fois dans l'une des six colonnes à unique globale, y compris
+   **dans une seule société entre deux fournisseurs** (`supplier_*.number`, permis par `0031`). C'est la conséquence
+   exacte de « l'ancienne règle ne peut pas être remise » ; le texte de D6 était trop étroit. Non testé pour les
+   fournisseurs.
+6. **CA3.8** : les règles R1 sont comparées à une référence déduite (`rules_at_0030` moins la règle retirée), en plus
+   de leur relevé ; plus strict que demandé.
+
+Comportements trouvés dans le code et décrits par aucune spec : aucun.
+
 ## Journal
+- 2026-12-15 : clôture (analyste, mode 3) sur `a6a0778` : critères cochés avec leurs preuves, écarts relevés,
+  statut « livrée », migration non appliquée au serveur. Specs de référence mises à jour : `docs/Agent/` 00, 01, 02,
+  07 (« Services Docker Compose », nouvelle section « Déploiement d'une migration »), 18 ; `docs/Humain/` 02 et 07 ;
+  `CLAUDE.md` (une ligne : le `git pull` applique les migrations) ; fiche sections 4, 6, 7, 8 ; tableau (carte en
+  « Fait » avec avertissement, procédure et retour arrière ; autorisation et Q1 à Q3 en « En attente du
+  propriétaire » ; relevés en « À faire » ; carte « Numérotation : contraintes d'unicité en base » retirée, réglée).
+  Ajout à la procédure de retour arrière (spec 07, tableau) : ne pas redémarrer `api` ni `worker` entre la descente
+  et le retour du code (déduction de l'analyste, non essayée).
 - 2026-12-15 : création (analyste, mode 1), d'après la demande d'Emmanuel du 2026-12-13 transmise le 2026-12-15
   (avancer sans validation préalable de la spec ; principe de la modification de la base accepté, mise en ligne à
   redemander). Inventaire lu dans le dépôt à `43af62e` ; base du serveur non relue.

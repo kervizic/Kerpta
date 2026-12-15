@@ -291,7 +291,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | id | UUID PK | |
 | organization_id | UUID FK | |
 | client_id | UUID FK clients | |
-| number | VARCHAR(50) | DV-YYYY-NNNN ; unique par organisation, et aussi unique toutes organisations confondues (voir « Numérotation : unicité et verrou ») |
+| number | VARCHAR(50) | DV-YYYY-NNNN ; unique par organisation (`idx_quote_number`) ; deux organisations peuvent avoir le même numéro (voir « Numérotation : unicité et verrou ») |
 | document_type | VARCHAR(100) DEFAULT 'Devis' | intitulé choisi parmi organizations.quote_document_types (Devis, BPU, Attachement…) |
 | show_quantity | BOOLEAN DEFAULT true | false = quantité masquée + totaux masqués (BPU) |
 | contract_id | UUID FK contracts | nullable — contrat parent auquel ce devis/attachement/avenant est rattaché |
@@ -347,8 +347,8 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | execution_document_id | UUID FK execution_documents ON DELETE SET NULL | nullable ; document d'exécution source, posé par « Facturer » (`invoice_execution`) ; remplace `situation_id`, supprimée en 0030. Rendu en lecture avec le type et le numéro du document, filtré sur l'organisation de la facture (spec 18, « Source d'une facture, en lecture ») |
 | is_situation | BOOLEAN DEFAULT false | true = facture de situation (avancement) |
 | situation_number | INTEGER | nullable — numéro de situation (1, 2, 3…) relatif au contrat |
-| number | VARCHAR(50) | nullable ; FA-YYYY-NNNN (facture) ou AV-YYYY-NNNN (avoir), attribué à la validation ; unique par organisation, et aussi unique toutes organisations confondues (voir « Numérotation : unicité et verrou ») |
-| proforma_number | VARCHAR(50) | nullable ; PF-YYYY-NNNN, attribué à la création du brouillon ; aucune contrainte d'unicité |
+| number | VARCHAR(50) | nullable ; FA-YYYY-NNNN (facture) ou AV-YYYY-NNNN (avoir), attribué à la validation ; unique par organisation (`idx_invoice_number`), plusieurs brouillons sans numéro permis ; deux organisations peuvent avoir le même numéro (voir « Numérotation : unicité et verrou ») |
+| proforma_number | VARCHAR(50) | nullable ; PF-YYYY-NNNN, attribué à la création du brouillon ; unique par organisation (`idx_invoice_proforma_number`, 0031), plusieurs factures sans numéro proforma permises |
 | is_credit_note | BOOLEAN DEFAULT false | avoir |
 | credit_note_for | UUID FK invoices | nullable |
 | status | ENUM | draft/validated/sent/partial/paid/overdue/cancelled ; en base `String(20)` sans contrainte CHECK. Valeurs écrites par l'application : draft/validated/sent/paid/cancelled ; `partial` et `overdue` ne sont jamais écrits, ils sont calculés à la lecture (statut affiché, `services/display_status.py`, règle en spec 01, Factures) |
@@ -434,7 +434,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | id | UUID PK | |
 | organization_id | UUID FK | |
 | supplier_id | UUID FK suppliers | |
-| number | VARCHAR(50) UNIQUE | référence du fournisseur (pas de préfixe interne Kerpta) |
+| number | VARCHAR(50) | référence du fournisseur (pas de préfixe interne Kerpta) ; unique par `(organization_id, supplier_id, number)` (`idx_supplier_quote_number`, 0031) |
 | supplier_reference | VARCHAR(255) | référence du devis chez le fournisseur |
 | status | ENUM | received/accepted/refused/expired |
 | issue_date | DATE | |
@@ -468,7 +468,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | organization_id | UUID FK | |
 | supplier_id | UUID FK suppliers | |
 | supplier_quote_id | UUID FK supplier_quotes | nullable |
-| number | VARCHAR(50) UNIQUE | référence du fournisseur (pas de préfixe interne Kerpta) |
+| number | VARCHAR(50) | référence du fournisseur (pas de préfixe interne Kerpta) ; unique par `(organization_id, supplier_id, number)` (`idx_supplier_order_number`, 0031) |
 | status | ENUM | draft/sent/confirmed/cancelled |
 | issue_date | DATE | |
 | expected_delivery_date | DATE | nullable |
@@ -502,7 +502,7 @@ Contrainte UNIQUE : `(product_id, client_id, variant_index)`
 | organization_id | UUID FK | |
 | supplier_id | UUID FK suppliers | |
 | supplier_order_id | UUID FK supplier_orders | nullable |
-| number | VARCHAR(50) UNIQUE | référence du fournisseur (pas de préfixe interne Kerpta) |
+| number | VARCHAR(50) | référence du fournisseur (pas de préfixe interne Kerpta) ; unique par `(organization_id, supplier_id, number)` (`idx_supplier_invoice_number`, 0031) |
 | supplier_reference | VARCHAR(255) | numéro de facture du fournisseur |
 | status | ENUM | received/validated/paid/contested |
 | issue_date | DATE | |
@@ -782,7 +782,7 @@ Demande de signature DocuSeal — table centrale polymorphique, partagée par to
 | organization_id | UUID FK organizations | |
 | client_id | UUID FK clients | nullable |
 | supplier_id | UUID FK suppliers | nullable |
-| reference | VARCHAR(50) | CT-YYYY-NNNN ; unique toutes organisations confondues, sans contrainte par organisation (voir « Numérotation : unicité et verrou ») |
+| reference | VARCHAR(50) | CT-YYYY-NNNN ; unique par organisation (`idx_contract_reference`, 0031) ; deux organisations peuvent avoir le même numéro (voir « Numérotation : unicité et verrou ») |
 | title | VARCHAR(255) | intitulé libre du contrat |
 | type | ENUM | client/supplier/employment/nda/other |
 | status | ENUM | draft/active/awaiting_signature/signed/terminated/expired |
@@ -1163,7 +1163,8 @@ CREATE INDEX idx_memberships_user      ON organization_memberships(user_id);
 CREATE INDEX idx_memberships_org       ON organization_memberships(organization_id);
 CREATE UNIQUE INDEX idx_invoice_number ON invoices(organization_id, number);
 CREATE UNIQUE INDEX idx_quote_number   ON quotes(organization_id, number);
--- Voir aussi « Numérotation : unicité et verrou » ci-dessous (uniques globales créées par 0001)
+-- Numéros : règles par organisation complétées et uniques globales retirées par 0031,
+-- voir « Numérotation : unicité et verrou » ci-dessous
 -- Signature électronique
 CREATE INDEX idx_signature_requests_doc     ON signature_requests(document_type, document_id);
 CREATE INDEX idx_signature_requests_org     ON signature_requests(organization_id, status);
@@ -1238,21 +1239,57 @@ numérotation ne peut se confondre avec `SETUP_LOCK_KEY = 2**31` de l'assistant 
 Vérifié par `backend/tests/test_numbering.py` (clés, verrous lus dans `pg_locks`) et
 `backend/tests/test_numbering_concurrency.py` (deux processus du système avec deux `PYTHONHASHSEED`).
 
-**Contraintes d'unicité en base** (d'après les migrations du dépôt ; base du serveur non lue) :
+**Règles d'unicité en base** (migration `0031`, `20261215_0031_unique_numbers_per_org.py` ; spec de travail
+`docs/usine/numerotation-par-societe/spec.md`). Chaque organisation a ses propres numéros : deux organisations
+peuvent avoir le même `FA-2026-0001`, une même organisation ne peut pas enregistrer deux fois le même numéro
+dans la même colonne. Le numéro contenant le préfixe et l'année, « unique par organisation et par numéro » vaut
+« unique par organisation, par type et par année ». Aucune règle d'unicité ne porte sur un numéro seul, toutes
+organisations confondues. Les valeurs vides restent permises en nombre quelconque (pas de `NULLS NOT DISTINCT`).
 
-| Séquence | Colonne | Contrainte |
+| Séquence | Colonne | Règle (index unique) |
 |---|---|---|
-| FA, AV | `invoices.number` | unique par `(organization_id, number)` (`idx_invoice_number`) et unique sur `number` seul, toutes organisations confondues (0001) |
-| PF | `invoices.proforma_number` | aucune |
-| DV | `quotes.number` | unique par `(organization_id, number)` (`idx_quote_number`) et unique sur `number` seul (0001) |
-| CT | `contracts.reference` | unique sur `reference` seul, sans contrainte par organisation (0001) |
-| BC, BL, AT, SA | `execution_documents.number` | unique par `(organization_id, number)` (0030) |
-| PJ | `attachments.reference` | aucune (0012) |
+| FA, AV | `invoices.number` | `(organization_id, number)`, `idx_invoice_number` (0001) |
+| PF | `invoices.proforma_number` | `(organization_id, proforma_number)`, `idx_invoice_proforma_number` (0031) |
+| DV | `quotes.number` | `(organization_id, number)`, `idx_quote_number` (0001) |
+| CT | `contracts.reference` | `(organization_id, reference)`, `idx_contract_reference` (0031) |
+| PJ | `attachments.reference` | `(organization_id, reference)`, `idx_attachment_reference` (0031) |
+| BC, BL, AT, SA | `execution_documents.number` | `(organization_id, number)`, contrainte sans nom de 0030 (`execution_documents_organization_id_number_key` par défaut) |
+| Devis fournisseur | `supplier_quotes.number` | `(organization_id, supplier_id, number)`, `idx_supplier_quote_number` (0031) |
+| Commande fournisseur | `supplier_orders.number` | `(organization_id, supplier_id, number)`, `idx_supplier_order_number` (0031) |
+| Facture fournisseur | `supplier_invoices.number` | `(organization_id, supplier_id, number)`, `idx_supplier_invoice_number` (0031) |
 
-Les uniques globales sur `invoices.number`, `quotes.number` et `contracts.reference` empêchent une
-organisation d'enregistrer un numéro déjà pris par une autre (par exemple deux `FA-2026-0001`) ; leur
-remplacement par des uniques par organisation, et l'ajout d'uniques sur PF et PJ, attendent une décision
-d'Emmanuel (tableau de l'usine).
+Documents fournisseurs : le numéro est celui du fournisseur ; deux fournisseurs d'une même organisation
+peuvent avoir le même numéro, un même fournisseur ne peut pas l'avoir deux fois dans le même type de document
+(protection contre la double saisie). Aucun code n'écrit encore dans ces tables.
+
+**Comportement de la migration `0031`** (sans aucune écriture de données) :
+- Montée, dans la transaction unique d'Alembic : refus avant tout changement s'il existe un doublon par
+  organisation (par fournisseur pour les tables fournisseurs) sur l'une des neuf colonnes, ou si un nom prévu
+  est déjà pris par un objet qui n'est pas la règle attendue (message en français : table, colonne, nombre,
+  exemple par identifiants, requête de liste, « Rien n'a été modifié : la base est restée en 0030. ») ; retrait
+  des uniques globales trouvées par leur définition dans `pg_index` (contrainte ou simple index, quel que soit
+  leur nom) ; pour chacune des neuf règles ci-dessus, une règle équivalente existante (unique, valide, non
+  partielle, sans expression, mêmes colonnes clés dans n'importe quel ordre) est gardée telle quelle sous son
+  nom, sinon l'index est créé sous le nom du tableau et marqué du commentaire d'index
+  `kerpta-0031 index cree par la migration 0031, retire par sa descente` ; contrôle de fin : si l'une des neuf
+  manque, la montée échoue et ne laisse rien.
+- Sur une base construite par les migrations du dépôt, `idx_invoice_number`, `idx_quote_number` et la
+  contrainte d'`execution_documents` existent déjà : gardées, sans marque ; les six autres sont créées et marquées.
+- Descente : refus, sans rien changer, si un même numéro existe dans deux organisations sur l'une des six
+  colonnes à unique globale (l'ancienne règle ne peut plus être remise) ; retrait des seuls index qui portent
+  la marque ; remise des uniques globales sous les noms `<table>_<colonne>_key` sur `invoices.number`,
+  `quotes.number`, `contracts.reference`, `supplier_quotes.number`, `supplier_orders.number`,
+  `supplier_invoices.number`.
+- Vérifié sur la base jetable des contrôles par `backend/tests/test_numbering_per_organization.py`,
+  `test_unique_numbers.py`, `test_migration_0031.py` et `test_migration_0031_populated.py`.
+- **Serveur de test : `0031` non appliquée** (2026-12-15). Ses règles réelles n'ont pas été relues ; elles
+  restent celles de `0030` (uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les
+  trois `number` fournisseurs, aucune règle sur PF et PJ). Mise en ligne sur autorisation d'Emmanuel, procédure
+  dans spec 07 et au tableau de l'usine.
+
+**Copies des PDF sur le stockage** : leur chemin (SIREN de l'organisation, dossier du client, numéro) ne
+contient pas l'identifiant de l'organisation ; deux organisations sans SIREN ou de même SIREN, qui facturent un
+client de même nom et de même SIREN, écriraient leur copie au même endroit. Non corrigé (tableau de l'usine).
 
 **Limites connues** (au tableau) : au-delà de `9999` dans une séquence, le calcul ne relit que les 4 derniers
 caractères et redonne `10000` ; l'année vient de l'horloge du serveur au moment de l'attribution, pas de la

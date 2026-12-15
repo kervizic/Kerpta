@@ -1,7 +1,8 @@
 # Contexte - Ce qui a été implémenté
 
 Fichier de référence pour les sessions de développement. Liste tirée du code (branche `beta`,
-2026-12-10, Alembic `0030`) et de la base du VPS. Les intentions non codées sont dans la
+2026-12-10, Alembic `0030` ; tête du dépôt `0031` depuis le 2026-12-15, **non appliquée au serveur**, qui
+reste en `0030`) et de la base du VPS. Les intentions non codées sont dans la
 roadmap (`08 - Roadmap.md`), pas ici.
 
 ---
@@ -85,6 +86,12 @@ Modèles SQLAlchemy (`backend/app/models/`) :
 - Supprimées par la migration `0030` : `orders`, `order_lines`, `order_types`, `order_quotes`,
   `order_invoices`, `situations`, `situation_lines`, et la colonne `invoices.situation_id`
   (remplacée par `invoices.execution_document_id`).
+- Migration `0031` (dépôt seulement, non appliquée au serveur) : numéros uniques par organisation. Les
+  uniques globales sur `invoices.number`, `quotes.number`, `contracts.reference` et les trois `number`
+  fournisseurs sont retirées ; chaque colonne de numéro (FA/AV, PF, DV, CT, PJ, BC/BL/AT/SA) est unique par
+  `(organization_id, numéro)`, les numéros fournisseurs par `(organization_id, supplier_id, number)`. Détail :
+  spec 02, « Numérotation : unicité et verrou ». Tant qu'elle n'est pas appliquée, le serveur garde les règles
+  de `0030` : une deuxième société y serait bloquée à sa première facture, son premier devis et son premier contrat.
 
 ### Références restantes à des tables supprimées (bugs connus)
 
