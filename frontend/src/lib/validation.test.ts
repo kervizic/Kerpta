@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from 'vitest'
 import casesJson from './globalDiscount.cases.json?raw'
+import progressCasesJson from './progressDiscount.cases.json?raw'
+import { emptyProgressLine } from './executions'
 import { calcTotals, type GlobalDiscountType, type MoneyLine } from './money'
 import {
   capitalError,
@@ -315,5 +317,50 @@ describe('progressLineErrors', () => {
   it('test_situation_correcte_sans_erreur', () => {
     expect(progressLineErrors([])).toEqual({})
     expect(progressLineErrors([{ key: 'a', current_pct: '50', previous_pct: '50.00' }])).toEqual({})
+  })
+})
+
+// Remise en montant sur les situations (docs/usine/remise-situations/spec.md, regle 5, CA4.3) :
+// refus de la ligne Remise sous son champ, lignes et messages lus dans progressDiscount.cases.json.
+interface ProgressScreenLine {
+  quote: string
+  is_discount: boolean
+  vat_rate: string
+  total_contract: string
+  previous_pct: string
+  current_pct: string
+  previously_invoiced: string
+}
+const PROGRESS = JSON.parse(progressCasesJson) as {
+  refusals: { id: string; screen: { lines: ProgressScreenLine[]; errors: Record<string, string> } }[]
+  screen_c13: { lines: ProgressScreenLine[] }
+}
+
+function screenLines(lines: readonly ProgressScreenLine[]) {
+  return lines.map((l, i) => ({
+    ...emptyProgressLine(),
+    key: `k${i}`,
+    total_contract: l.total_contract,
+    current_pct: l.current_pct,
+    previous_pct: l.previous_pct,
+    previously_invoiced: l.previously_invoiced,
+    vat_rate: l.vat_rate,
+    source_line_id: l.is_discount ? `remise-${l.quote}-${l.vat_rate}` : `ligne-${i}`,
+    source_quote_id: l.quote,
+    is_discount: l.is_discount,
+    pct_edited: true,
+  }))
+}
+
+describe('progressLineErrors - ligne Remise (remise-situations, CA4.3)', () => {
+  for (const c of PROGRESS.refusals) {
+    it(`test_${c.id}_message_sous_le_champ_de_la_remise`, () => {
+      const expected = Object.fromEntries(Object.entries(c.screen.errors).map(([rank, message]) => [`k${rank}`, message]))
+      expect(progressLineErrors(screenLines(c.screen.lines))).toEqual(expected)
+    })
+  }
+
+  it('test_c13_remise_d_un_devis_sans_ligne_laissee_a_son_precedent_sans_message', () => {
+    expect(progressLineErrors(screenLines(PROGRESS.screen_c13.lines))).toEqual({})
   })
 })

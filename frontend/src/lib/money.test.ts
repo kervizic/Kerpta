@@ -8,6 +8,8 @@
 
 import { describe, expect, it } from 'vitest'
 import casesJson from './globalDiscount.cases.json?raw'
+import progressCasesJson from './progressDiscount.cases.json?raw'
+import { emptyProgressLine, type ProgressFormLine } from './executions'
 import {
   VAT_RATES,
   calcLineHT,
@@ -19,6 +21,7 @@ import {
   formatAmount,
   formatEuro,
   formatRate,
+  progressDiscountDefault,
   toAmount,
   toCents,
   unitPriceFromTTC,
@@ -516,5 +519,93 @@ describe('money - formatage fr-FR', () => {
     expect(formatAmount(1234.5).replace(/\s/g, ' ')).toBe('1 234,50')
     expect(formatRate(5.5)).toBe('5,5 %')
     expect(formatRate(20)).toBe('20 %')
+  })
+})
+
+// Remise en montant sur les situations (docs/usine/remise-situations/spec.md) : valeurs
+// ecrites une seule fois dans progressDiscount.cases.json, lues aussi par les tests du
+// backend (progress_discount_support.py).
+interface ProgressCaseLine {
+  quote: string
+  is_discount: boolean
+  vat_rate: string
+  total_contract: string
+  previous_pct: string
+  current_pct: string
+  previously_invoiced: string
+  to_invoice: string
+}
+interface ProgressCaseStep {
+  defaults: string[]
+  lines: ProgressCaseLine[]
+  totals: string[]
+  rates: Record<string, string[]>
+}
+const PROGRESS = JSON.parse(progressCasesJson) as {
+  scenarios: Record<string, { steps: ProgressCaseStep[] }>
+  brouillon_c7: { created: ProgressCaseStep; patches: ProgressCaseStep[] }
+  screen_c13: { lines: ProgressCaseLine[]; defaults: string[] }
+}
+
+/** Lignes du formulaire d'une situation (lignes du marche puis lignes Remise), cle = k<rang>. */
+function progressForm(lines: readonly ProgressCaseLine[]): ProgressFormLine[] {
+  return lines.map((l, i) => ({
+    ...emptyProgressLine(),
+    key: `k${i}`,
+    total_contract: l.total_contract,
+    current_pct: l.current_pct,
+    previous_pct: l.previous_pct,
+    previously_invoiced: l.previously_invoiced,
+    vat_rate: l.vat_rate,
+    source_line_id: l.is_discount ? `remise-${l.quote}-${l.vat_rate}` : `ligne-${i}`,
+    source_quote_id: l.quote,
+    is_discount: l.is_discount,
+    pct_edited: false,
+  }))
+}
+
+// CA4.1 : lignes telles que le serveur les renvoie, a facturer, totaux et ventilation du backend.
+describe('money - situations a ligne Remise egales au backend (remise-situations, CA4.1)', () => {
+  for (const id of ['E1', 'E2', 'C6']) {
+    it(`test_${id}_a_facturer_totaux_et_ventilation`, () => {
+      for (const step of PROGRESS.scenarios[id].steps) {
+        const lines = step.lines.map(({ total_contract, current_pct, previously_invoiced, vat_rate }) => ({
+          total_contract,
+          current_pct,
+          previously_invoiced,
+          vat_rate,
+        }))
+        expect(lines.map((l) => calcProgressLine(l).amount)).toEqual(step.lines.map((l) => Number(l.to_invoice)))
+        const [subtotalHT, totalVAT, totalTTC] = step.totals.map(Number)
+        const vatByRate = Object.fromEntries(
+          Object.entries(step.rates).map(([rate, [base, vat]]) => [rate, { base: Number(base), vat: Number(vat) }]),
+        )
+        expect(calcProgressTotals(lines)).toEqual({ subtotalHT, totalVAT, totalTTC, discountAmount: 0, vatByRate })
+      }
+    })
+  }
+})
+
+// CA4.2 : pourcentage par defaut de chaque ligne Remise (regle 3), celui que le backend enregistre.
+describe('money - pourcentage par defaut de la remise (remise-situations, CA4.2)', () => {
+  const defaults = (lines: readonly ProgressCaseLine[]) => {
+    const form = progressForm(lines)
+    return form.filter((l) => l.is_discount).map((remise) => Number(progressDiscountDefault(remise, form)))
+  }
+
+  for (const id of ['E1', 'E2', 'C1', 'C2', 'C6', 'C10']) {
+    it(`test_${id}_defaut_de_chaque_situation`, () => {
+      for (const step of PROGRESS.scenarios[id].steps) expect(defaults(step.lines)).toEqual(step.defaults.map(Number))
+    })
+  }
+
+  it('test_c7_brouillon_modifie', () => {
+    for (const step of [PROGRESS.brouillon_c7.created, ...PROGRESS.brouillon_c7.patches]) {
+      expect(defaults(step.lines)).toEqual(step.defaults.map(Number))
+    }
+  })
+
+  it('test_c13_devis_sans_ligne_dans_la_situation_garde_son_precedent', () => {
+    expect(defaults(PROGRESS.screen_c13.lines)).toEqual(PROGRESS.screen_c13.defaults.map(Number))
   })
 })

@@ -257,17 +257,31 @@ async def test_situation_a_remise_fixe_refusee_a_la_creation(main_client, db, di
     assert await _state(db) == before
 
 
+def _progress_view(document: dict) -> tuple:
+    """Remise du document et lignes (marque Remise, montant du marché, taux) d'une situation relue par GET."""
+    return (
+        document["discount_type"],
+        D(str(document["discount_value"])),
+        [(ln.get("is_discount") is True, D(str(ln["total_contract"])), D(str(ln["vat_rate"]))) for ln in document["lines"]],
+    )
+
+
+# Remise du devis en montant : portée par une ligne Remise, plus par le document
+# (docs/usine/remise-situations/spec.md, CA1.2, règle 2 ; remplace D5 de remise-globale)
+FIXED_20_AS_LINE = ("none", D("0"), [(False, D("1000.00"), D("20")), (True, D("-20.00"), D("20"))])
+
+
 @pytest.mark.asyncio
-async def test_situation_a_remise_fixe_refusee_depuis_un_devis(main_client, db, discount_org):
+async def test_situation_depuis_un_devis_a_remise_fixe_creee_avec_une_ligne_remise(main_client, db, discount_org):
     quote_id = await _fixed_quote(main_client, discount_org)
-    before = await _state(db)
 
     response = await main_client.post(
         f"{EXECUTIONS}/from-quote/{quote_id}", json={"exec_type": "progress"}, headers=discount_org["headers"]
     )
 
-    assert _refusal(response) == (422, FIXED_ON_PROGRESS)
-    assert await _state(db) == before
+    assert response.status_code == 201, response.text
+    document = await call(main_client, discount_org, "GET", f"{EXECUTIONS}/{response.json()['id']}")
+    assert _progress_view(document) == FIXED_20_AS_LINE
 
 
 @pytest.mark.asyncio
@@ -305,7 +319,7 @@ async def test_situation_a_remise_fixe_refusee_a_la_facturation_message_priorita
 
 
 @pytest.mark.asyncio
-async def test_acceptation_d_un_devis_a_remise_fixe_en_situation_refusee_et_annulee(main_client, db, discount_org):
+async def test_acceptation_d_un_devis_a_remise_fixe_en_situation_reussie(main_client, db, discount_org):
     from app.services.quotes import accept_quote
 
     contract_id = str(uuid4())
@@ -319,16 +333,21 @@ async def test_acceptation_d_un_devis_a_remise_fixe_en_situation_refusee_et_annu
     await db.commit()
     quote_id = await _fixed_quote(main_client, discount_org, contract_id=contract_id)
     await call(main_client, discount_org, "POST", f"{QUOTES}/{quote_id}/send")
-    before = await _state(db)
 
-    with pytest.raises(HTTPException) as refused:
+    try:
         await accept_quote(UUID(discount_org["org_id"]), quote_id, db, exec_type="progress")
-    await db.rollback()  # ce que fait get_db pour toute route
+    except HTTPException as refused:  # avant : 422, remise en montant refusée sur une situation
+        await db.rollback()
+        pytest.fail(f"acceptation refusée : {refused.status_code} {refused.detail}")
 
-    assert (refused.value.status_code, refused.value.detail) == (422, FIXED_ON_PROGRESS)
-    assert await rows(db, "SELECT status, accepted_at FROM quotes WHERE id = :id", {"id": quote_id}) == [("sent", None)]
-    assert await rows(db, "SELECT total_budget FROM contracts WHERE id = :id", {"id": contract_id}) == [(D("5000.00"),)]
-    assert await _state(db) == before
+    [(status, accepted_at)] = await rows(db, "SELECT status, accepted_at FROM quotes WHERE id = :id", {"id": quote_id})
+    assert (status, accepted_at is not None) == ("accepted", True)
+    situations = await rows(
+        db, "SELECT id::text FROM execution_documents WHERE exec_type = 'progress' AND source_quote_id = :id", {"id": quote_id}
+    )
+    assert len(situations) == 1
+    document = await call(main_client, discount_org, "GET", f"{EXECUTIONS}/{situations[0][0]}")
+    assert _progress_view(document) == FIXED_20_AS_LINE
 
 
 # ── CA4.6 : remise et facturation par origine ───────────────────────────────

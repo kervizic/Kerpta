@@ -12,6 +12,7 @@ import {
   executionToForm,
   executionTotals,
   isExecutionEditable,
+  withDiscountDefaults,
   type ExecutionDetail,
 } from './executions'
 import { progressLineErrors } from './validation'
@@ -164,5 +165,59 @@ describe('suivi - remise et totaux', () => {
     const { totals, discount } = executionTotals(form, undefined, false)
     expect(discount.type).toBe('none')
     expect(totals).toMatchObject({ subtotalHT: 100, totalVAT: 20, totalTTC: 120, discountAmount: 0 })
+  })
+})
+
+// Lignes Remise d'une situation (docs/usine/remise-situations/spec.md, regles 2 et 3, CA4.2, CA4.3) :
+// marche E1, deuxieme situation (lignes du marche de 30 a 70 %, Remise precedente a 30 %).
+describe('suivi - lignes Remise d une situation', () => {
+  const progressDetail = (remisePct: string) =>
+    detail({
+      exec_type: 'progress',
+      lines: [
+        {
+          id: 'l1', position: 0, description: 'Gros œuvre', unit_price: '0', vat_rate: '20', total_contract: '10000.00',
+          previous_pct: '30', current_pct: '70', previously_invoiced: '3000.00', source_line_id: 'ql1', source_quote_id: 'q1',
+          is_discount: false,
+        },
+        {
+          id: 'l2', position: 1, description: 'Remise', unit_price: '0', vat_rate: '20', total_contract: '-500.00',
+          previous_pct: '30', current_pct: remisePct, previously_invoiced: '-150.00', source_line_id: 'rk1', source_quote_id: 'q1',
+          is_discount: true,
+        },
+      ],
+    })
+
+  it('test_remise_relue_egale_au_defaut_traitee_comme_non_saisie', () => {
+    const [line, remise] = executionToForm(progressDetail('70')).progressLines
+    expect(line).toMatchObject({ is_discount: false, pct_edited: false })
+    expect(remise).toMatchObject({ is_discount: true, pct_edited: false, current_pct: '70' })
+    expect(executionToForm(progressDetail('100')).progressLines[1]).toMatchObject({ is_discount: true, pct_edited: true })
+  })
+
+  it('test_remise_non_saisie_suit_les_autres_lignes', () => {
+    const before = executionToForm(progressDetail('70')).progressLines
+    const after = withDiscountDefaults(before, before.map((l) => (l.is_discount ? l : { ...l, current_pct: '80' })))
+    expect(after[0].current_pct).toBe('80')
+    expect(Number(after[1].current_pct)).toBe(80)
+    expect(after[1].pct_edited).toBe(false)
+  })
+
+  it('test_remise_saisie_ne_suit_plus_les_autres_lignes', () => {
+    const before = executionToForm(progressDetail('70')).progressLines
+    const typed = withDiscountDefaults(before, before.map((l) => (l.is_discount ? { ...l, current_pct: '100' } : l)))
+    expect(typed[1]).toMatchObject({ current_pct: '100', pct_edited: true })
+    const moved = withDiscountDefaults(typed, typed.map((l) => (l.is_discount ? l : { ...l, current_pct: '90' })))
+    expect(moved[1]).toMatchObject({ current_pct: '100', pct_edited: true })
+  })
+
+  it('test_charge_utile_renvoie_les_lignes_remise', () => {
+    const untouched = buildExecutionPayload(executionToForm(progressDetail('70')), false)
+    expect(untouched.lines).toMatchObject([
+      { is_discount: false, current_pct: 70, source_line_id: 'ql1', source_quote_id: 'q1' },
+      { is_discount: true, current_pct: null, source_line_id: 'rk1', source_quote_id: 'q1' },
+    ])
+    const typed = buildExecutionPayload(executionToForm(progressDetail('100')), false)
+    expect(typed.lines[1]).toMatchObject({ is_discount: true, current_pct: 100, source_line_id: 'rk1', source_quote_id: 'q1' })
   })
 })

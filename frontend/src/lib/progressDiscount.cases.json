@@ -1,0 +1,342 @@
+{
+  "_doc": "Remise en montant sur les situations (docs/usine/remise-situations/spec.md, E1, E2, E3). Lu par vitest (money.test.ts, validation.test.ts, executions.test.ts) et par pytest (backend/tests/progress_discount_support.py). Montants en chaines. markets : devis du marche, lignes a quantite 1 sauf mention, remise globale en montant (discount) et lignes Remise attendues (regles 1 et 2). scenarios : situations successives, chacune creee depuis le contrat (ou le devis), lignes du marche aux % de pcts, Remise envoyee a remise_pcts (null : non envoyee), validee, facturee en global, facture validee avant la suivante. defaults : % par defaut de chaque Remise (regle 3). lines : lignes enregistrees, lignes du marche puis Remise ; to_invoice = a facturer = HT de la ligne. totals : HT, TVA, TTC de la situation et de sa facture. rates : base et TVA par taux. sum : somme des factures. refusals : brouillon apres prior_steps situations du scenario E1, refus 422 du serveur (detail) et message sous le champ (screen.errors, cle = rang de la ligne). Q1, Q2 : devis du marche (BPU, avenant).",
+  "markets": {
+    "E1": {
+      "lines": [{"description": "Gros œuvre", "quantity": "1", "unit_price": "10000.00", "vat_rate": "20", "discount_percent": "0"}],
+      "discount": "500.00",
+      "remises": [{"label": "Remise", "vat_rate": "20", "amount": "500.00"}],
+      "quote": ["9500.00", "1900.00", "11400.00"]
+    },
+    "E2": {
+      "lines": [
+        {"description": "L1", "quantity": "1", "unit_price": "5833.33", "vat_rate": "20", "discount_percent": "0"},
+        {"description": "L2", "quantity": "1", "unit_price": "3333.34", "vat_rate": "10", "discount_percent": "0"},
+        {"description": "L3", "quantity": "1", "unit_price": "833.33", "vat_rate": "5.5", "discount_percent": "0"}
+      ],
+      "discount": "500.00",
+      "remises": [
+        {"label": "Remise TVA 20 %", "vat_rate": "20", "amount": "291.66"},
+        {"label": "Remise TVA 10 %", "vat_rate": "10", "amount": "166.67"},
+        {"label": "Remise TVA 5,5 %", "vat_rate": "5.5", "amount": "41.67"}
+      ],
+      "quote": ["9500.00", "1468.54", "10968.54"]
+    },
+    "C6": {
+      "lines": [{"description": "Lot unique", "quantity": "1", "unit_price": "1000.00", "vat_rate": "20", "discount_percent": "0"}],
+      "discount": "10.01",
+      "remises": [{"label": "Remise", "vat_rate": "20", "amount": "10.01"}],
+      "quote": ["989.99", "198.00", "1187.99"]
+    },
+    "C8": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "10", "discount_percent": "0"}
+      ],
+      "discount": "300.00",
+      "remises": [
+        {"label": "Remise TVA 20 %", "vat_rate": "20", "amount": "150.00"},
+        {"label": "Remise TVA 10 %", "vat_rate": "10", "amount": "150.00"}
+      ]
+    },
+    "AV_REMISE": {
+      "lines": [{"description": "Extension", "quantity": "1", "unit_price": "2000.00", "vat_rate": "20", "discount_percent": "0"}],
+      "discount": "100.00",
+      "remises": [{"label": "Remise", "vat_rate": "20", "amount": "100.00"}]
+    },
+    "AV_PLAIN": {
+      "lines": [{"description": "Extension", "quantity": "1", "unit_price": "2000.00", "vat_rate": "20", "discount_percent": "0"}],
+      "discount": "0",
+      "remises": []
+    }
+  },
+  "scenarios": {
+    "E1": {
+      "market": "E1",
+      "steps": [
+        {
+          "pcts": ["30"], "remise_pcts": [null], "defaults": ["30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "3000.00", "previously_invoiced": "0.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-150.00", "previously_invoiced": "0.00", "to_invoice": "-150.00", "vat": "-30.00"}
+          ],
+          "totals": ["2850.00", "570.00", "3420.00"],
+          "rates": {"20": ["2850.00", "570.00"]}
+        },
+        {
+          "pcts": ["70"], "remise_pcts": [null], "defaults": ["70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-350.00", "previously_invoiced": "-150.00", "to_invoice": "-200.00", "vat": "-40.00"}
+          ],
+          "totals": ["3800.00", "760.00", "4560.00"],
+          "rates": {"20": ["3800.00", "760.00"]}
+        },
+        {
+          "pcts": ["100"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "10000.00", "previously_invoiced": "7000.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "-350.00", "to_invoice": "-150.00", "vat": "-30.00"}
+          ],
+          "totals": ["2850.00", "570.00", "3420.00"],
+          "rates": {"20": ["2850.00", "570.00"]}
+        }
+      ],
+      "sum": ["9500.00", "1900.00", "11400.00"]
+    },
+    "E2": {
+      "market": "E2",
+      "steps": [
+        {
+          "pcts": ["30", "30", "30"], "remise_pcts": [null, null, null], "defaults": ["30", "30", "30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "L1", "vat_rate": "20", "total_contract": "5833.33", "previous_pct": "0", "current_pct": "30", "cumulative": "1750.00", "previously_invoiced": "0.00", "to_invoice": "1750.00", "vat": "350.00"},
+            {"quote": "Q1", "is_discount": false, "description": "L2", "vat_rate": "10", "total_contract": "3333.34", "previous_pct": "0", "current_pct": "30", "cumulative": "1000.00", "previously_invoiced": "0.00", "to_invoice": "1000.00", "vat": "100.00"},
+            {"quote": "Q1", "is_discount": false, "description": "L3", "vat_rate": "5.5", "total_contract": "833.33", "previous_pct": "0", "current_pct": "30", "cumulative": "250.00", "previously_invoiced": "0.00", "to_invoice": "250.00", "vat": "13.75"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-291.66", "previous_pct": "0", "current_pct": "30", "cumulative": "-87.50", "previously_invoiced": "0.00", "to_invoice": "-87.50", "vat": "-17.50"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-166.67", "previous_pct": "0", "current_pct": "30", "cumulative": "-50.00", "previously_invoiced": "0.00", "to_invoice": "-50.00", "vat": "-5.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-41.67", "previous_pct": "0", "current_pct": "30", "cumulative": "-12.50", "previously_invoiced": "0.00", "to_invoice": "-12.50", "vat": "-0.69"}
+          ],
+          "totals": ["2850.00", "440.56", "3290.56"],
+          "rates": {"20": ["1662.50", "332.50"], "10": ["950.00", "95.00"], "5.5": ["237.50", "13.06"]}
+        },
+        {
+          "pcts": ["70", "70", "70"], "remise_pcts": [null, null, null], "defaults": ["70", "70", "70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "L1", "vat_rate": "20", "total_contract": "5833.33", "previous_pct": "30", "current_pct": "70", "cumulative": "4083.33", "previously_invoiced": "1750.00", "to_invoice": "2333.33", "vat": "466.67"},
+            {"quote": "Q1", "is_discount": false, "description": "L2", "vat_rate": "10", "total_contract": "3333.34", "previous_pct": "30", "current_pct": "70", "cumulative": "2333.34", "previously_invoiced": "1000.00", "to_invoice": "1333.34", "vat": "133.33"},
+            {"quote": "Q1", "is_discount": false, "description": "L3", "vat_rate": "5.5", "total_contract": "833.33", "previous_pct": "30", "current_pct": "70", "cumulative": "583.33", "previously_invoiced": "250.00", "to_invoice": "333.33", "vat": "18.33"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-291.66", "previous_pct": "30", "current_pct": "70", "cumulative": "-204.16", "previously_invoiced": "-87.50", "to_invoice": "-116.66", "vat": "-23.33"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-166.67", "previous_pct": "30", "current_pct": "70", "cumulative": "-116.67", "previously_invoiced": "-50.00", "to_invoice": "-66.67", "vat": "-6.67"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-41.67", "previous_pct": "30", "current_pct": "70", "cumulative": "-29.17", "previously_invoiced": "-12.50", "to_invoice": "-16.67", "vat": "-0.92"}
+          ],
+          "totals": ["3800.00", "587.41", "4387.41"],
+          "rates": {"20": ["2216.67", "443.34"], "10": ["1266.67", "126.66"], "5.5": ["316.66", "17.41"]}
+        },
+        {
+          "pcts": ["100", "100", "100"], "remise_pcts": [null, null, null], "defaults": ["100", "100", "100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "L1", "vat_rate": "20", "total_contract": "5833.33", "previous_pct": "70", "current_pct": "100", "cumulative": "5833.33", "previously_invoiced": "4083.33", "to_invoice": "1750.00", "vat": "350.00"},
+            {"quote": "Q1", "is_discount": false, "description": "L2", "vat_rate": "10", "total_contract": "3333.34", "previous_pct": "70", "current_pct": "100", "cumulative": "3333.34", "previously_invoiced": "2333.34", "to_invoice": "1000.00", "vat": "100.00"},
+            {"quote": "Q1", "is_discount": false, "description": "L3", "vat_rate": "5.5", "total_contract": "833.33", "previous_pct": "70", "current_pct": "100", "cumulative": "833.33", "previously_invoiced": "583.33", "to_invoice": "250.00", "vat": "13.75"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-291.66", "previous_pct": "70", "current_pct": "100", "cumulative": "-291.66", "previously_invoiced": "-204.16", "to_invoice": "-87.50", "vat": "-17.50"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-166.67", "previous_pct": "70", "current_pct": "100", "cumulative": "-166.67", "previously_invoiced": "-116.67", "to_invoice": "-50.00", "vat": "-5.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-41.67", "previous_pct": "70", "current_pct": "100", "cumulative": "-41.67", "previously_invoiced": "-29.17", "to_invoice": "-12.50", "vat": "-0.69"}
+          ],
+          "totals": ["2850.00", "440.56", "3290.56"],
+          "rates": {"20": ["1662.50", "332.50"], "10": ["950.00", "95.00"], "5.5": ["237.50", "13.06"]}
+        }
+      ],
+      "sum": ["9500.00", "1468.53", "10968.53"]
+    },
+    "C1": {
+      "market": "E1",
+      "steps": [
+        {
+          "pcts": ["30"], "remise_pcts": ["100"], "defaults": ["30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "3000.00", "previously_invoiced": "0.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "0.00", "to_invoice": "-500.00", "vat": "-100.00"}
+          ],
+          "totals": ["2500.00", "500.00", "3000.00"],
+          "rates": {"20": ["2500.00", "500.00"]}
+        },
+        {
+          "pcts": ["70"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "100", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "-500.00", "to_invoice": "0.00", "vat": "0.00"}
+          ],
+          "totals": ["4000.00", "800.00", "4800.00"],
+          "rates": {"20": ["4000.00", "800.00"]}
+        },
+        {
+          "pcts": ["100"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "10000.00", "previously_invoiced": "7000.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "100", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "-500.00", "to_invoice": "0.00", "vat": "0.00"}
+          ],
+          "totals": ["3000.00", "600.00", "3600.00"],
+          "rates": {"20": ["3000.00", "600.00"]}
+        }
+      ],
+      "sum": ["9500.00", "1900.00", "11400.00"]
+    },
+    "C2": {
+      "market": "E1",
+      "steps": [
+        {
+          "pcts": ["30"], "remise_pcts": ["0"], "defaults": ["30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "3000.00", "previously_invoiced": "0.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "0", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"}
+          ],
+          "totals": ["3000.00", "600.00", "3600.00"],
+          "rates": {"20": ["3000.00", "600.00"]}
+        },
+        {
+          "pcts": ["70"], "remise_pcts": [null], "defaults": ["0"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "0", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"}
+          ],
+          "totals": ["4000.00", "800.00", "4800.00"],
+          "rates": {"20": ["4000.00", "800.00"]}
+        },
+        {
+          "pcts": ["100"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "10000.00", "previously_invoiced": "7000.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "0.00", "to_invoice": "-500.00", "vat": "-100.00"}
+          ],
+          "totals": ["2500.00", "500.00", "3000.00"],
+          "rates": {"20": ["2500.00", "500.00"]}
+        }
+      ],
+      "sum": ["9500.00", "1900.00", "11400.00"]
+    },
+    "C6": {
+      "market": "C6",
+      "steps": [
+        {
+          "pcts": ["50"], "remise_pcts": [null], "defaults": ["50"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Lot unique", "vat_rate": "20", "total_contract": "1000.00", "previous_pct": "0", "current_pct": "50", "cumulative": "500.00", "previously_invoiced": "0.00", "to_invoice": "500.00", "vat": "100.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-10.01", "previous_pct": "0", "current_pct": "50", "cumulative": "-5.01", "previously_invoiced": "0.00", "to_invoice": "-5.01", "vat": "-1.00"}
+          ],
+          "totals": ["494.99", "99.00", "593.99"],
+          "rates": {"20": ["494.99", "99.00"]}
+        },
+        {
+          "pcts": ["100"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Lot unique", "vat_rate": "20", "total_contract": "1000.00", "previous_pct": "50", "current_pct": "100", "cumulative": "1000.00", "previously_invoiced": "500.00", "to_invoice": "500.00", "vat": "100.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-10.01", "previous_pct": "50", "current_pct": "100", "cumulative": "-10.01", "previously_invoiced": "-5.01", "to_invoice": "-5.00", "vat": "-1.00"}
+          ],
+          "totals": ["495.00", "99.00", "594.00"],
+          "rates": {"20": ["495.00", "99.00"]}
+        }
+      ],
+      "sum": ["989.99", "198.00", "1187.99"]
+    },
+    "C10": {
+      "market": "E1",
+      "steps": [
+        {
+          "pcts": ["99"], "remise_pcts": ["0"], "defaults": ["99"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "99", "cumulative": "9900.00", "previously_invoiced": "0.00", "to_invoice": "9900.00", "vat": "1980.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "0", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"}
+          ],
+          "totals": ["9900.00", "1980.00", "11880.00"],
+          "rates": {"20": ["9900.00", "1980.00"]}
+        },
+        {
+          "pcts": ["100"], "remise_pcts": [null], "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "99", "current_pct": "100", "cumulative": "10000.00", "previously_invoiced": "9900.00", "to_invoice": "100.00", "vat": "20.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "0.00", "to_invoice": "-500.00", "vat": "-100.00"}
+          ],
+          "totals": ["-400.00", "-80.00", "-480.00"],
+          "rates": {"20": ["-400.00", "-80.00"]}
+        }
+      ],
+      "sum": ["9500.00", "1900.00", "11400.00"]
+    }
+  },
+  "brouillon_c7": {
+    "_doc": "C7 : S1 de E1 facturee, S2 creee depuis le contrat puis trois PATCH ; remise_pcts : null = Remise non envoyee, \"\" = Remise envoyee sans pourcentage.",
+    "created": {
+      "defaults": ["30"],
+      "lines": [
+        {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "30", "cumulative": "3000.00", "previously_invoiced": "3000.00", "to_invoice": "0.00", "vat": "0.00"},
+        {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "30", "cumulative": "-150.00", "previously_invoiced": "-150.00", "to_invoice": "0.00", "vat": "0.00"}
+      ],
+      "totals": ["0.00", "0.00", "0.00"]
+    },
+    "patches": [
+      {
+        "pcts": ["70"], "remise_pcts": [null], "defaults": ["70"],
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+          {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-350.00", "previously_invoiced": "-150.00", "to_invoice": "-200.00", "vat": "-40.00"}
+        ],
+        "totals": ["3800.00", "760.00", "4560.00"]
+      },
+      {
+        "pcts": ["70"], "remise_pcts": ["100"], "defaults": ["70"],
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+          {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "-150.00", "to_invoice": "-350.00", "vat": "-70.00"}
+        ],
+        "totals": ["3650.00", "730.00", "4380.00"]
+      },
+      {
+        "pcts": ["70"], "remise_pcts": [""], "defaults": ["70"],
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
+          {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-350.00", "previously_invoiced": "-150.00", "to_invoice": "-200.00", "vat": "-40.00"}
+        ],
+        "totals": ["3800.00", "760.00", "4560.00"]
+      }
+    ]
+  },
+  "refusals": [
+    {
+      "id": "C3", "prior_steps": 1, "pcts": ["70"], "remise_pcts": ["20"],
+      "detail": "Ligne 2 : le pourcentage cumulé (20 %) ne peut pas être inférieur à celui des situations précédentes (30 %).",
+      "screen": {
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "previously_invoiced": "3000.00"},
+          {"quote": "Q1", "is_discount": true, "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "20", "previously_invoiced": "-150.00"}
+        ],
+        "errors": {"1": "Ne peut pas être inférieur au % précédent (30 %)"}
+      }
+    },
+    {
+      "id": "C4", "prior_steps": 1, "pcts": ["70"], "remise_pcts": ["100.01"],
+      "detail": "Ligne 2 : le pourcentage cumulé ne peut pas dépasser 100 %.",
+      "screen": {
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "previously_invoiced": "3000.00"},
+          {"quote": "Q1", "is_discount": true, "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "30", "current_pct": "100.01", "previously_invoiced": "-150.00"}
+        ],
+        "errors": {"1": "Ne peut pas dépasser 100 %"}
+      }
+    },
+    {
+      "id": "C5", "prior_steps": 2, "pcts": ["100"], "remise_pcts": ["90"],
+      "detail": "Ligne 2 : la remise doit être à 100 % quand toutes les lignes du marché sont à 100 %.",
+      "screen": {
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "70", "current_pct": "100", "previously_invoiced": "7000.00"},
+          {"quote": "Q1", "is_discount": true, "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "70", "current_pct": "90", "previously_invoiced": "-350.00"}
+        ],
+        "errors": {"1": "Doit être à 100 % : toutes les lignes du marché sont à 100 %"}
+      }
+    },
+    {
+      "id": "C9", "prior_steps": 0, "pcts": ["2"], "remise_pcts": ["100"],
+      "detail": "Ligne 2 : la remise déduite dans cette situation dépasse les travaux facturés ; baissez son pourcentage.",
+      "screen": {
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "2", "previously_invoiced": "0.00"},
+          {"quote": "Q1", "is_discount": true, "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "previously_invoiced": "0.00"}
+        ],
+        "errors": {"1": "Dépasse les travaux de cette situation ; baissez le pourcentage"}
+      }
+    }
+  ],
+  "screen_c13": {
+    "_doc": "C13, premier PATCH tel que l'ecran l'envoie : ligne du BPU a 100, Remise du BPU a 100, Remise de l'avenant (aucune ligne dans la situation) a son precedent 0 : aucun message.",
+    "lines": [
+      {"quote": "Q1", "is_discount": false, "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "0", "current_pct": "100", "previously_invoiced": "0.00"},
+      {"quote": "Q1", "is_discount": true, "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "previously_invoiced": "0.00"},
+      {"quote": "Q2", "is_discount": true, "vat_rate": "20", "total_contract": "-100.00", "previous_pct": "0", "current_pct": "0", "previously_invoiced": "0.00"}
+    ],
+    "defaults": ["100", "0"]
+  },
+  "c8_s1_remises": [
+    {"description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-150.00", "current_pct": "30", "to_invoice": "-45.00", "vat": "-9.00"},
+    {"description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-150.00", "current_pct": "30", "to_invoice": "-45.00", "vat": "-4.50"}
+  ]
+}

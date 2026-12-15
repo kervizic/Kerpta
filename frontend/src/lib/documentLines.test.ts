@@ -71,6 +71,14 @@ describe('documentLines - lignes de l api', () => {
     expect(next).toMatchObject({ reference: 'R1', description: 'Article\nDétail', unit: 'u', unit_price: '0', vat_rate: '5.5', quantity: '3', discount_percent: '10' })
   })
 
+  // docs/usine/remise-situations/spec.md, CA4.3 : ligne Remise d'une facture issue d'une situation
+  it('test_quantite_negative_gardee', () => {
+    expect(editorLineToPayload({ ...emptyEditorLine(), quantity: '-1', unit_price: '150' }, 0)).toMatchObject({
+      quantity: -1,
+      unit_price: 150,
+    })
+  })
+
   it('test_remise_globale_inconnue', () => {
     expect(toDiscountType('percent')).toBe('percent')
     expect(toDiscountType('autre')).toBe('none')
