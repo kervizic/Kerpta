@@ -6,6 +6,7 @@
 d'entrée `assert_owned`, ordre des refus, liens enregistrés lus comme absents, écritures limitées à
 la société. Complète `test_isolation_executions.py` (CA1, figé) sur les cas du plan."""
 
+from decimal import Decimal as D
 from uuid import UUID
 
 import pytest
@@ -13,10 +14,13 @@ from fastapi import HTTPException
 
 from app.services.executions import assert_owned
 from tests.isolation_support import (
+    CONTRACTS,
     EXECUTIONS,
     QUOTES,
+    accept_in_db,
     call,
     create_execution,
+    create_quote,
     detail,
     from_contract,
     missing,
@@ -211,3 +215,47 @@ async def test_from_contract_sans_article_d_une_autre_societe(main_client, db, t
     situation = await detail(main_client, a, await from_contract(main_client, a, a["contract_id"]))
 
     assert [line["product_id"] for line in situation["lines"]] == [None, None]
+
+
+# ── T4 : totaux du contrat de la société seule ──────────────────────────────
+
+
+async def _contract_totals(main_client, org: dict) -> tuple[D, D]:
+    contract = await call(main_client, org, "GET", f"{CONTRACTS}/{org['contract_id']}")
+    return D(contract["total_budget"]), D(contract["total_invoiced"])
+
+
+@pytest.mark.asyncio
+async def test_total_facture_du_contrat_sans_situation_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    other = await create_execution(main_client, b, "progress", [progress_line("Situation B secrète", "777.77", "10")])
+    await validate(main_client, b, other)
+    await set_in_db(db, "execution_documents", other, status="invoiced", contract_id=a["contract_id"])
+    situation = await detail(main_client, a, await from_contract(main_client, a, a["contract_id"]))
+    sent = [
+        {
+            **{key: line[key] for key in ("position", "description", "source_line_id", "source_quote_id", "product_id")},
+            "vat_rate": str(line["vat_rate"]),
+            "total_contract": str(line["total_contract"]),
+            "current_pct": "30",
+        }
+        for line in situation["lines"]
+    ]
+    await call(main_client, a, "PATCH", f"{EXECUTIONS}/{situation['id']}", {"lines": sent})
+    await validate(main_client, a, situation["id"])
+
+    await call(main_client, a, "POST", f"{EXECUTIONS}/{situation['id']}/invoice", {"grouping_mode": "global"})
+
+    assert (await _contract_totals(main_client, a))[1] == D("360.00"), "situation de B comptée dans le facturé de A"
+
+
+@pytest.mark.asyncio
+async def test_budget_du_contrat_sans_devis_d_une_autre_societe(main_client, db, two_orgs):
+    a, b = two_orgs["a"], two_orgs["b"]
+    await accept_in_db(db, b["quote_id"])
+    await set_in_db(db, "quotes", b["quote_id"], contract_id=a["contract_id"])
+    avenant = await create_quote(main_client, a, [("Avenant A", "1", "300.00")], contract_id=a["contract_id"], is_avenant=True)
+
+    await call(main_client, a, "POST", f"{QUOTES}/{avenant['id']}/accept", {})
+
+    assert (await _contract_totals(main_client, a))[0] == D("300.00"), "devis de B compté dans le budget de A"

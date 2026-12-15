@@ -1466,15 +1466,15 @@ async def invoice_execution(
         text("""
             UPDATE execution_documents
             SET status = 'invoiced', invoice_id = :inv_id, updated_at = now()
-            WHERE id = :eid
+            WHERE id = :eid AND organization_id = :org_id
         """),
-        {"inv_id": first_invoice_id, "eid": exec_id},
+        {"inv_id": first_invoice_id, "eid": exec_id, "org_id": str(org_id)},
     )
 
     # Pour les situations : mettre a jour total_invoiced du contrat
     if is_situation and doc.get("contract_id"):
         from app.services.contracts import update_contract_totals
-        await update_contract_totals(doc["contract_id"], db)
+        await update_contract_totals(org_id, doc["contract_id"], db)
 
     await db.commit()
 

@@ -487,7 +487,7 @@ async def accept_quote(
     # Recalculer le budget du contrat si lie
     contract_id = row[0]
     if contract_id:
-        await _update_contract_budget(contract_id, db)
+        await _update_contract_budget(org_id, contract_id, db)
 
     # Creer un document d'execution (tracabilite)
     execution_id = None
@@ -497,8 +497,8 @@ async def accept_quote(
 
         # Obtenir user_id depuis le devis (assigned_to ou un UUID par defaut)
         user_result = await db.execute(
-            text("SELECT assigned_to::text FROM quotes WHERE id = :qid"),
-            {"qid": quote_id},
+            text("SELECT assigned_to::text FROM quotes WHERE id = :qid AND organization_id = :org_id"),
+            {"qid": quote_id, "org_id": str(org_id)},
         )
         user_row = user_result.fetchone()
         user_id = uuid.UUID(user_row[0]) if user_row and user_row[0] else uuid.UUID(int=0)
@@ -746,16 +746,16 @@ async def _create_invoice_from_quote(
     return result["id"]
 
 
-async def _update_contract_budget(contract_id: str, db: AsyncSession) -> None:
-    """Recalcule total_budget d'un contrat depuis les devis acceptés."""
+async def _update_contract_budget(org_id: uuid.UUID, contract_id: str, db: AsyncSession) -> None:
+    """Recalcule total_budget du contrat de la société depuis ses seuls devis acceptés."""
     await db.execute(
         text("""
             UPDATE contracts SET total_budget = (
                 SELECT COALESCE(SUM(subtotal_ht), 0)
                 FROM quotes
-                WHERE contract_id = :cid AND status = 'accepted'
+                WHERE organization_id = :org_id AND contract_id = :cid AND status = 'accepted'
             ), updated_at = now()
-            WHERE id = :cid
+            WHERE id = :cid AND organization_id = :org_id
         """),
-        {"cid": contract_id},
+        {"cid": contract_id, "org_id": str(org_id)},
     )

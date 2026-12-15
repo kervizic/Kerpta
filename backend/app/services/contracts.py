@@ -255,23 +255,23 @@ async def get_contract_budget(
     }
 
 
-async def update_contract_totals(contract_id: str, db: AsyncSession) -> None:
-    """Recalcule total_budget et total_invoiced d'un contrat."""
+async def update_contract_totals(org_id: uuid.UUID, contract_id: str, db: AsyncSession) -> None:
+    """Recalcule total_budget et total_invoiced du contrat de la société, sur ses seuls devis et documents."""
     await db.execute(
         text("""
             UPDATE contracts SET
                 total_budget = COALESCE((
                     SELECT SUM(subtotal_ht) FROM quotes
-                    WHERE contract_id = :cid AND status = 'accepted'
+                    WHERE organization_id = :org_id AND contract_id = :cid AND status = 'accepted'
                 ), 0),
                 total_invoiced = COALESCE((
                     SELECT SUM(subtotal_ht) FROM execution_documents
-                    WHERE contract_id = :cid AND status = 'invoiced'
+                    WHERE organization_id = :org_id AND contract_id = :cid AND status = 'invoiced'
                 ), 0),
                 updated_at = now()
-            WHERE id = :cid
+            WHERE id = :cid AND organization_id = :org_id
         """),
-        {"cid": contract_id},
+        {"cid": contract_id, "org_id": str(org_id)},
     )
 
 
