@@ -18,7 +18,7 @@ Cadre : Emmanuel a demandé d'avancer sans validation préalable de la spec ; il
 5. Retour (bouton de l'écran ou du navigateur) ramène exactement d'où l'on vient ; recharger ou coller une adresse rouvre le même écran.
 6. Depuis un client, « Devis », « Factures », « Contrats » et « Suivi » mènent à la liste déjà filtrée sur ce client, avec une étiquette « Client : nom » qu'on retire d'un clic.
 7. Un nom qui désigne autre chose (client d'un document, devis d'origine d'une facture, facture d'origine d'un avoir) est un lien.
-8. Quitter un écran modifié et non enregistré demande toujours confirmation.
+8. Quitter un écran modifié et non enregistré demande toujours confirmation ; aller créer un client depuis un devis ou une facture ouvre l'écran « Nouveau client » et ramène au document, saisie intacte.
 9. Lot 1 : Clients, Devis, Factures, et les liens qui y mènent (tableau de bord, filtre client du Suivi et des Contrats). Lot 2 : Suivi, Contrats, Catalogue, Import IA, Réglages.
 10. Aucun nouveau style, aucune dépendance, aucune migration ; le serveur sait déjà filtrer par client.
 
@@ -48,7 +48,8 @@ Cette règle remplace « toute navigation intra-page ouvre un overlay, jamais un
 - **N2. L'adresse dit tout.** La page, les filtres de la liste, la page de la liste, les onglets et interrupteurs de la liste, et l'objet ouvert sont dans l'adresse. Recharger, ou ouvrir une adresse copiée, rouvre le même écran avec les mêmes filtres (pour la même société active).
 - **N3. Retour ramène d'où l'on vient.** Le bouton Retour du navigateur et le bouton « Retour » de l'écran font la même chose : revenir à l'écran précédent, avec ses filtres et sa position dans la liste. Suivant refait le chemin.
 - **N4. Un nom qui désigne autre chose est un lien.** Il ouvre l'autre écran (nouvelle étape de l'historique) ; Retour en revient. Un lien est un vrai lien : on peut aussi l'ouvrir dans un nouvel onglet par le geste habituel du navigateur.
-- **N5. Au plus une couche.** Par-dessus un écran, une seule couche à la fois, jamais une seconde : confirmation (supprimer, quitter sans enregistrer, accepter ou facturer un devis, créer un avoir), choix dans une liste (filtres en mobile, menus, listes déroulantes, calendrier), petite saisie qui sert l'écran en cours (créer le client du devis en cours, modifier un contact du client, envoyer un fichier à l'Import IA). Un objet existant ne s'ouvre jamais dans une couche.
+- **N5. Au plus une couche.** Par-dessus un écran, une seule couche à la fois, jamais une seconde : confirmation (supprimer, quitter sans enregistrer, accepter ou facturer un devis, créer un avoir), choix dans une liste (filtres en mobile, menus, listes déroulantes, calendrier), petite saisie qui fait partie de l'écran en cours et n'a pas d'écran à elle (ajouter ou modifier un contact du client, envoyer un fichier à l'Import IA). Un objet, existant ou à créer, ne s'ouvre jamais dans une couche : il a son écran.
+- **N9. Aller créer ce qui manque sans perdre sa saisie.** Depuis un écran en cours de saisie, créer un objet qui a son propre écran (au lot 1 : un client depuis un devis ou une facture) ouvre cet écran de création comme n'importe quel écran, sans question. « Créer » revient à l'écran de départ, saisie intacte et objet créé choisi ; Retour y revient, saisie intacte et rien de choisi. Détail en section D.
 - **N6. Rien de modifié n'est perdu sans prévenir.** Toute action qui quitte un écran modifié et non enregistré (Retour de l'écran ou du navigateur, lien, entrée de la barre latérale, Échap, changement d'organisation, déconnexion) demande : « Quitter sans enregistrer ? Les modifications de cet écran seront perdues. », boutons « Rester » et « Quitter sans enregistrer ». Fermer l'onglet ou recharger fait afficher l'avertissement standard du navigateur. Une session expirée (perte du jeton) ne demande rien.
 - **N7. Un seul gabarit, le moins de choses possible.** Pas de nouveau style : les blocs existants du kit. Un bloc ou un composant qui ne sert plus est supprimé.
 - **N8. La barre latérale repart à neuf.** Une entrée de la barre latérale ouvre sa page sans filtre, en page 1, et commence un nouveau chemin (pas de bouton « Retour » sur cette page).
@@ -136,11 +137,21 @@ Règles d'écriture et de lecture :
 - « Envoyer » et « Marquer payée » d'une facture émise : on reste sur la facture, comme aujourd'hui.
 - Une erreur d'enregistrement laisse l'écran ouvert avec le message actuel.
 
-### D. Saisie annexe depuis un document (une couche au plus)
+### D. Créer un client depuis un document (N9)
 
-- « Nouveau client » à côté du champ Client d'un devis ou d'une facture : le formulaire de création de client (le même que `/app/clients/nouveau`) s'ouvre dans une couche par-dessus le document ; « Créer » sélectionne le client dans le document et ferme la couche (comme aujourd'hui). Rien ne s'ouvre depuis cette couche (Question 1).
-- « Modifier l'article » d'une ligne et « Nouveau profil » / « Modifier le profil » d'une facture : la fiche article et le profil de facturation (écrans du lot 2) s'ouvrent dans une seule couche par-dessus le document, comme exception transitoire jusqu'au lot 2 ; leur contenu ne change pas (y compris la confirmation « Archiver » de la fiche article, seule seconde couche tolérée, transitoire).
-- Fiche client : « Ajouter » et « Modifier » un contact gardent leur couche de saisie (N5).
+1. Devis ou facture modifiable à l'écran (`/app/devis/<id>`, `/app/devis/nouveau`, `/app/factures/<id>`, `/app/factures/nouveau`), saisie en cours, modifiée ou non. Clic sur « Nouveau client » à côté du champ Client : l'écran normal « Nouveau client » s'ouvre (`/app/clients/nouveau`, nouvelle étape), sans la question de N6. La saisie du document est mise de côté, attachée à son étape d'historique.
+2. « Créer » : le client est créé, l'écran revient au document (comme Retour) ; la saisie est celle d'avant, à l'identique, et le champ Client contient le client créé (seul ce champ change, comme aujourd'hui). Le document reste « modifié » au sens de N6 tant qu'il n'est pas enregistré.
+3. Retour (écran ou navigateur) sans créer : le document revient, saisie identique, champ Client inchangé. Si le formulaire du client a été rempli, la question de N6 est posée d'abord (c'est lui qui serait perdu).
+4. Quitter « Nouveau client » par un autre chemin (barre latérale, lien, changement d'organisation, déconnexion) alors que le document mis de côté est modifié : la question de N6 est posée, même si le formulaire du client est vide ; « Quitter sans enregistrer » abandonne les deux saisies.
+5. Recharger la page sur « Nouveau client » ou sur le document revenu garde la saisie mise de côté (même onglet). Elle n'est jamais envoyée au serveur, jamais visible d'un autre onglet, et disparaît avec l'onglet.
+6. Une saisie mise de côté sert une seule fois : une fois revenue dans le document, elle n'est plus qu'un écran modifié ordinaire (N6). Elle est ignorée, et le document s'affiche tel que chargé, si l'organisation active ou l'utilisateur a changé, ou si le document n'est plus modifiable (validé ou envoyé entre-temps).
+7. `/app/clients/nouveau` ouvert sans document en attente (liste des clients, adresse collée) : comportement de C, inchangé.
+8. Depuis une fenêtre du lot 2 (document de suivi, contrat, import), « Nouveau client » reste la fenêtre actuelle jusqu'au lot 2.
+
+Autres saisies ouvertes depuis un écran du lot 1 :
+
+- « Modifier l'article » d'une ligne et « Nouveau profil » / « Modifier le profil » d'une facture : la fiche article et le profil de facturation n'ont pas encore d'écran (Catalogue et Réglages sont au lot 2). Ils s'ouvrent dans une seule couche par-dessus le document, exception transitoire ; leur contenu ne change pas (y compris la confirmation « Archiver » de la fiche article, seule seconde couche tolérée, transitoire). Au lot 2, ils suivent N9 comme le client.
+- Fiche client : « Ajouter » et « Modifier » un contact gardent leur couche (N5) : un contact n'a pas d'écran à lui, il fait partie de la fiche client.
 
 ### E. Modification non enregistrée
 
@@ -184,7 +195,7 @@ Décision : le lot 1 ne touche les pages du lot 2 que pour le filtre par client 
 | Tableau de bord | 1 | Lignes « Factures à encaisser » et « Devis en attente » : ouvrent l'écran du document. « Nouveau devis », « Nouvelle facture » : écrans de création. « À finaliser » : « Devis en brouillon » -> `/app/devis?statut=draft`, « Factures en brouillon » -> `/app/factures?statut=draft`, « Factures validées non envoyées » -> `/app/factures?statut=validated`. Plus aucune fenêtre de document |
 | Clients (liste) | 1 | Filtre `nom` et `page` dans l'adresse ; ligne -> `/app/clients/<id>` ; « Nouveau client » -> `/app/clients/nouveau` |
 | Fiche client | 1 | Écran au gabarit unique ; section « Documents » en tête avec liens (A.3) ; fenêtre de contact gardée |
-| Nouveau client | 1 | Écran `/app/clients/nouveau` ; même formulaire en couche depuis un document (D) |
+| Nouveau client | 1 | Écran `/app/clients/nouveau`, aussi depuis un devis ou une facture, avec retour au document et client choisi (D, N9) |
 | Devis (liste) | 1 | Tous les filtres, onglets, « Archivés » et page dans l'adresse ; filtre `client` et étiquette ; ligne -> écran du devis |
 | Devis (écran) | 1 | Gabarit unique ; « Voir le client » en lien ; plus de fenêtre empilée pour le client ; Facturer ouvre la facture (C) ; N6 |
 | Factures et avoirs (liste) | 1 | Comme Devis ; `?open=` supprimé |
@@ -201,7 +212,7 @@ Décision : le lot 1 ne touche les pages du lot 2 que pour le filtre par client 
 
 ### CA1. La spec
 
-- [ ] CA1.1. Ce fichier dit la règle (N1 à N8), le gabarit unique, les adresses, recense chaque écran et contient le résumé en dix lignes.
+- [ ] CA1.1. Ce fichier dit la règle (N1 à N9), le gabarit unique, les adresses, recense chaque écran et contient le résumé en dix lignes.
 - [ ] CA1.2. `CLAUDE.md`, `.claude/rules/architecture.md`, spec 03 (« Navigation et écrans d'objet ») et spec 19 (section 16) ne contiennent plus la règle « toute navigation intra-page ouvre un overlay » et renvoient à cette règle, appliquée au lot 1 puis aux autres écrans (fait par l'analyste le 2026-12-16 avec la spec).
 
 ### CA2. Logique pure, testée par vitest (tests rouges d'abord)
@@ -220,18 +231,24 @@ Le dépôt n'a pas de socle de test de composant (vitest seul sur `src/lib/`, `p
 - [ ] CA2.10. Changement d'organisation : depuis `/app/devis/Q1`, `/app/devis?client=C1&page=2` ou `/app/clients?nom=x`, la nouvelle adresse est `/app/devis`, `/app/devis`, `/app/clients`.
 - [ ] CA2.11. Tableau de bord : les trois liens « À finaliser » valent `/app/devis?statut=draft`, `/app/factures?statut=draft`, `/app/factures?statut=validated`.
 - [ ] CA2.12. Les paramètres envoyés au serveur pour une liste filtrée par client contiennent `client_id` (devis, factures, contrats, suivi) ; sans filtre client, pas de `client_id` ; le filtre texte `nom` reste envoyé en `client_search` (devis, factures).
+- [ ] CA2.13. « Nouveau client » depuis un document (D.1) : depuis `/app/devis/Q1` modifié, `/app/devis/nouveau`, `/app/factures/F1` et `/app/factures/nouveau`, l'intention est l'ajout de `/app/clients/nouveau`, sans question ; la saisie mise de côté contient le formulaire et sa référence de garde ; mise en texte puis relue, elle est identique.
+- [ ] CA2.14. Après « Créer » (client C2) : l'adresse revient à celle du document ; le formulaire retrouvé est identique à celui mis de côté sauf `clientId` = C2 ; il est « modifié » pour la garde ; une seconde lecture de la saisie mise de côté ne rend rien.
+- [ ] CA2.15. Après Retour sans créer : formulaire identique, `clientId` inchangé (vide s'il l'était) ; formulaire client modifié -> question de N6 avant le retour, « Rester » laisse l'adresse `/app/clients/nouveau`.
+- [ ] CA2.16. Sur « Nouveau client » avec un document mis de côté modifié : barre latérale, lien, changement d'organisation -> question de N6 même si le formulaire client est vide ; document mis de côté non modifié et formulaire client vide -> pas de question.
+- [ ] CA2.17. Saisie mise de côté ignorée (document affiché tel que chargé) : autre organisation active, autre utilisateur, document devenu non modifiable. `/app/clients/nouveau` sans document en attente : « Créer » fait Retour comme en C, rien d'autre.
 
 ### CA3. Écrans du lot 1 (vérification à l'écran, différée)
 
 L'application ne tourne pas en local et ce passage n'a pas d'autorisation de déploiement : ces critères sont **vérifiés après mise en ligne** sur le serveur de test, dans les aperçus `/kit`, à 390 px, 768 px et 1440 px, en clair et en sombre, captures dans `.captures/navigation/` (hors git). Tant qu'ils ne le sont pas, la note de livraison et le compte rendu les disent « non vérifiés ».
 
 - [ ] CA3.1. Aperçus : chaque écran du lot 1 a une adresse d'aperçu qui l'ouvre directement (liste, objet, création), les liens entre Clients, Devis, Factures, Suivi, Contrats et Tableau de bord y fonctionnent, Retour et Suivant du navigateur y marchent ; un lien vers un écran sans aperçu garde le message « indisponible dans l'aperçu ». Les anciennes adresses `/kit?ecran=<écran>` ouvrent toujours la liste de l'écran. Les données fictives relient clients et documents (un client fictif a des devis, des factures, un contrat, un document de suivi), l'adaptateur factice filtre par `client_id` les quatre listes et rend l'`id` d'un avoir créé. Format des adresses d'aperçu : choisi par l'architecte, écrit dans cette spec à la clôture.
-- [ ] CA3.2. Plus aucune fenêtre ne s'ouvre pour montrer un client, un devis, une facture ou un avoir depuis un écran du lot 1 ou le tableau de bord ; aucun écran du lot 1 ne montre jamais deux couches (hors exception « Archiver » de la fiche article, section D).
+- [ ] CA3.2. Plus aucune fenêtre ni couche ne s'ouvre pour montrer ou créer un client, un devis, une facture ou un avoir depuis un écran du lot 1 ou le tableau de bord ; aucun écran du lot 1 ne montre jamais deux couches (hors exception « Archiver » de la fiche article, section D).
 - [ ] CA3.3. Même gabarit mesuré sur client, devis, facture, avoir, nouveau client, nouveau devis, nouvelle facture : « Retour » au même endroit, titre de même style et même taille que le titre des listes, badge à côté du titre, barre d'actions en bas ; aucun défilement horizontal à 390 px.
 - [ ] CA3.4. Parcours A (A.1 à A.7) et B à l'écran, filtres et position de liste retrouvés après Retour ; rechargement sur chaque écran du parcours : même écran, mêmes filtres ; adresse collée dans un nouvel onglet : même écran.
 - [ ] CA3.5. N6 : modifier un devis puis, tour à tour, Retour de l'écran, Retour du navigateur, une entrée de la barre latérale, Échap hors champ, « Voir le client », changement d'organisation, déconnexion : la confirmation apparaît chaque fois, « Rester » garde la saisie ; rechargement : avertissement du navigateur ; session expirée : aucune confirmation.
 - [ ] CA3.6. Clavier : parcours A au seul clavier (Tab, Entrée, Échap), focus visible à chaque étape, focus sur le titre à l'ouverture, Maj+Tab depuis le titre atteint « Retour », retour du focus sur la ligne d'origine ; la vitrine et `/kit` ne déplacent pas le focus à l'ouverture.
 - [ ] CA3.7. Contrôle « valeurs en dur » de la spec 19 toujours vrai sur les fichiers touchés ; aucun composant de `components/ui/` modifié ; aucune dépendance ajoutée à `package.json`.
+- [ ] CA3.8. Parcours D à l'écran (390 px et 1440 px), sur un nouveau devis et sur une facture brouillon modifiée : lignes saisies, « Nouveau client », recharger la page, « Créer » : lignes intactes, client choisi ; même parcours avec Retour : lignes intactes, aucun client nouveau ; même parcours puis barre latérale : question de N6.
 
 ### CA4. Non-régression
 
@@ -260,7 +277,7 @@ L'application ne tourne pas en local et ce passage n'a pas d'autorisation de dé
 | 19a-53, 19b-24, 19c-7 | Fermeture de la fenêtre -> liste rechargée | Retour -> liste rechargée |
 | 19a-57, 19b-27 | Titres « Modifier / Consulter le devis (la facture) » | Titre « Devis DV-... », « Facture FA-... », « Avoir ... » ; statut en badge (écart assumé) |
 | 19a-60, 19b-31 | « Voir le client » -> fiche empilée | Lien vers l'écran du client (N6 si modifié) |
-| 19a-58, 19b-29, 19c-25, 26 | « Nouveau client » -> fenêtre empilée | Une couche par-dessus le document, client sélectionné (inchangé hors empilement) |
+| 19a-58, 19b-29, 19c-25, 26 | « Nouveau client » -> fenêtre empilée | Écran « Nouveau client » ; « Créer » revient au document, saisie intacte, client choisi ; Retour revient au document intact (écart assumé, D) |
 | 19a-69, 19b-43, 19c-85 | « Modifier l'article » -> fenêtre empilée | Une couche (transitoire, lot 2) |
 | 19b-34 | Profil de facturation -> fenêtre empilée | Une couche (transitoire, lot 2) |
 | 19a-81, 19b-55, 59 | PDF en bouton icône d'en-tête de fenêtre | Bouton icône d'en-tête de l'écran |
@@ -330,13 +347,15 @@ Aucune zone critique de la fiche n'est modifiée : ni montants (`money.ts`, `doc
 - D18. Tablette vérifiée à 768 px (en plus de 390 et 1440).
 - D19. Focus sur le titre à l'ouverture, pour les seuls écrans de l'application (pas la vitrine ni `/kit`) ; l'ordre au clavier suit l'ordre visuel : « Retour », au-dessus du titre, s'atteint par Maj+Tab.
 - D20. La déconnexion demande la confirmation de N6 ; une session expirée ne demande rien (rien ne peut plus être enregistré).
+- D21. Plus d'exception pour créer un client depuis un devis ou une facture (décision d'Emmanuel du 2026-12-16 : « je veux un truc ultra simple et surtout uniforme ») : l'écran normal « Nouveau client » s'ouvre, la saisie du document est mise de côté dans l'onglet et retrouvée au retour (N9, section D). Où la garder (état d'historique, mémoire de session de l'onglet) est au choix de l'architecte, dans les limites de D.5 et D.6. Le client créé remplit seul le champ Client, comme aujourd'hui (son profil de facturation ne s'applique pas).
+- D22. Fiche article et profil de facturation restent en une couche transitoire au lot 1 (pas encore d'écran) et suivront N9 au lot 2 ; les contacts restent en couche (ils n'ont pas d'écran, N5).
 
 ## Questions
 
 Aucune n'est bloquante ; la réponse par défaut est appliquée.
 
-1. **Créer un client pendant qu'on écrit un devis.** Exemple : devis en cours, le client n'existe pas encore. Par défaut : le formulaire de création s'ouvre en une couche par-dessus le devis, le client créé est choisi, le devis n'est pas perdu. Autre choix : aller sur l'écran « Nouveau client » puis revenir ; plus uniforme, mais il faudrait garder le brouillon du devis pendant ce temps.
-2. **Voir le client depuis un devis modifié.** Exemple : vous changez une ligne, puis cliquez sur le client. Par défaut : « Quitter sans enregistrer ? » ; il faut enregistrer d'abord pour garder la modification. Autre choix : garder le brouillon et le retrouver au Retour (plus confortable, plus long à construire).
+1. **Créer un client pendant qu'on écrit un devis.** Tranchée par Emmanuel le 2026-12-16 : écran « Nouveau client » puis retour au devis, saisie gardée (D21, section D).
+2. **Voir le client depuis un devis modifié.** Exemple : vous changez une ligne, puis cliquez sur le client. Par défaut : « Quitter sans enregistrer ? » ; il faut enregistrer d'abord pour garder la modification. Autre choix : garder la saisie et la retrouver au Retour, avec le mécanisme de N9 (peu de travail en plus une fois N9 construit, mais un comportement de plus à vérifier).
 3. **Après « Enregistrer ».** Exemple : vous enregistrez un devis. Par défaut : retour à l'écran d'où vous veniez, comme aujourd'hui quand la fenêtre se fermait. Autre choix : rester sur le devis enregistré.
 
 ## Journal
@@ -344,3 +363,4 @@ Aucune n'est bloquante ; la réponse par défaut est appliquée.
 - 2026-12-16 : création (analyste), sur la demande d'Emmanuel transmise par l'orchestrateur ; règle remplacée dans `CLAUDE.md`, `.claude/rules/architecture.md`, spec 03 et spec 19 ; cartes « Navigation simple et uniforme » (en cours) et « Navigation, lot 2 » (à faire) ajoutées au tableau.
 - 2026-12-16 : section F (ordre au clavier, focus sur le titre limité aux écrans de l'application), N6 (déconnexion confirmée, session expirée sans confirmation), CA3.5, CA3.6, D19, D20 ; points du relecteur de T3, décision du chef d'orchestre.
 - 2026-12-16 : point d'étape (chef d'orchestre), fonctionnalité non close. T1 à T6 livrés, relus et acceptés sur `beta`, contrôles verts (dernier `83b31c5`), non déployés. Restent T7 (tableau de bord sans fenêtre et « À finaliser » ; filtre `client` lu par Suivi et Contrats avec `ClientFilterTag` et Retour ; aperçus `/kit` navigables, identifiants UUID, adaptateur factice qui filtre `client_id`), T8 (vérification ; bilan des inventaires 19a à 19c, dont 19b points 16, 22, 23, 24, 27, 31 et 65 ; format d'adresse d'aperçu `/kit?ecran=...&adresse=...` ; captures `.captures/navigation/` différées), puis la clôture des specs de référence. En l'état, constaté au code : depuis une fiche client, les liens « Contrats » et « Suivi » ouvrent la page sans filtre (le filtre n'est lu qu'en T7) ; depuis le tableau de bord, devis et factures s'ouvrent encore en fenêtre, et un lien dans cette fenêtre quitte le tableau de bord ; depuis Suivi, Contrats et Import IA, client et devis s'ouvrent encore en fenêtre. Aucun critère d'acceptation modifié.
+- 2026-12-16 : exception « créer un client en couche par-dessus le document » retirée, décision d'Emmanuel (« je veux un truc ultra simple et surtout uniforme »). Ajout de N9 et de D21, D22 ; N5 et section D réécrites ; Question 1 close ; recensement et non-régression (19a-58, 19b-29, 19c-25, 26) mis à jour. Critères ajoutés : CA2.13 à CA2.17, CA3.8 ; critère modifié : CA3.2 (ni fenêtre ni couche pour créer un client). À revoir : T5 et T6 (devis, factures : « Nouveau client » ouvre encore une couche via `useDocumentPanels`), T4 (écran « Nouveau client » : retour avec le client créé, garde du document mis de côté), T3 (socle : saisie mise de côté), T7 (aperçus `/kit` : parcours D). Travail nouveau pour l'architecte.
