@@ -978,11 +978,12 @@ async def create_credit_note(
     # Récupérer la facture originale
     inv_result = await db.execute(
         text("""
-            SELECT id::text, client_id::text, contract_id::text,
-                   subtotal_ht, total_vat, total_ttc, status, client_name,
-                   discount_type, discount_value, vat_exemption_reason, vat_exemption_text
-            FROM invoices
-            WHERE id = :iid AND organization_id = :org_id
+            SELECT i.id::text, i.client_id::text, ct.id::text AS contract_id,
+                   i.subtotal_ht, i.total_vat, i.total_ttc, i.status, i.client_name,
+                   i.discount_type, i.discount_value, i.vat_exemption_reason, i.vat_exemption_text
+            FROM invoices i
+            LEFT JOIN contracts ct ON ct.id = i.contract_id AND ct.organization_id = i.organization_id
+            WHERE i.id = :iid AND i.organization_id = :org_id
         """),
         {"iid": invoice_id, "org_id": str(org_id)},
     )
@@ -991,6 +992,8 @@ async def create_credit_note(
         raise HTTPException(404, "Facture introuvable")
     if inv[6] in ("draft", "cancelled"):
         raise HTTPException(409, "Impossible de créer un avoir pour cette facture")
+    # Client d'une autre société refusé avant tout numéro, origine non annulée (D7)
+    await assert_owned(org_id, db, ("clients", inv[1]))
 
     credit_id = uuid.uuid4()
     proforma_number = await generate_number("proforma", org_id, db)
@@ -1044,12 +1047,14 @@ async def create_credit_note(
     # Copier les lignes en négatif
     lines_result = await db.execute(
         text("""
-            SELECT product_id::text, position, reference, description, quantity,
-                   unit, unit_price, vat_rate, discount_percent,
-                   total_ht, total_vat, account_code
-            FROM invoice_lines WHERE invoice_id = :iid ORDER BY position
+            SELECT p.id::text, il.position, il.reference, il.description, il.quantity,
+                   il.unit, il.unit_price, il.vat_rate, il.discount_percent,
+                   il.total_ht, il.total_vat, il.account_code
+            FROM invoice_lines il
+            LEFT JOIN products p ON p.id = il.product_id AND p.organization_id = :org_id
+            WHERE il.invoice_id = :iid ORDER BY il.position
         """),
-        {"iid": invoice_id},
+        {"iid": invoice_id, "org_id": str(org_id)},
     )
     for line in lines_result.fetchall():
         line_id = uuid.uuid4()
@@ -1087,8 +1092,11 @@ async def create_credit_note(
 
     # Annuler la facture originale
     await db.execute(
-        text("UPDATE invoices SET status = 'cancelled', updated_at = now() WHERE id = :iid"),
-        {"iid": invoice_id},
+        text(
+            "UPDATE invoices SET status = 'cancelled', updated_at = now() "
+            "WHERE id = :iid AND organization_id = :org_id"
+        ),
+        {"iid": invoice_id, "org_id": str(org_id)},
     )
 
     await db.commit()

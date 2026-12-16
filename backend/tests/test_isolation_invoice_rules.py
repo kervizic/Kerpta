@@ -6,6 +6,7 @@
 (docs/usine/isolation-factures/spec.md) : cas du plan, en complement de `test_isolation_invoices.py` (CA1, fige)."""
 
 import json
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
@@ -13,7 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.services import executions, ownership
-from tests.global_discount_support import capture_pdf, generated
+from tests.global_discount_support import call, capture_pdf, generated
 from tests.invoice_isolation_support import (
     BANKS,
     PROFILES,
@@ -24,6 +25,7 @@ from tests.invoice_isolation_support import (
     invoice_line,
     invoice_numbers,
     invoice_orgs,  # noqa: F401 (fixture)
+    line_ids,
     validated_invoice,
 )
 from tests.isolation_support import INVOICES, QUOTES, missing, outcome, read, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
@@ -312,3 +314,46 @@ async def test_validation_mentions_et_client_de_la_societe_figes(main_client, db
 
     assert legal_mentions == BANKS["a"]["mentions"]
     assert json.loads(client_snapshot)["name"] == "Client A"
+
+
+# ── T7 : avoir ──────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_avoir_brouillon_client_autre_societe_statut_controle_avant_client(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    draft = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", draft, client_id=b["client_id"])
+    before = (await invoice_count(db, a), await invoice_numbers(db, a))
+
+    response = await main_client.post(f"{INVOICES}/{draft}/credit-note", headers=a["headers"])
+
+    assert outcome(response) == (409, {"detail": "Impossible de créer un avoir pour cette facture"})
+    assert await _head(db, draft, "status") == ("draft",)
+    assert (await invoice_count(db, a), await invoice_numbers(db, a)) == before
+
+
+@pytest.mark.asyncio
+async def test_avoir_garde_article_de_la_societe_et_vide_celui_d_une_autre(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    invoice_id = await validated_invoice(
+        main_client, a,
+        [
+            invoice_line(product_id=a["product_id"]),
+            invoice_line(position=1, product_id=a["product_id"], quantity="3", unit_price="10.50"),
+        ],
+    )
+    await set_in_db(db, "invoice_lines", (await line_ids(db, invoice_id))[1], product_id=b["product_id"])
+
+    credit = await call(main_client, a, "POST", f"{INVOICES}/{invoice_id}/credit-note")
+
+    lines = await rows(
+        db,
+        "SELECT product_id::text, quantity, total_ht, total_vat FROM invoice_lines WHERE invoice_id = :id ORDER BY position",
+        {"id": credit["id"]},
+    )
+    assert lines == [
+        (a["product_id"], Decimal("-2"), Decimal("-200.00"), Decimal("-40.00")),
+        (None, Decimal("-3"), Decimal("-31.50"), Decimal("-6.30")),
+    ]
+    assert await _head(db, invoice_id, "status") == ("cancelled",)
