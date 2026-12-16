@@ -81,7 +81,7 @@ export function InvoiceHeaderFields({
               label: 'Facture d’origine',
               value: <AppLink to={objectHref('factures', original.data.id)}>{invoiceNumber(original.data)}</AppLink>,
             },
-            sourceLabel && { label: 'Document d’exécution source', value: sourceLabel },
+            sourceLabel ? { label: 'Document d’exécution source', value: sourceLabel } : null,
           ]}
         />
       )}
