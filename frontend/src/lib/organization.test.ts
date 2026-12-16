@@ -13,6 +13,7 @@ import {
   hasCapital,
   isBillingEtablissement,
   isEnrichmentStale,
+  lastSyncLabel,
   logoDetails,
   logoFileError,
   parseShareholderAddress,
@@ -35,6 +36,12 @@ describe('ma structure', () => {
     expect(isEnrichmentStale({ org_siren: '1', last_enriched_at: null }, now)).toBe(true)
     expect(isEnrichmentStale({ org_siren: '1', last_enriched_at: '2026-12-09T13:00:00Z' }, now)).toBe(false)
     expect(isEnrichmentStale({ org_siren: '1', last_enriched_at: '2026-12-09T11:00:00Z' }, now)).toBe(true)
+  })
+
+  it('test_libelle_derniere_synchronisation', () => {
+    expect(lastSyncLabel('2026-12-16T13:30:00Z', 'Europe/Paris')).toBe('Dernière synchronisation : le 16/12/2026 à 14:30')
+    expect(lastSyncLabel('2026-12-16T23:05:00Z', 'Europe/Paris')).toBe('Dernière synchronisation : le 17/12/2026 à 00:05')
+    for (const empty of [null, undefined, '']) expect(lastSyncLabel(empty, 'Europe/Paris')).toBe('Jamais synchronisé')
   })
 
   it('test_mode_manuel_par_champ', () => {

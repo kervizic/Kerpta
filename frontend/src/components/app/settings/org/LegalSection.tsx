@@ -12,7 +12,7 @@ import { Button, CommitInput, DateText, Disclosure, Field, NO_VALUE, NOT_PROVIDE
 import { useOrganizationMutations } from '@/hooks/useOrganization'
 import { httpError } from '@/lib/api'
 import { formatAddress } from '@/lib/clients'
-import { LEGAL_FORMS, addressPayload, clotureLabel, digitsOnly, hasCapital, orNull, toggleManual, type SyncableField } from '@/lib/organization'
+import { LEGAL_FORMS, addressPayload, clotureLabel, digitsOnly, hasCapital, lastSyncLabel, orNull, toggleManual, type SyncableField } from '@/lib/organization'
 import { capitalError } from '@/lib/validation'
 import { SyncRow } from './SyncRow'
 import type { OrgSectionProps } from './types'
@@ -38,6 +38,7 @@ export function LegalSection({ org, save }: OrgSectionProps) {
   return (
     <Section
       title="Informations légales"
+      description={lastSyncLabel(org.last_enriched_at)}
       actions={
         <Button
           size="compact"

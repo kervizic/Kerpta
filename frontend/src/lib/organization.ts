@@ -125,6 +125,22 @@ export function isEnrichmentStale(org: Pick<OrgDetail, 'org_siren' | 'last_enric
   return (now - new Date(org.last_enriched_at).getTime()) / 3_600_000 > 24
 }
 
+/** Description des informations legales : « le JJ/MM/AAAA a HH:MM » en heure locale (ou dans `timeZone`). */
+export function lastSyncLabel(value: string | null | undefined, timeZone?: string): string {
+  if (!value) return 'Jamais synchronisé'
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).formatToParts(new Date(value))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
+  return `Dernière synchronisation : le ${part('day')}/${part('month')}/${part('year')} à ${part('hour')}:${part('minute')}`
+}
+
 /** EI et AE n'ont pas de capital social. */
 export function hasCapital(legalForm: string | null | undefined): boolean {
   return !['EI', 'AE'].includes(legalForm ?? '')
