@@ -5,11 +5,12 @@
 // Apercus publics /kit?ecran=devis|factures|...|reglages-<page>|onboarding|tableau-de-bord :
 // la VRAIE coque (AppFrame) et la VRAIE page, alimentees par l'adaptateur factice
 // (pages/kit/previewApi.ts) et un cache TanStack Query isole. Aucun appel reseau, aucune
-// donnee reelle, liens internes neutralises. Etat choisi par &etat= (onboarding : choix,
-// creation, rejoindre ; tableau de bord : documents, vide, erreur). Refuse de s'afficher
-// ailleurs que sur /kit.
+// donnee reelle. Les ecrans de la navigation (PREVIEW_PATHS) se relient entre eux a l'adresse
+// /kit?ecran=<ecran>&adresse=<adresse de l'application> ; tout autre lien interne : un message.
+// Etat choisi par &etat= (onboarding : choix, creation, rejoindre ; tableau de bord : documents,
+// vide, erreur). Refuse de s'afficher ailleurs que sur /kit.
 
-import { useMemo, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppFrame } from '@/components/app/shell/AppFrame'
 import { toast } from '@/components/blocks'
@@ -30,12 +31,11 @@ import InvoiceSettingsPage from '@/pages/app/InvoiceSettingsPage'
 import DocumentSettingsPage from '@/pages/app/DocumentSettingsPage'
 import OrgSettingsPage from '@/pages/app/OrgSettingsPage'
 import { ApiProvider, type ApiAdapter } from '@/lib/apiContext'
-import type { EntryState } from '@/lib/navigation'
-import { NavigationProvider, type NavigationHost } from '@/lib/navigationContext'
+import { NavigationProvider, useAppNavigation, useBrowserHost, type HrefMapping } from '@/lib/navigationContext'
 import type { OnboardingStep } from '@/lib/onboarding'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
-import { PREVIEW_PATH, pickState } from './preview'
+import { PREVIEW_PATH, PREVIEW_PATHS, pickState, previewAppHref, previewHref } from './preview'
 import { createPreviewApi } from './previewApi'
 import { PreviewLinkGuard } from './PreviewLinkGuard'
 
@@ -79,87 +79,92 @@ const DASHBOARD_STATES: Record<string, (api: ApiAdapter) => ApiAdapter> = {
 
 /** Ecrans simules : valeur de ?ecran= -> chemin affiche dans la coque et page. */
 export const PREVIEW_SCREENS = {
-  devis: { path: '/app/devis', label: 'Devis', Page: QuotesPage },
-  factures: { path: '/app/factures', label: 'Factures', Page: InvoicesPage },
-  suivi: { path: '/app/suivi', label: 'Suivi', Page: ExecutionsPage },
-  contrats: { path: '/app/contrats', label: 'Contrats', Page: ContractsPage },
-  clients: { path: '/app/clients', label: 'Clients', Page: ClientsPage },
-  catalogue: { path: '/app/catalogue', label: 'Catalogue', Page: CatalogPage },
-  imports: { path: '/app/imports', label: 'Import IA', Page: ImportsPage },
-  'reglages-modules': { path: '/app/org/modules', label: 'Modules', Page: ModulesPage },
-  'reglages-stockage': { path: '/app/config/stockage', label: 'Stockage', Page: StorageSettingsPage },
-  'reglages-cles-api': { path: '/app/config/api-keys', label: 'Clés API', Page: ConfigApiKeysPage },
-  'reglages-structure': { path: '/app/org/settings', label: 'Ma structure', Page: OrgSettingsPage },
-  'reglages-vente': { path: '/app/config/facturation', label: 'Vente', Page: InvoiceSettingsPage },
-  'reglages-documents': { path: '/app/config/documents', label: 'Documents', Page: DocumentSettingsPage },
-  'reglages-ia': { path: '/app/config/ai', label: 'Intelligence artificielle', Page: ConfigAiPage },
-  onboarding: { path: '/app/onboarding', label: 'Onboarding', Page: OnboardingPreview },
-  'tableau-de-bord': { path: '/app', label: 'Tableau de bord', Page: DashboardPage },
+  devis: { path: PREVIEW_PATHS.devis, Page: QuotesPage },
+  factures: { path: PREVIEW_PATHS.factures, Page: InvoicesPage },
+  suivi: { path: PREVIEW_PATHS.suivi, Page: ExecutionsPage },
+  contrats: { path: PREVIEW_PATHS.contrats, Page: ContractsPage },
+  clients: { path: PREVIEW_PATHS.clients, Page: ClientsPage },
+  catalogue: { path: '/app/catalogue', Page: CatalogPage },
+  imports: { path: '/app/imports', Page: ImportsPage },
+  'reglages-modules': { path: '/app/org/modules', Page: ModulesPage },
+  'reglages-stockage': { path: '/app/config/stockage', Page: StorageSettingsPage },
+  'reglages-cles-api': { path: '/app/config/api-keys', Page: ConfigApiKeysPage },
+  'reglages-structure': { path: '/app/org/settings', Page: OrgSettingsPage },
+  'reglages-vente': { path: '/app/config/facturation', Page: InvoiceSettingsPage },
+  'reglages-documents': { path: '/app/config/documents', Page: DocumentSettingsPage },
+  'reglages-ia': { path: '/app/config/ai', Page: ConfigAiPage },
+  onboarding: { path: '/app/onboarding', Page: OnboardingPreview },
+  'tableau-de-bord': { path: PREVIEW_PATHS['tableau-de-bord'], Page: DashboardPage },
 } as const
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS
 
-/** Historique simule, limite aux adresses de l'ecran (sa liste, ses objets) ; les liens vers ailleurs restent
- * neutralises par PreviewLinkGuard. Hote minimal : les liens entre ecrans d'apercu viennent ensuite (plan, T7). */
-function usePreviewHost(path: string): NavigationHost {
-  const [entries, setEntries] = useState<{ href: string; state: EntryState }[]>([{ href: path, state: {} }])
-  const { href, state } = entries[entries.length - 1]
-  return useMemo(() => {
-    const inScreen = (to: string) => {
-      const p = to.split('?')[0]
-      return p === path || (path !== '/app' && p.startsWith(path + '/'))
-    }
-    const [pathname, query] = href.split('?')
-    return {
-      pathname,
-      search: query ? `?${query}` : '',
-      state,
-      push: (to, next) => {
-        if (inScreen(to)) setEntries((e) => [...e, { href: to, state: next }])
-      },
-      replace: (to, next) => {
-        if (inScreen(to)) setEntries((e) => [...e.slice(0, -1), { href: to, state: next }])
-      },
-      back: () => setEntries((e) => (e.length > 1 ? e.slice(0, -1) : e)),
-      hrefFor: (to) => to,
-    }
-  }, [path, href, state])
+const unavailable = (what: string) => toast.info(`${what} : indisponible dans l’aperçu`)
+
+/** Ecran affiche : celui de ?ecran= s'il est simule, sinon celui de l'ouverture. */
+function screenOf(search: string, initial: PreviewScreen): PreviewScreen {
+  const ecran = new URLSearchParams(search).get('ecran') ?? ''
+  return Object.hasOwn(PREVIEW_SCREENS, ecran) ? (ecran as PreviewScreen) : initial
+}
+
+/** Navigation entre apercus par le vrai historique (Retour et Suivant du navigateur) : ecrans de la
+ * navigation a l'adresse de &adresse=, autres ecrans a leur chemin fixe ; ailleurs, un message. */
+function previewMapping(initial: PreviewScreen): HrefMapping {
+  return {
+    appHref: (search) =>
+      Object.hasOwn(PREVIEW_PATHS, new URLSearchParams(search).get('ecran') ?? '')
+        ? previewAppHref(search)
+        : PREVIEW_SCREENS[screenOf(search, initial)].path,
+    realHref: previewHref,
+    unavailable: (appHref) => unavailable(`Navigation vers ${appHref}`),
+  }
+}
+
+/** Coque de l'apercu : barre laterale et liens de page passent par la navigation de l'apercu. */
+function PreviewFrame({ children }: { children: ReactNode }) {
+  const nav = useAppNavigation()
+  const { theme, toggle } = useThemeStore()
+  return (
+    <AppFrame
+      path={nav.pathname}
+      onNavigate={(href) => nav.go(href, { fresh: true })}
+      navigate={(href) => nav.go(href)}
+      user={USER}
+      orgs={ORGS}
+      activeOrgId="o-demo"
+      onSelectOrg={() => unavailable('Changement d’organisation')}
+      rules={{ isEnabled: () => true, hasPermission: () => true, role: 'owner', isPlatformAdmin: true }}
+      theme={theme}
+      onToggleTheme={toggle}
+      onLogout={() => unavailable('Déconnexion')}
+    >
+      {children}
+    </AppFrame>
+  )
 }
 
 export default function KitScreenPreview({ screen }: { screen: PreviewScreen }) {
-  const { path, label, Page } = PREVIEW_SCREENS[screen]
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: Infinity } } }),
   )
   const [api] = useState(() =>
     screen === 'tableau-de-bord' ? pickState(DASHBOARD_STATES, etat())(createPreviewApi()) : createPreviewApi(),
   )
-  const { theme, toggle } = useThemeStore()
-  const host = usePreviewHost(path)
+  const [mapping] = useState(() => previewMapping(screen))
+  const host = useBrowserHost(mapping)
 
   if (window.location.pathname !== PREVIEW_PATH) return null
 
-  const preview = (what: string) => toast.info(`${what} : indisponible dans l’aperçu`, `Seul l’écran ${label} est simulé.`)
+  const { Page } = PREVIEW_SCREENS[screenOf(window.location.search, screen)]
 
   return (
     <PreviewLinkGuard>
       <QueryClientProvider client={client}>
         <ApiProvider api={api}>
           <NavigationProvider host={host}>
-            <AppFrame
-              path={path}
-              onNavigate={(href) => preview(`Navigation vers ${href}`)}
-              user={USER}
-              orgs={ORGS}
-              activeOrgId="o-demo"
-              onSelectOrg={() => preview('Changement d’organisation')}
-              rules={{ isEnabled: () => true, hasPermission: () => true, role: 'owner', isPlatformAdmin: true }}
-              theme={theme}
-              onToggleTheme={toggle}
-              onLogout={() => preview('Déconnexion')}
-            >
+            <PreviewFrame>
               <Page />
-            </AppFrame>
+            </PreviewFrame>
           </NavigationProvider>
         </ApiProvider>
       </QueryClientProvider>

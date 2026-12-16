@@ -3,8 +3,8 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Navigation par adresse (docs/usine/navigation/spec.md) : l'historique vient d'un hote,
-// le vrai historique du navigateur dans la coque (useBrowserHost), un historique simule
-// dans les apercus /kit. La garde de modification (N6) est rendue ici, une seule fois.
+// le vrai historique du navigateur (useBrowserHost), sous des adresses /kit?ecran=...&adresse=...
+// dans les apercus. La garde de modification (N6) est rendue ici, une seule fois.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBlocker, useRouter } from '@tanstack/react-router'
@@ -175,23 +175,44 @@ function entryState(raw: unknown): EntryState {
   return { kpFrom: text(state.kpFrom), kpFocus: text(state.kpFocus) }
 }
 
-/** Hote de la coque : historique du navigateur par TanStack Router, adresse lue brute (sans re-encodage). */
-export function useBrowserHost(): NavigationHost {
+/** '/app/devis?page=2' -> ['/app/devis', '?page=2']. */
+function splitHref(href: string): [string, string] {
+  const query = href.indexOf('?')
+  return query < 0 ? [href, ''] : [href.slice(0, query), href.slice(query)]
+}
+
+/** Adresses d'un hote hors de la coque (apercus /kit) : adresse applicative <-> adresse reelle. Valeur stable. */
+export interface HrefMapping {
+  /** Adresse applicative affichee pour la partie `?...` de l'adresse reelle. */
+  appHref(realSearch: string): string
+  /** null : adresse que cet hote ne sait pas afficher. */
+  realHref(appHref: string): string | null
+  unavailable(appHref: string): void
+}
+
+/** Hote sur l'historique du navigateur par TanStack Router, adresse lue brute (sans re-encodage) ; coque sans `mapping`. */
+export function useBrowserHost(mapping?: HrefMapping): NavigationHost {
   const { history } = useRouter()
   const location = useSyncExternalStore(
     (onChange) => history.subscribe(onChange),
     () => history.location,
   )
-  return useMemo(
-    () => ({
-      pathname: location.pathname,
-      search: location.search,
+  return useMemo(() => {
+    const real = (appHref: string) => (mapping ? mapping.realHref(appHref) : appHref)
+    const move = (kind: 'push' | 'replace') => (appHref: string, state: EntryState, force?: boolean) => {
+      const to = real(appHref)
+      if (to === null) mapping?.unavailable(appHref)
+      else history[kind](to, state, { ignoreBlocker: force })
+    }
+    const [pathname, search] = mapping ? splitHref(mapping.appHref(location.search)) : [location.pathname, location.search]
+    return {
+      pathname,
+      search,
       state: entryState(location.state),
-      push: (appHref, state, force) => history.push(appHref, state, { ignoreBlocker: force }),
-      replace: (appHref, state, force) => history.replace(appHref, state, { ignoreBlocker: force }),
+      push: move('push'),
+      replace: move('replace'),
       back: (force) => history.back({ ignoreBlocker: force }),
-      hrefFor: (appHref) => history.createHref(appHref),
-    }),
-    [history, location],
-  )
+      hrefFor: (appHref) => history.createHref(real(appHref) ?? appHref),
+    }
+  }, [history, location, mapping])
 }

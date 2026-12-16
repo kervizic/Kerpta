@@ -7,6 +7,7 @@
 // fichier source). Aucune donnee reelle, aucun appel reseau.
 
 import type { CatalogSuggestionEntry, ImportItem, ImportLine } from '@/lib/imports'
+import { KIT_CLIENT_OPTIONS } from '../KitPageData'
 
 type Params = Record<string, unknown> | undefined
 
@@ -61,7 +62,7 @@ const BASE: Omit<ImportItem, 'id' | 'source_filename' | 'status' | 'extraction_s
   extraction_duration_ms: 9400,
   error_message: null,
   target_type: null,
-  client_id: 'c2',
+  client_id: KIT_CLIENT_OPTIONS[1].value,
   lines: [
     line(0, "Main d'oeuvre qualifiée", 'MO-01', 12, 'h', 55, 20, 0.92),
     line(1, 'Peinture acrylique satinée 2 couches', 'PEI-12', 48.5, 'm2', 18.5, 10, 0.81),

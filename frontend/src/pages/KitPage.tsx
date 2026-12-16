@@ -292,7 +292,7 @@ function FieldsDemo() {
   const [amount, setAmount] = useState('1250.00')
   const [date, setDate] = useState('2026-12-09')
   const [vat, setVat] = useState('20')
-  const [client, setClient] = useState('c2')
+  const [client, setClient] = useState(KIT_CLIENT_OPTIONS[1].value)
   const [notes, setNotes] = useState('')
   const [reminder, setReminder] = useState(true)
   return (

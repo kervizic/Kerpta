@@ -46,7 +46,7 @@ function toDetail(i: number): QuoteDetail {
   return withTotals({
     id: q.id,
     number: q.number,
-    client_id: client?.id ?? 'c1',
+    client_id: client?.id ?? CLIENTS[0].id,
     client_name: q.client,
     // q8 (brouillon) : devis existant de type retire, reste ouvrable et enregistrable (spec etape 7, E2).
     document_type: i === 7 ? 'attachement' : q.type,
@@ -213,8 +213,9 @@ export function createPreviewApi(): ApiAdapter {
         return { id }
       }
       quotes.set(q.id, { ...q, status: action[2] === 'send' ? 'sent' : 'accepted' })
-      if (action[2] === 'invoice') notice('Facture créée (simulation)')
-      return {}
+      if (action[2] !== 'invoice') return {}
+      notice('Facture créée (simulation)')
+      return { invoice_id: documents.invoiceQuote(q) }
     }
     if (url === '/quotes/batch/archive') {
       const { ids, archive } = body as { ids: string[]; archive: boolean }

@@ -7,7 +7,7 @@
 // jointes). Meme disposition que le devis : en-tete, lignes, options et
 // recapitulatif, pied d'actions. Ecran /app/factures/<id> ou
 // /app/factures/nouveau (garde de modification, retour d'ou l'on vient apres
-// une action), ou fenetre depuis le tableau de bord (docs/usine/navigation/spec.md).
+// une action ; docs/usine/navigation/spec.md).
 
 import { useState } from 'react'
 import { Check, FileDown, FileMinus, Lock, Send, ShieldCheck } from 'lucide-react'
@@ -64,8 +64,8 @@ const ACTION_TEXT: Record<InvoiceAction, { success: string; failure: string }> =
 export interface InvoiceOverlayProps {
   /** null : nouvelle facture. */
   invoiceId: string | null
-  /** Ecran (Retour) ou fenetre depuis le tableau de bord (Fermer, Annuler). */
-  mode: ObjectFrameMode
+  /** Ecran seulement : plus aucune fenetre de facture (lot 1). */
+  mode: Extract<ObjectFrameMode, { kind: 'screen' }>
 }
 
 export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
@@ -78,7 +78,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const action = useInvoiceAction()
   const downloadPdf = useInvoicePdf()
   const fetchProduct = useFetchProduct()
-  const panels = useDocumentPanels(mode.kind)
+  const panels = useDocumentPanels('screen')
   const nav = useAppNavigation()
   const [pending, setPending] = useState<Pending>(null)
   const [confirmCredit, setConfirmCredit] = useState(false)
@@ -86,8 +86,8 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const status = detail.data?.status
   const readOnly = Boolean(invoiceId) && !isInvoiceEditable(status)
   const can = invoiceActions(status ?? 'draft')
-  /** Apres une action : ecran d'origine (sans garde), ou fenetre fermee. */
-  const close = () => (mode.kind === 'screen' ? void nav.back({ force: true }) : mode.onOpenChange(false))
+  /** Apres une action : ecran d'origine, sans garde. */
+  const close = () => void nav.back({ force: true })
   const editProfile = (id: string) => {
     const p = profiles.data?.find((x) => x.id === id)
     if (p) panels.editProfile(p)
@@ -196,8 +196,6 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
       footer={
         form && (
           <DocumentFooter
-            closeLabel={mode.kind === 'window' ? (readOnly ? 'Fermer' : 'Annuler') : undefined}
-            onClose={mode.kind === 'window' ? close : undefined}
             pending={pending}
             actions={
               readOnly
@@ -294,7 +292,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
       />
 
       {panels.element}
-      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildInvoicePayload)} onAsk={panels.close} />}
+      <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildInvoicePayload)} onAsk={panels.close} />
     </ObjectFrame>
   )
 }

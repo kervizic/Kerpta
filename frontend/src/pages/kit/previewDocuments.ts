@@ -191,6 +191,8 @@ export function createDocumentsPreview(notice: (title: string) => void) {
   let seq = 100
 
   const s = (p: Params, k: string) => (p?.[k] == null ? '' : String(p[k]).toLowerCase())
+  /** Filtre `client_id` des listes, comme le serveur. */
+  const ofClient = (p: Params) => (x: { client_id: string | null }) => !s(p, 'client_id') || x.client_id === s(p, 'client_id')
   /** Facture telle que le serveur la rend : statut affiche, calcule a la lecture. */
   const shown = (x: InvoiceDetail): InvoiceDetail => ({ ...x, status: previewInvoiceStatus(x, fromToday(0)) })
 
@@ -203,6 +205,7 @@ export function createDocumentsPreview(notice: (title: string) => void) {
         .filter((x) => !s(params, 'client_search') || (x.client_name ?? '').toLowerCase().includes(s(params, 'client_search')))
         .filter((x) => !s(params, 'status') || x.status === s(params, 'status'))
         .filter((x) => !s(params, 'is_credit_note') || String(x.is_credit_note) === s(params, 'is_credit_note'))
+        .filter(ofClient(params))
         .sort((a, b) => b.issue_date.localeCompare(a.issue_date))
       return paginate(rows, params)
     }
@@ -217,15 +220,16 @@ export function createDocumentsPreview(notice: (title: string) => void) {
         .filter((x) => !s(params, 'exec_type') || x.exec_type === s(params, 'exec_type'))
         .filter((x) => !s(params, 'status') || x.status === s(params, 'status'))
         .filter((x) => !s(params, 'search') || `${x.number} ${x.client_name}`.toLowerCase().includes(s(params, 'search')))
+        .filter(ofClient(params))
         .sort((a, b) => b.number.localeCompare(a.number))
       return paginate(rows, params)
     }
     const execution = /^\/executions\/([^/]+)$/.exec(url)
     if (execution) return executions.get(execution[1]) ?? Promise.reject(new Error('introuvable'))
     if (url === '/contracts') {
-      const rows = CONTRACTS.filter((c) => !s(params, 'contract_type') || c.contract_type === s(params, 'contract_type')).filter(
-        (c) => !s(params, 'status') || c.status === s(params, 'status'),
-      )
+      const rows = CONTRACTS.filter((c) => !s(params, 'contract_type') || c.contract_type === s(params, 'contract_type'))
+        .filter((c) => !s(params, 'status') || c.status === s(params, 'status'))
+        .filter(ofClient(params))
       return paginate(rows, params)
     }
     const contractQuotes = /^\/contracts\/([^/]+)\/quotes$/.exec(url)
@@ -233,6 +237,19 @@ export function createDocumentsPreview(notice: (title: string) => void) {
     const contract = /^\/contracts\/([^/]+)$/.exec(url)
     if (contract) return CONTRACTS.find((c) => c.id === contract[1]) ?? Promise.reject(new Error('introuvable'))
     return undefined
+  }
+
+  /** Brouillon cree a partir d'une facture (avoir) ou d'un devis (facturation) ; rend son identifiant. */
+  function draftFrom(x: InvoiceDetail, changes: Partial<InvoiceDetail>): string {
+    seq += 1
+    const id = `i${seq}`
+    invoices.set(id, { ...x, id, number: null, proforma_number: `PF-2026-${pad(seq)}`, status: 'draft', amount_paid: '0', issue_date: fromToday(0), ...changes })
+    return id
+  }
+
+  /** Facturation d'un devis (POST /quotes/{id}/invoice) : nouvelle facture en brouillon de son client. */
+  function invoiceQuote(quote: { id: string; client_id: string | null; client_name: string | null }): string {
+    return draftFrom(makeInvoice(0), { client_id: quote.client_id ?? '', client_name: quote.client_name, quote_id: quote.id })
   }
 
   function post(url: string, body: unknown): unknown {
@@ -246,10 +263,12 @@ export function createDocumentsPreview(notice: (title: string) => void) {
     if (invAction) {
       const x = invoices.get(invAction[1])
       if (!x) throw new Error('introuvable')
-      const NEXT: Record<string, string> = { validate: 'validated', send: 'sent', 'mark-paid': 'paid', 'credit-note': x.status }
-      const next = NEXT[invAction[2]] ?? x.status
-      invoices.set(x.id, { ...x, status: next, number: x.number ?? `FA-2026-${pad(Number(x.id.slice(1)))}` })
-      if (invAction[2] === 'credit-note') notice('Avoir créé (simulation)')
+      if (invAction[2] === 'credit-note') {
+        notice('Avoir créé (simulation)')
+        return { id: draftFrom(x, { is_credit_note: true, credit_note_for: x.id }) }
+      }
+      const NEXT: Record<string, string> = { validate: 'validated', send: 'sent', 'mark-paid': 'paid' }
+      invoices.set(x.id, { ...x, status: NEXT[invAction[2]], number: x.number ?? `FA-2026-${pad(Number(x.id.slice(1)))}` })
       return {}
     }
     if (url === '/invoices/batch/archive') {
@@ -319,5 +338,5 @@ export function createDocumentsPreview(notice: (title: string) => void) {
     return Boolean(execution && executions.delete(execution[1]))
   }
 
-  return { get, post, patch, remove }
+  return { get, post, patch, remove, invoiceQuote }
 }

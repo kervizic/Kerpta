@@ -5,8 +5,10 @@
 // Tableau de bord (option A) : factures a encaisser, devis en attente et
 // documents a finaliser. Des documents et leur nombre, aucun montant agrege.
 // Chaque section suit la visibilite de son entree dans la barre laterale.
+// Lignes et « Nouveau » ouvrent l'ecran du document ; « A finaliser » mene a la
+// liste filtree par statut (docs/usine/navigation/spec.md, D12).
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { LayoutDashboard, Plus } from 'lucide-react'
 import {
   Button,
@@ -19,22 +21,15 @@ import {
   Skeleton,
 } from '@/components/blocks'
 import { pendingQuoteColumns, receivableColumns } from '@/components/app/dashboard/columns'
-import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
-import { QuoteOverlay } from '@/components/app/quotes/QuoteOverlay'
 import { useAccess } from '@/components/app/shell/access'
 import { isNavItemVisible } from '@/components/app/shell/nav'
 import { useInvoiceCount, useReceivables } from '@/hooks/useInvoices'
 import { usePendingQuotes, useQuoteCount } from '@/hooks/useQuotes'
 import { countLabel } from '@/lib/dashboard'
 import type { Invoice } from '@/lib/invoices'
+import { listHref, newHref, objectHref, todoHref } from '@/lib/navigation'
+import { useAppNavigation } from '@/lib/navigationContext'
 import type { Quote } from '@/lib/quotes'
-
-/** Fenetre ouverte : creation (id null) ou document existant ; `seq` remonte le formulaire a chaque ouverture. */
-interface OverlayTarget {
-  kind: 'quote' | 'invoice'
-  id: string | null
-  seq: number
-}
 
 /** Nombre de « À finaliser » et la page qui liste ces documents. */
 interface ToDo {
@@ -47,6 +42,7 @@ interface ToDo {
 
 export default function DashboardPage() {
   const access = useAccess()
+  const nav = useAppNavigation()
   const showQuotes = isNavItemVisible(access, '/app/devis')
   const showInvoices = isNavItemVisible(access, '/app/factures')
   const quotesOn = access.modulesReady && showQuotes
@@ -58,21 +54,14 @@ export default function DashboardPage() {
   const draftInvoices = useInvoiceCount('draft', invoicesOn)
   const validatedInvoices = useInvoiceCount('validated', invoicesOn)
 
-  const [overlay, setOverlay] = useState<OverlayTarget | null>(null)
-  const [overlayOpen, setOverlayOpen] = useState(false)
-  const open = (kind: OverlayTarget['kind'], id: string | null) => {
-    setOverlay((prev) => ({ kind, id, seq: (prev?.seq ?? 0) + 1 }))
-    setOverlayOpen(true)
-  }
-
   const toDo: ToDo[] = [
-    ...(quotesOn ? [{ label: 'Devis en brouillon', href: '/app/devis', count: draftQuotes, singular: 'devis', plural: 'devis' }] : []),
+    ...(quotesOn ? [{ label: 'Devis en brouillon', href: todoHref('draft-quotes'), count: draftQuotes, singular: 'devis', plural: 'devis' }] : []),
     ...(invoicesOn
       ? [
-          { label: 'Factures en brouillon', href: '/app/factures', count: draftInvoices, singular: 'facture', plural: 'factures' },
+          { label: 'Factures en brouillon', href: todoHref('draft-invoices'), count: draftInvoices, singular: 'facture', plural: 'factures' },
           {
             label: 'Factures validées non envoyées',
-            href: '/app/factures',
+            href: todoHref('validated-invoices'),
             count: validatedInvoices,
             singular: 'facture',
             plural: 'factures',
@@ -108,7 +97,7 @@ export default function DashboardPage() {
                 : undefined
             }
             actions={
-              <Button variant="tertiary" onClick={() => access.navigate('/app/factures')}>
+              <Button variant="tertiary" onClick={() => nav.go(listHref('factures'))}>
                 Voir les factures
               </Button>
             }
@@ -118,7 +107,8 @@ export default function DashboardPage() {
               columns={receivableColumns()}
               rows={receivables.rows}
               rowKey={(inv: Invoice) => inv.id}
-              onRowClick={(inv) => open('invoice', inv.id)}
+              onRowClick={(inv) => nav.go(objectHref('factures', inv.id), { focus: inv.id })}
+              focusKey={nav.state.kpFocus}
               loading={receivables.isLoading}
               error={receivables.isError ? 'Les factures à encaisser n’ont pas pu être chargées.' : null}
               onRetry={receivables.refetch}
@@ -133,7 +123,7 @@ export default function DashboardPage() {
               !pending.isLoading && !pending.isError ? countLabel(pending.count, 'devis en attente', 'devis en attente') : undefined
             }
             actions={
-              <Button variant="tertiary" onClick={() => access.navigate('/app/devis')}>
+              <Button variant="tertiary" onClick={() => nav.go(listHref('devis'))}>
                 Voir les devis
               </Button>
             }
@@ -143,7 +133,8 @@ export default function DashboardPage() {
               columns={pendingQuoteColumns()}
               rows={pending.rows}
               rowKey={(q: Quote) => q.id}
-              onRowClick={(q) => open('quote', q.id)}
+              onRowClick={(q) => nav.go(objectHref('devis', q.id), { focus: q.id })}
+              focusKey={nav.state.kpFocus}
               loading={pending.isLoading}
               error={pending.isError ? 'Les devis en attente n’ont pas pu être chargés.' : null}
               onRetry={pending.refetch}
@@ -165,7 +156,7 @@ export default function DashboardPage() {
               items={toDo.map((c) => ({
                 label: c.label,
                 value: (
-                  <Button variant="tertiary" onClick={() => access.navigate(c.href)}>
+                  <Button variant="tertiary" onClick={() => nav.go(c.href)}>
                     {countLabel(c.count.count ?? 0, c.singular, c.plural)}
                   </Button>
                 ),
@@ -183,12 +174,12 @@ export default function DashboardPage() {
         access.modulesReady && (showQuotes || showInvoices) ? (
           <>
             {showQuotes && (
-              <Button variant="secondary" leadingIcon={Plus} onClick={() => open('quote', null)}>
+              <Button variant="secondary" leadingIcon={Plus} onClick={() => nav.go(newHref('devis'))}>
                 Nouveau devis
               </Button>
             )}
             {showInvoices && (
-              <Button variant="primary" leadingIcon={Plus} onClick={() => open('invoice', null)}>
+              <Button variant="primary" leadingIcon={Plus} onClick={() => nav.go(newHref('factures'))}>
                 Nouvelle facture
               </Button>
             )}
@@ -197,21 +188,6 @@ export default function DashboardPage() {
       }
     >
       {content}
-
-      {overlay?.kind === 'quote' && (
-        <QuoteOverlay
-          key={overlay.seq}
-          quoteId={overlay.id}
-          mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'full' }}
-        />
-      )}
-      {overlay?.kind === 'invoice' && (
-        <InvoiceOverlay
-          key={overlay.seq}
-          invoiceId={overlay.id}
-          mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'full' }}
-        />
-      )}
     </Page>
   )
 }

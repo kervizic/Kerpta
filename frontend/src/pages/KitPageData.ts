@@ -66,7 +66,10 @@ export const KIT_INVOICES: KitInvoice[] = INVOICE_STATUSES.map((status, i) => {
   }
 })
 
-export const KIT_CLIENT_OPTIONS = CLIENTS.map((c, i) => ({ value: `c${i + 1}`, label: c }))
+/** Identifiant du client fictif n° i au format UUID (le filtre `client` des adresses n'accepte que des UUID). */
+export const kitClientId = (i: number) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`
+
+export const KIT_CLIENT_OPTIONS = CLIENTS.map((c, i) => ({ value: kitClientId(i), label: c }))
 
 export const KIT_UNITS = ['u', 'h', 'jour', 'm²', 'ml', 'forfait', 'kg']
 

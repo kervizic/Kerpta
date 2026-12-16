@@ -7,7 +7,7 @@
 // adresse nationale simules en memoire. Aucun appel reseau, aucune donnee reelle.
 
 import type { ClientDetail, CompanyDetails, CompanySearchResult, Contact, buildCreateClientPayload } from '@/lib/clients'
-import { KIT_CLIENT_OPTIONS } from '../KitPageData'
+import { KIT_CLIENT_OPTIONS, kitClientId } from '../KitPageData'
 
 type Params = Record<string, unknown> | undefined
 type Payload = ReturnType<typeof buildCreateClientPayload>
@@ -82,7 +82,7 @@ function makeClient(i: number, name: string, type: string): ClientDetail {
   const dupuis = name === 'SARL Atelier Dupuis'
   const amount = 1200 + ((i * 3517) % 24000)
   return {
-    id: `c${i + 1}`,
+    id: kitClientId(i),
     type,
     name,
     siret: dupuis ? '81234567800015' : company ? `4${String(10000000000000 + i * 7919131).slice(1)}` : null,
@@ -111,13 +111,13 @@ function makeClient(i: number, name: string, type: string): ClientDetail {
 
 export function createClientsPreview(notice: (title: string) => void) {
   const all = [...KIT_CLIENT_OPTIONS.map((c) => ({ name: c.label, type: 'company' })), ...EXTRA]
-  const clients = new Map<string, ClientDetail>(all.map((c, i) => [`c${i + 1}`, makeClient(i, c.name, c.type)]))
+  const clients = new Map<string, ClientDetail>(all.map((c, i) => [kitClientId(i), makeClient(i, c.name, c.type)]))
   const contacts = new Map<string, Contact[]>([
-    ['c2', [
+    [kitClientId(1), [
       { id: 'ct1', first_name: 'Julien', last_name: 'Dupuis', email: 'julien@atelier-dupuis.fr', phone: '06 12 34 56 78', job_title: 'Gérant', is_primary: true },
       { id: 'ct2', first_name: 'Sarah', last_name: 'Morel', email: 'compta@atelier-dupuis.fr', phone: null, job_title: 'Comptable', is_primary: false },
     ]],
-    ['c4', [{ id: 'ct3', first_name: 'Anne', last_name: 'Kerouac', email: 'services.techniques@saint-malo.fr', phone: '02 99 40 71 71', job_title: 'Services techniques', is_primary: true }]],
+    [kitClientId(3), [{ id: 'ct3', first_name: 'Anne', last_name: 'Kerouac', email: 'services.techniques@saint-malo.fr', phone: '02 99 40 71 71', job_title: 'Services techniques', is_primary: true }]],
   ])
   let seq = clients.size
   let contactSeq = 10
@@ -156,7 +156,7 @@ export function createClientsPreview(notice: (title: string) => void) {
     if (url === '/clients') {
       seq += 1
       const p = body as Payload
-      const id = `c${seq}`
+      const id = kitClientId(seq - 1)
       clients.set(id, {
         ...makeClient(seq - 1, p.name, p.type),
         id,
