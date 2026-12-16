@@ -339,6 +339,13 @@ class MarketDiscount:
     is_percent: bool = False
 
 
+# Devis du marche d'une situation (Vocabulaire de remise-situations), apres
+# "LEFT JOIN contracts ct ON ct.id = :contract_id AND ct.organization_id = :org_id" et "q.organization_id = :org_id"
+_IN_MARKET = """(q.id = ct.bpu_quote_id
+                 OR (q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted')
+                 OR q.id = :quote_id)"""
+
+
 async def _market_discounts(
     org_id: uuid.UUID, contract_id: str | None, quote_id: str | None, db: AsyncSession
 ) -> list[MarketDiscount]:
@@ -348,7 +355,7 @@ async def _market_discounts(
     if not contract_id and not quote_id:
         return []
     result = await db.execute(
-        text("""
+        text(f"""
             SELECT q.id::text, q.number, q.discount_type, q.discount_value,
                    COALESCE(q.id = ct.bpu_quote_id, false) AS is_bpu,
                    COALESCE(q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted', false) AS is_avenant
@@ -356,9 +363,7 @@ async def _market_discounts(
             LEFT JOIN contracts ct ON ct.id = :contract_id AND ct.organization_id = :org_id
             WHERE q.organization_id = :org_id
               AND q.discount_type IN ('fixed', 'percent') AND q.discount_value <> 0
-              AND (q.id = ct.bpu_quote_id
-                   OR (q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted')
-                   OR q.id = :quote_id)
+              AND {_IN_MARKET}
             ORDER BY is_bpu DESC, is_avenant DESC, q.created_at
         """),
         {"org_id": str(org_id), "contract_id": contract_id, "quote_id": quote_id},
@@ -388,6 +393,44 @@ async def _market_discounts(
             MarketDiscount(qid, rate, amount, " ".join(label), _discount_line_key(qid, rate), is_percent)
         )
     return discounts
+
+
+MARKET_LINE_DISCOUNT = (
+    "Ligne {n} : la remise de cette ligne du marché est déjà comprise dans son montant ; "
+    "elle ne peut pas porter de remise de ligne."
+)
+
+
+async def _refuse_market_line_discount(
+    org_id: uuid.UUID,
+    contract_id: str | None,
+    quote_id: str | None,
+    lines: list[ExecutionLineIn],
+    db: AsyncSession,
+) -> None:
+    """Regle L2 de remise-ligne-situations : 422 au premier rang envoye dont la ligne, hors ligne Remise,
+    porte une remise de ligne non nulle et un source_line_id qui est une ligne d'un devis du marche.
+    Aucune requete si aucune ligne ne porte de remise de ligne, ni pour une situation autonome. N'ecrit rien."""
+    discounted = [
+        (i + 1, line.source_line_id.lower())
+        for i, line in enumerate(lines)
+        if not line.is_discount and line.source_line_id and line.discount_percent != 0
+    ]
+    if not discounted or (not contract_id and not quote_id):
+        return
+    result = await db.execute(
+        text(f"""
+            SELECT ql.id::text
+            FROM quote_lines ql JOIN quotes q ON q.id = ql.quote_id
+            LEFT JOIN contracts ct ON ct.id = :contract_id AND ct.organization_id = :org_id
+            WHERE q.organization_id = :org_id AND {_IN_MARKET}
+        """),
+        {"org_id": str(org_id), "contract_id": contract_id, "quote_id": quote_id},
+    )
+    market_lines = set(result.scalars().all())
+    for n, source_line_id in discounted:
+        if source_line_id in market_lines:
+            raise HTTPException(422, MARKET_LINE_DISCOUNT.format(n=n))
 
 
 DISCOUNT_PERCENT_IN_LINES = (
@@ -525,6 +568,7 @@ async def _progress_line_dicts(
     db: AsyncSession,
 ) -> list[dict]:
     """Lignes calculees d'une situation, lignes Remise du marche comprises ; 422 au premier refus."""
+    await _refuse_market_line_discount(org_id, contract_id, quote_id, lines, db)
     previous = await _previous_by_line(org_id, contract_id, quote_id, db)
     discounts = await _market_discounts(org_id, contract_id, quote_id, db)
     lines, ranks = _with_discount_lines(lines, discounts, previous or {})
