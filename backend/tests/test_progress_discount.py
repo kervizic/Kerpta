@@ -219,10 +219,11 @@ async def test_devis_sans_remise_en_montant_sans_ligne_remise_c12(main_client, d
     from_percent = await from_quote(main_client, situation_org, percent_quote["id"])
     await set_pcts(main_client, situation_org, from_percent, ["30"], [None])
 
-    assert [len(await stored_lines(db, s)) for s in (from_plain, from_percent)] == [1, 1]
+    # Devis à 5 % : ligne Remise et aucune remise de document (remise-pourcentage-situations, CA1.2, D10)
+    assert [len(await stored_lines(db, s)) for s in (from_plain, from_percent)] == [1, 2]
     assert await totals(db, "execution_documents", from_plain) == (D("3000.00"), D("600.00"), D("3600.00"))
     head = await rows(db, "SELECT discount_type, discount_value FROM execution_documents WHERE id = :id", {"id": from_percent})
-    assert head == [("percent", D("5.00"))]
+    assert head == [("none", D("0.00"))]
     assert await totals(db, "execution_documents", from_percent) == (D("2850.00"), D("570.00"), D("3420.00"))
 
 
