@@ -50,16 +50,21 @@ function Shell() {
     if (href !== nav.pathname + nav.search) nav.go(href, { replace: true, fresh: true, force: true })
   }
 
+  // Deconnexion (N6, D20) : question si l'ecran est modifie.
+  const logOut = async () => {
+    if (await confirmLeave()) logout()
+  }
+
   // L'organisation creee devient active (P6), puis arrivee sur le tableau de bord.
   const onOrganizationCreated = async (orgId: string) => {
     await fetchOrgs(orgId)
     navigate('/app')
   }
 
-  // Session : sans jeton, retour a la connexion ; sinon profil et organisations.
+  // Session : sans jeton, retour a la connexion sans question (D20) ; sinon profil et organisations.
   useEffect(() => {
     if (!token) {
-      navigate('/login')
+      navigate('/login', { ignoreBlocker: true })
       return
     }
     void fetchMe()
@@ -103,7 +108,7 @@ function Shell() {
       rules={rules}
       theme={theme}
       onToggleTheme={toggleTheme}
-      onLogout={logout}
+      onLogout={() => void logOut()}
       modulesReady={modulesReady}
     >
       <AppRoutes

@@ -7,11 +7,9 @@
 
 import type { MouseEvent, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Tooltip } from '@/components/ui/tooltip'
 import { useAppNavigation } from '@/lib/navigationContext'
-import { useSizeVariant } from '@/lib/size-context'
 import { cn } from '@/lib/utils'
-import { Button } from './Button'
+import { IconButton } from './Button'
 import { TEXT_LINK } from './TextLink'
 
 export type AppLinkProps =
@@ -21,27 +19,15 @@ export type AppLinkProps =
 
 export function AppLink(props: AppLinkProps) {
   const nav = useAppNavigation()
-  const compact = useSizeVariant() === 'compact'
   const href = nav.hrefFor(props.to)
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+  const onClick = (e: MouseEvent) => {
     // Modificateur ou autre bouton : laisse au navigateur (nouvel onglet, nouvelle fenetre).
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     nav.go(props.to)
   }
 
-  if (props.icon) {
-    const Icon = props.icon
-    return (
-      <Tooltip content={props.label}>
-        <Button asChild variant="ghost" size={compact ? 'icon-compact' : 'icon'} aria-label={props.label}>
-          <a href={href} onClick={onClick}>
-            <Icon strokeWidth={1.5} aria-hidden />
-          </a>
-        </Button>
-      </Tooltip>
-    )
-  }
+  if (props.icon) return <IconButton href={href} onClick={onClick} icon={props.icon} label={props.label} />
   return (
     <a href={href} onClick={onClick} className={cn(TEXT_LINK, props.className)}>
       {props.children}

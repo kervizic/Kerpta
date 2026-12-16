@@ -41,12 +41,15 @@ export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'size'> 
   icon: LucideIcon
   shortcut?: string
   tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
+  /** Rendu en lien <a> (AppLink) au lieu d'un bouton. */
+  href?: string
 }
 
 /** Bouton icone : toujours nomme (aria-label) et explique (info-bulle). */
 export const IconButton = forwardRef<ElementRef<typeof FluidButton>, IconButtonProps>(
-  ({ label, icon: Icon, shortcut, tooltipSide = 'top', variant = 'ghost', ...props }, ref) => {
+  ({ label, icon: Icon, shortcut, tooltipSide = 'top', variant = 'ghost', href, ...props }, ref) => {
     const compact = useSizeVariant() === 'compact'
+    const icon = <Icon strokeWidth={1.5} aria-hidden />
     return (
       <Tooltip content={label} shortcut={shortcut} side={tooltipSide}>
         <Button
@@ -54,9 +57,10 @@ export const IconButton = forwardRef<ElementRef<typeof FluidButton>, IconButtonP
           variant={variant}
           size={compact ? 'icon-compact' : 'icon'}
           aria-label={label}
+          asChild={href !== undefined}
           {...props}
         >
-          <Icon strokeWidth={1.5} aria-hidden />
+          {href === undefined ? icon : <a href={href}>{icon}</a>}
         </Button>
       </Tooltip>
     )

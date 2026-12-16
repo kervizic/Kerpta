@@ -85,7 +85,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     localStorage.removeItem(USER_KEY)
     localStorage.removeItem(ACTIVE_ORG_KEY)
     set({ token: null, user: null, isAdmin: null, orgs: null, activeOrgId: null, permissions: null })
-    navigate('/login')
+    // La question de N6 est posee avant, par la coque (D20).
+    navigate('/login', { ignoreBlocker: true })
   },
 
   async fetchMe() {

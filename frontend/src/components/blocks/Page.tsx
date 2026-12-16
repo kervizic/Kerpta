@@ -9,6 +9,7 @@
 import { forwardRef, useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { escapeAction } from '@/lib/navigation'
+import { useInApp } from '@/lib/navigationContext'
 import { cn } from '@/lib/utils'
 import { Button } from './Button'
 import { PAGE_FRAME, WEIGHT } from './tokens'
@@ -35,11 +36,12 @@ const LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="list
 export function Page({ title, subtitle, actions, onBack, status, footer, backOnEscape = false, children }: PageProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const inApp = useInApp()
 
-  // Focus sur le titre a l'ouverture, sauf s'il est deja dans la page (ligne refocalisee par DataList).
+  // Focus sur le titre a l'ouverture d'un ecran de l'application (D19), sauf s'il est deja dans la page (ligne refocalisee par DataList).
   useEffect(() => {
-    if (!rootRef.current?.contains(document.activeElement)) titleRef.current?.focus({ preventScroll: true })
-  }, [])
+    if (inApp && !rootRef.current?.contains(document.activeElement)) titleRef.current?.focus({ preventScroll: true })
+  }, [inApp])
 
   useEffect(() => {
     if (!backOnEscape || !onBack) return
@@ -47,7 +49,7 @@ export function Page({ title, subtitle, actions, onBack, status, footer, backOnE
       if (e.key !== 'Escape') return
       const inField = e.target instanceof Element && e.target.closest(FIELD) !== null
       const layerOpen = document.querySelector(LAYER) !== null
-      if (escapeAction({ objectScreen: true, inField, layerOpen }) === 'back') onBack()
+      if (escapeAction({ objectScreen: true, inField, layerOpen, repeat: e.repeat, handled: e.defaultPrevented }) === 'back') onBack()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)

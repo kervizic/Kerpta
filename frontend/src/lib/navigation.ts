@@ -270,9 +270,15 @@ export function isDirty<T>(baseline: T | null, current: T | null, readOnly: bool
   return JSON.stringify(comparable(baseline)) !== JSON.stringify(comparable(current))
 }
 
-/** Echap fait Retour sur un ecran d'objet, hors champ de saisie et sans couche ouverte. */
-export function escapeAction(input: { objectScreen: boolean; inField: boolean; layerOpen: boolean }): 'back' | 'none' {
-  return input.objectScreen && !input.inField && !input.layerOpen ? 'back' : 'none'
+/** Echap fait Retour sur un ecran d'objet, hors champ de saisie et sans couche ouverte ; ni touche maintenue (repeat) ni Echap deja traite (handled). */
+export function escapeAction(input: {
+  objectScreen: boolean
+  inField: boolean
+  layerOpen: boolean
+  repeat?: boolean
+  handled?: boolean
+}): 'back' | 'none' {
+  return input.objectScreen && !input.inField && !input.layerOpen && !input.repeat && !input.handled ? 'back' : 'none'
 }
 
 /** Reponse a « Quitter sans enregistrer ? » : bouton « Rester » ou « Quitter sans enregistrer ». */

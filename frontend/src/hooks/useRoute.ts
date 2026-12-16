@@ -4,7 +4,7 @@
 
 import { router } from '@/router'
 
-/** Navigation programmatique via TanStack Router. */
-export function navigate(to: string): void {
-  void router.navigate({ to })
+/** Navigation programmatique via TanStack Router ; ignoreBlocker : sans la garde de modification (N6). */
+export function navigate(to: string, { ignoreBlocker }: { ignoreBlocker?: boolean } = {}): void {
+  void router.navigate({ to, ignoreBlocker })
 }

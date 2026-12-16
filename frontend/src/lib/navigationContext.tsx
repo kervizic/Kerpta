@@ -40,7 +40,7 @@ export interface AppNavigation {
   route: AppRoute | null
   go(appHref: string, opts?: GoOptions): void
   /** Entree precedente si l'application y a mene, sinon la liste de la section. */
-  back(opts?: { force?: boolean }): void
+  back(opts?: { force?: boolean }): Promise<void>
   hrefFor(appHref: string): string
 }
 
@@ -52,8 +52,10 @@ interface NavigationContextValue {
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
 
-function navigationOf(host: NavigationHost): AppNavigation {
+/** Exportee pour les tests. Une instance par adresse : le drapeau de Retour repart a zero a l'adresse suivante. */
+export function navigationOf(host: NavigationHost, confirmLeave: () => Promise<boolean>): AppNavigation {
   const here = host.pathname + host.search
+  let leaving = false
   return {
     pathname: host.pathname,
     search: host.search,
@@ -61,13 +63,21 @@ function navigationOf(host: NavigationHost): AppNavigation {
     route: parseRoute(host.pathname, host.search),
     go(appHref, { replace, focus, fresh, force } = {}) {
       if (focus) host.replace(here, { ...host.state, kpFocus: focus }, true)
-      if (replace) host.replace(appHref, fresh ? {} : { kpFrom: host.state.kpFrom }, force)
+      // Meme adresse (barre laterale sur l'ecran ouvert) : pas de nouvelle etape.
+      if (replace || appHref === here) host.replace(appHref, fresh ? {} : { kpFrom: host.state.kpFrom }, force)
       else host.push(appHref, fresh ? {} : { kpFrom: here }, force)
     },
-    back({ force } = {}) {
+    // Double appui ou double clic : un seul pas en arriere ; question de N6 posee ici, puis sans garde.
+    async back({ force } = {}) {
+      if (leaving) return
+      leaving = true
+      if (!force && !(await confirmLeave())) {
+        leaving = false
+        return
+      }
       const intent = backIntent(host.pathname, host.state)
-      if (intent.kind === 'pop') host.back(force)
-      else host.replace(intent.href, {}, force)
+      if (intent.kind === 'pop') host.back(true)
+      else host.replace(intent.href, {}, true)
     },
     hrefFor: (appHref) => host.hrefFor(appHref),
   }
@@ -89,16 +99,14 @@ export function NavigationProvider({ host, children }: { host: NavigationHost; c
   // Toute navigation d'historique (Retour du navigateur compris) ; rechargement : avertissement du navigateur.
   useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty, disabled: !dirty })
 
+  const setGuard = useCallback((next: boolean, onAsk?: () => void) => {
+    onAskRef.current = onAsk
+    setDirty(next)
+  }, [])
+
   const value = useMemo<NavigationContextValue>(
-    () => ({
-      navigation: navigationOf(host),
-      setGuard: (next, onAsk) => {
-        onAskRef.current = onAsk
-        setDirty(next)
-      },
-      confirmLeave,
-    }),
-    [host, confirmLeave],
+    () => ({ navigation: navigationOf(host, confirmLeave), setGuard, confirmLeave }),
+    [host, confirmLeave, setGuard],
   )
 
   return (
@@ -122,6 +130,11 @@ function useNavigationContext(): NavigationContextValue {
   const value = useContext(NavigationContext)
   if (!value) throw new Error('NavigationProvider absent')
   return value
+}
+
+/** Ecran de l'application (sous la coque ou un apercu qui la simule) ; faux pour la vitrine et /kit. Ne leve pas d'erreur. */
+export function useInApp(): boolean {
+  return useContext(NavigationContext) !== null
 }
 
 export function useAppNavigation(): AppNavigation {
