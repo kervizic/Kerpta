@@ -79,6 +79,8 @@ async def test_factures_des_situations_valides_au_validateur(main_client, db, si
         _, xml, _ = await produce(main_client, situation_org, INVOICES, ids["invoice_id"], monkeypatch)
         actual, wanted = _views(xml, step, await totals(db, "invoices", ids["invoice_id"]))
         assert (k, actual) == (k, wanted)
+        xml_rates = {rate: (base, vat) for rate, base, vat, *_ in read_document(xml)["taxes"]}
+        assert (k, xml_rates) == (k, await rates(db, "invoices", ids["invoice_id"])) == (k, expected_rates(step))
         market_lines = [(D("1"), D(line["to_invoice"]), D(line["to_invoice"])) for line in step["lines"] if not line["is_discount"]]
         assert (k, _market_lines(xml)) == (k, (market_lines, [], []))
         assert_valid(xml, tmp_path)
