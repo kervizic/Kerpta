@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Fiche client en overlay, sauvegarde automatique champ par champ
-// (PATCH /clients/{id} puis relecture) : contacts, profil de facturation,
-// informations, etablissement ou adresse, notes, statistiques, donnees INSEE.
-// Ouverte depuis la liste des clients et depuis les documents (empilee).
+// Fiche client, sauvegarde automatique champ par champ (PATCH /clients/{id} puis
+// relecture) : documents (liens vers les listes filtrees sur le client), contacts,
+// profil de facturation, informations, etablissement ou adresse, notes, donnees INSEE.
+// Ecran /app/clients/<id> ; fenetre depuis les ecrans du lot 2 (meme contenu).
 
 import {
-  Button,
+  AppLink,
   CommitInput,
   CommitTextarea,
   DescriptionList,
@@ -17,7 +17,6 @@ import {
   FieldGrid,
   Money,
   NO_VALUE,
-  Overlay,
   SaveIndicator,
   Section,
   SelectInput,
@@ -25,10 +24,15 @@ import {
   useCheckedCommit,
   useSaveStatus,
 } from '@/components/blocks'
+import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
+import { useAccess } from '@/components/app/shell/access'
+import { isNavItemVisible } from '@/components/app/shell/nav'
 import { useBillingProfiles } from '@/hooks/useBilling'
 import { useClient, useUpdateClient } from '@/hooks/useClients'
-import { clientTypeLabel, formatSiret, profileLabel } from '@/lib/clients'
+import { clientTypeLabel, formatSiret, profileLabel, type ClientDetail } from '@/lib/clients'
+import { countLabel } from '@/lib/dashboard'
 import { toAmount } from '@/lib/money'
+import { clientLinks, SECTION_PATH } from '@/lib/navigation'
 import { emailError } from '@/lib/validation'
 import { ClientAddressSection } from './ClientAddressSection'
 import { ClientContactsSection } from './ClientContactsSection'
@@ -36,11 +40,35 @@ import { CompanyInfoSections } from './CompanyInfoSections'
 
 export interface ClientOverlayProps {
   clientId: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  mode: ObjectFrameMode
 }
 
-export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayProps) {
+/** Section « Documents » (A.3) : lien vers la liste filtree si la page est visible dans la barre laterale, sinon le nombre seul. */
+function DocumentsSection({ client }: { client: ClientDetail }) {
+  const access = useAccess()
+  const links = clientLinks(client.id)
+  const item = (section: 'devis' | 'factures' | 'contrats' | 'suivi', label: string, text: string) => ({
+    label,
+    value: isNavItemVisible(access, SECTION_PATH[section]) ? <AppLink to={links[section]}>{text}</AppLink> : text,
+  })
+  return (
+    <Section title="Documents">
+      <DescriptionList
+        items={[
+          item('devis', 'Devis', countLabel(client.quote_count, 'devis', 'devis')),
+          item('factures', 'Factures', countLabel(client.invoice_count ?? 0, 'facture', 'factures')),
+          item('contrats', 'Contrats', countLabel(client.contract_count ?? 0, 'contrat', 'contrats')),
+          isNavItemVisible(access, SECTION_PATH.suivi) && item('suivi', 'Suivi', 'Voir les documents'),
+          { label: 'Facturé', value: <Money value={toAmount(client.total_invoiced)} /> },
+          { label: 'Payé', value: <Money value={toAmount(client.total_paid)} /> },
+          { label: 'Solde', value: <Money value={toAmount(client.balance)} /> },
+        ]}
+      />
+    </Section>
+  )
+}
+
+export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
   const client = useClient(clientId)
   const profiles = useBillingProfiles()
   const update = useUpdateClient(clientId)
@@ -55,18 +83,11 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
   ]
 
   return (
-    <Overlay
-      open={open}
-      onOpenChange={onOpenChange}
-      size="lg"
+    <ObjectFrame
+      mode={mode}
       title={c?.name ?? 'Client'}
       description={c ? [clientTypeLabel(c.type), formatSiret(c.siret)].filter(Boolean).join(' · ') : undefined}
       actions={<SaveIndicator status={save.status} />}
-      footer={
-        <Button variant="secondary" onClick={() => onOpenChange(false)}>
-          Fermer
-        </Button>
-      }
     >
       {!c ? (
         client.isError ? (
@@ -76,6 +97,8 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
         )
       ) : (
         <>
+          <DocumentsSection client={c} />
+
           <ClientContactsSection clientId={c.id} />
 
           <Section title="Informations">
@@ -120,22 +143,9 @@ export function ClientOverlay({ clientId, open, onOpenChange }: ClientOverlayPro
             </Field>
           </Section>
 
-          <Section title="Statistiques">
-            <DescriptionList
-              items={[
-                { label: 'Devis', value: c.quote_count },
-                { label: 'Factures', value: c.invoice_count ?? 0 },
-                { label: 'Contrats', value: c.contract_count ?? 0 },
-                { label: 'Facturé', value: <Money value={toAmount(c.total_invoiced)} /> },
-                { label: 'Payé', value: <Money value={toAmount(c.total_paid)} /> },
-                { label: 'Solde', value: <Money value={toAmount(c.balance)} /> },
-              ]}
-            />
-          </Section>
-
           {c.company_siren && <CompanyInfoSections siren={c.company_siren} />}
         </>
       )}
-    </Overlay>
+    </ObjectFrame>
   )
 }

@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Creation d'un client en overlay : type, pays, identification (SIRENE pour la
+// Creation d'un client : type, pays, identification (SIRENE pour la
 // France, VIES pour l'UE), raison sociale, adresse (etablissement INSEE ou
 // saisie avec suggestions de la Base adresse nationale), contact principal
 // optionnel, profil de facturation, notes. POST /clients puis
-// POST /clients/{id}/contacts. Ouvert depuis Clients et depuis les documents.
+// POST /clients/{id}/contacts. Ecran /app/clients/nouveau (garde de modification),
+// couche par-dessus un devis ou une facture (docs/usine/navigation/spec.md, D).
 
 import { useState } from 'react'
 import { CheckCircle2, Info } from 'lucide-react'
@@ -18,19 +19,20 @@ import {
   FieldGrid,
   NO_VALUE,
   Notice,
-  Overlay,
   Section,
   SelectInput,
   TextareaInput,
   TextInput,
   toast,
 } from '@/components/blocks'
+import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { COUNTRIES } from '@/data/countries'
 import { useBillingProfiles } from '@/hooks/useBilling'
 import { useCreateClient } from '@/hooks/useClients'
 import { httpError } from '@/lib/api'
 import {
   applyEtablissement,
+  buildCreateClientPayload,
   changeCountry,
   emptyCreateClientForm,
   formatAddress,
@@ -41,6 +43,8 @@ import {
   type CompanySearchResult,
   type CreateClientForm,
 } from '@/lib/clients'
+import { isDirty } from '@/lib/navigation'
+import { useLeaveGuard } from '@/lib/navigationContext'
 import { emailError } from '@/lib/validation'
 import { ClientIdentificationFields } from './ClientIdentificationFields'
 import { CreateAddressFields } from './CreateAddressFields'
@@ -53,9 +57,9 @@ const TYPE_OPTIONS = [
 const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 
 export interface ClientCreateOverlayProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Client cree : identifiant renvoye au parent (le parent ferme l'overlay). */
+  /** Ecran (Retour) ou couche par-dessus un document (Annuler). */
+  mode: ObjectFrameMode
+  /** Client cree : identifiant renvoye au parent (le parent quitte l'ecran ou ferme la couche). */
   onCreated: (clientId: string) => void
 }
 
@@ -64,10 +68,17 @@ export interface LookupState {
   details: CompanyDetails | null
 }
 
-export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCreateOverlayProps) {
+/** Garde de l'ecran seulement : en couche, celle du document reste en place. */
+function LeaveGuard({ dirty }: { dirty: boolean }) {
+  useLeaveGuard(dirty)
+  return null
+}
+
+export function ClientCreateOverlay({ mode, onCreated }: ClientCreateOverlayProps) {
   const profiles = useBillingProfiles()
   const create = useCreateClient()
-  const [form, setForm] = useState<CreateClientForm>(() => emptyCreateClientForm())
+  const [baseline] = useState<CreateClientForm>(() => emptyCreateClientForm())
+  const [form, setForm] = useState<CreateClientForm>(baseline)
   const [profileTouched, setProfileTouched] = useState(false)
   const [lookup, setLookup] = useState<LookupState>({ results: [], details: null })
   const [error, setError] = useState('')
@@ -92,22 +103,23 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
   }
 
   return (
-    <Overlay
-      open={open}
-      onOpenChange={onOpenChange}
-      size="md"
+    <ObjectFrame
+      mode={mode}
       title="Nouveau client"
       footer={
         <>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Annuler
-          </Button>
+          {mode.kind === 'window' && (
+            <Button variant="secondary" onClick={() => mode.onOpenChange(false)}>
+              Annuler
+            </Button>
+          )}
           <Button variant="primary" loading={create.isPending} disabled={!form.name.trim() || Boolean(contactEmailError)} onClick={() => void submit()}>
             Créer
           </Button>
         </>
       }
     >
+      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, false, buildCreateClientPayload)} />}
       {error && <Notice tone="danger">{error}</Notice>}
 
       <Section title="Identification">
@@ -239,6 +251,6 @@ export function ClientCreateOverlay({ open, onOpenChange, onCreated }: ClientCre
           </Field>
         </div>
       </Section>
-    </Overlay>
+    </ObjectFrame>
   )
 }

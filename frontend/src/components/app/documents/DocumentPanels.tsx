@@ -35,12 +35,11 @@ export function useDocumentPanels() {
 
   const element =
     panel?.kind === 'client' ? (
-      <ClientOverlay key={seq} clientId={panel.id} open={overlayOpen} onOpenChange={setOverlayOpen} />
+      <ClientOverlay key={seq} clientId={panel.id} mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'lg' }} />
     ) : panel?.kind === 'new-client' ? (
       <ClientCreateOverlay
         key={seq}
-        open={overlayOpen}
-        onOpenChange={setOverlayOpen}
+        mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'md' }}
         onCreated={(id) => {
           setOverlayOpen(false)
           void qc.invalidateQueries({ queryKey: ['clients'] })

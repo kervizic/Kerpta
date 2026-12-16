@@ -9,7 +9,7 @@
 // creation, rejoindre ; tableau de bord : documents, vide, erreur). Refuse de s'afficher
 // ailleurs que sur /kit.
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppFrame } from '@/components/app/shell/AppFrame'
 import { toast } from '@/components/blocks'
@@ -30,6 +30,8 @@ import InvoiceSettingsPage from '@/pages/app/InvoiceSettingsPage'
 import DocumentSettingsPage from '@/pages/app/DocumentSettingsPage'
 import OrgSettingsPage from '@/pages/app/OrgSettingsPage'
 import { ApiProvider, type ApiAdapter } from '@/lib/apiContext'
+import type { EntryState } from '@/lib/navigation'
+import { NavigationProvider, type NavigationHost } from '@/lib/navigationContext'
 import type { OnboardingStep } from '@/lib/onboarding'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -97,6 +99,33 @@ export const PREVIEW_SCREENS = {
 
 export type PreviewScreen = keyof typeof PREVIEW_SCREENS
 
+/** Historique simule, limite aux adresses de l'ecran (sa liste, ses objets) ; les liens vers ailleurs restent
+ * neutralises par PreviewLinkGuard. Hote minimal : les liens entre ecrans d'apercu viennent ensuite (plan, T7). */
+function usePreviewHost(path: string): NavigationHost {
+  const [entries, setEntries] = useState<{ href: string; state: EntryState }[]>([{ href: path, state: {} }])
+  const { href, state } = entries[entries.length - 1]
+  return useMemo(() => {
+    const inScreen = (to: string) => {
+      const p = to.split('?')[0]
+      return p === path || (path !== '/app' && p.startsWith(path + '/'))
+    }
+    const [pathname, query] = href.split('?')
+    return {
+      pathname,
+      search: query ? `?${query}` : '',
+      state,
+      push: (to, next) => {
+        if (inScreen(to)) setEntries((e) => [...e, { href: to, state: next }])
+      },
+      replace: (to, next) => {
+        if (inScreen(to)) setEntries((e) => [...e.slice(0, -1), { href: to, state: next }])
+      },
+      back: () => setEntries((e) => (e.length > 1 ? e.slice(0, -1) : e)),
+      hrefFor: (to) => to,
+    }
+  }, [path, href, state])
+}
+
 export default function KitScreenPreview({ screen }: { screen: PreviewScreen }) {
   const { path, label, Page } = PREVIEW_SCREENS[screen]
   const [client] = useState(
@@ -106,6 +135,7 @@ export default function KitScreenPreview({ screen }: { screen: PreviewScreen }) 
     screen === 'tableau-de-bord' ? pickState(DASHBOARD_STATES, etat())(createPreviewApi()) : createPreviewApi(),
   )
   const { theme, toggle } = useThemeStore()
+  const host = usePreviewHost(path)
 
   if (window.location.pathname !== PREVIEW_PATH) return null
 
@@ -115,20 +145,22 @@ export default function KitScreenPreview({ screen }: { screen: PreviewScreen }) 
     <PreviewLinkGuard>
       <QueryClientProvider client={client}>
         <ApiProvider api={api}>
-          <AppFrame
-            path={path}
-            onNavigate={(href) => preview(`Navigation vers ${href}`)}
-            user={USER}
-            orgs={ORGS}
-            activeOrgId="o-demo"
-            onSelectOrg={() => preview('Changement d’organisation')}
-            rules={{ isEnabled: () => true, hasPermission: () => true, role: 'owner', isPlatformAdmin: true }}
-            theme={theme}
-            onToggleTheme={toggle}
-            onLogout={() => preview('Déconnexion')}
-          >
-            <Page />
-          </AppFrame>
+          <NavigationProvider host={host}>
+            <AppFrame
+              path={path}
+              onNavigate={(href) => preview(`Navigation vers ${href}`)}
+              user={USER}
+              orgs={ORGS}
+              activeOrgId="o-demo"
+              onSelectOrg={() => preview('Changement d’organisation')}
+              rules={{ isEnabled: () => true, hasPermission: () => true, role: 'owner', isPlatformAdmin: true }}
+              theme={theme}
+              onToggleTheme={toggle}
+              onLogout={() => preview('Déconnexion')}
+            >
+              <Page />
+            </AppFrame>
+          </NavigationProvider>
         </ApiProvider>
       </QueryClientProvider>
     </PreviewLinkGuard>
