@@ -14,7 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.quotes import QuoteCreate, QuoteLineIn, QuoteUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
-from app.services.invoices import check_global_discount, compute_document_totals, updated_document_totals
+from app.services.invoices import (
+    check_global_discount,
+    compute_document_totals,
+    page_count,
+    updated_document_totals,
+)
 from app.services.numbering import generate_number
 from app.services.ownership import assert_owned
 
@@ -31,6 +36,24 @@ def _calc_line(line: QuoteLineIn) -> dict:
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
     return {"total_ht": total_ht, "total_vat": total_vat}
+
+
+# Un client d'une autre societe se lit comme absent (client_name nul, jamais trouve par client_search)
+QUOTE_CLIENT_JOIN = "LEFT JOIN clients c ON c.id = q.client_id AND c.organization_id = q.organization_id"
+
+
+def _display_status_condition(status: str | None, params: dict) -> str | None:
+    """Condition sur une liste de statuts affiches separes par des virgules (ex: "accepted,sent")."""
+    statuses = [s.strip() for s in (status or "").split(",") if s.strip()]
+    if len(statuses) == 1:
+        params["status"] = statuses[0]
+        return f"{QUOTE_DISPLAY_STATUS} = :status"
+    if statuses:
+        placeholders = ", ".join(f":st_{i}" for i in range(len(statuses)))
+        for i, s in enumerate(statuses):
+            params[f"st_{i}"] = s
+        return f"{QUOTE_DISPLAY_STATUS} IN ({placeholders})"
+    return None
 
 
 async def search_quote_lines(
@@ -50,17 +73,9 @@ async def search_quote_lines(
         conditions.append("q.client_id = :client_id")
         params["client_id"] = client_id
 
-    if status:
-        # Support multi-statut separe par virgules (ex: "accepted,sent")
-        statuses = [s.strip() for s in status.split(",") if s.strip()]
-        if len(statuses) == 1:
-            conditions.append(f"{QUOTE_DISPLAY_STATUS} = :status")
-            params["status"] = statuses[0]
-        elif statuses:
-            placeholders = ", ".join(f":st_{i}" for i in range(len(statuses)))
-            conditions.append(f"{QUOTE_DISPLAY_STATUS} IN ({placeholders})")
-            for i, s in enumerate(statuses):
-                params[f"st_{i}"] = s
+    status_condition = _display_status_condition(status, params)
+    if status_condition:
+        conditions.append(status_condition)
 
     if search:
         conditions.append(
@@ -108,8 +123,8 @@ async def list_quotes(
     page: int = 1,
     page_size: int = 25,
 ) -> dict:
-    """Liste paginée des devis."""
-    conditions = ["q.organization_id = :org_id"]
+    """Liste paginée des devis (les devis sans client ne sont ni rendus ni comptés)."""
+    conditions = ["q.organization_id = :org_id", "q.client_id IS NOT NULL"]
     params: dict = {"org_id": str(org_id)}
 
     # Par défaut : non archivés uniquement
@@ -119,9 +134,9 @@ async def list_quotes(
     else:
         conditions.append("q.is_archived = false")
 
-    if status:
-        conditions.append(f"{QUOTE_DISPLAY_STATUS} = :status")
-        params["status"] = status
+    status_condition = _display_status_condition(status, params)
+    if status_condition:
+        conditions.append(status_condition)
     if document_type:
         conditions.append("q.document_type = :doc_type")
         params["doc_type"] = document_type
@@ -147,7 +162,7 @@ async def list_quotes(
     where = " AND ".join(conditions)
 
     count_result = await db.execute(
-        text(f"SELECT COUNT(*) FROM quotes q WHERE {where}"), params
+        text(f"SELECT COUNT(*) FROM quotes q {QUOTE_CLIENT_JOIN} WHERE {where}"), params
     )
     total = count_result.scalar() or 0
 
@@ -168,7 +183,7 @@ async def list_quotes(
                    q.sent_at, q.accepted_at, q.signature_status,
                    q.created_at, q.updated_at
             FROM quotes q
-            JOIN clients c ON c.id = q.client_id
+            {QUOTE_CLIENT_JOIN}
             WHERE {where}
             ORDER BY q.created_at DESC
             LIMIT :limit OFFSET :offset
@@ -177,7 +192,13 @@ async def list_quotes(
     )
     items = [dict(row._mapping) for row in result.fetchall()]
 
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": page_count(total, page_size),
+    }
 
 
 async def create_quote(

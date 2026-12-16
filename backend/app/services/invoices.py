@@ -300,6 +300,11 @@ INVOICE_LINK_COLUMNS = (
 )
 
 
+def page_count(total: int, page_size: int) -> int:
+    """Nombre de pages d'une liste paginee, 0 si elle est vide."""
+    return (total + page_size - 1) // page_size if total > 0 else 0
+
+
 def _calc_invoice_line(line: InvoiceLineIn) -> dict:
     """Calcule total_ht et total_vat d'une ligne de facture."""
     qty = Decimal(str(line.quantity))
@@ -373,7 +378,7 @@ async def list_invoices(
     where = " AND ".join(conditions)
 
     count_result = await db.execute(
-        text(f"SELECT COUNT(*) FROM invoices i WHERE {where}"), params
+        text(f"SELECT COUNT(*) FROM invoices i {INVOICE_LINK_JOINS} WHERE {where}"), params
     )
     total = count_result.scalar() or 0
 
@@ -407,7 +412,13 @@ async def list_invoices(
     )
     items = [dict(row._mapping) for row in result.fetchall()]
 
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": page_count(total, page_size),
+    }
 
 
 async def create_invoice(
