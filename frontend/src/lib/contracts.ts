@@ -78,15 +78,18 @@ export const CONTRACT_PAGE_SIZE = 25
 export interface ContractFilters {
   reference?: string
   client?: string
+  /** Filtre client de l'adresse (`?client=`). */
+  clientId?: string
   type?: string
   status?: string[]
 }
 
-/** Parametres de GET /contracts : type, et statut s'il est seul. */
+/** Parametres de GET /contracts : type, statut s'il est seul, client de l'adresse. */
 export function buildContractListParams(page: number, filters: ContractFilters): Record<string, string | number> {
   const params: Record<string, string | number> = { page }
   if (filters.type) params.contract_type = filters.type
   if (filters.status?.length === 1) params.status = filters.status[0]
+  if (filters.clientId) params.client_id = filters.clientId
   return params
 }
 

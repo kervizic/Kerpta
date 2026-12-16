@@ -73,7 +73,10 @@ export function isQuoteEditable(status: string | undefined): boolean {
 // ── Liste ────────────────────────────────────────────────────────────────────
 
 /** Valeurs des filtres de colonne (cles : number, type, client, date, status). */
-export type QuoteFilters = Partial<Record<'number' | 'type' | 'client', string> & Record<'date' | 'status', string[]>>
+export type QuoteFilters = Partial<Record<'number' | 'type' | 'client', string> & Record<'date' | 'status', string[]>> & {
+  /** Filtre client de l'adresse (`?client=`), distinct de la recherche texte `client`. */
+  clientId?: string
+}
 
 export interface QuoteListQuery {
   page: number
@@ -88,6 +91,7 @@ export function buildQuoteListParams({ page, filters, archived, assigned }: Quot
   if (filters.number) params.search = filters.number
   if (filters.type) params.document_type = filters.type
   if (filters.client) params.client_search = filters.client
+  if (filters.clientId) params.client_id = filters.clientId
   if (filters.date?.[0]) params.date_from = filters.date[0]
   if (filters.date?.[1]) params.date_to = filters.date[1]
   // Un seul statut : filtre serveur. Plusieurs : filtre local (filterByStatuses).

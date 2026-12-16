@@ -119,14 +119,17 @@ export interface ExecutionListQuery {
   type: string
   status: string
   search: string
+  /** Filtre client de l'adresse (`?client=`). */
+  clientId?: string
 }
 
 /** Parametres de GET /executions (et GET /contracts/{id}/executions). */
-export function buildExecutionListParams({ page, type, status, search }: ExecutionListQuery): Record<string, string | number> {
+export function buildExecutionListParams({ page, type, status, search, clientId }: ExecutionListQuery): Record<string, string | number> {
   const params: Record<string, string | number> = { page, page_size: EXECUTION_PAGE_SIZE }
   if (type) params.exec_type = type
   if (status) params.status = status
   if (search) params.search = search
+  if (clientId) params.client_id = clientId
   return params
 }
 

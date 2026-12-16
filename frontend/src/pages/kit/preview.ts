@@ -11,6 +11,42 @@ import { toCents } from '@/lib/money'
 /** Seul chemin autorise : un apercu ne s'active jamais dans /app. */
 export const PREVIEW_PATH = '/kit'
 
+/** Ecrans d'apercu de la navigation du lot 1 -> chemin affiche dans la coque. */
+export const PREVIEW_PATHS: Record<'tableau-de-bord' | 'clients' | 'devis' | 'factures' | 'suivi' | 'contrats', string> = {
+  'tableau-de-bord': '/app',
+  clients: '/app/clients',
+  devis: '/app/devis',
+  factures: '/app/factures',
+  suivi: '/app/suivi',
+  contrats: '/app/contrats',
+}
+
+type NavScreen = keyof typeof PREVIEW_PATHS
+
+/** Ecran d'apercu qui sait afficher cette adresse applicative, ou null. */
+function previewScreenOf(appHref: string): NavScreen | null {
+  const path = appHref.split('?')[0]
+  const screens = Object.keys(PREVIEW_PATHS) as NavScreen[]
+  return screens.find((s) => path === PREVIEW_PATHS[s] || (s !== 'tableau-de-bord' && path.startsWith(PREVIEW_PATHS[s] + '/'))) ?? null
+}
+
+/** /kit?ecran=<ecran>&adresse=<adresse encodee>, adresse omise si c'est le chemin de l'ecran ; null sans apercu. */
+export function previewHref(appHref: string): string | null {
+  const screen = previewScreenOf(appHref)
+  if (screen === null) return null
+  const base = `${PREVIEW_PATH}?ecran=${screen}`
+  return appHref === PREVIEW_PATHS[screen] ? base : `${base}&adresse=${encodeURIComponent(appHref)}`
+}
+
+/** Adresse applicative d'un apercu : &adresse= si elle appartient a l'ecran, sinon le chemin de l'ecran. */
+export function previewAppHref(search: string): string {
+  const query = new URLSearchParams(search)
+  const screen = query.get('ecran') ?? ''
+  const adresse = query.get('adresse')
+  if (adresse && previewScreenOf(adresse) === screen) return adresse
+  return Object.hasOwn(PREVIEW_PATHS, screen) ? PREVIEW_PATHS[screen as NavScreen] : PREVIEW_PATHS['tableau-de-bord']
+}
+
 /** Etat demande par &etat=, ou le premier de la table si absent ou inconnu. */
 export function pickState<T>(states: Record<string, T>, etat: string | null): T {
   return etat !== null && Object.hasOwn(states, etat) ? states[etat] : Object.values(states)[0]

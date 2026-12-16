@@ -52,6 +52,8 @@ export interface BankDetails {
 export interface InvoiceDetail extends Invoice {
   client_id: string
   quote_id: string | null
+  /** Avoir : facture d'origine. */
+  credit_note_for?: string | null
   contract_id: string | null
   billing_profile_id: string | null
   total_vat: ApiAmount
@@ -139,6 +141,8 @@ export interface InvoiceFilters {
   /** 'false' : factures, 'true' : avoirs. */
   type?: string
   client?: string
+  /** Filtre client de l'adresse (`?client=`), distinct de la recherche texte `client`. */
+  clientId?: string
   date?: string[]
   payment?: string
   status?: string[]
@@ -157,6 +161,7 @@ export function buildInvoiceListParams({ page, filters, archived, assigned }: In
   if (filters.number) params.search = filters.number
   if (filters.type) params.is_credit_note = filters.type === 'true'
   if (filters.client) params.client_search = filters.client
+  if (filters.clientId) params.client_id = filters.clientId
   if (filters.date?.[0]) params.date_from = filters.date[0]
   if (filters.date?.[1]) params.date_to = filters.date[1]
   if (filters.status?.length === 1) params.status = filters.status[0]
