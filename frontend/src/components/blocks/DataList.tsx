@@ -8,7 +8,7 @@
 // Les donnees viennent du parent (TanStack Query) : DataList n'appelle aucune API.
 // Pas de cadre propre : la page la pose dans une <Section> (flush ou non).
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, ListFilter, type LucideIcon } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton as SkeletonBar } from '@/components/ui/skeleton'
@@ -96,21 +96,37 @@ export interface DataListProps<T> {
   pagination?: DataListPagination
   /** Barre au-dessus de la liste (recherche, bascules). */
   toolbar?: ReactNode
+  /** Ligne a refocaliser au retour sur la liste (une fois, si elle est affichee). */
+  focusKey?: string
 }
 
 const SKELETON_ROWS = 5
 
 export function DataList<T>(props: DataListProps<T>) {
-  const { label, columns, rows, selection, filters = {}, onFiltersChange, pagination, toolbar } = props
+  const { label, columns, rows, selection, filters = {}, onFiltersChange, pagination, toolbar, focusKey } = props
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const refocused = useRef(false)
   const filterColumns = columns.filter((c) => c.filter)
   const activeFilters = countActiveFilters(filters)
   const selectedCount = selection?.selected.size ?? 0
 
   const setFilter = (key: string, value: FilterValue) => onFiltersChange?.({ ...filters, [key]: value })
 
+  // Les lignes arrivent apres le montage : la ligne est cherchee a chaque liste, focalisee une fois
+  // (table ou carte, celle qui est affichee) ; le focus la fait defiler a l'ecran.
+  useEffect(() => {
+    if (!focusKey || refocused.current) return
+    const target = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-row-key]') ?? []).find(
+      (el) => el.dataset.rowKey === focusKey && el.offsetParent !== null,
+    )
+    if (!target) return
+    refocused.current = true
+    target.focus()
+  }, [focusKey, rows])
+
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-3">
       {(toolbar || (filterColumns.length > 0 && onFiltersChange)) && (
         <div className="flex flex-wrap items-center gap-2">
           {toolbar}
@@ -251,6 +267,7 @@ function DesktopTable<T>({
         <TableRow
           key={key}
           index={i}
+          data-row-key={activate ? key : undefined}
           tabIndex={activate ? 0 : undefined}
           onClick={activate}
           onKeyDown={
@@ -419,6 +436,7 @@ function MobileCards<T>({
             <div
               className={cn('flex min-w-0 flex-1 flex-col gap-1 text-left', activate && 'cursor-pointer')}
               role={activate ? 'button' : undefined}
+              data-row-key={activate ? key : undefined}
               tabIndex={activate ? 0 : undefined}
               onClick={activate}
               onKeyDown={
