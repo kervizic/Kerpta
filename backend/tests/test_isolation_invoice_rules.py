@@ -240,3 +240,75 @@ async def test_liste_factures_filtre_contrat_inchange(main_client, db, invoice_o
 
     assert [(item["id"], item["contract_id"]) for item in own_items] == [(own, a["contract_id"])]
     assert [(item["id"], item["contract_id"]) for item in foreign_items] == [(foreign, None)]
+
+
+# ── T6 : client et mentions figes a la validation et a l'envoi ──────────────
+
+
+async def _head(db, invoice_id: str, columns: str) -> tuple:
+    return (await rows(db, f"SELECT {columns} FROM invoices WHERE id = :id", {"id": invoice_id}))[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["validate", "send"])
+async def test_validation_client_autre_societe_controle_avant_motif_tva(main_client, db, invoice_orgs, action):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    draft = await create_invoice(main_client, a, [invoice_line(vat_rate="0")])
+    await set_in_db(db, "invoices", draft, client_id=b["client_id"])
+    before = await invoice_numbers(db, a)
+
+    response = await main_client.post(f"{INVOICES}/{draft}/{action}", headers=a["headers"])
+
+    assert outcome(response) == (404, {"detail": "Client introuvable"})
+    assert await _head(db, draft, "status, number") == ("draft", None)
+    assert await invoice_numbers(db, a) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["validate", "send"])
+async def test_validation_brouillon_sans_client_inchangee(main_client, db, invoice_orgs, action):
+    a = invoice_orgs["a"]
+    draft = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", draft, client_id=None)
+
+    response = await main_client.post(f"{INVOICES}/{draft}/{action}", headers=a["headers"])
+
+    assert response.status_code == 200, response.text
+    status, number, client_snapshot = await _head(db, draft, "status, number, client_snapshot::text")
+    assert (status, number is not None, client_snapshot) == ({"validate": "validated", "send": "sent"}[action], True, None)
+
+
+@pytest.mark.asyncio
+async def test_envoi_facture_validee_client_autre_societe_non_controle(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    invoice_id = await validated_invoice(main_client, a)
+    await set_in_db(db, "invoices", invoice_id, client_id=b["client_id"])
+
+    response = await main_client.post(f"{INVOICES}/{invoice_id}/send", headers=a["headers"])
+
+    assert response.status_code == 200, response.text
+    assert await _head(db, invoice_id, "status") == ("sent",)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["validate", "send"])
+async def test_validation_profil_autre_societe_mentions_enregistrees_gardees(main_client, db, invoice_orgs, action):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    draft = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", draft, billing_profile_id=b["billing_profile_id"], legal_mentions="Mentions saisies A")
+
+    response = await main_client.post(f"{INVOICES}/{draft}/{action}", headers=a["headers"])
+
+    assert response.status_code == 200, response.text
+    assert await _head(db, draft, "legal_mentions") == ("Mentions saisies A",)
+
+
+@pytest.mark.asyncio
+async def test_validation_mentions_et_client_de_la_societe_figes(main_client, db, invoice_orgs):
+    a = invoice_orgs["a"]
+    invoice_id = await validated_invoice(main_client, a)
+
+    legal_mentions, client_snapshot = await _head(db, invoice_id, "legal_mentions, client_snapshot::text")
+
+    assert legal_mentions == BANKS["a"]["mentions"]
+    assert json.loads(client_snapshot)["name"] == "Client A"

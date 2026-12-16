@@ -773,7 +773,7 @@ async def _build_snapshots(
             SELECT c.name, c.siret, c.vat_number, c.billing_address,
                    c.email, c.company_siren, c.country_code
             FROM invoices i
-            JOIN clients c ON c.id = i.client_id
+            JOIN clients c ON c.id = i.client_id AND c.organization_id = i.organization_id
             WHERE i.id = :iid AND i.organization_id = :org_id
         """),
         {"iid": invoice_id, "org_id": str(org_id)},
@@ -819,15 +819,15 @@ async def _build_snapshots(
             "website": s_row[11],
         })
 
-    # Mentions légales depuis le profil de facturation
+    # Mentions légales depuis le profil de facturation ; profil d'une autre société = aucune (D6)
     mentions_result = await db.execute(
         text("""
             SELECT bp.legal_mentions
             FROM invoices i
-            LEFT JOIN billing_profiles bp ON bp.id = i.billing_profile_id
-            WHERE i.id = :iid
+            LEFT JOIN billing_profiles bp ON bp.id = i.billing_profile_id AND bp.organization_id = i.organization_id
+            WHERE i.id = :iid AND i.organization_id = :org_id
         """),
-        {"iid": invoice_id},
+        {"iid": invoice_id, "org_id": str(org_id)},
     )
     m_row = mentions_result.fetchone()
     legal_mentions = m_row[0] if m_row else None
@@ -840,7 +840,10 @@ async def validate_invoice(
 ) -> dict:
     """Valide une facture : attribue le numéro définitif FA/AV, fige les snapshots."""
     status_check = await db.execute(
-        text("SELECT status, is_credit_note FROM invoices WHERE id = :iid AND organization_id = :org_id"),
+        text(
+            "SELECT status, is_credit_note, client_id::text FROM invoices "
+            "WHERE id = :iid AND organization_id = :org_id"
+        ),
         {"iid": invoice_id, "org_id": str(org_id)},
     )
     row = status_check.fetchone()
@@ -848,6 +851,8 @@ async def validate_invoice(
         raise HTTPException(404, "Facture introuvable")
     if row[0] != "draft":
         raise HTTPException(409, "Seules les factures en brouillon peuvent être validées")
+    # Client enregistré d'une autre société refusé avant tout numéro (D5) ; brouillon sans client accepté
+    await assert_owned(org_id, db, ("clients", row[2]))
 
     # Motif de la TVA à 0 % contrôlé avant de prendre un numéro (refus = rien d'écrit)
     vx_reason, vx_text = await _vat_exemption_to_freeze(org_id, invoice_id, db)
@@ -893,7 +898,10 @@ async def send_invoice(
 ) -> dict:
     """Marque une facture comme envoyée. Accepte draft ou validated."""
     status_check = await db.execute(
-        text("SELECT status, is_credit_note, number FROM invoices WHERE id = :iid AND organization_id = :org_id"),
+        text(
+            "SELECT status, is_credit_note, number, client_id::text FROM invoices "
+            "WHERE id = :iid AND organization_id = :org_id"
+        ),
         {"iid": invoice_id, "org_id": str(org_id)},
     )
     row = status_check.fetchone()
@@ -907,6 +915,7 @@ async def send_invoice(
 
     # Si on envoie depuis draft, générer le numéro définitif + figer les snapshots
     if row[0] == "draft":
+        await assert_owned(org_id, db, ("clients", row[3]))
         vx_reason, vx_text = await _vat_exemption_to_freeze(org_id, invoice_id, db)
         set_parts.append("vat_exemption_reason = :vx_reason, vat_exemption_text = :vx_text")
         params["vx_reason"] = vx_reason
