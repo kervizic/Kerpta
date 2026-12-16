@@ -192,7 +192,7 @@ async def _get_bank_details_from_profile(
             text("""
                 SELECT ba.iban, ba.bic, ba.bank_name
                 FROM billing_profiles bp
-                JOIN bank_accounts ba ON ba.id = bp.bank_account_id
+                JOIN bank_accounts ba ON ba.id = bp.bank_account_id AND ba.organization_id = bp.organization_id
                 WHERE bp.id = :pid AND bp.organization_id = :org_id
                 LIMIT 1
             """),
@@ -206,7 +206,7 @@ async def _get_bank_details_from_profile(
         text("""
             SELECT ba.iban, ba.bic, ba.bank_name
             FROM billing_profiles bp
-            JOIN bank_accounts ba ON ba.id = bp.bank_account_id
+            JOIN bank_accounts ba ON ba.id = bp.bank_account_id AND ba.organization_id = bp.organization_id
             WHERE bp.organization_id = :org_id AND bp.is_default = true
             LIMIT 1
         """),
@@ -1246,8 +1246,11 @@ async def generate_invoice_pdf(
         pdf_url = await storage_svc.upload_document(org_id, pdf_bytes, remote_path, db)
         if pdf_url:
             await db.execute(
-                text("UPDATE invoices SET pdf_url = :url, updated_at = now() WHERE id = :iid"),
-                {"url": pdf_url, "iid": invoice_id},
+                text(
+                    "UPDATE invoices SET pdf_url = :url, updated_at = now() "
+                    "WHERE id = :iid AND organization_id = :org_id"
+                ),
+                {"url": pdf_url, "iid": invoice_id, "org_id": str(org_id)},
             )
             await db.commit()
             _log.info("PDF facture sauvegardé : %s", remote_path)

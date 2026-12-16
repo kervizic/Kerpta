@@ -6,14 +6,19 @@
 (docs/usine/isolation-factures/spec.md) : cas du plan, en complement de `test_isolation_invoices.py` (CA1, fige)."""
 
 import json
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import text
 
 from app.services import executions, ownership
+from tests.global_discount_support import capture_pdf, generated
 from tests.invoice_isolation_support import (
+    BANKS,
     PROFILES,
+    assert_no_b_bank,
+    create_invoice,
     invoice_body,
     invoice_count,
     invoice_line,
@@ -21,7 +26,7 @@ from tests.invoice_isolation_support import (
     invoice_orgs,  # noqa: F401 (fixture)
     validated_invoice,
 )
-from tests.isolation_support import INVOICES, missing, outcome, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
+from tests.isolation_support import INVOICES, QUOTES, missing, outcome, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
 
 
 # ── T1 : controle commun dans services/ownership.py ─────────────────────────
@@ -147,3 +152,38 @@ async def test_creation_facture_rib_saisi_enregistre_tel_quel(main_client, db, i
     assert response.status_code == 201, response.text
     [(stored,)] = await rows(db, "SELECT bank_details::text FROM invoices WHERE id = :id", {"id": response.json()["id"]})
     assert json.loads(stored) == typed
+
+
+# ── T4 : compte bancaire imprime sur le PDF ────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_pdf_facture_profil_au_compte_autre_societe_repli_sur_profil_par_defaut(main_client, db, invoice_orgs, monkeypatch):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    second_profile = str(uuid4())
+    await db.execute(
+        text(
+            "INSERT INTO billing_profiles (id, organization_id, name, is_default, bank_account_id) "
+            "VALUES (:id, :oid, 'Profil A second', false, :ba)"
+        ),
+        {"id": second_profile, "oid": a["org_id"], "ba": b["bank_account_id"]},
+    )
+    await db.commit()
+    invoice_id = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", invoice_id, bank_details=None, billing_profile_id=second_profile)
+
+    html, _ = await generated(main_client, a, INVOICES, invoice_id, capture_pdf(monkeypatch))
+
+    assert_no_b_bank(html, "le PDF de la facture de A")
+    assert BANKS["a"]["iban"] in html
+
+
+@pytest.mark.asyncio
+async def test_pdf_devis_profil_par_defaut_au_compte_autre_societe_sans_iban(main_client, db, invoice_orgs, monkeypatch):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    await set_in_db(db, "billing_profiles", a["billing_profile_id"], bank_account_id=b["bank_account_id"])
+
+    html, xml = await generated(main_client, a, QUOTES, a["quote_id"], capture_pdf(monkeypatch))
+
+    assert_no_b_bank(html, "le PDF du devis de A")
+    assert_no_b_bank(xml.decode(), "le XML du devis de A")
