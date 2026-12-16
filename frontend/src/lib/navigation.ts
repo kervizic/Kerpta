@@ -324,7 +324,7 @@ export interface DraftStorage {
 export const DRAFT_KEY = 'kerpta.navigation.draft'
 
 /** false si le stockage refuse (navigation privee stricte, quota). */
-export function writeDraft<T>(storage: DraftStorage, draft: DocumentDraft<T>): boolean {
+export function writeDraft(storage: DraftStorage, draft: DocumentDraft<unknown>): boolean {
   try {
     storage.setItem(DRAFT_KEY, JSON.stringify(draft))
     return true
