@@ -18,6 +18,7 @@ from app.schemas.invoices import InvoiceCreate, InvoiceLineIn, InvoiceUpdate
 from app.schemas.quotes import QuoteUpdate
 from app.services.display_status import INVOICE_DISPLAY_STATUS
 from app.services.numbering import generate_number
+from app.services.ownership import assert_owned
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -406,6 +407,15 @@ async def create_invoice(
     Le numéro définitif FA-YYYY-NNNN est attribué à la validation.
     En attendant, un numéro proforma PF-YYYY-NNNN est généré.
     """
+    await assert_owned(
+        org_id, db,
+        ("clients", data.client_id),
+        ("quotes", data.quote_id),
+        ("contracts", data.contract_id),
+        ("execution_documents", data.execution_document_id),
+        ("billing_profiles", data.billing_profile_id),
+        *(("products", line.product_id) for line in data.lines),
+    )
     calcs = [_calc_invoice_line(line) for line in data.lines]
     totals = compute_document_totals(
         ((line.vat_rate, calc["total_ht"], calc["total_vat"]) for line, calc in zip(data.lines, calcs)),
@@ -439,8 +449,8 @@ async def create_invoice(
             billing_profile_name = bp_row[1]
     if billing_profile_id and not billing_profile_name:
         bp_name_result = await db.execute(
-            text("SELECT name FROM billing_profiles WHERE id = :bpid"),
-            {"bpid": billing_profile_id},
+            text("SELECT name FROM billing_profiles WHERE id = :bpid AND organization_id = :org_id"),
+            {"bpid": billing_profile_id, "org_id": str(org_id)},
         )
         bp_name_row = bp_name_result.fetchone()
         if bp_name_row:
@@ -453,10 +463,10 @@ async def create_invoice(
             text("""
                 SELECT ba.iban, ba.bic, ba.bank_name
                 FROM billing_profiles bp
-                JOIN bank_accounts ba ON ba.id = bp.bank_account_id
-                WHERE bp.id = :bpid
+                JOIN bank_accounts ba ON ba.id = bp.bank_account_id AND ba.organization_id = bp.organization_id
+                WHERE bp.id = :bpid AND bp.organization_id = :org_id
             """),
-            {"bpid": billing_profile_id},
+            {"bpid": billing_profile_id, "org_id": str(org_id)},
         )
         bank_row = bank_result.fetchone()
         if bank_row:
@@ -645,6 +655,12 @@ async def update_invoice(
             raise HTTPException(409, "Les lignes ne peuvent pas être modifiées après validation")
     if data.bank_details is not None:
         updates["bank_details"] = None  # handled separately
+    await assert_owned(
+        org_id, db,
+        ("clients", data.client_id),
+        ("billing_profiles", data.billing_profile_id),
+        *(("products", line.product_id) for line in data.lines or []),
+    )
 
     # Totaux contrôlés et calculés avant toute écriture (une facture validée n'arrive pas ici
     # avec des lignes ou une remise : refus 409 ci-dessus)

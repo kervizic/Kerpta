@@ -5,14 +5,23 @@
 """Regles d'isolation des factures, des avoirs et des profils de facturation
 (docs/usine/isolation-factures/spec.md) : cas du plan, en complement de `test_isolation_invoices.py` (CA1, fige)."""
 
+import json
 from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
 
 from app.services import executions, ownership
-from tests.invoice_isolation_support import PROFILES, invoice_orgs  # noqa: F401 (fixture)
-from tests.isolation_support import missing, outcome, rows, two_orgs  # noqa: F401 (fixture)
+from tests.invoice_isolation_support import (
+    PROFILES,
+    invoice_body,
+    invoice_count,
+    invoice_line,
+    invoice_numbers,
+    invoice_orgs,  # noqa: F401 (fixture)
+    validated_invoice,
+)
+from tests.isolation_support import INVOICES, missing, outcome, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
 
 
 # ── T1 : controle commun dans services/ownership.py ─────────────────────────
@@ -87,3 +96,54 @@ async def test_profil_par_defaut_compte_autre_societe_refuse_sans_ecriture(main_
     assert outcome(response) == (404, {"detail": "Compte bancaire introuvable"})
     assert await _profile(db, a["billing_profile_id"]) == (a["bank_account_id"], True)
     assert await rows(db, "SELECT COUNT(*) FROM billing_profiles WHERE organization_id = :oid", {"oid": a["org_id"]}) == [(1,)]
+
+
+# ── T3 : identifiants recus par POST et PATCH /invoices ─────────────────────
+
+
+@pytest.mark.asyncio
+async def test_creation_facture_client_controle_avant_profil(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    before = (await invoice_count(db, a), await invoice_numbers(db, a))
+    body = invoice_body(a, client_id=missing(), billing_profile_id=b["billing_profile_id"])
+
+    response = await main_client.post(INVOICES, json=body, headers=a["headers"])
+
+    assert outcome(response) == (404, {"detail": "Client introuvable"})
+    assert (await invoice_count(db, a), await invoice_numbers(db, a)) == before
+
+
+@pytest.mark.asyncio
+async def test_creation_facture_article_de_la_seconde_ligne_controle(main_client, db, invoice_orgs):
+    a = invoice_orgs["a"]
+    before = (await invoice_count(db, a), await invoice_numbers(db, a))
+    lines = [invoice_line(product_id=a["product_id"]), invoice_line(position=1, product_id=missing())]
+
+    response = await main_client.post(INVOICES, json=invoice_body(a, lines), headers=a["headers"])
+
+    assert outcome(response) == (404, {"detail": "Article introuvable"})
+    assert (await invoice_count(db, a), await invoice_numbers(db, a)) == before
+
+
+@pytest.mark.asyncio
+async def test_modification_facture_validee_client_autre_societe_409(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    invoice_id = await validated_invoice(main_client, a)
+
+    response = await main_client.patch(f"{INVOICES}/{invoice_id}", json={"client_id": b["client_id"]}, headers=a["headers"])
+
+    assert outcome(response) == (409, {"detail": "Champs non modifiables après validation : client_id"})
+    assert await rows(db, "SELECT client_id::text FROM invoices WHERE id = :id", {"id": invoice_id}) == [(a["client_id"],)]
+
+
+@pytest.mark.asyncio
+async def test_creation_facture_rib_saisi_enregistre_tel_quel(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    await set_in_db(db, "billing_profiles", a["billing_profile_id"], bank_account_id=b["bank_account_id"])
+    typed = {"iban": "FR00TESTSAISIA00000000000", "bic": "TESTSAIS001", "bank_name": "Banque saisie A"}
+
+    response = await main_client.post(INVOICES, json=invoice_body(a, bank_details=typed), headers=a["headers"])
+
+    assert response.status_code == 201, response.text
+    [(stored,)] = await rows(db, "SELECT bank_details::text FROM invoices WHERE id = :id", {"id": response.json()["id"]})
+    assert json.loads(stored) == typed
