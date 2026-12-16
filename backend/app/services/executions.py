@@ -7,7 +7,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -227,6 +227,21 @@ async def _previous_by_line(
         params,
     )
     return {row[0]: (row[1], row[2]) for row in result.fetchall()}
+
+
+def _prefill_pct(total_contract: Decimal, previous_pct: Decimal, previously_invoiced: Decimal) -> Decimal:
+    """Regle L6 : % pre-rempli d'une ligne du marche (from-contract, from-quote). Le % precedent, sauf si
+    son cumule arrondi est inferieur au deja facture et que 100 % le couvre : plus petit % au centieme dont
+    le cumule arrondi (ROUND_HALF_UP) couvre le deja facture, soit cumule exact >= deja facture - 0,005."""
+    invoiced = previously_invoiced or Decimal("0")  # colonnes nullables, lues comme 0 par le cumul
+    cumulative = (total_contract * (previous_pct or 0) / Decimal("100")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    if total_contract <= 0 or cumulative >= invoiced or invoiced > total_contract:
+        return previous_pct
+    return ((invoiced - Decimal("0.005")) * Decimal("100") / total_contract).quantize(
+        Decimal("0.01"), rounding=ROUND_CEILING
+    )
 
 
 def _line_dicts(
@@ -1112,7 +1127,7 @@ async def create_from_quote(
                 vat_rate=Decimal(str(ql["vat_rate"])),
                 discount_percent=Decimal("0"),
                 total_contract=total_contract,
-                current_pct=previous.get(ql["line_id"], _NO_PREVIOUS)[0],
+                current_pct=_prefill_pct(total_contract, *previous.get(ql["line_id"], _NO_PREVIOUS)),
                 source_line_id=ql["line_id"],
                 source_quote_id=quote_id,
             ))
@@ -1320,7 +1335,7 @@ async def create_from_contract(
     lines = []
     for bl in bpu_lines:
         if data.exec_type == "progress":
-            prev_pct = previous.get(bl["line_id"], _NO_PREVIOUS)[0]
+            total_contract = Decimal(str(bl["total_ht"]))
             lines.append(ExecutionLineIn(
                 position=bl["position"],
                 reference=bl.get("reference"),
@@ -1330,8 +1345,8 @@ async def create_from_contract(
                 unit_price=Decimal(str(bl["unit_price"])),
                 vat_rate=Decimal(str(bl["vat_rate"])),
                 # Montant du marche = HT enregistre de la ligne de devis, remise de ligne deduite (regle L1)
-                total_contract=Decimal(str(bl["total_ht"])),
-                current_pct=prev_pct,
+                total_contract=total_contract,
+                current_pct=_prefill_pct(total_contract, *previous.get(bl["line_id"], _NO_PREVIOUS)),
                 source_line_id=bl["line_id"],
                 source_quote_id=bl["quote_id"],
             ))
