@@ -4,7 +4,6 @@ Une seule fonctionnalité en cours à la fois.
 
 ## À faire
 
-- **Remises de ligne ignorées par les situations (R4)**, sujet suivant, juste après `remise-pourcentage-situations` (décision D8 de cette spec). `total_contract` d'une ligne de situation = quantité x prix, sans la remise de ligne du devis : sur un marché avec remises de ligne, la somme des factures d'un marché terminé dépasse le HT du devis (exemple C5 : 8 700,00 au lieu de 5 700,00). Zone « Montants et TVA ». Les lignes Remise (montant et pourcentage) ne dépendent pas de ce défaut. Voir R4 et RS3 plus bas
 - **`users.last_login_at` pas mis à jour à chaque connexion** (constaté en base le 2026-12-10 ; Emmanuel demande la correction). Seul l'upsert de `core/security.py` `get_current_user_info` l'écrit, et il ne sert qu'à la création d'organisation, à l'acceptation d'invitation et à la demande de rattachement. Zone critique « isolation et droits » : test obligatoire
 - **Sauvegarde automatique vers S3** - plus tard, **sur accord d'Emmanuel** (demande du 2026-12-11, spec seulement, aucun code). Besoin, décisions et critères : `docs/Agent/07 - Infrastructure & DevOps.md`, section « Sauvegarde automatique vers S3 ». À sauvegarder : base `kerpta` (application et comptes GoTrue, schéma `auth`, vérifié dans le compose), base `litellm`, rôles PostgreSQL. Les fichiers (PDF, pièces jointes, imports) sont sur le S3 de plateforme, pas sur le VPS. Décisions d'Emmanuel du 2026-12-11 : (1) espace S3 séparé de celui des fichiers de la plateforme, identifiants dédiés qui ne servent qu'à la sauvegarde (choix délégué à l'orchestrateur ; raison : les identifiants du S3 de la plateforme sont en clair dans la base) ; (2) conservation des 7 dernières sauvegardes quotidiennes, rien au-delà ; (3) clé de chiffrement gardée dans Bitwarden ; (4) secrets du `.env` gardés dans Bitwarden, le `.env` ne part pas dans la sauvegarde, la restauration le recrée depuis Bitwarden (tout changement d'un secret du `.env`, y compris par l'écran OAuth du super-admin, doit être reporté dans Bitwarden). Reste ouvert : versionnement des fichiers du S3 de la plateforme ; moyen de planification (architecte ; Celery Beat ne tourne pas) ; destinataire de l'alerte. Aujourd'hui : aucune sauvegarde automatique
 - Relevés de la remise globale (2026-12-14, hors périmètre de `docs/usine/remise-globale/spec.md`, lus dans le code, non passés au validateur ; zone « facture électronique » sauf RB3 à RB5) :
@@ -206,7 +205,7 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-Aucune.
+- **Remises de ligne ignorées par les situations (R4 = RS3)**, demande d'Emmanuel du 2026-12-16 (« SUJET 1 », prioritaire), voie complète, zones « Montants et TVA » et « Facture électronique ». Spec : `docs/usine/remise-ligne-situations/spec.md` (statut « prête », 2026-12-16 ; aucune question bloquante, deux non bloquantes à réponse par défaut, décisions D1 à D8). `total_contract` d'une ligne de situation = quantité x prix, sans la remise de ligne du devis : un devis de 6 000,00 € HT (ligne de 6 000,00 € remisée de 50 % et ligne de 3 000,00 €) est facturé 9 000,00 € à la fin du chantier. Correction : montant du marché d'une ligne = HT de la ligne de devis, remise de ligne déduite (D1). Lecture seule à lancer avant le déploiement (spec, « Données existantes »). Ensuite : architecte
 
 ## En attente du propriétaire
 
