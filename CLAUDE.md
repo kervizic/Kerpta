@@ -44,7 +44,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 - Phase beta : git push origin beta -> controles GitHub verts -> deploy manuel sur VPS (`git pull` + `docker compose up -d --build`)
 - Phase prod : git push origin main -> GitHub Actions -> VPS
 - Rebuild selectif : seuls les services modifies sont rebuildes (api, worker, frontend)
-- Migrations : le seul `git pull` sur le VPS applique toute migration nouvelle (`uvicorn --reload` sur `./backend` monte), meme pour un deploiement frontend seul (deduit du code, non essaye). Une migration ne se deploie que sur autorisation d'Emmanuel, procedure de `docs/Agent/07`, « Deploiement d'une migration ». Au 2026-12-15, `0031` est appliquee au serveur de test (`ddad12d`) ; `0032` est sur `beta` et non autorisee : pas de `git pull` de `beta` sur le VPS (voir `docs/usine/TABLEAU.md`)
+- Migrations : le seul `git pull` sur le VPS applique toute migration nouvelle (`uvicorn --reload` sur `./backend` monte), meme pour un deploiement frontend seul (deduit du code, non essaye). Une migration ne se deploie que sur autorisation d'Emmanuel, procedure de `docs/Agent/07`, « Deploiement d'une migration ». Depuis le 2026-12-16, `0032` est appliquee au serveur de test (version `3cd8b22`) (voir `docs/usine/TABLEAU.md`)
 
 ## Workflow
 

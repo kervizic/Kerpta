@@ -363,8 +363,8 @@ automatiquement à l'ouverture de Ma structure si un SIREN est connu et que `las
 vide ou a plus de 24 h) : membre seulement (sinon 403), rend `{ok: true, updated: <bool>}`.
 Service `enrich_single_org`, puis `_enrich_org_row` (`app/companies/service.py`), aussi utilisé
 par `enrich_all_orgs` (`POST /api/v1/config/enrich-orgs`, super-admin, et après l'enregistrement
-d'identifiants INPI). Règles (constatées dans le code le 2026-12-16 ; tests à écrire, critères
-S2-CA1 à S2-CA3 de la spec 19, section 15) :
+d'identifiants INPI). Règles (fixées par `backend/tests/test_org_enrich.py`, critères S2-CA1 à
+S2-CA3 de la spec 19, section 15) :
 - **Toujours à la source** : chaque appel interroge recherche-entreprises.api.gouv.fr
   (`_fetch_details_from_api`, trois tentatives) puis, si des identifiants INPI sont enregistrés,
   le RNE de l'INPI ; le cache de 24 h n'est jamais lu. La réponse de data.gouv réécrit ensuite
@@ -378,7 +378,9 @@ S2-CA1 à S2-CA3 de la spec 19, section 15) :
 - **Date** : `last_enriched_at = NOW()` à chaque actualisation terminée, même si aucun champ ne
   change, si data.gouv ne trouve pas le SIREN ou le dit fermé, ou si l'INPI est absent ou en
   échec (ignoré en silence). Rendue par `GET /organizations/{org_id}` ; affichée dans Ma
-  structure (point 113a de `19d`, à construire).
+  structure, description de « Informations légales » : « Dernière synchronisation : le
+  JJ/MM/AAAA à HH:MM » (heure locale) ou « Jamais synchronisé » (`lastSyncLabel` de
+  `lib/organization.ts`, point 113a de `19d`).
 - **Échecs** : data.gouv injoignable après ses trois tentatives : erreur, rien n'est écrit, date
   inchangée. Organisation sans SIREN de 9 caractères : rien n'est interrogé ni écrit,
   `updated: false`, date inchangée.

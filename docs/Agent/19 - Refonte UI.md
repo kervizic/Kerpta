@@ -540,17 +540,20 @@ Contraste de « KER » (calculé, non mesuré à l'écran) : 3,39:1 sur `#fafafa
 taille), et un logotype est de toute façon hors exigence de contraste (WCAG 1.4.3). Un constat de
 contraste d'`impeccable` ou d'axe-core sur « KER » est un faux positif nommé, comme « PTA ».
 
-- [ ] S1-CA1. Le `@theme` d'`index.css` déclare `--color-logo: #888888;` ; `--color-logo`
+Livré le 2026-12-16 (`57aed5f`), relu et accepté.
+
+- [x] S1-CA1. Le `@theme` d'`index.css` déclare `--color-logo: #888888;` ; `--color-logo`
   n'est déclaré ni dans `:root` ni dans `.dark`.
-- [ ] S1-CA2. Dans `Logo.tsx`, « KER » porte `text-logo` et plus `text-muted-foreground` ; le
+- [x] S1-CA2. Dans `Logo.tsx`, « KER » porte `text-logo` et plus `text-muted-foreground` ; le
   fichier ne contient ni hex, ni `text-[`, ni classe de palette (`gray-*`...).
-- [ ] S1-CA3. « PTA » garde `text-primary` ; `font-sarpanch`, `text-display` et le lien vers `/`
+- [x] S1-CA3. « PTA » garde `text-primary` ; `font-sarpanch`, `text-display` et le lien vers `/`
   sont inchangés.
 - [ ] S1-CA4. À l'écran, en clair puis en sombre, la couleur calculée de « KER » vaut
   `rgb(136, 136, 136)` à chaque emplacement du logo : barre latérale, barre du haut (mobile ou
-  barre repliée), écrans d'entrée (`EntryFrame`), en-tête et pied de la vitrine.
-- [ ] S1-CA5. Une recherche de `text-logo` dans `frontend/src` ne trouve que `Logo.tsx`.
-- [ ] S1-CA6. Ni `scripts/generate-icons.py`, ni `public/`, ni le `Dockerfile` ne sont modifiés.
+  barre repliée), écrans d'entrée (`EntryFrame`), en-tête et pied de la vitrine. À vérifier
+  après mise en ligne.
+- [x] S1-CA5. Une recherche de `text-logo` dans `frontend/src` ne trouve que `Logo.tsx`.
+- [x] S1-CA6. Ni `scripts/generate-icons.py`, ni `public/`, ni le `Dockerfile` ne sont modifiés.
 
 ### Date de dernière synchronisation (Ma structure)
 
@@ -568,25 +571,28 @@ synchronisation : le JJ/MM/AAAA à HH:MM » (heure locale du navigateur, comme `
 fonction pure de `lib/organization.ts`. La date suit la fiche relue après toute actualisation
 réussie, celle du bouton comme l'automatique de l'ouverture (point 108).
 
-- [ ] S2-CA1. (pytest, base jetable) Une organisation de SIREN valide, une ligne `companies` de
+Livré le 2026-12-16, relu et accepté : tests serveur `backend/tests/test_org_enrich.py`
+(`57bf625`), libellé `lastSyncLabel` de `lib/organization.ts` et `LegalSection.tsx` (`7a2c987`).
+
+- [x] S2-CA1. (pytest, base jetable) Une organisation de SIREN valide, une ligne `companies` de
   ce SIREN synchronisée il y a moins de 24 h avec une dénomination A, la source data.gouv simulée
   qui rend une dénomination B : après `enrich_single_org`, la source a été interrogée avec ce
   SIREN, `organizations.name` vaut B (pas A), et `last_enriched_at` est postérieur au début du
   test.
-- [ ] S2-CA2. (pytest, base jetable) Même montage avec `manual_fields` = `["name", "address",
+- [x] S2-CA2. (pytest, base jetable) Même montage avec `manual_fields` = `["name", "address",
   "capital"]` et INPI simulé qui rend un autre capital : `name`, `address` et `capital` sont
   inchangés ; un champ non manuel que la source modifie (par exemple `ape_code`) est mis à jour ;
   `last_enriched_at` est mis à jour.
-- [ ] S2-CA3. (pytest) La source data.gouv en erreur réseau sur toutes ses tentatives (simulées,
+- [x] S2-CA3. (pytest) La source data.gouv en erreur réseau sur toutes ses tentatives (simulées,
   sans attente réelle) : `enrich_single_org` échoue, et ni les champs ni `last_enriched_at` de
   l'organisation ne changent.
-- [ ] S2-CA4. (vitest) Le libellé rend « Dernière synchronisation : le 16/12/2026 à 14:30 » pour
+- [x] S2-CA4. (vitest) Le libellé rend « Dernière synchronisation : le 16/12/2026 à 14:30 » pour
   `2026-12-16T13:30:00Z` en fuseau `Europe/Paris`, et « Jamais synchronisé » pour `null`,
   `undefined` et `""` ; le test ne dépend pas du fuseau de la machine (GitHub tourne en UTC).
 - [ ] S2-CA5. (écran) Dans Ma structure, la description de « Informations légales » affiche le
   libellé ; après un « Actualiser » réussi, la date affichée change sans recharger la page ; après
-  un échec (message d'erreur), elle ne change pas.
-- [ ] S2-CA6. Aucun changement de contrat d'API ni de schéma de base. Si S2-CA1 à S2-CA3 révèlent
+  un échec (message d'erreur), elle ne change pas. À vérifier après mise en ligne.
+- [x] S2-CA6. Aucun changement de contrat d'API ni de schéma de base. Si S2-CA1 à S2-CA3 révèlent
   un écart avec la spec 00, c'est le code qui est corrigé.
 
 Hors périmètre : bouton « Actualiser » d'une organisation sans SIREN (répond « Données à jour »

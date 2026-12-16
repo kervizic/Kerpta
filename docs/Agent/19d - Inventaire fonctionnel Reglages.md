@@ -18,8 +18,8 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 
 **Bilan (2026-12-10)** : 130 points, 84 `[x]`, 43 `[~]`, 3 `[!]` (stockage OAuth sans `auth_url`,
 choix SFTP ignoré, secret S3 effacé s'il n'est pas ressaisi : backend), **0 en suspens**.
-Ajout du 2026-12-16 : point 113a (date de dernière synchronisation de Ma structure), en suspens
-jusqu'à sa livraison.
+Ajout du 2026-12-16 : point 113a (date de dernière synchronisation de Ma structure), livré le
+même jour.
 
 ## Disposition commune (toutes les pages)
 
@@ -204,7 +204,7 @@ les sauvegardes échouaient en silence (« l'utilisateur verra au prochain recha
 111. [x] Choisir / changer le logo : PNG, JPG ou WebP, 5 Mo max (messages d'erreur d'origine), aperçu local, « Enregistrer ce logo » (`POST /organizations/{org}/logo`, FormData `file`) ou « Annuler » ; « Logo enregistré ». - `LogoSection.tsx` (`FileButton`), `lib/organization.ts` (`logoFileError`), `hooks/useOrganization.ts` (`uploadLogo`). L'envoi passe par le client d'API (en-tête d'organisation ajouté)
 112. [~] Supprimer le logo : `DELETE /organizations/{org}/logo`. - `LogoSection.tsx`. Écart : confirmation demandée ; aperçu du pied de page des Documents rafraîchi
 113. [x] « Actualiser » (data.gouv + INPI) avec état en cours, « Données à jour » ou message d'erreur. Chaque clic interroge les sources à l'instant, sans lire le cache de 24 h des registres, et n'écrase aucun champ en mode manuel (`manual_fields`) : spec 00, « Actualisation des informations légales ». - `components/app/settings/org/LegalSection.tsx` (toasts), `hooks/useOrganization.ts` (`enrich`)
-113a. [ ] Ajout du 2026-12-16 (Emmanuel), à construire : description de la section « Informations légales » = « Dernière synchronisation : le JJ/MM/AAAA à HH:MM » (heure locale) ou « Jamais synchronisé » (`last_enriched_at` vide) ; la date suit la fiche relue après une actualisation réussie (bouton ou point 108), ne change pas après un échec. Critères S2-CA1 à S2-CA6 de la spec 19, section 15. - `LegalSection.tsx`, libellé en fonction pure de `lib/organization.ts` (testée)
+113a. [x] Ajout du 2026-12-16 (Emmanuel), livré le 2026-12-16 (`7a2c987` ; vérification à l'écran à faire après mise en ligne, S2-CA5) : description de la section « Informations légales » = « Dernière synchronisation : le JJ/MM/AAAA à HH:MM » (heure locale) ou « Jamais synchronisé » (`last_enriched_at` vide) ; la date suit la fiche relue après une actualisation réussie (bouton ou point 108), ne change pas après un échec. Critères S2-CA1 à S2-CA6 de la spec 19, section 15. - `LegalSection.tsx`, libellé en fonction pure de `lib/organization.ts` (testée)
 114. [~] Aide « Mode auto / manuel par champ ». - `LegalSection.tsx` (`Disclosure` à la place de l'info-bulle `InfoHint`)
 115. [x] Champs synchronisés avec bascule auto / manuel (`PATCH {manual_fields}`) : dénomination, forme juridique (liste de 9 formes), SIREN (9 chiffres), SIRET du siège (14 chiffres), TVA intracommunautaire, code APE, adresse (voie, complément, code postal 5 chiffres, commune, enregistrée d'un bloc), capital (INPI, masqué pour EI / AE, « (variable) »). - `LegalSection.tsx`, `components/app/settings/org/SyncRow.tsx`, `lib/organization.ts` (`toggleManual`, `hasCapital`, `addressPayload`, `digitsOnly`)
 116. [~] Retour en auto : l'ancien écran recopiait la valeur du registre dans le champ local ; le nouveau enregistre `manual_fields` et affiche la valeur de la fiche (celle du serveur). - `LegalSection.tsx`
