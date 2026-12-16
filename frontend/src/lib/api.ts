@@ -10,6 +10,11 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/** Session ouverte (jeton present) ; un 401 la ferme. */
+export function hasSession(): boolean {
+  return localStorage.getItem("supabase_access_token") !== null;
+}
+
 function orgHeader(): Record<string, string> {
   const orgId = localStorage.getItem("kerpta_active_org");
   return orgId ? { "X-Organization-Id": orgId } : {};

@@ -9,6 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBlocker, useRouter } from '@tanstack/react-router'
 import { ConfirmDialog } from '@/components/blocks/Overlay'
+import { hasSession } from './api'
 import { backIntent, leaveDecision, parseRoute, type AppRoute, type EntryState, type LeaveAnswer } from './navigation'
 
 export interface NavigationHost {
@@ -96,8 +97,9 @@ export function NavigationProvider({ host, children }: { host: NavigationHost; c
     return leaveDecision(dirty, answer) === 'leave'
   }, [dirty])
 
-  // Toute navigation d'historique (Retour du navigateur compris) ; rechargement : avertissement du navigateur.
-  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty, disabled: !dirty })
+  // Toute navigation d'historique (Retour du navigateur compris) ; rechargement : avertissement du navigateur,
+  // sauf session expiree (un 401 a retire le jeton avant de rediriger vers /login : D20).
+  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: hasSession, disabled: !dirty })
 
   const setGuard = useCallback((next: boolean, onAsk?: () => void) => {
     onAskRef.current = onAsk
