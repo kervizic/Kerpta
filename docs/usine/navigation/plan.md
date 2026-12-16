@@ -1,6 +1,6 @@
 # Plan - Navigation simple et uniforme (lot 1)
 
-Spec : `docs/usine/navigation/spec.md` (`97d94b7`). Questions 1 à 3 de la spec : réponses par défaut appliquées (couche pour créer un client depuis un document, avertissement sans conservation du brouillon, retour à l'écran d'origine après « Enregistrer »).
+Spec : `docs/usine/navigation/spec.md` (`97d94b7`, puis `0b0c259` pour N9). Questions 2 et 3 de la spec : réponses par défaut appliquées (avertissement sans conservation du brouillon, retour à l'écran d'origine après « Enregistrer »). Question 1 tranchée par Emmanuel le 2026-12-16 (D21) : plus de couche pour créer un client depuis un document, écran « Nouveau client » et saisie mise de côté (contrat 7, T9).
 
 ## Approche retenue
 
@@ -137,6 +137,52 @@ Règles : `go` pose `kpFrom` = adresse courante (sauf `fresh` : barre latérale,
 
 Aucun changement de `backend/app/` ni de migration (CA5.1). Test de caractérisation `backend/tests/test_list_client_filter.py` (nouveau, CA5.2).
 
+### 7. Saisie mise de côté (N9, section D de la spec ; T9)
+
+Où la garder (D21) :
+- Retenu : `sessionStorage` de l'onglet, une seule entrée (`kerpta.navigation.draft`), plus un jeton dans l'état de l'entrée d'historique du document (`EntryState.kpDraft`). Lisible depuis les deux écrans (le document pour se restaurer, « Nouveau client » pour sa garde et pour noter le client créé), survit au rechargement, propre à l'onglet, effacée avec lui (D.5) ; le jeton l'attache à son étape d'historique : un « Nouveau devis » ouvert par la barre latérale n'a pas le jeton et ne la reprend jamais.
+- Écarté : tout dans l'état d'historique. Le document est l'entrée précédente : « Nouveau client » ne peut ni lire s'il est modifié (garde de D.4) ni y écrire le client créé avant le retour ; il faudrait un second canal pour ces deux points, donc deux mécanismes au lieu d'un.
+- Une seule clé plutôt qu'une clé par utilisateur et organisation : une seule saisie peut être en attente ; l'utilisateur et l'organisation sont dans l'enregistrement, toute lecture qui ne correspond pas l'efface (D.6) au lieu de laisser des restes sous d'autres clés.
+
+`frontend/src/lib/navigation.ts` (ajouts, logique pure ; le stockage est un paramètre, `window.sessionStorage` en vrai, un objet en mémoire dans les tests) :
+
+```ts
+export interface EntryState { kpFrom?: string; kpFocus?: string; kpDraft?: string }  // kpDraft : jeton posé sur l'entrée du document
+export type LeaveMove = 'back' | 'other' | 'reload'   // Retour (écran ou navigateur) ; tout autre départ ; rechargement
+export type DraftKind = 'quote' | 'invoice'
+export interface DraftOwner { userId: string; orgId: string }   // '' si absent (aperçus /kit)
+export interface DocumentDraft<T> extends DraftOwner {
+  v: 1; token: string; kind: DraftKind; docId: string | null; href: string   // href : adresse du document
+  form: T; baseline: T; dirty: boolean
+  createdClientId?: string
+}
+export interface DraftStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
+export const DRAFT_KEY = 'kerpta.navigation.draft'
+
+export function writeDraft<T>(storage: DraftStorage, draft: DocumentDraft<T>): boolean           // false si le stockage refuse
+export function parseDraft(text: string | null): DocumentDraft<unknown> | null                   // tolérant : JSON faux, v != 1, champ manquant -> null
+export function draftFor<T>(storage: DraftStorage, owner: DraftOwner, entry: { token?: string; kind: DraftKind; docId: string | null }): DocumentDraft<T> | null
+  // autre utilisateur ou organisation : effacée, null ; jeton, type ou document différent : null (gardée)
+export function pendingDraft(storage: DraftStorage, owner: DraftOwner, kpFrom?: string): DocumentDraft<unknown> | null
+  // pour « Nouveau client » : la saisie dont href = kpFrom ; autre propriétaire : effacée, null
+export function markClientCreated(storage: DraftStorage, clientId: string): void
+export function dropDraft(storage: DraftStorage): void
+export function restoreDraft<T extends { clientId: string }>(draft: DocumentDraft<T> | null, editable: boolean): { form: T; baseline: T } | null
+  // null si absente ou document non modifiable ; form.clientId = createdClientId s'il existe, rien d'autre ne change (D.2)
+export function draftGuardDirty(input: { formDirty: boolean; pendingDirty: boolean; move: LeaveMove }): boolean
+  // formDirty || (move === 'other' && pendingDirty) : Retour revient au document, le rechargement garde la saisie
+```
+
+`frontend/src/lib/navigationContext.tsx` (modifié) :
+- `entryState()` lit `kpDraft` ; `GoOptions.draft?: string` : jeton posé d'abord sur l'entrée courante (comme `focus`), puis ajout.
+- Garde : `useLeaveGuard(dirty: boolean | ((move: LeaveMove) => boolean), onAsk?, onLeave?: (move: LeaveMove) => void)` et `LeaveGuard` avec la prop `onLeave` ; appels actuels inchangés. `confirmLeave(move: LeaveMove = 'other')` : question si `dirty(move)`, puis `onLeave(move)` quand on part. `navigationOf(...).back` passe `'back'`. `useBlocker` : `shouldBlockFn: ({ action }) => ...confirmLeave(action === 'BACK' ? 'back' : 'other')`, `enableBeforeUnload: () => hasSession() && dirty('reload')`, `disabled` seulement si la garde vaut `false`.
+- `useDocumentDraft<T extends { clientId: string }>(kind: DraftKind, docId: string | null): { draft: DocumentDraft<T> | null; createClient(form: T, baseline: T, dirty: boolean): void }` : `draft` lu une fois à la création de l'écran (`useState`, propriétaire de `authStore`, jeton `nav.state.kpDraft`), effacé par un effet ensuite (lecture puis effacement : sûr sous `StrictMode`, présent dans `main.tsx`). `createClient` écrit la saisie (jeton `crypto.randomUUID()`, `href` = adresse courante), puis `go(newHref('clients'), { force: true, draft: token })` ; si `writeDraft` rend `false`, `go` sans `force` (question de N6, rien n'est perdu en silence).
+- `usePendingDraft(): { guard(formDirty: boolean): (move: LeaveMove) => boolean; onLeave(move: LeaveMove): void; created(clientId: string): void }` : saisie lue par `pendingDraft` avec `kpFrom` ; `onLeave('other')` l'efface (D.4 : les deux saisies abandonnées) ; `created` appelle `markClientCreated` s'il y a une saisie, sinon rien (D.7).
+
+Branchements : `useQuoteForm` et `useInvoiceForm` reçoivent `draft?: DocumentDraft<...> | null` (création : formulaire et référence pris de `restoreDraft(draft, true)`, profil par défaut non réappliqué ; modification : `restoreDraft(draft, isQuoteEditable(status))`, resp. `isInvoiceEditable`, sinon le document chargé). `QuoteOverlay` et `InvoiceOverlay` en écran : « Nouveau client » = `createClient(form, baseline, dirty)` ; en fenêtre (devis ouvert depuis un contrat) : `panels.newClient` inchangé. `ClientCreateOverlay` : prop `pending?: ReturnType<typeof usePendingDraft>`, garde `pending.guard(formDirty)` et `onLeave` ; `ClientsPage` (vue création) : `onCreated` = `pending.created(id)` puis `back({ force: true })`.
+
+Le panneau de création de client en couche (`useDocumentPanels`, cas `new-client`, mode fenêtre de `ClientCreateOverlay`) **reste** : il sert encore à `ExecutionOverlay` (Suivi, lot 2) et à `QuoteOverlay` ouvert en fenêtre par `ContractOverlay` (Contrats, lot 2), conformément à D.8. L'Import IA ne l'utilise pas (`ImportDetailOverlay` et `CatalogImportSection` n'appellent que `viewClient`). Il sera retiré au lot 2.
+
 ## Tâches
 
 Taille comptée hors tests et documentation (`taille_max` 800). Rien ne tourne en local : chaque tâche est vérifiée par les contrôles GitHub de son commit poussé. Aucune tâche ne touche une zone critique de la fiche (`money.ts` et `documentLines.ts` inchangés, aucun service backend).
@@ -201,13 +247,27 @@ Taille comptée hors tests et documentation (`taille_max` 800). Rien ne tourne e
 - Zone critique : non
 - Dépend de : T6
 
+### T9 - Créer un client depuis un document sans couche, saisie mise de côté
+- Périmètre : contrat 7. `lib/navigation.ts`, `lib/navigationContext.tsx`, `components/app/quotes/useQuoteForm.ts`, `components/app/invoices/useInvoiceForm.ts`, `quotes/QuoteOverlay.tsx`, `invoices/InvoiceOverlay.tsx`, `pages/app/ClientsPage.tsx`, `clients/ClientCreateOverlay.tsx`, `documents/DocumentPanels.tsx` (commentaire : la couche de création ne sert plus qu'aux fenêtres du lot 2). Remplace, pour la création de client, le « D (une couche) » de T5 et T6. Rien d'autre ne change (fiche article, profil : une couche, D22).
+- Deux commits : (1) tests rouges seuls, `frontend/src/lib/navigationDraft.test.ts` (nouveau ; aucun test existant modifié), job `frontend` rouge (`tsc` : fonctions absentes), SHA rouge dans la note ; (2) code, mêmes tests verts sans modification, tests existants verts (CA4.2).
+- Fait quand : CA2.13 à CA2.17 verts ; D.1 à D.8 réalisés ; CA3.2 vrai pour la création de client depuis le lot 1 ; CA3.8 réalisable (vérifié à l'écran en T8, différé) ; contrôle « valeurs en dur » vrai sur les fichiers touchés (CA3.7).
+- Tests à écrire (vitest, stockage en mémoire, hôte factice de `navigationContext.test.ts` recopié dans le nouveau fichier) :
+  - CA2.13 : depuis `/app/devis/Q1` modifié, `/app/devis/nouveau`, `/app/factures/F1`, `/app/factures/nouveau`, `navigationOf(...).go(newHref('clients'), { force: true, draft: T })` remplace l'entrée courante avec `kpDraft: T` puis ajoute `/app/clients/nouveau` avec `force`, `confirmLeave` jamais appelé ; `parseDraft(JSON relu de writeDraft(d))` égal à `d` (formulaires réels : `quoteToForm`, `emptyQuoteForm`, `invoiceToForm`, `emptyInvoiceForm` avec des lignes), `baseline` comprise ;
+  - CA2.14 : `markClientCreated(C2)` puis `draftFor` avec le bon jeton : `restoreDraft` rend le formulaire mis de côté avec `clientId = C2` seul changé, `isDirty(baseline, form, false, buildQuotePayload)` vrai (et facture) ; après `dropDraft`, `draftFor` rend `null` ; Retour de « Nouveau client » vers le document : `draftGuardDirty({ formDirty: false, pendingDirty: true, move: 'back' })` faux ;
+  - CA2.15 : sans `markClientCreated`, formulaire identique, `clientId` inchangé (vide s'il l'était) ; `draftGuardDirty({ formDirty: true, ..., move: 'back' })` vrai ; `navigationOf` avec `confirmLeave` qui répond `false` : `host.back` non appelé (l'adresse reste `/app/clients/nouveau`) ;
+  - CA2.16 : `move: 'other'` avec `pendingDirty` vrai et formulaire client vide : vrai ; `pendingDirty` faux et formulaire vide : faux ; `move: 'reload'` avec `pendingDirty` vrai : faux ;
+  - CA2.17 : `draftFor` avec une autre organisation, un autre utilisateur : `null` et entrée effacée ; jeton absent (Nouveau devis par la barre latérale) : `null` ; `restoreDraft(d, false)` : `null` ; `pendingDraft` sans saisie ou avec `kpFrom` différent : `null` ; `parseDraft` sur JSON faux, `v: 2`, `null` : `null`.
+- Taille estimée : 230 lignes de code (tests non comptés, environ 250).
+- Zone critique : non (`money.ts`, `documentLines.ts` inchangés).
+- Dépend de : T7
+
 ### T8 - Vérifier le lot 1 et noter ce qui reste à voir à l'écran
 - Périmètre : aucun code. Note de livraison de l'ensemble.
 - Fait quand : contrôles GitHub `frontend` et `backend` verts sur le dernier commit de `beta`, `usine.py verif` enregistré (CA6.1) ; relecture du diff complet contre CA3.7 (aucun fichier de `components/ui/` modifié, `package.json` inchangé, aucune valeur en dur) et CA5.1 (`git diff --stat` vide sous `backend/app/` et `backend/migrations/`) ; liste des points des inventaires 19a, 19b, 19c réécrits (tableau « Non-régression » de la spec) remise à l'analyste pour la clôture (CA4.1, CA6.2).
-- Captures `.captures/navigation/` (CA3.1 à CA3.6, 390, 768 et 1440 px, clair et sombre) : **différées**, aucun déploiement n'est autorisé pour ce passage ; CA3 est dit « non vérifié » dans la note et le compte rendu.
+- Captures `.captures/navigation/` (CA3.1 à CA3.6 et CA3.8, 390, 768 et 1440 px, clair et sombre) : **différées**, aucun déploiement n'est autorisé pour ce passage ; CA3 est dit « non vérifié » dans la note et le compte rendu.
 - Tests à écrire : aucun.
 - Zone critique : non
-- Dépend de : T7
+- Dépend de : T9
 
 ## Décisions du propriétaire
 
@@ -215,7 +275,7 @@ Aucune ne bloque : pas de dépendance nouvelle, pas de migration, pas de changem
 
 - Mise en ligne du lot 1 sur le serveur de test, pour le juger à l'écran : attend son autorisation écrite. Rappel : `beta` porte la migration `0032`, non autorisée ; un `git pull` de `beta` sur le serveur l'appliquerait. Recommandation par défaut : ne pas déployer tant que `0032` n'est pas tranchée, ou autoriser explicitement les deux ensemble.
 
-Décisions prises à sa place (réversibles) : approche B ; format des adresses d'aperçu `/kit?ecran=...&adresse=...` ; segment d'objet accepté tel quel (seul `client` exige un UUID) ; `Page` étendu plutôt qu'un bloc nouveau ; fichiers `*Overlay.tsx` renommés au lot 2 seulement ; `scrollRestoration` de TanStack pour la position des listes.
+Décisions prises à sa place (réversibles) : saisie mise de côté dans `sessionStorage` avec un jeton dans l'état d'historique (contrat 7) ; couche de création de client gardée pour les seules fenêtres du lot 2 ; approche B ; format des adresses d'aperçu `/kit?ecran=...&adresse=...` ; segment d'objet accepté tel quel (seul `client` exige un UUID) ; `Page` étendu plutôt qu'un bloc nouveau ; fichiers `*Overlay.tsx` renommés au lot 2 seulement ; `scrollRestoration` de TanStack pour la position des listes.
 
 ## Risques
 
@@ -225,5 +285,6 @@ Décisions prises à sa place (réversibles) : approche B ; format des adresses 
 - **Préfixe des routes** : passer les trois sections en préfixe sans `matches()` ferait ouvrir les devis sur `/app/devis-fournisseur`. Point de relecture de T3.
 - **Pages remontées** : la page de section reste montée entre liste et objet (même composant) ; l'écran d'objet doit porter `key = id` pour repartir d'un formulaire propre (Dupliquer, lien d'un devis vers un autre). Point de relecture de T5 et T6.
 - **Écrans du lot 2** : `ContractOverlay`, `ExecutionOverlay`, `ImportDetailOverlay`, `CatalogImportSection` ouvrent encore devis et clients en fenêtre ; le mode fenêtre de `ObjectFrame`, `DocumentFooter` et `useDocumentPanels` doit rester intact. Un oubli se verrait seulement à l'écran ; le relecteur vérifie chaque appel restant à `QuoteOverlay`, `ClientOverlay`, `useDocumentPanels`.
+- **Saisie mise de côté (T9)** : `action` de `shouldBlockFn` (1.171.0 au verrou) sert à reconnaître Retour du navigateur ; s'il manque, `tsc` le dit au job `frontend`, repli : comparer `next.pathname` à `href` de la saisie (exact dans la coque, les adresses de document n'ont pas de paramètres ; dans les aperçus la question serait posée à tort). Onglet dupliqué par le navigateur : `sessionStorage` et l'historique sont recopiés, la saisie est alors visible dans le double (écart à D.5, voir compte rendu). `sessionStorage` refusé (navigation privée stricte, quota) : `writeDraft` rend `false`, la question de N6 est posée. Rien de cela ne se voit avant les captures (CA3.8).
 - **Liens partagés vers une autre organisation** : « introuvable » ou liste vide (G, hors périmètre), comme la spec le dit.
 - **Vérification à l'écran absente** : tout CA3 reste non vérifié tant qu'aucun déploiement n'est autorisé ; les tests ne couvrent que la logique pure (D17).
