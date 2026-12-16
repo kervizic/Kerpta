@@ -300,7 +300,8 @@ async def _assert_previous_unchanged(
 
 
 # ── Remise du marche (situations) ───────────────────────────────────────────
-# docs/usine/remise-situations/spec.md, regles 1 a 5. Une ligne Remise est une ligne de situation
+# docs/usine/remise-situations/spec.md, regles 1 a 5, et remise-pourcentage-situations (remise du
+# devis en montant ou en pourcentage, regles P2 et P3). Une ligne Remise est une ligne de situation
 # ordinaire dont source_line_id est la cle synthetique de son couple (devis, taux) : le cumul par
 # source_line_id (_previous_by_line) s'applique tel quel. Espace de noms jamais modifie : il relie
 # les lignes Remise des situations deja enregistrees.
@@ -320,25 +321,26 @@ class MarketDiscount:
     amount: Decimal  # R_t > 0, ventilation imprimee par le devis
     label: str
     key: str
+    is_percent: bool = False
 
 
 async def _market_discounts(
     org_id: uuid.UUID, contract_id: str | None, quote_id: str | None, db: AsyncSession
 ) -> list[MarketDiscount]:
-    """Remises en montant des devis du marche : BPU, avenants acceptes par date de creation, puis devis
-    source s'il n'est ni l'un ni l'autre (sans contrat : devis source seul). Par devis, taux decroissants ;
-    R_t nuls omis."""
+    """Remises en montant ou en pourcentage des devis du marche : BPU, avenants acceptes par date de
+    creation, puis devis source s'il n'est ni l'un ni l'autre (sans contrat : devis source seul). Par devis,
+    taux decroissants ; R_t nuls omis."""
     if not contract_id and not quote_id:
         return []
     result = await db.execute(
         text("""
-            SELECT q.id::text, q.number, q.discount_value,
+            SELECT q.id::text, q.number, q.discount_type, q.discount_value,
                    COALESCE(q.id = ct.bpu_quote_id, false) AS is_bpu,
                    COALESCE(q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted', false) AS is_avenant
             FROM quotes q
             LEFT JOIN contracts ct ON ct.id = :contract_id AND ct.organization_id = :org_id
             WHERE q.organization_id = :org_id
-              AND q.discount_type = 'fixed' AND q.discount_value <> 0
+              AND q.discount_type IN ('fixed', 'percent') AND q.discount_value <> 0
               AND (q.id = ct.bpu_quote_id
                    OR (q.contract_id = ct.id AND q.is_avenant AND q.status = 'accepted')
                    OR q.id = :quote_id)
@@ -346,8 +348,8 @@ async def _market_discounts(
         """),
         {"org_id": str(org_id), "contract_id": contract_id, "quote_id": quote_id},
     )
-    found: list[tuple[str, str | None, Decimal, Decimal]] = []
-    for qid, number, value, _, _ in result.fetchall():
+    found: list[tuple[str, str | None, Decimal, Decimal, bool]] = []
+    for qid, number, kind, value, _, _ in result.fetchall():
         lines = await db.execute(
             text("""
                 SELECT ql.vat_rate, ql.total_ht, ql.total_vat
@@ -356,18 +358,20 @@ async def _market_discounts(
             """),
             {"qid": qid, "org_id": str(org_id)},
         )
-        rates = compute_document_totals(lines.all(), "fixed", value).rates
-        found += [(qid, number, r.rate, r.discount) for r in rates if r.discount != 0]
+        rates = compute_document_totals(lines.all(), kind, value).rates
+        found += [(qid, number, r.rate, r.discount, kind == "percent") for r in rates if r.discount != 0]
 
     several_quotes = len({qid for qid, *_ in found}) > 1
     discounts = []
-    for qid, number, rate, amount in found:
+    for qid, number, rate, amount, is_percent in found:
         label = ["Remise"]
         if several_quotes and number:
             label.append(number)
         if sum(1 for other, *_ in found if other == qid) > 1:
             label.append(f"TVA {_fr_pct(rate)} %")
-        discounts.append(MarketDiscount(qid, rate, amount, " ".join(label), _discount_line_key(qid, rate)))
+        discounts.append(
+            MarketDiscount(qid, rate, amount, " ".join(label), _discount_line_key(qid, rate), is_percent)
+        )
     return discounts
 
 
@@ -1079,8 +1083,8 @@ async def create_from_quote(
 
     discount_type = quote_data.get("discount_type", "none")
     discount_value = Decimal(str(quote_data.get("discount_value", 0)))
-    if data.exec_type == "progress" and discount_type == "fixed":
-        # Remise en montant du devis : portee par les lignes Remise de la situation (create_execution)
+    if data.exec_type == "progress" and discount_type in ("fixed", "percent"):
+        # Remise du devis (montant ou pourcentage) : portee par les lignes Remise de la situation (create_execution)
         discount_type, discount_value = "none", Decimal("0")
 
     create_data = ExecutionCreate(
