@@ -237,18 +237,28 @@ Pas de commande intermediaire. Le BL reference directement le devis.
   envoyees, sinon enregistrees), avant toute ecriture et avant l'attribution du numero ; un refus n'ecrit rien
   et ne consomme aucun numero.
 - La remise est recopiee du devis par `create_from_quote` (route `from-quote` et `accept_quote`) et par
-  `duplicate_execution` ; elle n'est pas reprise par `create_from_execution` ni posee par `create_from_contract`
-  (relevé RB3, au tableau : une remise en pourcentage d'un BPU ou d'un avenant est perdue par `from-contract`).
-  Exception : pour une situation, `create_from_quote` ne recopie pas une remise de devis **en montant** (le
-  document est cree sans remise) ; elle est portee par les lignes Remise de la situation (section suivante).
+  `duplicate_execution` ; elle n'est pas reprise par `create_from_execution` ni posee par `create_from_contract`.
+  Exception : pour une situation, `create_from_quote` ne recopie pas une remise de devis, **en montant ni en
+  pourcentage** (le document est cree sans remise) ; elle est portee par les lignes Remise de la situation
+  (section suivante). Pour une commande, un BL ou un attachement, la recopie est inchangee.
   Un devis remise accepte avec creation d'une commande donne une commande aux memes totaux.
 - Controles (premier refus seulement, 422) :
   1. situation (`progress`) dont la remise est en montant non nul : « Une remise globale en montant n'est pas
      acceptée sur une situation : elle serait déduite à chaque situation. » Ce controle passe **avant** les
      bornes de la spec 01 : une remise en montant negative sur une situation recoit ce message, et non « ne peut
      pas être négative » ; une remise en montant sur une situation a 0 % recoit ce message, et non « dépasse le
-     total HT ». Une remise en pourcentage reste acceptee sur une situation ;
-  2. puis les bornes de la spec 01 (negative, decimales, pourcentage, montant superieur au HT des lignes).
+     total HT ». Une remise en pourcentage reste acceptee sur une situation sans marche (autonome) ou dont le
+     marche ne porte que des remises en montant ;
+  2. situation dont le marche porte une remise en pourcentage (section suivante) et qui porte une remise de
+     document en pourcentage non nulle, ou dont une situation validee ou facturee du meme engagement (meme
+     contrat ; sans contrat, meme devis source) en porte une : « Ce marché porte une remise en pourcentage,
+     déduite par les lignes Remise : une situation de ce chantier ne peut pas porter aussi une remise
+     globale. » (`DISCOUNT_PERCENT_IN_LINES`, `_refuse_double_discount`). Controle a la creation, a la
+     modification, a la duplication et a la facturation (ces deux dernieres verifiees par lecture du code,
+     sans test). Une situation deja validee qui porte elle-meme une telle remise ne peut donc plus etre
+     facturee. Dans `update_execution`, ce refus passe avant le 404 d'un client d'une autre societe envoye dans
+     le corps (rien n'est lu de l'autre societe) ;
+  3. puis les bornes de la spec 01 (negative, decimales, pourcentage, montant superieur au HT des lignes).
   Le refus 1 s'applique a la creation par `POST /executions`, a la duplication, a la modification et a la
   facturation d'une situation qui porte elle-meme une remise de document en montant. Il ne s'applique plus a
   `from-quote` ni a l'acceptation d'un devis qui demande une situation : ces chemins ne posent pas la remise en
@@ -262,20 +272,23 @@ Pas de commande intermediaire. Le BL reference directement le devis.
 
 ---
 
-## Remise en montant du marche dans les situations
+## Remise du marche dans les situations (montant ou pourcentage)
 
-Une remise globale **en montant** accordee sur un devis du marche est deduite une seule fois, au fil des
-situations, par des **lignes Remise**. Specification detaillee, exemples chiffres et decisions :
-`docs/usine/remise-situations/spec.md`. Code : `services/executions.py`, section « Remise du marche
+Une remise globale non nulle, **en montant ou en pourcentage**, accordee sur un devis du marche est deduite une
+seule fois, au fil des situations, par des **lignes Remise**. Specification detaillee, exemples chiffres et
+decisions : `docs/usine/remise-situations/spec.md` (montant) et `docs/usine/remise-pourcentage-situations/spec.md`
+(pourcentage). Code : `services/executions.py`, section « Remise du marche
 (situations) » ; ecran : `lib/money.ts` (`progressDiscountDefault`), `lib/executions.ts`
 (`withDiscountDefaults`), `lib/validation.ts` (`progressLineErrors`), bloc `ProgressLineEditor`.
 
 - **Marche d'une situation** : BPU et avenants acceptes de son contrat, plus son devis source s'il n'est ni
   l'un ni l'autre (devis standard rattache a un contrat) ; sans contrat, son devis source. Situation autonome :
   pas de marche, pas de ligne Remise. Devis lus avec filtre sur `organization_id`.
-- **Montant par taux** : pour chaque devis du marche a remise en montant non nulle, la remise est ventilee par
-  taux comme le devis l'imprime (spec 01, « Remise globale », regle 5, sur les lignes du devis, remises de ligne
-  comprises) ; un taux a 0,00 n'a pas de ligne.
+- **Montant par taux** : pour chaque devis du marche a remise non nulle, la remise est ventilee par taux comme
+  le devis l'imprime, sur les lignes du devis, remises de ligne comprises : en montant, regle 5 de la spec 01,
+  « Remise globale » ; en pourcentage p, R_t = arrondi(base du taux x p / 100), ROUND_HALF_UP (regle 4). Un taux
+  a 0,00 n'a pas de ligne. Un devis n'a qu'un type de remise, donc une seule serie de lignes Remise. Tout le
+  reste (ligne, calcul, defaut, refus, ecran, facture) est identique pour les deux types.
 - **Ligne Remise** : une par (devis, taux) ; `total_contract` = -montant du taux, taux du devis, remise de
   ligne 0 ; libelle « Remise », complete par le numero du devis si plusieurs devis du marche ont une remise, et
   par « TVA 20 % » (taux au format francais, « 5,5 ») si la remise du devis a plusieurs taux. `source_quote_id`
@@ -316,8 +329,7 @@ situations, par des **lignes Remise**. Specification detaillee, exemples chiffre
   `test_facturx_vat_rounding.py`, deux tests de `test_global_discount_executions.py` ; vitest `money.test.ts`,
   `validation.test.ts`, `executions.test.ts`, `documentLines.test.ts` ; valeurs partagees
   `frontend/src/lib/progressDiscount.cases.json`.
-- **Limites** (tableau) : une remise en pourcentage d'un BPU ou d'un avenant n'est pas reprise par
-  `from-contract` ; la remise de ligne du marche n'est pas comptee dans `total_contract` ; `create_from_execution`
+- **Limites** (tableau) : la remise de ligne du marche n'est pas comptee dans `total_contract` ; `create_from_execution`
   vers une situation recopie une ligne Remise comme ligne ordinaire ; les situations enregistrees avant ce code
   n'ont pas de ligne Remise (aucune sur le serveur de test au 2026-12-14).
 

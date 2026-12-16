@@ -222,14 +222,15 @@ les lignes et la remise copiées. Une facture validée n'est jamais recalculée 
 « Envoyer », ni « Marquer payée », ni modification de ses notes). Règles propres aux documents d'exécution
 (situation à remise en montant, facturation `by_origin`) : spec 18.
 
-**Remise en montant sur un chantier facturé par situations.** Une situation ne porte jamais elle-même de remise
-de document en montant (refus, spec 18). La remise en montant d'un devis de son marché (BPU, avenant accepté,
-devis source) y devient des **lignes Remise**, une par taux, de montant négatif égal à la ventilation de la
-règle 5 ci-dessus : elles suivent le cumul des situations, sont déduites une seule fois au total et facturées en
-lignes à quantité -1 (spec 18, « Remise en montant du marché dans les situations »). Exemple : devis de
-10 000,00 € à 20 %, remise 500,00 €, situations à 30 %, 70 %, 100 % : 2 850,00, 3 800,00, 2 850,00 € HT, soit
-9 500,00 € HT au total. Une remise de devis en pourcentage reste recopiée sur la situation par `from-quote`
-et n'est pas reprise depuis un contrat (au tableau).
+**Remise sur un chantier facturé par situations.** Une situation ne porte jamais elle-même de remise de document
+en montant, ni de remise de document en pourcentage quand son marché porte une remise en pourcentage (refus,
+spec 18). La remise, en montant ou en pourcentage, d'un devis de son marché (BPU, avenant accepté, devis source)
+y devient des **lignes Remise**, une par taux, de montant négatif égal à la ventilation que le devis imprime
+(règle 5 ci-dessus en montant, règle 4 en pourcentage) : elles suivent le cumul des situations, sont déduites
+une seule fois au total et facturées en lignes à quantité -1 (spec 18, « Remise du marché dans les
+situations »). `from-quote` ne recopie plus la remise du devis sur une situation. Exemple : devis de
+10 000,00 € à 20 %, remise 500,00 € ou 5 %, situations à 30 %, 70 %, 100 % : 2 850,00, 3 800,00, 2 850,00 € HT,
+soit 9 500,00 € HT au total.
 
 **Numérotation des documents (règle commune).** Un numéro a la forme `<préfixe>-AAAA-NNNN`. Préfixes :
 FA, AV, PF (factures, avoirs, proformas), DV (devis), CT (contrats), PJ (pièces jointes), BC, BL, AT, SA
