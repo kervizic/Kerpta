@@ -22,6 +22,7 @@ from app.schemas.billing import (
     UnitCreate,
     UnitUpdate,
 )
+from app.services.ownership import assert_owned
 
 DEFAULT_UNITS = ["U", "pce.", "ens.", "h", "jr", "m", "ml", "m\u00b2", "kg", "L", "km"]
 DEFAULT_PAYMENT_METHODS = ["Virement bancaire", "Chèque", "Carte bancaire", "Espèces", "Prélèvement"]
@@ -1246,7 +1247,7 @@ async def delete_rib(
 async def list_billing_profiles(org_id: uuid.UUID, db: AsyncSession) -> list[dict]:
     result = await db.execute(
         text("""
-            SELECT bp.id::text, bp.name, bp.bank_account_id::text,
+            SELECT bp.id::text, bp.name, ba.id::text AS bank_account_id,
                    ba.label AS bank_account_label, ba.iban AS bank_account_iban,
                    ba.bic AS bank_account_bic, ba.bank_name AS bank_account_bank_name,
                    bp.payment_terms, bp.payment_term_type, bp.payment_term_day,
@@ -1257,7 +1258,7 @@ async def list_billing_profiles(org_id: uuid.UUID, db: AsyncSession) -> list[dic
                    bp.legal_mentions_auto, bp.legal_mentions,
                    bp.footer, bp.is_default, bp.created_at
             FROM billing_profiles bp
-            LEFT JOIN bank_accounts ba ON ba.id = bp.bank_account_id
+            LEFT JOIN bank_accounts ba ON ba.id = bp.bank_account_id AND ba.organization_id = bp.organization_id
             WHERE bp.organization_id = :org_id
             ORDER BY bp.is_default DESC, bp.name
         """),
@@ -1269,6 +1270,7 @@ async def list_billing_profiles(org_id: uuid.UUID, db: AsyncSession) -> list[dic
 async def create_billing_profile(
     org_id: uuid.UUID, data: BillingProfileCreate, db: AsyncSession
 ) -> dict:
+    await assert_owned(org_id, db, ("bank_accounts", data.bank_account_id))
     profile_id = uuid.uuid4()
 
     if data.is_default:
@@ -1325,6 +1327,7 @@ async def update_billing_profile(
     updates = data.model_dump(exclude_unset=True)
     if not updates:
         raise HTTPException(422, "Aucun champ à mettre à jour")
+    await assert_owned(org_id, db, ("bank_accounts", updates.get("bank_account_id")))
 
     if updates.get("is_default") is True:
         await db.execute(
