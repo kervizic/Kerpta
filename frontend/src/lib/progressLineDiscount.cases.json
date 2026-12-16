@@ -1,0 +1,542 @@
+{
+  "_doc": "Remises de ligne sur les situations (docs/usine/remise-ligne-situations/spec.md, V1 a V6, C1 a C8). Lu par vitest (progressLineDiscount.test.ts) et par pytest (backend/tests/progress_line_discount_support.py). Montants en chaines. markets : devis du marche (lignes avec remise de ligne discount_percent, remise globale discount_type / discount_value, lignes Remise attendues). scenarios : situations successives, chacune creee depuis le contrat (ou le devis), lignes du marche aux % de pcts, Remise non envoyee (remise_pcts null), validee, facturee en global, facture validee avant la suivante ; meme forme que progressPercentDiscount.cases.json ; total_contract d'une ligne du marche = HT de la ligne de devis, remise de ligne deduite (regle L1). defaults : % par defaut de chaque Remise. C2 : une situation a 100 %. C6 : marche de V2, S1 a 100 % et 0 %. C4 : inserted = S1 inseree telle quelle avec les montants du marche d'avant la correction (validee puis facturee), steps = S2 et S3 ; sum compte S1. c5 : S1 inseree a 60 % avec les montants d'avant, puis situation refusee (detail). c8 : brouillon insere avec les lignes inserted de C4.",
+  "markets": {
+    "M1": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "remises": []
+    },
+    "M1_PCT5": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "5",
+      "remises": [
+        {"label": "Remise", "vat_rate": "20", "amount": "300.00"}
+      ]
+    },
+    "M1_FIX250": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "250.00",
+      "remises": [
+        {"label": "Remise", "vat_rate": "20", "amount": "250.00"}
+      ]
+    },
+    "M3": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "10", "discount_percent": "0"},
+        {"description": "Isolation", "quantity": "1", "unit_price": "1000.00", "vat_rate": "5.5", "discount_percent": "10"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "remises": []
+    },
+    "M3_PCT5": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "10", "discount_percent": "0"},
+        {"description": "Isolation", "quantity": "1", "unit_price": "1000.00", "vat_rate": "5.5", "discount_percent": "10"}
+      ],
+      "discount_type": "percent",
+      "discount_value": "5",
+      "remises": [
+        {"label": "Remise TVA 20 %", "vat_rate": "20", "amount": "150.00"},
+        {"label": "Remise TVA 10 %", "vat_rate": "10", "amount": "150.00"},
+        {"label": "Remise TVA 5,5 %", "vat_rate": "5.5", "amount": "45.00"}
+      ]
+    },
+    "M3_FIX500": {
+      "lines": [
+        {"description": "Charpente", "quantity": "1", "unit_price": "6000.00", "vat_rate": "20", "discount_percent": "50"},
+        {"description": "Couverture", "quantity": "1", "unit_price": "3000.00", "vat_rate": "10", "discount_percent": "0"},
+        {"description": "Isolation", "quantity": "1", "unit_price": "1000.00", "vat_rate": "5.5", "discount_percent": "10"}
+      ],
+      "discount_type": "fixed",
+      "discount_value": "500.00",
+      "remises": [
+        {"label": "Remise TVA 20 %", "vat_rate": "20", "amount": "217.39"},
+        {"label": "Remise TVA 10 %", "vat_rate": "10", "amount": "217.39"},
+        {"label": "Remise TVA 5,5 %", "vat_rate": "5.5", "amount": "65.22"}
+      ]
+    },
+    "C1": {
+      "lines": [
+        {"description": "Pose", "quantity": "3", "unit_price": "33.33", "vat_rate": "20", "discount_percent": "12.5"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "remises": []
+    },
+    "C2": {
+      "lines": [
+        {"description": "Dépose", "quantity": "1", "unit_price": "500.00", "vat_rate": "20", "discount_percent": "100"},
+        {"description": "Pose", "quantity": "1", "unit_price": "1000.00", "vat_rate": "20", "discount_percent": "0"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "remises": []
+    },
+    "AV_C7": {
+      "lines": [
+        {"description": "Extension", "quantity": "1", "unit_price": "2000.00", "vat_rate": "20", "discount_percent": "25"}
+      ],
+      "discount_type": "none",
+      "discount_value": "0",
+      "remises": []
+    }
+  },
+  "scenarios": {
+    "V1": {
+      "market": "M1",
+      "steps": [
+        {
+          "pcts": ["30", "30"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"}
+          ],
+          "totals": ["1800.00", "360.00", "2160.00"],
+          "rates": {
+            "20": ["1800.00", "360.00"]
+          }
+        },
+        {
+          "pcts": ["70", "70"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"}
+          ],
+          "totals": ["2400.00", "480.00", "2880.00"],
+          "rates": {
+            "20": ["2400.00", "480.00"]
+          }
+        },
+        {
+          "pcts": ["100", "100"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"}
+          ],
+          "totals": ["1800.00", "360.00", "2160.00"],
+          "rates": {
+            "20": ["1800.00", "360.00"]
+          }
+        }
+      ],
+      "sum": ["6000.00", "1200.00", "7200.00"]
+    },
+    "V2": {
+      "market": "M1_PCT5",
+      "steps": [
+        {
+          "pcts": ["30", "30"],
+          "remise_pcts": [null],
+          "defaults": ["30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-300.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-90.00", "previously_invoiced": "0.00", "to_invoice": "-90.00", "vat": "-18.00"}
+          ],
+          "totals": ["1710.00", "342.00", "2052.00"],
+          "rates": {
+            "20": ["1710.00", "342.00"]
+          }
+        },
+        {
+          "pcts": ["70", "70"],
+          "remise_pcts": [null],
+          "defaults": ["70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-300.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-210.00", "previously_invoiced": "-90.00", "to_invoice": "-120.00", "vat": "-24.00"}
+          ],
+          "totals": ["2280.00", "456.00", "2736.00"],
+          "rates": {
+            "20": ["2280.00", "456.00"]
+          }
+        },
+        {
+          "pcts": ["100", "100"],
+          "remise_pcts": [null],
+          "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-300.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-300.00", "previously_invoiced": "-210.00", "to_invoice": "-90.00", "vat": "-18.00"}
+          ],
+          "totals": ["1710.00", "342.00", "2052.00"],
+          "rates": {
+            "20": ["1710.00", "342.00"]
+          }
+        }
+      ],
+      "sum": ["5700.00", "1140.00", "6840.00"]
+    },
+    "V3": {
+      "market": "M1_FIX250",
+      "steps": [
+        {
+          "pcts": ["30", "30"],
+          "remise_pcts": [null],
+          "defaults": ["30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-250.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-75.00", "previously_invoiced": "0.00", "to_invoice": "-75.00", "vat": "-15.00"}
+          ],
+          "totals": ["1725.00", "345.00", "2070.00"],
+          "rates": {
+            "20": ["1725.00", "345.00"]
+          }
+        },
+        {
+          "pcts": ["70", "70"],
+          "remise_pcts": [null],
+          "defaults": ["70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-250.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-175.00", "previously_invoiced": "-75.00", "to_invoice": "-100.00", "vat": "-20.00"}
+          ],
+          "totals": ["2300.00", "460.00", "2760.00"],
+          "rates": {
+            "20": ["2300.00", "460.00"]
+          }
+        },
+        {
+          "pcts": ["100", "100"],
+          "remise_pcts": [null],
+          "defaults": ["100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-250.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-250.00", "previously_invoiced": "-175.00", "to_invoice": "-75.00", "vat": "-15.00"}
+          ],
+          "totals": ["1725.00", "345.00", "2070.00"],
+          "rates": {
+            "20": ["1725.00", "345.00"]
+          }
+        }
+      ],
+      "sum": ["5750.00", "1150.00", "6900.00"]
+    },
+    "V4": {
+      "market": "M3",
+      "steps": [
+        {
+          "pcts": ["30", "30", "30"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "0", "current_pct": "30", "cumulative": "270.00", "previously_invoiced": "0.00", "to_invoice": "270.00", "vat": "14.85"}
+          ],
+          "totals": ["2070.00", "284.85", "2354.85"],
+          "rates": {
+            "20": ["900.00", "180.00"],
+            "10": ["900.00", "90.00"],
+            "5.5": ["270.00", "14.85"]
+          }
+        },
+        {
+          "pcts": ["70", "70", "70"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "120.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "30", "current_pct": "70", "cumulative": "630.00", "previously_invoiced": "270.00", "to_invoice": "360.00", "vat": "19.80"}
+          ],
+          "totals": ["2760.00", "379.80", "3139.80"],
+          "rates": {
+            "20": ["1200.00", "240.00"],
+            "10": ["1200.00", "120.00"],
+            "5.5": ["360.00", "19.80"]
+          }
+        },
+        {
+          "pcts": ["100", "100", "100"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "70", "current_pct": "100", "cumulative": "900.00", "previously_invoiced": "630.00", "to_invoice": "270.00", "vat": "14.85"}
+          ],
+          "totals": ["2070.00", "284.85", "2354.85"],
+          "rates": {
+            "20": ["900.00", "180.00"],
+            "10": ["900.00", "90.00"],
+            "5.5": ["270.00", "14.85"]
+          }
+        }
+      ],
+      "sum": ["6900.00", "949.50", "7849.50"]
+    },
+    "V5": {
+      "market": "M3_PCT5",
+      "steps": [
+        {
+          "pcts": ["30", "30", "30"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["30", "30", "30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "0", "current_pct": "30", "cumulative": "270.00", "previously_invoiced": "0.00", "to_invoice": "270.00", "vat": "14.85"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-150.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-45.00", "previously_invoiced": "0.00", "to_invoice": "-45.00", "vat": "-9.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-150.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-45.00", "previously_invoiced": "0.00", "to_invoice": "-45.00", "vat": "-4.50"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-45.00", "previous_pct": "0", "current_pct": "30", "cumulative": "-13.50", "previously_invoiced": "0.00", "to_invoice": "-13.50", "vat": "-0.74"}
+          ],
+          "totals": ["1966.50", "270.61", "2237.11"],
+          "rates": {
+            "20": ["855.00", "171.00"],
+            "10": ["855.00", "85.50"],
+            "5.5": ["256.50", "14.11"]
+          }
+        },
+        {
+          "pcts": ["70", "70", "70"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["70", "70", "70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "120.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "30", "current_pct": "70", "cumulative": "630.00", "previously_invoiced": "270.00", "to_invoice": "360.00", "vat": "19.80"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-150.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-105.00", "previously_invoiced": "-45.00", "to_invoice": "-60.00", "vat": "-12.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-150.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-105.00", "previously_invoiced": "-45.00", "to_invoice": "-60.00", "vat": "-6.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-45.00", "previous_pct": "30", "current_pct": "70", "cumulative": "-31.50", "previously_invoiced": "-13.50", "to_invoice": "-18.00", "vat": "-0.99"}
+          ],
+          "totals": ["2622.00", "360.81", "2982.81"],
+          "rates": {
+            "20": ["1140.00", "228.00"],
+            "10": ["1140.00", "114.00"],
+            "5.5": ["342.00", "18.81"]
+          }
+        },
+        {
+          "pcts": ["100", "100", "100"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["100", "100", "100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "70", "current_pct": "100", "cumulative": "900.00", "previously_invoiced": "630.00", "to_invoice": "270.00", "vat": "14.85"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-150.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-150.00", "previously_invoiced": "-105.00", "to_invoice": "-45.00", "vat": "-9.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-150.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-150.00", "previously_invoiced": "-105.00", "to_invoice": "-45.00", "vat": "-4.50"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-45.00", "previous_pct": "70", "current_pct": "100", "cumulative": "-45.00", "previously_invoiced": "-31.50", "to_invoice": "-13.50", "vat": "-0.74"}
+          ],
+          "totals": ["1966.50", "270.61", "2237.11"],
+          "rates": {
+            "20": ["855.00", "171.00"],
+            "10": ["855.00", "85.50"],
+            "5.5": ["256.50", "14.11"]
+          }
+        }
+      ],
+      "sum": ["6555.00", "902.03", "7457.03"]
+    },
+    "V6": {
+      "market": "M3_FIX500",
+      "steps": [
+        {
+          "pcts": ["30", "30", "30"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["30", "30", "30"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "0", "current_pct": "30", "cumulative": "270.00", "previously_invoiced": "0.00", "to_invoice": "270.00", "vat": "14.85"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-217.39", "previous_pct": "0", "current_pct": "30", "cumulative": "-65.22", "previously_invoiced": "0.00", "to_invoice": "-65.22", "vat": "-13.04"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-217.39", "previous_pct": "0", "current_pct": "30", "cumulative": "-65.22", "previously_invoiced": "0.00", "to_invoice": "-65.22", "vat": "-6.52"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-65.22", "previous_pct": "0", "current_pct": "30", "cumulative": "-19.57", "previously_invoiced": "0.00", "to_invoice": "-19.57", "vat": "-1.08"}
+          ],
+          "totals": ["1919.99", "264.21", "2184.20"],
+          "rates": {
+            "20": ["834.78", "166.96"],
+            "10": ["834.78", "83.48"],
+            "5.5": ["250.43", "13.77"]
+          }
+        },
+        {
+          "pcts": ["70", "70", "70"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["70", "70", "70"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "120.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "30", "current_pct": "70", "cumulative": "630.00", "previously_invoiced": "270.00", "to_invoice": "360.00", "vat": "19.80"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-217.39", "previous_pct": "30", "current_pct": "70", "cumulative": "-152.17", "previously_invoiced": "-65.22", "to_invoice": "-86.95", "vat": "-17.39"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-217.39", "previous_pct": "30", "current_pct": "70", "cumulative": "-152.17", "previously_invoiced": "-65.22", "to_invoice": "-86.95", "vat": "-8.70"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-65.22", "previous_pct": "30", "current_pct": "70", "cumulative": "-45.65", "previously_invoiced": "-19.57", "to_invoice": "-26.08", "vat": "-1.43"}
+          ],
+          "totals": ["2560.02", "352.28", "2912.30"],
+          "rates": {
+            "20": ["1113.05", "222.61"],
+            "10": ["1113.05", "111.30"],
+            "5.5": ["333.92", "18.37"]
+          }
+        },
+        {
+          "pcts": ["100", "100", "100"],
+          "remise_pcts": [null, null, null],
+          "defaults": ["100", "100", "100"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "10", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "90.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Isolation", "vat_rate": "5.5", "total_contract": "900.00", "previous_pct": "70", "current_pct": "100", "cumulative": "900.00", "previously_invoiced": "630.00", "to_invoice": "270.00", "vat": "14.85"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 20 %", "vat_rate": "20", "total_contract": "-217.39", "previous_pct": "70", "current_pct": "100", "cumulative": "-217.39", "previously_invoiced": "-152.17", "to_invoice": "-65.22", "vat": "-13.04"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 10 %", "vat_rate": "10", "total_contract": "-217.39", "previous_pct": "70", "current_pct": "100", "cumulative": "-217.39", "previously_invoiced": "-152.17", "to_invoice": "-65.22", "vat": "-6.52"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise TVA 5,5 %", "vat_rate": "5.5", "total_contract": "-65.22", "previous_pct": "70", "current_pct": "100", "cumulative": "-65.22", "previously_invoiced": "-45.65", "to_invoice": "-19.57", "vat": "-1.08"}
+          ],
+          "totals": ["1919.99", "264.21", "2184.20"],
+          "rates": {
+            "20": ["834.78", "166.96"],
+            "10": ["834.78", "83.48"],
+            "5.5": ["250.43", "13.77"]
+          }
+        }
+      ],
+      "sum": ["6400.00", "880.70", "7280.70"]
+    },
+    "C1": {
+      "market": "C1",
+      "steps": [
+        {
+          "pcts": ["50"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Pose", "vat_rate": "20", "total_contract": "87.49", "previous_pct": "0", "current_pct": "50", "cumulative": "43.75", "previously_invoiced": "0.00", "to_invoice": "43.75", "vat": "8.75"}
+          ],
+          "totals": ["43.75", "8.75", "52.50"],
+          "rates": {
+            "20": ["43.75", "8.75"]
+          }
+        },
+        {
+          "pcts": ["100"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Pose", "vat_rate": "20", "total_contract": "87.49", "previous_pct": "50", "current_pct": "100", "cumulative": "87.49", "previously_invoiced": "43.75", "to_invoice": "43.74", "vat": "8.75"}
+          ],
+          "totals": ["43.74", "8.75", "52.49"],
+          "rates": {
+            "20": ["43.74", "8.75"]
+          }
+        }
+      ],
+      "sum": ["87.49", "17.50", "104.99"]
+    },
+    "C2": {
+      "market": "C2",
+      "steps": [
+        {
+          "pcts": ["100", "100"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Dépose", "vat_rate": "20", "total_contract": "0.00", "previous_pct": "0", "current_pct": "100", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Pose", "vat_rate": "20", "total_contract": "1000.00", "previous_pct": "0", "current_pct": "100", "cumulative": "1000.00", "previously_invoiced": "0.00", "to_invoice": "1000.00", "vat": "200.00"}
+          ],
+          "totals": ["1000.00", "200.00", "1200.00"],
+          "rates": {
+            "20": ["1000.00", "200.00"]
+          }
+        }
+      ],
+      "sum": ["1000.00", "200.00", "1200.00"]
+    },
+    "C6": {
+      "market": "M1_PCT5",
+      "steps": [
+        {
+          "pcts": ["100", "0"],
+          "remise_pcts": [null],
+          "defaults": ["50"],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "0.00", "to_invoice": "3000.00", "vat": "600.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "0", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"},
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-300.00", "previous_pct": "0", "current_pct": "50", "cumulative": "-150.00", "previously_invoiced": "0.00", "to_invoice": "-150.00", "vat": "-30.00"}
+          ],
+          "totals": ["2850.00", "570.00", "3420.00"],
+          "rates": {
+            "20": ["2850.00", "570.00"]
+          }
+        }
+      ],
+      "sum": ["2850.00", "570.00", "3420.00"]
+    },
+    "C4": {
+      "market": "M1",
+      "steps": [
+        {
+          "pcts": ["70", "70"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "1800.00", "to_invoice": "300.00", "vat": "60.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "2100.00", "previously_invoiced": "900.00", "to_invoice": "1200.00", "vat": "240.00"}
+          ],
+          "totals": ["1500.00", "300.00", "1800.00"],
+          "rates": {
+            "20": ["1500.00", "300.00"]
+          }
+        },
+        {
+          "pcts": ["100", "100"],
+          "remise_pcts": [],
+          "defaults": [],
+          "lines": [
+            {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"},
+            {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "3000.00", "previously_invoiced": "2100.00", "to_invoice": "900.00", "vat": "180.00"}
+          ],
+          "totals": ["1800.00", "360.00", "2160.00"],
+          "rates": {
+            "20": ["1800.00", "360.00"]
+          }
+        }
+      ],
+      "sum": ["6000.00", "1200.00", "7200.00"],
+      "inserted": {
+        "pcts": ["30", "30"],
+        "lines": [
+          {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "6000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "1800.00", "previously_invoiced": "0.00", "to_invoice": "1800.00", "vat": "360.00"},
+          {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "30", "cumulative": "900.00", "previously_invoiced": "0.00", "to_invoice": "900.00", "vat": "180.00"}
+        ],
+        "totals": ["2700.00", "540.00", "3240.00"]
+      }
+    }
+  },
+  "c5": {
+    "inserted": {
+      "pcts": ["60", "60"],
+      "lines": [
+        {"quote": "Q1", "is_discount": false, "description": "Charpente", "vat_rate": "20", "total_contract": "6000.00", "previous_pct": "0", "current_pct": "60", "cumulative": "3600.00", "previously_invoiced": "0.00", "to_invoice": "3600.00", "vat": "720.00"},
+        {"quote": "Q1", "is_discount": false, "description": "Couverture", "vat_rate": "20", "total_contract": "3000.00", "previous_pct": "0", "current_pct": "60", "cumulative": "1800.00", "previously_invoiced": "0.00", "to_invoice": "1800.00", "vat": "360.00"}
+      ],
+      "totals": ["5400.00", "1080.00", "6480.00"]
+    },
+    "detail": "Ligne 1 : le montant cumulé (1 800,00 €) est inférieur au déjà facturé (3 600,00 €)."
+  }
+}

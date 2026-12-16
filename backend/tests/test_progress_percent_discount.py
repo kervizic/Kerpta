@@ -177,7 +177,7 @@ async def test_pourcentage_et_montant_dans_le_meme_marche_c4(main_client, db, si
 
 @pytest.mark.asyncio
 async def test_remise_calculee_sur_les_bases_apres_remises_de_ligne_c5(main_client, db, situation_org):
-    # Seules les lignes Remise sont affirmées : les lignes du marché ignorent leur remise de ligne (R4)
+    # Seules les lignes Remise sont affirmées ; lignes du marché remisées : test_progress_line_discount.py
     market = await create_contract(main_client, situation_org, "C5")
     situation = await from_contract(main_client, situation_org, market)
 
