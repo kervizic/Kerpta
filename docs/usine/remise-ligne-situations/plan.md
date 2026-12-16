@@ -20,7 +20,8 @@ Pas de migration, pas de dépendance, aucune donnée corrigée, aucun contrat pu
    à confirmer avec l'expert-comptable ; sinon sujet séparé (libellé ou forme de toutes les factures de situation).
 2. **Chantiers commencés avant la correction** (question 2) : rien n'est corrigé ; la lecture seule de la spec
    (« Données existantes ») est à lancer avant tout déploiement, sur son autorisation ; attendu : aucun cas.
-3. **Deux dérogations de barrière prévues** (T1, T2 : zone critique sans test dans le même commit), motivées par le
+3. **Deux dérogations de barrière prévues** (T1, T2 : zone critique sans test dans le même commit ; T1b, ajoutée
+   par l'analyste le 2026-12-16, porte ses propres tests et n'en demande pas), motivées par le
    SHA rouge de T0, comme aux sujets `remise-globale`, `remise-situations`, `remise-pourcentage-situations`.
 4. Hors de ce plan, rappel : `beta` porte `0032`, non autorisée, donc aucun `git pull` de `beta` sur le serveur.
 
@@ -158,8 +159,10 @@ Fichier **nouveau** `frontend/src/lib/progressLineDiscount.cases.json` (montants
 
 ### T1 - Prendre le HT remisé de la ligne de devis comme montant du marché (L1)
 - Périmètre : `backend/app/services/executions.py` seulement : `create_from_quote` et `create_from_contract`.
-- Fait quand : verts dans le job `backend` : CA1.1 a à d, CA2.1 à CA2.4, CA3.1 sauf C3, CA3.2, CA3.3, CA5.1 à
-  CA5.3, CA6.1, CA6.2 ; restent rouges seulement les tests de C3 (CA1.1 e) ; tests existants verts (CA7.1, dont
+- Fait quand : verts dans le job `backend` : CA1.1 a à d, CA2.1 à CA2.4, CA3.1 sauf C3 et C4, CA3.2, CA3.3,
+  CA5.1 à CA5.3, CA6.1, CA6.2 sauf C4 ; restent rouges seulement les tests de C3 (CA1.1 e) et les deux tests de C4
+  (`test_chantier_commence_avant_la_correction_c4`, `test_situation_d_avant_la_correction_et_sa_facture_figees_c4`,
+  levés par T1b) ; **constaté** à `ea06d33`, exécution 49729565180 (4 échecs : 2 C3, 2 C4) ; tests existants verts (CA7.1, dont
   `test_progress_discount.py` C8 et `test_progress_percent_discount.py` C5) ; `git diff <SHA rouge> HEAD` sur les
   fichiers de T0 vide.
 - Tests à écrire : aucun (ceux de T0). Taille : environ 8 lignes.
@@ -167,6 +170,32 @@ Fichier **nouveau** `frontend/src/lib/progressLineDiscount.cases.json` (montants
   inchanges entre rouge et vert (CA1.2 de la spec remise-ligne-situations)`.
 - Dépend de : T0 (rouge observé, garde verte). Retour arrière : `git revert` (brouillons créés entre-temps : leur
   montant enregistré reste, règle L5).
+
+### T1b - Pré-remplir une ligne déjà facturée au-delà de son cumul au plus petit pourcentage qui le couvre (L6)
+Tâche ajoutée par l'analyste le 2026-12-16 (règle L6, décision D9 de la spec), après le constat du développeur à
+T1 ; l'architecte peut en revoir la forme, pas l'attendu.
+- Périmètre : `backend/app/services/executions.py` : pourcentage pré-rempli de `create_from_contract` et
+  `create_from_quote` (branche `progress`), une seule fonction partagée (montant du marché, % précédent, déjà
+  facturé -> % pré-rempli) ; rien d'autre (ni `_line_dicts`, ni `_progress_line_dicts`, ni les refus, ni les lignes
+  Remise). Nouveau fichier de tests `backend/tests/test_progress_line_discount_prefill.py` (les fichiers de T0 ne
+  sont pas touchés, CA1.2).
+- Règle (spec, L6), pour une ligne de montant du marché M > 0, % précédent p, déjà facturé F :
+  arrondi(M x p / 100) >= F -> p (inchangé) ; sinon M >= F -> plus petit pourcentage au centième q tel que
+  arrondi(M x q / 100, ROUND_HALF_UP) >= F ; sinon p (le refus existant s'applique, message à p).
+  M <= 0 : p, inchangé. Attention : le plus petit q n'est pas toujours le plafond au centième de 100 x F / M
+  (C10 : M 30,00, F 10,00 -> 33,32, pas 33,34).
+- Tests à écrire (fichier nouveau, même commit que le code, donc sans dérogation) : état à la création de S2 de C4
+  (201 ; L1 60 %, L2 30 %, % précédents 30 et 30, à facturer 0,00 et 0,00, HT 0,00) ; C10 par `from-quote`
+  (33,32 %, cumulé 10,00, à facturer 0,00 ; puis 100 % : 20,00 / 4,00 ; somme 30,00 = devis) ; C11 (422, message
+  exact « Ligne 3 : ... », aucun document, aucun numéro) ; une fonction pure, si l'architecte en fait une : C4, C5
+  (reste à 60), C10, M = 0, ligne ordinaire (p inchangé). Réutiliser `insert_situation`, `create_contract`,
+  `create_quote`, `market_for` de `progress_line_discount_support.py` sans les modifier ; si un marché de C10 manque
+  au fichier de cas figé, le décrire dans le nouveau fichier de tests (pas dans le JSON de T0).
+- Fait quand : verts dans le job `backend` : les deux tests de C4 de T0 et `test_chantier_deja_surfacture_refuse_c5`
+  (inchangés), les tests nouveaux, tous les tests existants (`test_progress_cumulative.py` compris) ; seuls restent
+  rouges les tests de C3 ; `git diff <SHA rouge> HEAD` sur les fichiers de T0 vide.
+- Taille : environ 15 lignes de code. Zone critique : oui, test dans le même commit.
+- Dépend de : T1. Retour arrière : `git revert` (C4 redevient bloqué à la création, rien d'enregistré à corriger).
 
 ### T2 - Refuser une remise de ligne sur une ligne du marché (L2)
 - Périmètre : `backend/app/services/executions.py` seulement : `_IN_MARKET` (et son emploi dans
@@ -178,7 +207,7 @@ Fichier **nouveau** `frontend/src/lib/progressLineDiscount.cases.json` (montants
   liste des rouges devenus verts (CA1.2).
 - Tests à écrire : aucun (ceux de T0). Taille : environ 35 lignes.
 - Zone critique : **oui** : dérogation, même motif.
-- Dépend de : T1. Retour arrière : `git revert` (le refus disparaît, L1 reste).
+- Dépend de : T1b. Retour arrière : `git revert` (le refus disparaît, L1 et L6 restent).
 
 Clôture (analyste, hors tâches, CA8.2) : specs 18, 15, 19b, 00, 02 (liste de la spec), 06 inchangée ; tableau (R4,
 RS3, question 1 de `remise-pourcentage-situations`, RL1, RL2) ; fiche section 6. La structure du dépôt ne change
