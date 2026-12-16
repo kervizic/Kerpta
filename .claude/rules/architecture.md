@@ -49,7 +49,7 @@ Reference : `docs/Agent/19 - Refonte UI.md` (prime en cas d'ecart).
 - Couleur kerpta = token `primary` (#ff9900), accent seulement - jamais orange-* Tailwind
 - Dark mode : par les tokens (classe `.dark` sur `<html>`), rien a ecrire dans les pages
 - Responsive et accessibilite portes par les blocs (DataList table/cartes, Overlay focus/Echap, IconButton aria-label)
-- Overlays pour toute navigation intra-page - jamais une nouvelle page
+- Navigation : regle N1 a N8 de `docs/usine/navigation/spec.md` (2026-12-16), qui remplace l'ancienne regle « overlays pour toute navigation intra-page ». Un ecran a la fois : tout objet ouvert remplace la liste, gabarit unique (« Retour », titre et statut, barre d'actions) ; adresse = page + filtres + page de la liste + objet ouvert ; Retour ramene d'ou l'on vient ; liens entre objets ; au plus une couche par-dessus un ecran (confirmation, choix, petite saisie annexe), jamais un objet en fenetre ni d'empilement ; confirmation avant de quitter un ecran modifie. Appliquee au lot 1 (Clients, Devis, Factures, tableau de bord, filtre client du Suivi et des Contrats) ; les autres ecrans gardent leurs fenetres jusqu'au lot 2
 - State : Zustand pour le global, useState pour le local
 - Routing : path matching dans la coque (`components/app/shell/routes.tsx`), pas de routes TanStack separees
 - Formatage montants et dates : blocs `Money` / `DateText` (fr-FR)

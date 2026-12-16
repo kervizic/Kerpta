@@ -34,6 +34,9 @@ Le moins de styles différents possible, d'une page à l'autre et d'un titre à 
    sur `transform` et `opacity`, et respect de "réduire les animations".
 5. **Outil métier** : sobre, dense juste ce qu'il faut, lisible. L'orange Kerpta reste un accent
    (action principale, élément actif), le reste est neutre.
+6. **Un écran à la fois** (règle de navigation du 2026-12-16, section 16) : tout objet ouvert
+   remplace la liste avec un gabarit unique, l'adresse dit ce qui est affiché, Retour ramène
+   d'où l'on vient, jamais deux couches l'une sur l'autre.
 
 ## 2. Fondations
 
@@ -91,7 +94,7 @@ Emplacements : `src/components/ui/` (shadcn et @fluid, non modifiés), `src/comp
 | `Page` | En-tête unique : titre, sous-titre, actions. Une seule largeur. | PageLayout et ses 3 largeurs |
 | `Section` | Carte avec titre de section et contenu. Un seul style de titre de section. | CARD, SECTION, titres ad hoc |
 | `DataList` | Liste générique pilotée par une définition de colonnes : tableau en desktop, cartes en mobile, filtres, tri, sélection multiple, actions groupées, pagination, états chargement / vide / erreur intégrés | les 8 tableaux recopiés + ColumnFilter + MobileFilterPanel |
-| `Overlay` | Un seul panneau pour créer, voir, modifier : en-tête (titre, `StatusBadge`, actions), corps en `Section`, pied collant. Gestion du focus, Échap, empilement. | ModalOverlay, OVERLAY_*, les modales locales |
+| `Overlay` | Un seul panneau pour créer, voir, modifier : en-tête (titre, `StatusBadge`, actions), corps en `Section`, pied collant. Gestion du focus, Échap, empilement. Depuis la règle de navigation du 2026-12-16 (section 16), réservé aux couches courtes sur les écrans passés à la règle ; ouvre encore les objets des écrans du lot 2 jusqu'à leur passage | ModalOverlay, OVERLAY_*, les modales locales |
 | `ConfirmDialog` | Confirmation des actions destructives | les 11 `confirm()` / `alert()` natifs |
 | `Field` + contrôles | Libellé, contrôle, aide, erreur. Contrôles : texte, nombre, montant, date, select, combobox, textarea, interrupteur | INPUT, SELECT, TEXTAREA, LABEL, InputField locaux |
 | `LineEditor` | Éditeur de lignes de document (désignation, quantité, unité, prix, remise, TVA, totaux), tableau en desktop, cartes en mobile | les éditeurs recopiés dans Devis, Factures, Exécutions, Contrats |
@@ -589,3 +592,41 @@ réussie, celle du bouton comme l'automatique de l'ouverture (point 108).
 Hors périmètre : bouton « Actualiser » d'une organisation sans SIREN (répond « Données à jour »
 alors que rien n'est interrogé ; la date reste « Jamais synchronisé ») ; date propre à l'INPI ;
 fréquence de l'actualisation automatique (inchangée, 24 h).
+
+
+## 16. Navigation : un écran à la fois (2026-12-16, Emmanuel)
+
+Demande (mot pour mot) : « non je trouve l'empilement brouillon et sutout mal adapté aux mobile
+et tablettes ... Je veux un truc ultra simple et surtout uniforme. Je veux que le clic sur un
+client ouvre le meme affichage que le clic sur un devis et autre. » Spec complète : `docs/usine/navigation/spec.md`
+(règles N1 à N8, gabarit, adresses, critères, recensement de chaque écran).
+
+Cette règle **remplace** « toute navigation intra-page ouvre un `Overlay`, jamais une nouvelle
+page » (étapes 3 à 7, sections 3, 9 et 10 de cette spec ; spec 03 ; `CLAUDE.md` ;
+`.claude/rules/architecture.md`) :
+
+- tout objet ouvert remplace la liste dans la zone principale, avec un gabarit unique :
+  « Retour », titre (`PageTitle`) et badge de statut, actions d'en-tête, sections, barre
+  d'actions collée en bas ; les boutons « Annuler » et « Fermer » des fenêtres disparaissent ;
+- l'adresse porte la page, les filtres, la page de la liste, les onglets et l'objet ouvert ;
+  Retour (écran ou navigateur) ramène d'où l'on vient, recharger ne perd rien ;
+- un nom qui désigne autre chose est un lien ; depuis un client, Devis, Factures, Contrats et
+  Suivi mènent aux listes filtrées sur ce client ;
+- au plus une couche par-dessus un écran (confirmation, choix, petite saisie annexe), jamais un
+  objet en fenêtre, jamais d'empilement ; `useDocumentPanels` et l'empilement disparaissent des
+  écrans passés à la règle ;
+- quitter un écran modifié et non enregistré demande confirmation ;
+- aucun nouveau style, aucune dépendance : blocs et jetons existants ; un bloc qui ne sert plus
+  est supprimé.
+
+Application par lots :
+
+- **Lot 1** (en cours au 2026-12-16) : Clients, Devis, Factures et avoirs (listes, écrans,
+  créations, liens entre eux), tableau de bord, filtre client du Suivi et des Contrats.
+- **Lot 2** (au tableau) : Suivi, Contrats, Catalogue, Import IA, Réglages, Config Kerpta.
+  Jusque-là, ces écrans gardent leurs fenêtres, y compris l'ouverture empilée d'un client ou
+  d'un devis depuis leurs fenêtres ; depuis un écran du lot 1, leurs objets (fiche article,
+  profil de facturation) s'ouvrent en une seule couche.
+
+Vérification à l'écran du lot 1 : différée à sa mise en ligne (aperçus `/kit`, 390, 768 et
+1440 px, clair et sombre, captures `.captures/navigation/`).

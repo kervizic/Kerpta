@@ -223,11 +223,36 @@ Pilotées par une définition de colonnes : tableau en desktop (`hidden md:block
 mobile (`md:hidden`), filtres, tri, sélection multiple et actions groupées, pagination, états
 chargement / vide / erreur intégrés. Toute la ligne est cliquable et focusable (Entrée ouvre).
 
-### Overlays
+### Navigation et écrans d'objet
 
-Toute navigation intra-page ouvre un `Overlay` (créer, voir, modifier), jamais une nouvelle page :
-en-tête (titre, statut, actions), corps en `Section` (rendue à plat dans un overlay), pied collant.
-Focus initial dans le corps, Échap ferme l'overlay le plus haut, empilement possible.
+Règle du 2026-12-16 (demande d'Emmanuel), détaillée dans `docs/usine/navigation/spec.md`
+(règles N1 à N8, gabarit, adresses). Elle remplace l'ancienne règle « toute navigation
+intra-page ouvre un `Overlay`, jamais une nouvelle page ».
+
+- **Un écran à la fois** : un objet ouvert (client, devis, facture, avoir ; puis contrat,
+  document de suivi, article, import) remplace la liste dans la zone principale, la barre
+  latérale reste.
+- **Gabarit unique** : « Retour » en haut, titre (`PageTitle`) et badge de statut, actions
+  d'en-tête en boutons icône, sections, barre d'actions collée en bas ; même largeur que les
+  pages.
+- **L'adresse dit tout** : page, filtres, page de la liste, onglets et objet ouvert
+  (`/app/devis/<id>`, `/app/devis?client=<id>&statut=draft`...). Recharger ou coller une
+  adresse rouvre le même écran ; Retour (écran ou navigateur) ramène d'où l'on vient.
+- **Liens** : un nom qui désigne autre chose (client d'un document, devis d'origine...) mène à
+  son écran ; depuis un client, Devis, Factures, Contrats et Suivi mènent aux listes filtrées
+  sur ce client (étiquette « Client : nom » retirable).
+- **Au plus une couche** par-dessus un écran : confirmation, choix dans une liste, petite
+  saisie annexe (créer le client du devis en cours, modifier un contact). Jamais un objet en
+  fenêtre, jamais d'empilement.
+- **Modification non enregistrée** : quitter l'écran (Retour, lien, barre latérale, Échap,
+  changement d'organisation) demande « Quitter sans enregistrer ? ».
+
+Application : lot 1 (Clients, Devis, Factures, tableau de bord, filtre client du Suivi et des
+Contrats), en cours de construction au 2026-12-16. Jusqu'à sa livraison, et pour Suivi,
+Contrats, Catalogue, Import IA et Réglages jusqu'au lot 2, l'ancien comportement reste en
+place : `Overlay` pour créer, voir, modifier (en-tête titre, statut, actions ; corps en
+`Section` rendue à plat ; pied collant ; focus initial dans le corps ; Échap ferme l'overlay le
+plus haut ; empilement possible).
 
 ### Éditeur de lignes et totaux
 
@@ -322,6 +347,7 @@ Jamais une page vide. `EmptyState` : icône, message humain, action primaire qua
 - ✗ Menus déroulants à plus de 2 niveaux
 - ✗ Icônes sans label sur les actions importantes
 - ✗ Formulaires avec plus de 10 champs visibles simultanément
+- ✗ Ouvrir un objet dans une fenêtre ou empiler deux couches, sur tout écran passé à la règle « Navigation et écrans d'objet » (lot 1, puis lot 2)
 - ✓ Un seul exemplaire de chaque chose : ce qui manque s'ajoute au kit, jamais dans la page
 - ✓ Données via les hooks TanStack Query de `src/hooks/` (pas de fetch direct, pas de `useEffect` de chargement)
 - ✓ Logique pure dans `src/lib/`, testée par vitest
