@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useBlocker, useRouter } from '@tanstack/react-router'
 import { ConfirmDialog } from '@/components/blocks/Overlay'
 import { hasSession } from './api'
-import { backIntent, leaveDecision, parseRoute, type AppRoute, type EntryState, type LeaveAnswer } from './navigation'
+import { backIntent, cleanHref, leaveDecision, parseRoute, type AppRoute, type EntryState, type LeaveAnswer } from './navigation'
 
 export interface NavigationHost {
   pathname: string
@@ -101,6 +101,12 @@ export function NavigationProvider({ host, children }: { host: NavigationHost; c
   // sauf session expiree (un 401 a retire le jeton avant de rediriger vers /login : D20).
   useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: hasSession, disabled: !dirty })
 
+  // Lecture qui a ignore quelque chose : adresse reecrite propre, sans nouvelle etape (une seule fois ici).
+  useEffect(() => {
+    const clean = cleanHref(host.pathname, host.search)
+    if (clean !== null) host.replace(clean, host.state, true)
+  }, [host])
+
   const setGuard = useCallback((next: boolean, onAsk?: () => void) => {
     onAskRef.current = onAsk
     setDirty(next)
@@ -150,6 +156,12 @@ export function useLeaveGuard(dirty: boolean, onAsk?: () => void): void {
     setGuard(dirty, onAsk)
     return () => setGuard(false)
   }, [setGuard, dirty, onAsk])
+}
+
+/** Garde d'un ecran rendue seulement en mode ecran (jamais par une couche ou une fenetre : un seul indicateur). */
+export function LeaveGuard({ dirty, onAsk }: { dirty: boolean; onAsk?: () => void }) {
+  useLeaveGuard(dirty, onAsk)
+  return null
 }
 
 /** Changement d'organisation : vrai si l'on peut quitter l'ecran (question posee s'il est modifie). */

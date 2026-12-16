@@ -148,13 +148,14 @@ export function formatRoute(route: AppRoute): string {
   return parts.length > 0 ? `${path}?${parts.join('&')}` : path
 }
 
-/** Adresse propre si differente de l'actuelle, sinon null (aussi hors section). */
+/** Adresse propre si differente de l'actuelle, sinon null (aussi hors section). Comparees decodees :
+ * `statut=draft%2Csent` (virgule encodee par le routeur) vaut `statut=draft,sent`, sans reecriture. */
 export function cleanHref(pathname: string, search: string): string | null {
   const route = parseRoute(pathname, search)
   if (!route) return null
   const query = search.replace(/^\?/, '')
   const clean = formatRoute(route)
-  return clean === (query ? `${pathname}?${query}` : pathname) ? null : clean
+  return decodeSegment(clean) === decodeSegment(query ? `${pathname}?${query}` : pathname) ? null : clean
 }
 
 export function listHref(section: Section, params: ListParams = {}): string {
