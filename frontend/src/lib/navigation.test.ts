@@ -312,6 +312,14 @@ describe('navigation - lecture tolerante (CA2.4)', () => {
     expect(clean(`/app/devis/${Q1}?page=2`)).toBe(`/app/devis/${Q1}`)
   })
 
+  it('test_virgule_encodee_par_le_routeur_acceptee_sans_reecriture', () => {
+    expect(readList('/app/devis?statut=draft%2Csent').params.statut).toEqual(['draft', 'sent'])
+    expect(clean('/app/devis?statut=draft%2Csent')).toBeNull()
+    expect(clean('/app/devis?statut=draft,sent')).toBeNull()
+    expect(clean('/app/devis?nom=a%26b&statut=draft%2Csent')).toBeNull()
+    expect(clean('/app/devis?statut=draft%2Cinconnu')).toBe('/app/devis?statut=draft')
+  })
+
   it('test_adresse_deja_propre_ou_hors_section', () => {
     for (const href of CLEAN_ADDRESSES) expect(clean(href), href).toBeNull()
     expect(cleanHref('/app/reglages', '?x=1')).toBeNull()
