@@ -254,7 +254,7 @@ Règles I1 à I3 de la spec 05 (« Ce qu'un membre peut atteindre d'une autre or
 | Facturation d'une situation au déjà facturé faux (enregistrée avant la règle du cumul) | Erreur 409 : « Le déjà facturé de cette situation ne correspond pas aux situations précédentes : elle ne peut pas être facturée. » |
 | « Nouvelle situation » alors qu'une autre est en `draft` | Erreur 409 : « Une situation en brouillon existe deja pour ce contrat » |
 | « Nouvelle situation » sur un contrat sans BPU, ou dont le BPU est d'une autre organisation | Erreur 422 : « Le contrat n'a pas de BPU rattache » |
-| `client_id` ou `bpu_quote_id` d'une autre organisation (ou inexistant) à la création ou à la modification d'un contrat | Erreur 404 : « Client introuvable » ou « Devis introuvable », rien d'écrit |
+| `client_id` ou `bpu_quote_id` d'une autre organisation (ou inexistant) à la création d'un contrat ; `bpu_quote_id` à sa modification (`ContractUpdate` n'a pas de `client_id`) | Erreur 404 : « Client introuvable » ou « Devis introuvable », rien d'écrit |
 | Avenant lié à un contrat `completed` | Avertissement non-bloquant : "Ce contrat est terminé — êtes-vous sûr ?" |
 | Suppression d'un contrat avec situations facturées | Interdit (409) — proposer résiliation (`terminated`) à la place |
 | BPU modifié après création de situations | Avertissement : "Ce BPU a des situations en cours. Les modifications n'affectent pas les situations passées." |

@@ -164,7 +164,7 @@ Fichier de test nouveau : `backend/tests/test_isolation_executions.py` (nom au c
 
 ### CA4. Fin
 
-- [ ] **CA4.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta` ; `python3 scripts/ci_status.py` sort à 0 sur ce SHA ; `usine.py verif` réussie. Contrôles verts sur `246a15a` (exécution 49678013295, d'après l'orchestrateur) ; `ci_status.py` et `usine.py verif` sur ce SHA non transmis à l'analyste : à confirmer avant tout déploiement.
+- [x] **CA4.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta` ; `python3 scripts/ci_status.py` sort à 0 sur ce SHA ; `usine.py verif` réussie. Preuve (transmise par l'orchestrateur) : `usine.py verif` réussie sur `246a15a`, dernier commit de code (exécution 49678013295), et sur `64c688e`, clôture des specs (exécution 49680915031, `frontend` et `backend` verts).
 - [x] **CA4.2** Specs à jour à la clôture (section « Specs de référence concernées ») ; relevés hors périmètre au tableau. Clôture du 2026-12-16 : 05, 15, 18, `.claude/rules/testing.md`, tableau ; 01, 00 et la fiche (section 6) inchangés (voir « Écarts »).
 
 ### Preuves
@@ -277,3 +277,4 @@ Voir les lignes « tableau » du recensement, plus : aucune `require_permission`
 
 - 2026-12-16 : création (demande d'Emmanuel du 2026-12-16, sujet 1). Code lu sur `beta` à `8e363d8`.
 - 2026-12-16 : clôture (analyste, mode 3) sur `246a15a`. Statut « livrée (non déployée) » ; critères cochés sauf CA4.1 (`verif` non transmise) ; règles I1 et I2 complétées par leur réalisation ; écarts E1 à E6 ; specs 05, 15, 18, `testing.md` et tableau mis à jour.
+- 2026-12-16 : correction de la clôture après refus du relecteur (analyste, mode 3, sur `64c688e`). CA4.1 coché (`verif` réussie sur `246a15a` et `64c688e`) ; spec 18 : client absent (`_doc_client` seul en 404, `from-contract` en 500), 409 de `DELETE` et `/validate` seuls, règle 8 bornée aux routes contrôlées avec les exceptions nommées ; spec 15 : `ContractUpdate` sans `client_id` ; `.claude/rules/architecture.md` aligné sur la règle 8.
