@@ -26,7 +26,7 @@ from tests.invoice_isolation_support import (
     invoice_orgs,  # noqa: F401 (fixture)
     validated_invoice,
 )
-from tests.isolation_support import INVOICES, QUOTES, missing, outcome, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
+from tests.isolation_support import INVOICES, QUOTES, missing, outcome, read, rows, set_in_db, two_orgs  # noqa: F401 (fixture)
 
 
 # ── T1 : controle commun dans services/ownership.py ─────────────────────────
@@ -187,3 +187,56 @@ async def test_pdf_devis_profil_par_defaut_au_compte_autre_societe_sans_iban(mai
 
     assert_no_b_bank(html, "le PDF du devis de A")
     assert_no_b_bank(xml.decode(), "le XML du devis de A")
+
+
+# ── T5 : liens d'une facture lus par GET /invoices et GET /invoices/{id} ────
+
+
+async def _read_invoice(main_client, org: dict, invoice_id: str, reading: str) -> dict:
+    if reading == "detail":
+        return (await read(main_client, org, f"{INVOICES}/{invoice_id}")).json()
+    items = (await read(main_client, org, INVOICES)).json()["items"]
+    [found] = [item for item in items if item["id"] == invoice_id]
+    return found
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reading", ["detail", "liste"])
+async def test_lecture_facture_nom_client_enregistre_garde(main_client, db, invoice_orgs, reading):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    invoice_id = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", invoice_id, client_name="Nom enregistré A", client_id=b["client_id"])
+
+    found = await _read_invoice(main_client, a, invoice_id, reading)
+
+    assert (found["client_name"], found["client_id"]) == ("Nom enregistré A", b["client_id"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reading", ["detail", "liste"])
+async def test_lecture_facture_liens_de_la_societe_rendus(main_client, db, invoice_orgs, reading):
+    a = invoice_orgs["a"]
+    invoice_id = await create_invoice(
+        main_client, a, [invoice_line(product_id=a["product_id"])], quote_id=a["quote_id"], contract_id=a["contract_id"],
+    )
+    await set_in_db(db, "invoices", invoice_id, client_name=None)
+
+    found = await _read_invoice(main_client, a, invoice_id, reading)
+
+    assert (found["client_name"], found["quote_id"], found["contract_id"]) == ("Client A", a["quote_id"], a["contract_id"])
+    if reading == "detail":
+        assert [line["product_id"] for line in found["lines"]] == [a["product_id"]]
+
+
+@pytest.mark.asyncio
+async def test_liste_factures_filtre_contrat_inchange(main_client, db, invoice_orgs):
+    a, b = invoice_orgs["a"], invoice_orgs["b"]
+    own = await create_invoice(main_client, a, contract_id=a["contract_id"])
+    foreign = await create_invoice(main_client, a)
+    await set_in_db(db, "invoices", foreign, contract_id=b["contract_id"])
+
+    own_items = (await read(main_client, a, INVOICES, contract_id=a["contract_id"])).json()["items"]
+    foreign_items = (await read(main_client, a, INVOICES, contract_id=b["contract_id"])).json()["items"]
+
+    assert [(item["id"], item["contract_id"]) for item in own_items] == [(own, a["contract_id"])]
+    assert [(item["id"], item["contract_id"]) for item in foreign_items] == [(foreign, None)]

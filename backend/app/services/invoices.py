@@ -288,6 +288,18 @@ EXECUTION_SOURCE_JOIN = (
 )
 
 
+# Regle F2 : un lien d'une facture vers une autre societe se lit comme absent ; client_id rendu tel
+# qu'enregistre (D4), rien d'autre du client
+INVOICE_LINK_JOINS = """
+    LEFT JOIN clients c ON c.id = i.client_id AND c.organization_id = i.organization_id
+    LEFT JOIN quotes q ON q.id = i.quote_id AND q.organization_id = i.organization_id
+    LEFT JOIN contracts ct ON ct.id = i.contract_id AND ct.organization_id = i.organization_id
+"""
+INVOICE_LINK_COLUMNS = (
+    "COALESCE(i.client_name, c.name) AS client_name, q.id::text AS quote_id, ct.id::text AS contract_id"
+)
+
+
 def _calc_invoice_line(line: InvoiceLineIn) -> dict:
     """Calcule total_ht et total_vat d'une ligne de facture."""
     qty = Decimal(str(line.quantity))
@@ -373,8 +385,7 @@ async def list_invoices(
         text(f"""
             SELECT i.id::text, i.number, i.proforma_number,
                    i.client_id::text,
-                   COALESCE(i.client_name, c.name) AS client_name,
-                   i.quote_id::text,                    i.contract_id::text, {EXECUTION_SOURCE_COLUMNS},
+                   {INVOICE_LINK_COLUMNS}, {EXECUTION_SOURCE_COLUMNS},
                    i.is_situation, i.situation_number,
                    i.is_credit_note, i.credit_note_for::text,
                    {INVOICE_DISPLAY_STATUS} AS status, i.issue_date, i.due_date,
@@ -386,7 +397,7 @@ async def list_invoices(
                    i.vat_exemption_reason, i.vat_exemption_text,
                    i.created_at, i.updated_at
             FROM invoices i
-            LEFT JOIN clients c ON c.id = i.client_id
+            {INVOICE_LINK_JOINS}
             {EXECUTION_SOURCE_JOIN}
             WHERE {where}
             ORDER BY i.created_at DESC
@@ -582,8 +593,7 @@ async def get_invoice(
         text(f"""
             SELECT i.id::text, i.number, i.proforma_number,
                    i.client_id::text,
-                   COALESCE(i.client_name, c.name) AS client_name,
-                   i.quote_id::text,                    i.contract_id::text, {EXECUTION_SOURCE_COLUMNS},
+                   {INVOICE_LINK_COLUMNS}, {EXECUTION_SOURCE_COLUMNS},
                    i.billing_profile_id::text,
                    i.billing_profile_name,
                    i.is_situation, i.situation_number,
@@ -599,7 +609,7 @@ async def get_invoice(
                    i.pdf_url, i.sent_at, i.paid_at,
                    i.created_at, i.updated_at
             FROM invoices i
-            LEFT JOIN clients c ON c.id = i.client_id
+            {INVOICE_LINK_JOINS}
             {EXECUTION_SOURCE_JOIN}
             WHERE i.id = :iid AND i.organization_id = :org_id
         """),
@@ -612,15 +622,16 @@ async def get_invoice(
 
     lines_result = await db.execute(
         text("""
-            SELECT il.id::text, il.product_id::text, il.position,
+            SELECT il.id::text, p.id::text AS product_id, il.position,
                    il.reference, il.description, il.quantity, il.unit, il.unit_price,
                    il.vat_rate, il.discount_percent, il.total_ht,
                    il.total_vat, il.account_code
             FROM invoice_lines il
+            LEFT JOIN products p ON p.id = il.product_id AND p.organization_id = :org_id
             WHERE il.invoice_id = :iid
             ORDER BY il.position
         """),
-        {"iid": invoice_id},
+        {"iid": invoice_id, "org_id": str(org_id)},
     )
     invoice["lines"] = [dict(r._mapping) for r in lines_result.fetchall()]
     return invoice
