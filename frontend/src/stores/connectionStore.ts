@@ -6,7 +6,8 @@
 // requete, alimente par lib/api.ts ; date de la donnee principale de l'ecran.
 
 import { create } from 'zustand'
-import { isOffline, nextConnection, type ConnectionEvent, type ConnectionState } from '@/lib/connection'
+import { isOffline, nextConnection, shouldProbe, type ConnectionEvent, type ConnectionState } from '@/lib/connection'
+import { queryClient } from '@/lib/query'
 
 export interface ScreenData { updatedAt: number; confirmed: boolean }
 
@@ -28,7 +29,18 @@ export const useConnectionStore = create<ConnectionStore>()((set) => ({
   setScreen: (screen) => set({ screen }),
 }))
 
-window.addEventListener('online', () => useConnectionStore.getState().report('browser-online'))
+const PROBE_INTERVAL_MS = 10_000
+
+/** Au retour du reseau, les ecrans se mettent a jour d'eux-memes (B2.7) : la reponse rend le serveur joignable. */
+const refetchActive = () => void queryClient.refetchQueries({ type: 'active' })
+
+window.addEventListener('online', () => {
+  useConnectionStore.getState().report('browser-online')
+  refetchActive()
+})
+setInterval(() => {
+  if (shouldProbe(useConnectionStore.getState().state)) refetchActive()
+}, PROBE_INTERVAL_MS)
 window.addEventListener('offline', () => useConnectionStore.getState().report('browser-offline'))
 
 export function useOffline(): boolean {

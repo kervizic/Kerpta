@@ -22,6 +22,11 @@ export function isOffline(s: ConnectionState): boolean {
   return !s.navigatorOnline || !s.reachable
 }
 
+/** Navigateur en ligne mais serveur injoignable : relancer les lectures pour constater son retour (B2.7). */
+export function shouldProbe(s: ConnectionState): boolean {
+  return s.navigatorOnline && !s.reachable
+}
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** Lecture toujours envoyee ; ecriture hors connexion refusee aussitot, jamais mise en attente. */

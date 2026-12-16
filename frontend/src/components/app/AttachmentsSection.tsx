@@ -17,6 +17,7 @@ import {
   toast,
 } from '@/components/blocks'
 import { formatFileSize, useAttachments, type Attachment, type AttachmentParent } from '@/hooks/useAttachments'
+import { useOffline } from '@/stores/connectionStore'
 
 export interface AttachmentsSectionProps {
   parentType: AttachmentParent
@@ -27,6 +28,7 @@ export function AttachmentsSection({ parentType, parentId }: AttachmentsSectionP
   const { list, upload, remove, download } = useAttachments(parentType, parentId)
   const [toDelete, setToDelete] = useState<Attachment | null>(null)
   const items = list.data ?? []
+  const offline = useOffline()
 
   const onFile = (file: File) =>
     upload.mutate(file, { onError: () => toast.error('La pièce jointe n’a pas pu être ajoutée.') })
@@ -34,7 +36,7 @@ export function AttachmentsSection({ parentType, parentId }: AttachmentsSectionP
   return (
     <Section
       title={items.length > 0 ? `Pièces jointes (${items.length})` : 'Pièces jointes'}
-      actions={<FileButton label="Joindre" icon={Paperclip} onFile={onFile} loading={upload.isPending} />}
+      actions={<FileButton label="Joindre" icon={Paperclip} onFile={onFile} loading={upload.isPending} disabled={offline} />}
     >
       {list.isLoading ? (
         <Skeleton rows={2} />
@@ -60,7 +62,7 @@ export function AttachmentsSection({ parentType, parentId }: AttachmentsSectionP
                 </span>
               </div>
               <IconButton label={`Télécharger ${a.filename}`} icon={Download} onClick={() => void download(a)} />
-              <IconButton label={`Supprimer ${a.filename}`} icon={Trash2} onClick={() => setToDelete(a)} />
+              <IconButton label={`Supprimer ${a.filename}`} icon={Trash2} onClick={() => setToDelete(a)} disabled={offline} />
             </li>
           ))}
         </ul>

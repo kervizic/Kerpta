@@ -78,7 +78,7 @@ export function Page({ title, subtitle, actions, onBack, status, footer, backOnE
           {subtitle && <p className="mt-1 text-body text-muted-foreground">{subtitle}</p>}
         </div>
         {actions && (
-          <fieldset disabled={readOnly} className="flex flex-wrap items-center gap-2">
+          <fieldset disabled={readOnly} className="flex min-w-0 flex-wrap items-center gap-2">
             {actions}
           </fieldset>
         )}
@@ -87,7 +87,7 @@ export function Page({ title, subtitle, actions, onBack, status, footer, backOnE
       {children}
       {footer && (
         <footer className="sticky bottom-0 border-t border-border bg-background py-3">
-          <fieldset disabled={readOnly} className="flex flex-wrap items-center justify-end gap-2">
+          <fieldset disabled={readOnly} className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {footer}
           </fieldset>
         </footer>
