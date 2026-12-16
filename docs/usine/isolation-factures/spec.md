@@ -1,9 +1,9 @@
 # Isolation entre sociétés des factures, des avoirs et des profils de facturation
-Statut : prête
+Statut : livrée (sur `beta` à `c48a47c`, non déployée)
 
 Demande d'Emmanuel du 2026-12-16 (« SUJET 1 », prioritaire, sécurité), avancée sans validation préalable de la spec à sa demande. Voie complète. Zones critiques « montants et TVA » (`services/invoices.py`, `services/billing.py`), « facture électronique » (`services/pdf.py`) et règle « isolation » (chaque requête filtre par `organization_id`). Suite directe de `docs/usine/isolation-situations/spec.md` (règles I1 à I4, contrôle unique `assert_owned`).
 
-Code lu sur `beta` à `b791344`. Tout ce qui suit est **lu dans le code, jamais reproduit** : le test de CA1 sera la première preuve.
+Constat et recensement : lus dans le code sur `beta` à `b791344`, avant correction ; le défaut a été reproduit par le SHA rouge `628e7fa` (section « Livraison »). Règles F1 à F4 : ce qui est livré à `c48a47c`.
 
 ## Besoin
 
@@ -96,7 +96,7 @@ Un identifiant vide (`null` ou `""`) n'est pas contrôlé et garde sa réponse d
 
 Une facture, un avoir ou un profil peut porter en base l'identifiant d'un objet d'une autre société (écrit avant ce sujet, ou à la main). Aucune donnée de cet objet n'est lue :
 
-- **Lectures** (`GET /invoices`, `GET /invoices/{id}`) : `client_name` vaut `null` si la facture n'a pas de nom recopié et que son client est d'une autre société ; `quote_id`, `contract_id` et le `product_id` des lignes valent `null` s'ils désignent un objet d'une autre société ; `client_id` est rendu tel qu'enregistré (D4) ; la source (`execution_document_*`) reste comme le sujet E l'a faite (déjà `null`).
+- **Lectures** (`GET /invoices`, `GET /invoices/{id}`) : `client_name` vaut `null` si la facture n'a pas de nom recopié et que son client est d'une autre société ; `quote_id`, `contract_id` et le `product_id` des lignes valent `null` s'ils désignent un objet d'une autre société ; `client_id` est rendu tel qu'enregistré (D4), de même que `billing_profile_id` et le nom recopié `billing_profile_name` du détail (D13) ; la source (`execution_document_*`) reste comme le sujet E l'a faite (déjà `null`).
 - **Profils** (`GET /billing/profiles`) : un compte bancaire d'une autre société se lit comme absent : `bank_account_id`, `bank_account_label`, `bank_account_iban`, `bank_account_bic`, `bank_account_bank_name` à `null`.
 - **IBAN** : `POST /invoices` (profil donné ou par défaut) et le PDF (repli sur le profil quand la facture n'a pas de `bank_details`) ne lisent que le compte bancaire de la société ; un profil dont le compte est d'une autre société se comporte comme un profil sans compte.
 - **Validation et envoi d'un brouillon** (`/validate`, `/send` depuis `draft`) :
@@ -132,34 +132,34 @@ Fichier de test nouveau : `backend/tests/test_isolation_invoices.py` (nom au cho
 
 ### CA1. Preuve du défaut (rouge, puis vert sans modification)
 
-- [ ] **CA1.0** Les tests de CA1.1 à CA1.8 sont commités seuls (aucun code applicatif) et poussés sur `beta` ; les contrôles GitHub de ce SHA (« SHA rouge ») sont rouges dans le job `backend` et n'y nomment en échec que des tests de ce fichier, chacun sur une assertion qui constate le défaut (pas sur une erreur de préparation) ; le job `frontend` est vert. Les fichiers ajoutés par ce commit ne sont plus modifiés : `git diff <SHA rouge> <SHA final> -- <ces fichiers>` est vide. Un test de CA1 vert sur le SHA rouge est signalé à l'analyste, jamais réécrit pour devenir rouge.
-- [ ] **CA1.1 IBAN par le profil (fuite principale).** A envoie `POST /invoices` avec son client, une ligne, `billing_profile_id` = profil de B, sans `bank_details`. Le test vérifie **d'abord** qu'aucune facture de A en base ne contient `FR00TESTSECRETB0000000000`, `TESTSECRB01`, `Banque B secrète` ni le nom du profil de B (colonnes `bank_details` et `billing_profile_name`) : sur le SHA rouge, c'est cette assertion qui échoue, en citant l'IBAN. Puis : la réponse est `404 {"detail": "Profil introuvable"}`, identique à celle du même appel avec un profil inexistant (aujourd'hui 500) ; aucune facture créée chez A ; numéros de A inchangés.
-- [ ] **CA1.2 IBAN par le compte d'un profil.** (a) A envoie `POST /billing/profiles` avec `bank_account_id` = compte de B, puis `PATCH /billing/profiles/{profil de A}` avec ce compte : le test vérifie d'abord que `GET /billing/profiles` de A ne contient ni l'IBAN, ni le BIC, ni la banque de B ; puis chaque réponse est `404 {"detail": "Compte bancaire introuvable"}`, identique à celle d'un compte inexistant ; aucun profil créé, profil de A inchangé. (b) Profil par défaut de A rattaché **en base** au compte de B : `GET /billing/profiles` de A n'en rend rien (champs `bank_account_*` à `null`) ; `POST /invoices` de A sans `billing_profile_id` ni `bank_details` crée une facture dont `bank_details` ne contient pas l'IBAN de B ; le PDF de cette facture (`GET /invoices/{id}/pdf`) ne le contient pas non plus (lu dans le HTML rendu du gabarit ou dans le XML extrait du PDF, au choix de l'architecte ; un XML extrait passe le validateur selon `.claude/rules/testing.md`).
-- [ ] **CA1.3 Autres identifiants de `POST /invoices`.** A envoie `POST /invoices` avec, tour à tour, `client_id`, `quote_id`, `contract_id`, `execution_document_id`, `lines[0].product_id` de B, puis les mêmes inexistants : réponses identiques deux à deux, 404 et message de la règle F1 ; aucune facture créée, numéros de A inchangés. Un appel qui porte à la fois une remise globale hors bornes (par exemple `discount_type` `percent`, `discount_value` `150`) et le `client_id` de B répond le 404, pas le 422.
-- [ ] **CA1.4 `PATCH /invoices`.** Sur un brouillon de A, `PATCH` avec `client_id`, `billing_profile_id`, puis une ligne à `product_id` de B : chacun identique au même appel avec un inexistant, 404 et message de F1 ; brouillon inchangé en base (en-tête, lignes, totaux, `updated_at`).
-- [ ] **CA1.5 Validation et envoi avec le client de B en base.** Brouillon de A dont `client_id` est posé en base sur le client de B. `POST /invoices/{id}/validate`, puis `POST /invoices/{id}/send` : chacun répond `404 {"detail": "Client introuvable"}` ; le brouillon reste `draft`, sans `number` ni `client_snapshot` ; numéros de A inchangés ; aucune réponse ne contient `Client B secret`.
-- [ ] **CA1.6 Validation avec le profil de B en base.** Brouillon de A, avec son client, dont `billing_profile_id` est posé en base sur le profil de B : la validation répond 200 et `legal_mentions` de la facture ne contient pas `Mentions B secrètes` (aujourd'hui elles sont recopiées).
-- [ ] **CA1.7 Lectures.** Brouillon de A dont, en base, `client_name` est nul et `client_id`, `quote_id`, `contract_id` et le `product_id` d'une ligne désignent des objets de B. `GET /invoices/{id}` et l'élément de cette facture dans `GET /invoices` : `client_name`, `quote_id`, `contract_id` et `lines[].product_id` valent `null` ; ni nom, ni numéro, ni montant de B dans le texte des réponses (`assert_no_trace`, en tolérant le seul `client_id` enregistré, D4).
-- [ ] **CA1.8 Avoir.** (a) Facture validée de A dont `client_id` est ensuite posé en base sur le client de B : `POST /invoices/{id}/credit-note` répond `404 {"detail": "Client introuvable"}` ; aucun avoir créé, la facture reste validée (pas `cancelled`), numéros de A inchangés. (b) Facture validée de A, avec son client, dont `contract_id` et le `product_id` d'une ligne sont posés en base sur des objets de B : l'avoir est créé (200), son `contract_id` et le `product_id` de ses lignes valent `null` en base.
+- [x] **CA1.0** Les tests de CA1.1 à CA1.8 sont commités seuls (aucun code applicatif) et poussés sur `beta` ; les contrôles GitHub de ce SHA (« SHA rouge ») sont rouges dans le job `backend` et n'y nomment en échec que des tests de ce fichier, chacun sur une assertion qui constate le défaut (pas sur une erreur de préparation) ; le job `frontend` est vert. Les fichiers ajoutés par ce commit ne sont plus modifiés : `git diff <SHA rouge> <SHA final> -- <ces fichiers>` est vide. Un test de CA1 vert sur le SHA rouge est signalé à l'analyste, jamais réécrit pour devenir rouge.
+- [x] **CA1.1 IBAN par le profil (fuite principale).** A envoie `POST /invoices` avec son client, une ligne, `billing_profile_id` = profil de B, sans `bank_details`. Le test vérifie **d'abord** qu'aucune facture de A en base ne contient `FR00TESTSECRETB0000000000`, `TESTSECRB01`, `Banque B secrète` ni le nom du profil de B (colonnes `bank_details` et `billing_profile_name`) : sur le SHA rouge, c'est cette assertion qui échoue, en citant l'IBAN. Puis : la réponse est `404 {"detail": "Profil introuvable"}`, identique à celle du même appel avec un profil inexistant (aujourd'hui 500) ; aucune facture créée chez A ; numéros de A inchangés.
+- [x] **CA1.2 IBAN par le compte d'un profil.** (a) A envoie `POST /billing/profiles` avec `bank_account_id` = compte de B, puis `PATCH /billing/profiles/{profil de A}` avec ce compte : le test vérifie d'abord que `GET /billing/profiles` de A ne contient ni l'IBAN, ni le BIC, ni la banque de B ; puis chaque réponse est `404 {"detail": "Compte bancaire introuvable"}`, identique à celle d'un compte inexistant ; aucun profil créé, profil de A inchangé. (b) Profil par défaut de A rattaché **en base** au compte de B : `GET /billing/profiles` de A n'en rend rien (champs `bank_account_*` à `null`) ; `POST /invoices` de A sans `billing_profile_id` ni `bank_details` crée une facture dont `bank_details` ne contient pas l'IBAN de B ; le PDF de cette facture (`GET /invoices/{id}/pdf`) ne le contient pas non plus (lu dans le HTML rendu du gabarit ou dans le XML extrait du PDF, au choix de l'architecte ; un XML extrait passe le validateur selon `.claude/rules/testing.md`).
+- [x] **CA1.3 Autres identifiants de `POST /invoices`.** A envoie `POST /invoices` avec, tour à tour, `client_id`, `quote_id`, `contract_id`, `execution_document_id`, `lines[0].product_id` de B, puis les mêmes inexistants : réponses identiques deux à deux, 404 et message de la règle F1 ; aucune facture créée, numéros de A inchangés. Un appel qui porte à la fois une remise globale hors bornes (par exemple `discount_type` `percent`, `discount_value` `150`) et le `client_id` de B répond le 404, pas le 422.
+- [x] **CA1.4 `PATCH /invoices`.** Sur un brouillon de A, `PATCH` avec `client_id`, `billing_profile_id`, puis une ligne à `product_id` de B : chacun identique au même appel avec un inexistant, 404 et message de F1 ; brouillon inchangé en base (en-tête, lignes, totaux, `updated_at`).
+- [x] **CA1.5 Validation et envoi avec le client de B en base.** Brouillon de A dont `client_id` est posé en base sur le client de B. `POST /invoices/{id}/validate`, puis `POST /invoices/{id}/send` : chacun répond `404 {"detail": "Client introuvable"}` ; le brouillon reste `draft`, sans `number` ni `client_snapshot` ; numéros de A inchangés ; aucune réponse ne contient `Client B secret`.
+- [x] **CA1.6 Validation avec le profil de B en base.** Brouillon de A, avec son client, dont `billing_profile_id` est posé en base sur le profil de B : la validation répond 200 et `legal_mentions` de la facture ne contient pas `Mentions B secrètes` (aujourd'hui elles sont recopiées).
+- [x] **CA1.7 Lectures.** Brouillon de A dont, en base, `client_name` est nul et `client_id`, `quote_id`, `contract_id` et le `product_id` d'une ligne désignent des objets de B. `GET /invoices/{id}` et l'élément de cette facture dans `GET /invoices` : `client_name`, `quote_id`, `contract_id` et `lines[].product_id` valent `null` ; ni nom, ni numéro, ni montant de B dans le texte des réponses (`assert_no_trace`, en tolérant le seul `client_id` enregistré, D4).
+- [x] **CA1.8 Avoir.** (a) Facture validée de A dont `client_id` est ensuite posé en base sur le client de B : `POST /invoices/{id}/credit-note` répond `404 {"detail": "Client introuvable"}` ; aucun avoir créé, la facture reste validée (pas `cancelled`), numéros de A inchangés. (b) Facture validée de A, avec son client, dont `contract_id` et le `product_id` d'une ligne sont posés en base sur des objets de B : l'avoir est créé (200), son `contract_id` et le `product_id` de ses lignes valent `null` en base.
 
 ### CA2. Fonctionnement normal d'une société seule, et gardes existantes
 
-- [ ] **CA2.1** Tous les tests existants de `backend/tests/` et de `scripts/` passent sur le SHA final sans qu'aucun fichier de test existant ait été modifié (`git diff <base du sujet> <SHA final> -- backend/tests/ scripts/` ne montre que des fichiers ajoutés) ; les 14 tests désactivés restent ceux d'avant.
-- [ ] **CA2.2** Le fichier nouveau contient aussi, verts sur le SHA rouge comme sur le SHA final, les mêmes parcours avec les identifiants de A : `POST /invoices` avec son client, son devis, son contrat, son document d'exécution, son profil (sans `bank_details` : l'IBAN, le BIC et la banque de A sont recopiés) et son article ; `PATCH` du brouillon ; validation (client et mentions de A figés) ; envoi ; avoir (contrat et articles de A recopiés, facture d'origine annulée) ; profil créé et modifié avec le compte de A (`GET /billing/profiles` rend l'IBAN de A) ; PDF d'une facture sans `bank_details` (IBAN de A par le profil) ; facturation d'un document d'exécution validé de A (une facture créée, comme avant).
-- [ ] **CA2.3** Gardes existantes, vertes sur le SHA rouge comme sur le SHA final : sur une facture de B, `GET /invoices/{id}`, `PATCH`, `/validate`, `/send`, `/mark-paid`, `/credit-note`, `GET /pdf`, `POST /batch/pdf` (un seul identifiant), `POST /batch/archive`, `GET /import-data` répondent chacun comme sur un identifiant inexistant (même statut, même corps) ; sur un profil de B, `PATCH` et `DELETE /billing/profiles/{id}` aussi ; les lignes de B (factures, lignes de facture, profils, comptes bancaires) sont inchangées.
-- [ ] **CA2.4** Job `frontend` vert sur le SHA final ; aucun fichier de `frontend/` modifié.
+- [x] **CA2.1** Tous les tests existants de `backend/tests/` et de `scripts/` passent sur le SHA final sans qu'aucun fichier de test existant ait été modifié (`git diff <base du sujet> <SHA final> -- backend/tests/ scripts/` ne montre que des fichiers ajoutés) ; les 14 tests désactivés restent ceux d'avant.
+- [x] **CA2.2** Le fichier nouveau contient aussi, verts sur le SHA rouge comme sur le SHA final, les mêmes parcours avec les identifiants de A : `POST /invoices` avec son client, son devis, son contrat, son document d'exécution, son profil (sans `bank_details` : l'IBAN, le BIC et la banque de A sont recopiés) et son article ; `PATCH` du brouillon ; validation (client et mentions de A figés) ; envoi ; avoir (contrat et articles de A recopiés, facture d'origine annulée) ; profil créé et modifié avec le compte de A (`GET /billing/profiles` rend l'IBAN de A) ; PDF d'une facture sans `bank_details` (IBAN de A par le profil) ; facturation d'un document d'exécution validé de A (une facture créée, comme avant).
+- [x] **CA2.3** Gardes existantes, vertes sur le SHA rouge comme sur le SHA final : sur une facture de B, `GET /invoices/{id}`, `PATCH`, `/validate`, `/send`, `/mark-paid`, `/credit-note`, `GET /pdf`, `POST /batch/pdf` (un seul identifiant), `POST /batch/archive`, `GET /import-data` répondent chacun comme sur un identifiant inexistant (même statut, même corps) ; sur un profil de B, `PATCH` et `DELETE /billing/profiles/{id}` aussi ; les lignes de B (factures, lignes de facture, profils, comptes bancaires) sont inchangées.
+- [x] **CA2.4** Job `frontend` vert sur le SHA final ; aucun fichier de `frontend/` modifié.
 
 ### CA3. Données et base
 
-- [ ] **CA3.1** Aucun fichier ajouté ni modifié dans `backend/migrations/` ; tête Alembic inchangée (`0032`).
-- [ ] **CA3.2** Dans les tests de CA1, les lignes de B (factures, lignes de facture, profils, comptes bancaires, clients, devis, contrats, documents d'exécution) lues avant et après chaque tentative de A sont identiques, `updated_at` compris.
-- [ ] **CA3.3** Aucun code de ce sujet ne corrige ni ne supprime un lien déjà enregistré (lecture du diff par le relecteur).
-- [ ] **CA3.4** La requête de diagnostic ci-dessous (« Factures déjà enregistrées ») est en lecture seule : une transaction `READ ONLY` fermée par `ROLLBACK`, uniquement des `SELECT`, aucun nom, numéro ni IBAN affiché, seulement des comptes. Le relecteur le vérifie ; l'usine ne la lance pas (aucun accès au serveur).
+- [x] **CA3.1** Aucun fichier ajouté ni modifié dans `backend/migrations/` ; tête Alembic inchangée (`0032`).
+- [x] **CA3.2** Dans les tests de CA1, les lignes de B (factures, lignes de facture, profils, comptes bancaires, clients, devis, contrats, documents d'exécution) lues avant et après chaque tentative de A sont identiques, `updated_at` compris.
+- [x] **CA3.3** Aucun code de ce sujet ne corrige ni ne supprime un lien déjà enregistré (lecture du diff par le relecteur).
+- [x] **CA3.4** La requête de diagnostic ci-dessous (« Factures déjà enregistrées ») est en lecture seule : une transaction `READ ONLY` fermée par `ROLLBACK`, uniquement des `SELECT`, aucun nom, numéro ni IBAN affiché, seulement des comptes. Le relecteur le vérifie ; l'usine ne la lance pas (aucun accès au serveur).
 
 ### CA4. Fin
 
-- [ ] **CA4.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta` ; `python3 scripts/ci_status.py` sort à 0 sur ce SHA ; `usine.py verif` réussie.
-- [ ] **CA4.2** Specs de référence à jour à la clôture (section ci-dessous) ; relevés hors périmètre au tableau.
+- [x] **CA4.1** Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta` ; `python3 scripts/ci_status.py` sort à 0 sur ce SHA ; `usine.py verif` réussie.
+- [x] **CA4.2** Specs de référence à jour à la clôture (section ci-dessous) ; relevés hors périmètre au tableau.
 
 ## Factures déjà enregistrées (lecture seule, avant le déploiement)
 
@@ -214,14 +214,14 @@ Attendu : 0 partout et aucune ligne dans la seconde requête (une seule sociét�
 - Réponses HTTP nouvelles, 404 avec les messages de F1 : `POST` et `PATCH /invoices`, `POST` et `PATCH /billing/profiles` (un identifiant inexistant dans le corps passe de 500 à 404).
 - 404 `Client introuvable` possible sur `/validate`, `/send` (depuis un brouillon) et `/credit-note` pour une facture dont le client enregistré est d'une autre société (D5, D7).
 - Valeurs `null` dans `InvoiceOut`, `InvoiceDetailOut` (`client_name`, `quote_id`, `contract_id`, `lines[].product_id`) et `BillingProfileOut` (`bank_account_*`) pour un lien vers une autre société ; schémas inchangés.
-- `assert_owned` : registre des messages étendu à `bank_accounts` ; une seule fonction, utilisée aussi par `services/invoices.py` et `services/billing.py`. Contrainte connue pour l'architecte : `services/executions.py` importe déjà `services/invoices.py`. Si la fonction change de fichier, `from app.services.executions import assert_owned` doit continuer de fonctionner (`test_isolation_rules.py` l'importe ainsi et ne doit pas être modifié).
+- `assert_owned` : une seule fonction, désormais dans `backend/app/services/ownership.py` (qui n'importe aucun service), registre `NOT_FOUND` étendu à `bank_accounts` ; importée par `executions.py`, `contracts.py`, `quotes.py`, `invoices.py`, `billing.py`. `from app.services.executions import assert_owned` fonctionne toujours (même objet, testé), `test_isolation_rules.py` n'a pas été modifié.
 - Aucun schéma de base, aucun format de fichier, aucun montant, aucun PDF ni Factur-X d'une société seule.
 
 ## Zones critiques concernées
 
 - Montants et TVA : `services/invoices.py`, `services/billing.py` (test dans le même commit, ou dérogation motivée par le SHA rouge de CA1.0, comme aux sujets précédents).
 - Facture électronique : `services/pdf.py` (jointure des comptes bancaires, filtre de `pdf_url`) ; aucun changement du XML ni du gabarit pour une société seule.
-- Isolation : règle « chaque requête filtre par `organization_id` » ; `services/executions.py` si `assert_owned` y reste ou en est déplacé.
+- Isolation : règle « chaque requête filtre par `organization_id` » ; `services/executions.py` (import de `assert_owned`) ; `services/ownership.py`, nouveau, hors de la liste des zones critiques tant qu'Emmanuel n'a pas répondu à la question 2.
 
 ## Specs de référence concernées (clôture)
 
@@ -245,6 +245,7 @@ Attendu : 0 partout et aucune ligne dans la seconde requête (une seule sociét�
 - **D10. Factures existantes non modifiées**, y compris celles qui porteraient déjà l'IBAN ou l'identité d'une autre société : le PDF les imprime toujours. La requête en lecture seule dit s'il en existe.
 - **D11. Fichier de test nouveau** ; la preuve figée du sujet précédent n'est pas touchée ; IBAN fictifs invalides par construction (`FR00TEST...`).
 - **D12. Périmètre** : routes des factures et des avoirs, création des factures, profils de facturation et comptes bancaires en tant qu'ils alimentent une facture. Le reste du recensement va au tableau avec sa raison.
+- **D13. `billing_profile_id` d'une facture lu tel qu'enregistré** (décision de clôture, 2026-12-16, sur le point laissé par l'architecte). `GET /invoices/{id}` rend `billing_profile_id` et le nom recopié `billing_profile_name` tels qu'enregistrés, même si le profil est d'une autre société ; `GET /invoices` ne sélectionne pas `billing_profile_id` (toujours `null` dans la liste). Seul l'identifiant sort, aucune donnée du profil n'est lue ; `billing_profile_name` est un texte de la facture, qui ne peut plus venir d'une autre société depuis F1 (avant, donnée existante : D10). Exception à la règle du projet (lien vers une autre société lu `null`), notée comme D4 plutôt que corrigée à la clôture : aucun code ne change sans passer par la chaîne. Contrepartie connue (déduite du code de l'écran, non essayée) : l'écran de facture recharge `billing_profile_id` et `client_id` puis les renvoie à chaque enregistrement (`frontend/src/lib/invoices.ts`) ; un brouillon qui porte déjà en base le profil ou le client d'une autre société reçoit donc `404 Profil introuvable` ou `Client introuvable` tant que la personne ne choisit pas un profil ou un client de sa société. Cas atteignable seulement par des données déjà fausses (lecture seule : attendu 0). Alignement sur la règle (`bp.id::text`, `null`) porté au tableau.
 
 ## Questions
 
@@ -255,16 +256,51 @@ Aucune : aucune règle de calcul de montant, aucune donnée existante modifiée,
 ### Non bloquantes (réponse par défaut appliquée)
 
 1. **Factures existantes trouvées par la lecture seule.** Si la requête rend autre chose que 0, que faire de ces factures ? Exemple : une facture validée FA-2026-0007 qui porterait l'IBAN d'une autre société. **Réponse par défaut** : ne rien modifier ; décision facture par facture dans un sujet séparé (avoir puis nouvelle facture pour une facture validée).
-2. **Emplacement du contrôle commun.** Si l'architecte déplace `assert_owned` dans un fichier à part (par exemple `services/ownership.py`, recommandé au tableau), faut-il ajouter ce fichier aux zones critiques de `.claude/usine/config.json` ? **Réponse par défaut** : oui, proposé à Emmanuel ; la configuration ne change pas sans son accord, d'ici là le fichier est relu de près sans barrière automatique.
+2. **Emplacement du contrôle commun.** `assert_owned` vit désormais dans `backend/app/services/ownership.py` (T1). Faut-il ajouter ce fichier aux zones critiques de `.claude/usine/config.json` ? **Réponse par défaut** : oui, sur accord d'Emmanuel (l'usine ne modifie pas la configuration seule) ; d'ici là, un commit qui ne toucherait que ce fichier échapperait à la barrière « test dans le même commit », et le relecteur le relit comme une zone critique. En attente du propriétaire (tableau).
 3. **Facture sans client.** Un brouillon créé sans client par l'import IA se valide aujourd'hui sans acheteur. **Réponse par défaut** : inchangé dans ce sujet, porté au tableau.
 
-## Relevés hors périmètre (pour le tableau, à la clôture)
+## Relevés hors périmètre (portés au tableau à la clôture)
 
 - Les lignes « tableau » du recensement (`delete_bank_account`, `get_client`, `get_contract` et `delete_contract`, `parent_id` des pièces jointes, `clients.billing_profile_id`, lignes de devis).
 - `PATCH /invoices/{id}` qui change `client_id` ne met pas à jour `client_name` : la liste et le détail continuent d'afficher l'ancien client (lu dans le code, non essayé ; comportement non décrit comme voulu).
 - `InvoiceOut.client_id` est obligatoire alors que l'import IA crée des factures sans client : `GET /invoices` sur une telle facture répondrait probablement 500 (déduit, non essayé).
 - Validation d'une facture sans client (question 3).
+- Relevés du plan : `list_invoices` avec `client_search` (comptage qui cite `c.name` sans jointure, 500 probable, confirmé à la lecture de `c48a47c`) ; `UPDATE quotes SET pdf_url` de `generate_quote_pdf` sans filtre de société (règle, sans fuite).
+- D13 : `billing_profile_id` d'une facture rendu tel qu'enregistré.
+
+## Livraison
+
+Commits sur `beta` (base de la spec `33403d3`), chacun relu et accepté :
+
+| Tâche | Commit | Contenu |
+|---|---|---|
+| T0 | `628e7fa` | Tests seuls : `backend/tests/test_isolation_invoices.py` et module d'aide non collecté `backend/tests/invoice_isolation_support.py` (fixture `invoice_orgs` : compte bancaire et mentions par société, document d'exécution, brouillon et facture validée de B) |
+| T1 | `1ea6910` | `assert_owned` et son registre `NOT_FOUND` déplacés dans `backend/app/services/ownership.py`, registre complété de `bank_accounts` ; `executions.py`, `contracts.py`, `quotes.py` l'importent de là ; tests de tâche dans `backend/tests/test_isolation_invoice_rules.py` (créé) |
+| T2 | `99f9894` | Compte bancaire des profils : contrôle à `POST` et `PATCH /billing/profiles`, jointure conditionnée de `GET /billing/profiles` |
+| T3 | `33eb1ac` | Contrôle à l'entrée de `POST` et `PATCH /invoices` ; nom du profil et RIB lus dans la seule société |
+| T4 | `052bda2` | PDF : compte bancaire de la société seule (factures et devis), `pdf_url` des factures filtré |
+| T5 | `632cfd8` | Lectures `GET /invoices` et `GET /invoices/{id}` (client, devis, contrat, article) |
+| T6 | `78017db` | Validation et envoi : client contrôlé avant le numéro, mentions du profil de la société seule |
+| T7 | `c48a47c` | Avoir : client contrôlé, contrat et articles d'une autre société non recopiés, annulation filtrée |
+
+Preuves :
+
+- **SHA rouge `628e7fa`**, exécution 49694512312 : job `backend` rouge sur 22 échecs, les 22 cas de CA1 de `test_isolation_invoices.py` (CA1.1 : 1 ; CA1.2 : 2 + 3 ; CA1.3 : 5 + 1 ; CA1.4 : 3 ; CA1.5 : 2 ; CA1.6 : 1 ; CA1.7 : 2 ; CA1.8 : 2), parcours de CA2.2 et gardes de CA2.3 verts ; décompte transmis par l'orchestrateur, journal non relu par l'analyste.
+- **SHA vert `c48a47c`**, exécution 49706836043 : `frontend` et `backend` verts, `usine.py verif` réussie (transmis par l'orchestrateur ; nombre de tests passés non transmis).
+- Code de `c48a47c` relu par l'analyste à la clôture (`ownership.py`, `invoices.py`, `billing.py`, `pdf.py`, imports de `executions.py`, `contracts.py`, `quotes.py`, noms des tests) : conforme aux règles F1 à F4. Tête Alembic `0032`, aucune migration nouvelle (CA3.1, lu). Les diffs de CA1.0 (`git diff 628e7fa c48a47c` des deux fichiers de T0 vide) et de CA2.1 (fichiers de test ajoutés seulement) sont attestés par le relecteur ; l'analyste, sans accès à `git`, ne les a pas relancés.
+
+Écarts entre prévu et livré :
+
+- **E1. Tests répartis en trois fichiers** au lieu d'un : `test_isolation_invoices.py` (CA1, CA2.2, CA2.3, figé depuis `628e7fa`), son module d'aide `invoice_isolation_support.py` (figé lui aussi), et `test_isolation_invoice_rules.py` pour les cas de chaque tâche (ordres de contrôle, vide ignoré, `bank_details` saisi gardé, PDF de devis, brouillon sans client, envoi d'une facture déjà validée non contrôlé, avoir à deux articles). Permis par la spec (« nom au choix de l'architecte »), prévu par le plan.
+- **E2. Preuve PDF de CA1.2 b lue dans le HTML rendu du gabarit**, pas dans le XML : choix laissé ouvert par la spec ; aucun XML n'est produit par ces tests, donc pas de validateur.
+- **E3. Ordres précisés par le plan** et livrés : à `/validate` et `/credit-note`, le 409 de statut passe avant le 404 du client ; à `/send`, le client n'est contrôlé que depuis un brouillon (une facture déjà validée au client d'une autre société s'envoie, 200, déjà figée).
+- **E4. `billing_profile_id` lu tel qu'enregistré** : non nommé par F2, tranché à la clôture par D13.
+- **E5. `.claude/rules/architecture.md`** : T1 y a changé l'emplacement de `assert_owned` mais a laissé `/invoices` et `bank_account_id` dans la liste « pas encore contrôlés » ; corrigé par l'analyste à la clôture.
+- Rien d'ajouté hors spec trouvé dans le code relu. Non vérifié par l'analyste : si la jointure conditionnée du client dans `_vat_exemption_to_freeze` (`invoices.py`) date de ce sujet ou du sujet Factur-X ; elle est conforme à la règle dans les deux cas.
+
+Non vérifié : aucun parcours à l'écran ; la requête de diagnostic (« Factures déjà enregistrées ») n'a pas été lancée (aucun accès au serveur) ; rien n'est déployé.
 
 ## Journal
 
 - 2026-12-16 : création (demande d'Emmanuel du 2026-12-16, « SUJET 1 »). Code lu sur `beta` à `b791344`.
+- 2026-12-16 : clôture par l'analyste sur `c48a47c` (T0 à T7 acceptés par le relecteur). Statut « livrée », critères cochés, section « Livraison » (preuves, écarts E1 à E5), décision D13 (`billing_profile_id` lu tel qu'enregistré, sur le point laissé par l'architecte, décidée par l'analyste), question 2 en attente du propriétaire. Specs de référence mises à jour : 05, 06, 18, `.claude/rules/architecture.md`, `.claude/rules/testing.md`, fiche (sections 3, 5, 6), tableau ; 00, 01, 15, 19b, 19d relues, inchangées.

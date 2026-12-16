@@ -72,6 +72,13 @@ Accepte un parametre `type_code` pour le code UNTDID.
 Les champs optionnels (payment_method, bank_details, due_date) sont
 omis du XML quand ils sont absents (cas des devis).
 
+Coordonnees bancaires imprimees (`IBANID`, bloc RIB du PDF) : `bank_details` de la facture, sinon
+le compte bancaire du profil de facturation de la facture, sinon celui du profil par defaut, toujours
+un compte de l'organisation (`_get_bank_details_from_profile`, jointure conditionnee sur l'organisation
+du compte ; vaut aussi pour les devis). Acheteur et mentions legales figes a la validation : client et
+profil de l'organisation seulement (spec 05, « Factures et IBAN »). Une facture deja validee garde ce
+qu'elle a fige.
+
 ---
 
 ## Structure XML CII (champs BDD -> XML)
