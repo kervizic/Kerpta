@@ -49,7 +49,7 @@ Cette règle remplace « toute navigation intra-page ouvre un overlay, jamais un
 - **N3. Retour ramène d'où l'on vient.** Le bouton Retour du navigateur et le bouton « Retour » de l'écran font la même chose : revenir à l'écran précédent, avec ses filtres et sa position dans la liste. Suivant refait le chemin.
 - **N4. Un nom qui désigne autre chose est un lien.** Il ouvre l'autre écran (nouvelle étape de l'historique) ; Retour en revient. Un lien est un vrai lien : on peut aussi l'ouvrir dans un nouvel onglet par le geste habituel du navigateur.
 - **N5. Au plus une couche.** Par-dessus un écran, une seule couche à la fois, jamais une seconde : confirmation (supprimer, quitter sans enregistrer, accepter ou facturer un devis, créer un avoir), choix dans une liste (filtres en mobile, menus, listes déroulantes, calendrier), petite saisie qui sert l'écran en cours (créer le client du devis en cours, modifier un contact du client, envoyer un fichier à l'Import IA). Un objet existant ne s'ouvre jamais dans une couche.
-- **N6. Rien de modifié n'est perdu sans prévenir.** Toute action qui quitte un écran modifié et non enregistré (Retour de l'écran ou du navigateur, lien, entrée de la barre latérale, Échap, changement d'organisation) demande : « Quitter sans enregistrer ? Les modifications de cet écran seront perdues. », boutons « Rester » et « Quitter sans enregistrer ». Fermer l'onglet ou recharger fait afficher l'avertissement standard du navigateur.
+- **N6. Rien de modifié n'est perdu sans prévenir.** Toute action qui quitte un écran modifié et non enregistré (Retour de l'écran ou du navigateur, lien, entrée de la barre latérale, Échap, changement d'organisation, déconnexion) demande : « Quitter sans enregistrer ? Les modifications de cet écran seront perdues. », boutons « Rester » et « Quitter sans enregistrer ». Fermer l'onglet ou recharger fait afficher l'avertissement standard du navigateur. Une session expirée (perte du jeton) ne demande rien.
 - **N7. Un seul gabarit, le moins de choses possible.** Pas de nouveau style : les blocs existants du kit. Un bloc ou un composant qui ne sert plus est supprimé.
 - **N8. La barre latérale repart à neuf.** Une entrée de la barre latérale ouvre sa page sans filtre, en page 1, et commence un nouveau chemin (pas de bouton « Retour » sur cette page).
 
@@ -151,7 +151,8 @@ Règles d'écriture et de lecture :
 
 ### F. Clavier et focus
 
-- À l'ouverture d'un écran (objet ou liste), le focus va sur son titre (lu par les lecteurs d'écran) ; Tab mène à « Retour » puis au contenu.
+- À l'ouverture d'un écran de l'application (objet ou liste, sous la coque), le focus va sur son titre (lu par les lecteurs d'écran). La vitrine et la page `/kit` elle-même ne déplacent pas le focus.
+- L'ordre au clavier suit l'ordre de l'écran : « Retour » est au-dessus du titre, donc depuis le titre Maj+Tab mène à « Retour », Tab mène aux actions d'en-tête puis au contenu.
 - Au retour sur une liste, le focus va sur la ligne de l'objet d'où l'on revient si elle est affichée, sinon sur le titre ; la liste reprend sa position de défilement.
 - Échap sur un écran d'objet fait « Retour » (avec N6), sauf si le focus est dans un champ de saisie ou si une couche ou une liste déroulante est ouverte (Échap la ferme seulement).
 - Entrée sur une ligne de liste ouvre l'objet (comme aujourd'hui) ; Entrée sur un lien le suit.
@@ -228,8 +229,8 @@ L'application ne tourne pas en local et ce passage n'a pas d'autorisation de dé
 - [ ] CA3.2. Plus aucune fenêtre ne s'ouvre pour montrer un client, un devis, une facture ou un avoir depuis un écran du lot 1 ou le tableau de bord ; aucun écran du lot 1 ne montre jamais deux couches (hors exception « Archiver » de la fiche article, section D).
 - [ ] CA3.3. Même gabarit mesuré sur client, devis, facture, avoir, nouveau client, nouveau devis, nouvelle facture : « Retour » au même endroit, titre de même style et même taille que le titre des listes, badge à côté du titre, barre d'actions en bas ; aucun défilement horizontal à 390 px.
 - [ ] CA3.4. Parcours A (A.1 à A.7) et B à l'écran, filtres et position de liste retrouvés après Retour ; rechargement sur chaque écran du parcours : même écran, mêmes filtres ; adresse collée dans un nouvel onglet : même écran.
-- [ ] CA3.5. N6 : modifier un devis puis, tour à tour, Retour de l'écran, Retour du navigateur, une entrée de la barre latérale, Échap hors champ, « Voir le client », changement d'organisation : la confirmation apparaît chaque fois, « Rester » garde la saisie ; rechargement : avertissement du navigateur.
-- [ ] CA3.6. Clavier : parcours A au seul clavier (Tab, Entrée, Échap), focus visible à chaque étape, focus sur le titre à l'ouverture, retour du focus sur la ligne d'origine.
+- [ ] CA3.5. N6 : modifier un devis puis, tour à tour, Retour de l'écran, Retour du navigateur, une entrée de la barre latérale, Échap hors champ, « Voir le client », changement d'organisation, déconnexion : la confirmation apparaît chaque fois, « Rester » garde la saisie ; rechargement : avertissement du navigateur ; session expirée : aucune confirmation.
+- [ ] CA3.6. Clavier : parcours A au seul clavier (Tab, Entrée, Échap), focus visible à chaque étape, focus sur le titre à l'ouverture, Maj+Tab depuis le titre atteint « Retour », retour du focus sur la ligne d'origine ; la vitrine et `/kit` ne déplacent pas le focus à l'ouverture.
 - [ ] CA3.7. Contrôle « valeurs en dur » de la spec 19 toujours vrai sur les fichiers touchés ; aucun composant de `components/ui/` modifié ; aucune dépendance ajoutée à `package.json`.
 
 ### CA4. Non-régression
@@ -327,6 +328,8 @@ Aucune zone critique de la fiche n'est modifiée : ni montants (`money.ts`, `doc
 - D16. `?open=` supprimé sans redirection (aucune adresse extérieure ne l'utilise).
 - D17. Aucun socle de test de composant : la logique (adresses, retour, garde, Échap) est en fonctions pures testées ; le rendu est vérifié à l'écran après mise en ligne.
 - D18. Tablette vérifiée à 768 px (en plus de 390 et 1440).
+- D19. Focus sur le titre à l'ouverture, pour les seuls écrans de l'application (pas la vitrine ni `/kit`) ; l'ordre au clavier suit l'ordre visuel : « Retour », au-dessus du titre, s'atteint par Maj+Tab.
+- D20. La déconnexion demande la confirmation de N6 ; une session expirée ne demande rien (rien ne peut plus être enregistré).
 
 ## Questions
 
@@ -339,3 +342,4 @@ Aucune n'est bloquante ; la réponse par défaut est appliquée.
 ## Journal
 
 - 2026-12-16 : création (analyste), sur la demande d'Emmanuel transmise par l'orchestrateur ; règle remplacée dans `CLAUDE.md`, `.claude/rules/architecture.md`, spec 03 et spec 19 ; cartes « Navigation simple et uniforme » (en cours) et « Navigation, lot 2 » (à faire) ajoutées au tableau.
+- 2026-12-16 : section F (ordre au clavier, focus sur le titre limité aux écrans de l'application), N6 (déconnexion confirmée, session expirée sans confirmation), CA3.5, CA3.6, D19, D20 ; points du relecteur de T3, décision du chef d'orchestre.
