@@ -226,7 +226,7 @@
           "defaults": ["0"],
           "lines": [
             {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "30", "current_pct": "70", "cumulative": "7000.00", "previously_invoiced": "3000.00", "to_invoice": "4000.00", "vat": "800.00"},
-            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "0", "cumulative": "-0.00", "previously_invoiced": "0.00", "to_invoice": "-0.00", "vat": "-0.00"}
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "0", "cumulative": "0.00", "previously_invoiced": "0.00", "to_invoice": "0.00", "vat": "0.00"}
           ],
           "totals": ["4000.00", "800.00", "4800.00"],
           "rates": {"20": ["4000.00", "800.00"]}
@@ -237,7 +237,7 @@
           "defaults": ["100"],
           "lines": [
             {"quote": "Q1", "is_discount": false, "description": "Gros œuvre", "vat_rate": "20", "total_contract": "10000.00", "previous_pct": "70", "current_pct": "100", "cumulative": "10000.00", "previously_invoiced": "7000.00", "to_invoice": "3000.00", "vat": "600.00"},
-            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "-0.00", "to_invoice": "-500.00", "vat": "-100.00"}
+            {"quote": "Q1", "is_discount": true, "description": "Remise", "vat_rate": "20", "total_contract": "-500.00", "previous_pct": "0", "current_pct": "100", "cumulative": "-500.00", "previously_invoiced": "0.00", "to_invoice": "-500.00", "vat": "-100.00"}
           ],
           "totals": ["2500.00", "500.00", "3000.00"],
           "rates": {"20": ["2500.00", "500.00"]}
