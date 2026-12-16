@@ -10,10 +10,10 @@ import { describe, expect, it } from 'vitest'
 import { seedDefaultProfile } from './billing'
 import { emptyCreateClientForm } from './clients'
 import { emptyEditorLine } from './documentLines'
-import { emptyInvoiceForm, type Invoice } from './invoices'
+import { emptyInvoiceForm, seedInvoiceProfile, type Invoice } from './invoices'
 import { clientStart, invoiceStart, quoteStart } from './objectStart'
 import { detailKey, findListed, shouldPrefetch, type CacheEntry } from './queryCache'
-import { emptyQuoteForm, type Quote } from './quotes'
+import { applyQuoteProfile, emptyQuoteForm, type Quote, type QuoteForm } from './quotes'
 
 const O1 = '00000000-0000-4000-8000-0000000000o1'
 const O2 = '00000000-0000-4000-8000-0000000000o2'
@@ -158,7 +158,10 @@ describe('nouveau document immediat - CA2.4', () => {
     { id: 'p1', is_default: false, footer: 'Pied P1' },
     { id: 'p2', is_default: true, footer: 'Pied P2' },
   ]
-  const typed = () => ({
+  // Formulaire saisi avant l'arrivee des profils, rapporte au formulaire vide de depart.
+  const seedQuote = (form: QuoteForm, list: readonly { id: string; is_default: boolean; footer: string | null }[]) =>
+    seedDefaultProfile(form, emptyQuoteForm('2026-12-16'), list, (f, id) => applyQuoteProfile(f, id, list)).form
+  const typed = (): QuoteForm => ({
     ...emptyQuoteForm('2026-12-16'),
     clientId: C1,
     lines: [{ ...emptyEditorLine(), description: 'Ligne saisie', quantity: '3' }],
@@ -166,7 +169,7 @@ describe('nouveau document immediat - CA2.4', () => {
 
   it('test_profil_par_defaut_ne_change_que_le_profil_et_le_pied_vide', () => {
     const form = typed()
-    const seeded = seedDefaultProfile(form, profiles)
+    const seeded = seedQuote(form, profiles)
     expect(seeded).toEqual({ ...form, billingProfileId: 'p2', footer: 'Pied P2' })
     expect(seeded.lines).toEqual(form.lines)
     expect(seeded.clientId).toBe(C1)
@@ -174,18 +177,18 @@ describe('nouveau document immediat - CA2.4', () => {
 
   it('test_pied_de_page_saisi_garde', () => {
     const form = { ...typed(), footer: 'Mon pied' }
-    expect(seedDefaultProfile(form, profiles)).toEqual({ ...form, billingProfileId: 'p2' })
+    expect(seedQuote(form, profiles)).toEqual({ ...form, billingProfileId: 'p2' })
   })
 
   it('test_facture_profil_par_defaut', () => {
     const form = { ...emptyInvoiceForm('2026-12-16'), clientId: C1, paymentTerms: 45 }
-    expect(seedDefaultProfile(form, profiles)).toEqual({ ...form, billingProfileId: 'p2', footer: 'Pied P2' })
+    expect(seedInvoiceProfile(form, emptyInvoiceForm('2026-12-16'), profiles).form).toEqual({ ...form, billingProfileId: 'p2', footer: 'Pied P2' })
   })
 
   it('test_sans_profil_par_defaut_formulaire_identique', () => {
     const form = typed()
-    expect(seedDefaultProfile(form, [{ id: 'p1', is_default: false, footer: 'Pied P1' }])).toEqual(form)
-    expect(seedDefaultProfile(form, [])).toEqual(form)
+    expect(seedQuote(form, [{ id: 'p1', is_default: false, footer: 'Pied P1' }])).toEqual(form)
+    expect(seedQuote(form, [])).toEqual(form)
   })
 })
 

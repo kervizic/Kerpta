@@ -14,7 +14,6 @@ import { toISODate } from '@/components/blocks'
 import type { BillingProfile } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { CatalogProduct } from '@/hooks/useProducts'
-import { seedDefaultProfile } from '@/lib/billing'
 import { applyCatalogProduct } from '@/lib/documentLines'
 import {
   applyInvoiceProfile,
@@ -22,6 +21,7 @@ import {
   emptyInvoiceForm,
   invoiceToForm,
   isInvoiceEditable,
+  seedInvoiceProfile,
   type InvoiceDetail,
   type InvoiceForm,
 } from '@/lib/invoices'
@@ -46,15 +46,15 @@ export function useInvoiceForm(
   }
 
   // Creation : formulaire pret sans attendre ; a l'arrivee des profils, profil par defaut
-  // et son pied de page si aucun n'est saisi, rien d'autre (deja dans une saisie reprise).
+  // applique en entier sur les champs non saisis (deja dans une saisie reprise).
   const [seeded, setSeeded] = useState(Boolean(invoiceId || restored))
   useEffect(() => {
-    if (seeded || !profiles) return
+    if (seeded || !profiles || !form || !baseline) return
     setSeeded(true)
-    const withDefault = (f: InvoiceForm | null) => (f ? seedDefaultProfile(f, profiles) : f)
-    setForm(withDefault)
-    setBaseline(withDefault)
-  }, [seeded, profiles])
+    const next = seedInvoiceProfile(form, baseline, profiles)
+    setForm(next.form)
+    setBaseline(next.baseline)
+  }, [seeded, profiles, form, baseline])
 
   const update = (fn: (f: InvoiceForm) => InvoiceForm) => setForm((f) => (f ? fn(f) : f))
 

@@ -11,8 +11,8 @@ import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile } from '@/hooks/useBilling'
 import { usePaymentMethods } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
-import { useInvoice } from '@/hooks/useInvoices'
-import { useQuote } from '@/hooks/useQuotes'
+import { useInvoice, usePrefetchInvoice } from '@/hooks/useInvoices'
+import { usePrefetchQuote, useQuote } from '@/hooks/useQuotes'
 import { invoiceNumber, type InvoiceForm } from '@/lib/invoices'
 import { objectHref } from '@/lib/navigation'
 
@@ -58,8 +58,10 @@ export function InvoiceHeaderFields({
   dueError,
 }: InvoiceHeaderFieldsProps) {
   const methods = usePaymentMethods()
-  const quote = useQuote(quoteId)
-  const original = useInvoice(creditNoteFor)
+  const origin = useQuote(quoteId).data
+  const originalInvoice = useInvoice(creditNoteFor).data
+  const prefetchQuote = usePrefetchQuote()
+  const prefetchInvoice = usePrefetchInvoice()
   const methodOptions = [
     { value: NO_VALUE, label: 'Non spécifié' },
     ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label })),
@@ -69,17 +71,25 @@ export function InvoiceHeaderFields({
   }
   return (
     <div className="flex flex-col gap-4">
-      {(quote.data || original.data || sourceLabel) && (
+      {(origin || originalInvoice || sourceLabel) && (
         <DescriptionList
           columns={2}
           items={[
-            quote.data && {
+            origin && {
               label: 'Devis d’origine',
-              value: <AppLink to={objectHref('devis', quote.data.id)}>{quote.data.number}</AppLink>,
+              value: (
+                <AppLink to={objectHref('devis', origin.id)} onIntent={() => prefetchQuote(origin.id)}>
+                  {origin.number}
+                </AppLink>
+              ),
             },
-            original.data && {
+            originalInvoice && {
               label: 'Facture d’origine',
-              value: <AppLink to={objectHref('factures', original.data.id)}>{invoiceNumber(original.data)}</AppLink>,
+              value: (
+                <AppLink to={objectHref('factures', originalInvoice.id)} onIntent={() => prefetchInvoice(originalInvoice.id)}>
+                  {invoiceNumber(originalInvoice)}
+                </AppLink>
+              ),
             },
             sourceLabel ? { label: 'Document d’exécution source', value: sourceLabel } : null,
           ]}

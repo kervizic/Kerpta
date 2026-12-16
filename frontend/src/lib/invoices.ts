@@ -6,6 +6,7 @@
 // filtres locaux, formulaire <-> charge utile, profil de facturation).
 // Reprend les regles de l'ancienne InvoicesPage ; les contrats d'API ne changent pas.
 
+import { seedDefaultProfile } from './billing'
 import {
   apiLinesToEditorLines,
   editorLineToPayload,
@@ -296,6 +297,22 @@ export function applyInvoiceProfile(form: InvoiceForm, profileId: string, profil
     ? { iban: p.bank_account_iban, bic: p.bank_account_bic || undefined, bank_name: p.bank_account_bank_name || undefined }
     : null
   return next
+}
+
+/**
+ * Nouvelle facture a l'arrivee des profils (docs/usine/fluidite/spec.md, B1.6) :
+ * profil par defaut applique en entier sur les champs non saisis ; si le delai
+ * vient du profil, echeance = date d'emission du formulaire + delai.
+ */
+export function seedInvoiceProfile(
+  form: InvoiceForm,
+  baseline: InvoiceForm,
+  profiles: readonly (InvoiceProfile & { is_default?: boolean | null })[],
+): { form: InvoiceForm; baseline: InvoiceForm } {
+  const seeded = seedDefaultProfile(form, baseline, profiles, (f, id) => applyInvoiceProfile(f, id, profiles))
+  const def = profiles.find((p) => p.is_default)
+  if (def?.payment_terms == null || form.paymentTerms !== baseline.paymentTerms) return seeded
+  return { ...seeded, form: { ...seeded.form, dueDate: addDays(seeded.form.issueDate, seeded.form.paymentTerms) } }
 }
 
 /** Changement de date d'emission : echeance recalculee si un delai est connu. */

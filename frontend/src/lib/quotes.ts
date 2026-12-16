@@ -174,6 +174,13 @@ export function emptyQuoteForm(today: string): QuoteForm {
   }
 }
 
+/** Applique un profil : profil choisi, et son pied de page s'il en a un. */
+export function applyQuoteProfile(form: QuoteForm, profileId: string, profiles: readonly { id: string; footer: string | null }[]): QuoteForm {
+  const profile = profiles.find((p) => p.id === profileId)
+  if (!profile) return { ...form, billingProfileId: profileId }
+  return { ...form, billingProfileId: profile.id, footer: profile.footer || form.footer }
+}
+
 /** Devis charge -> formulaire (aucune ligne -> une ligne vide). */
 export function quoteToForm(q: QuoteDetail): QuoteForm {
   return {

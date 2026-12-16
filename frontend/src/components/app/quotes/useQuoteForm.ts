@@ -17,14 +17,7 @@ import type { CatalogProduct } from '@/hooks/useProducts'
 import { seedDefaultProfile } from '@/lib/billing'
 import { applyCatalogProduct } from '@/lib/documentLines'
 import { restoreDraft, type DocumentDraft } from '@/lib/navigation'
-import { emptyQuoteForm, isQuoteEditable, quoteToForm, type QuoteDetail, type QuoteForm } from '@/lib/quotes'
-
-/** Applique un profil : profil choisi, et son pied de page s'il en a un. */
-export function applyProfile(form: QuoteForm, profileId: string, profiles: readonly BillingProfile[]): QuoteForm {
-  const profile = profiles.find((p) => p.id === profileId)
-  if (!profile) return { ...form, billingProfileId: profileId }
-  return { ...form, billingProfileId: profile.id, footer: profile.footer || form.footer }
-}
+import { applyQuoteProfile, emptyQuoteForm, isQuoteEditable, quoteToForm, type QuoteDetail, type QuoteForm } from '@/lib/quotes'
 
 export function useQuoteForm(
   quoteId: string | null,
@@ -45,15 +38,15 @@ export function useQuoteForm(
   }
 
   // Creation : formulaire pret sans attendre ; a l'arrivee des profils, profil par defaut
-  // et son pied de page si aucun n'est saisi, rien d'autre (deja dans une saisie reprise).
+  // applique sur les champs non saisis (deja dans une saisie reprise).
   const [seeded, setSeeded] = useState(Boolean(quoteId || restored))
   useEffect(() => {
-    if (seeded || !profiles) return
+    if (seeded || !profiles || !form || !baseline) return
     setSeeded(true)
-    const withDefault = (f: QuoteForm | null) => (f ? seedDefaultProfile(f, profiles) : f)
-    setForm(withDefault)
-    setBaseline(withDefault)
-  }, [seeded, profiles])
+    const next = seedDefaultProfile(form, baseline, profiles, (f, id) => applyQuoteProfile(f, id, profiles))
+    setForm(next.form)
+    setBaseline(next.baseline)
+  }, [seeded, profiles, form, baseline])
 
   const patch = (changes: Partial<QuoteForm>) => setForm((f) => (f ? { ...f, ...changes } : f))
 
@@ -62,10 +55,10 @@ export function useQuoteForm(
     setForm((f) => {
       if (!f) return f
       const next = { ...f, clientId }
-      return client?.billing_profile_id && profiles ? applyProfile(next, client.billing_profile_id, profiles) : next
+      return client?.billing_profile_id && profiles ? applyQuoteProfile(next, client.billing_profile_id, profiles) : next
     })
 
-  const selectProfile = (profileId: string) => setForm((f) => (f ? applyProfile(f, profileId, profiles ?? []) : f))
+  const selectProfile = (profileId: string) => setForm((f) => (f ? applyQuoteProfile(f, profileId, profiles ?? []) : f))
 
   /** Recopie l'article source dans la ligne (quantite et remise inchangees). */
   const refreshLine = (lineKey: string, product: CatalogProduct) =>

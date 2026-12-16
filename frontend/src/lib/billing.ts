@@ -270,15 +270,23 @@ export const DECIMAL_OPTIONS = [0, 1, 2, 3, 4, 5, 6].map((n) => ({
 // ── Profil par defaut d'un nouveau document ──────────────────────────────────
 
 /**
- * Profil par defaut pose a l'arrivee des profils (docs/usine/fluidite/spec.md, B1.6) ;
- * pied de page du profil seulement si celui du formulaire est vide ; rien d'autre
- * ne change. Sans profil par defaut : formulaire inchange.
+ * Profil par defaut applique a l'arrivee des profils (docs/usine/fluidite/spec.md, B1.6) :
+ * `apply` pose le profil sur la base de comparaison, qui devient la nouvelle base ;
+ * chaque champ que la personne a modifie par rapport a l'ancienne base est garde,
+ * les autres sont pris de la nouvelle. Sans profil par defaut : rien ne change.
  */
-export function seedDefaultProfile<F extends { billingProfileId: string; footer: string }>(
+export function seedDefaultProfile<F extends object>(
   form: F,
-  profiles: readonly { id: string; is_default?: boolean | null; footer?: string | null }[],
-): F {
+  baseline: F,
+  profiles: readonly { id: string; is_default?: boolean | null }[],
+  apply: (form: F, profileId: string) => F,
+): { form: F; baseline: F } {
   const def = profiles.find((p) => p.is_default)
-  if (!def) return form
-  return { ...form, billingProfileId: def.id, footer: form.footer || def.footer || '' }
+  if (!def) return { form, baseline }
+  const next = apply(baseline, def.id)
+  const merged = { ...form }
+  for (const key of Object.keys(next) as (keyof F)[]) {
+    if (JSON.stringify(form[key]) === JSON.stringify(baseline[key])) merged[key] = next[key]
+  }
+  return { form: merged, baseline: next }
 }
