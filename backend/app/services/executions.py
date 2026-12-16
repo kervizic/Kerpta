@@ -375,6 +375,46 @@ async def _market_discounts(
     return discounts
 
 
+DISCOUNT_PERCENT_IN_LINES = (
+    "Ce marché porte une remise en pourcentage, déduite par les lignes Remise : "
+    "une situation de ce chantier ne peut pas porter aussi une remise globale."
+)
+
+
+async def _refuse_double_discount(
+    org_id: uuid.UUID,
+    contract_id: str | None,
+    quote_id: str | None,
+    discount_type: str,
+    discount_value: Decimal,
+    db: AsyncSession,
+) -> None:
+    """Regle P4.3 : 422 si le marche porte une remise en pourcentage et que la situation, ou une
+    situation validee ou facturee de son engagement, porte une remise de document en pourcentage."""
+    if not any(d.is_percent for d in await _market_discounts(org_id, contract_id, quote_id, db)):
+        return
+    if discount_type == "percent" and Decimal(str(discount_value)) != 0:
+        raise HTTPException(422, DISCOUNT_PERCENT_IN_LINES)
+    if contract_id:
+        condition, engagement = "ed.contract_id = :engagement", contract_id
+    else:
+        condition, engagement = "ed.contract_id IS NULL AND ed.source_quote_id = :engagement", quote_id
+    found = await db.execute(
+        text(f"""
+            SELECT 1 FROM execution_documents ed
+            WHERE ed.organization_id = :org_id
+              AND ed.exec_type = 'progress'
+              AND ed.status IN ('validated', 'invoiced')
+              AND ed.discount_type = 'percent' AND ed.discount_value <> 0
+              AND {condition}
+            LIMIT 1
+        """),
+        {"org_id": str(org_id), "engagement": engagement},
+    )
+    if found.first():
+        raise HTTPException(422, DISCOUNT_PERCENT_IN_LINES)
+
+
 def _market_done(pcts: list) -> bool:
     """Marche d'un devis termine : au moins une ligne dans la situation, toutes a 100 %."""
     return bool(pcts) and all((pct or 0) == _HUNDRED for pct in pcts)
@@ -638,6 +678,10 @@ async def create_execution(
         ("billing_profiles", data.billing_profile_id),
         *_line_refs(data.lines),
     )
+    if data.exec_type == "progress":
+        await _refuse_double_discount(
+            org_id, data.contract_id, data.source_quote_id, data.discount_type, data.discount_value, db
+        )
     # Calculer les lignes (refus avant toute ecriture et tout numero)
     line_dicts = (
         await _progress_line_dicts(org_id, data.contract_id, data.source_quote_id, data.lines, db)
@@ -771,6 +815,13 @@ async def update_execution(
     if row[0] != "draft":
         raise HTTPException(409, "Seuls les brouillons peuvent etre modifies")
     exec_type = row[1]
+    if exec_type == "progress":
+        await _refuse_double_discount(
+            org_id, row[2], row[3],
+            data.discount_type or row[4],
+            row[5] if data.discount_value is None else data.discount_value,
+            db,
+        )
     await assert_owned(
         org_id, db,
         ("clients", data.client_id),
@@ -1352,6 +1403,9 @@ async def invoice_execution(
     discount_value = Decimal(str(doc.get("discount_value", 0)))
     _refuse_fixed_on_progress(exec_type, discount_type, discount_value)
     if is_situation:
+        await _refuse_double_discount(
+            org_id, doc["contract_id"], doc["source_quote_id"], discount_type, discount_value, db
+        )
         await _assert_previous_unchanged(
             org_id, doc, db,
             validated_before=doc["validated_at"],
