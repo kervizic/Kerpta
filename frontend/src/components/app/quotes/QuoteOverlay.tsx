@@ -6,8 +6,8 @@
 // lignes (LineEditor), options, recapitulatif (Totals), pieces jointes, puis
 // actions : enregistrer, envoyer, PDF, accepter, facturer, dupliquer.
 // Ecran /app/devis/<id> ou /app/devis/nouveau (garde de modification, retour
-// d'ou l'on vient apres une action), ou fenetre depuis un ecran du lot 2
-// (docs/usine/navigation/spec.md).
+// d'ou l'on vient apres une action ; « Nouveau client » ouvre son ecran, saisie
+// mise de cote, N9), ou fenetre depuis un ecran du lot 2 (docs/usine/navigation/spec.md).
 
 import { useState } from 'react'
 import { Check, Copy, FileDown, Receipt, Send } from 'lucide-react'
@@ -36,8 +36,8 @@ import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
 import { isDirty, objectHref } from '@/lib/navigation'
-import { LeaveGuard, useAppNavigation } from '@/lib/navigationContext'
-import { buildQuotePayload, isQuoteEditable } from '@/lib/quotes'
+import { LeaveGuard, useAppNavigation, useDocumentDraft } from '@/lib/navigationContext'
+import { buildQuotePayload, isQuoteEditable, type QuoteForm } from '@/lib/quotes'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
@@ -73,7 +73,8 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
   const profiles = useBillingProfiles()
   const { types } = useQuoteDocumentTypes()
   const globalColumns = useDocumentColumns()
-  const { form, baseline, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data)
+  const { draft, createClient } = useDocumentDraft<QuoteForm>('quote', quoteId)
+  const { form, baseline, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data, draft)
   const fetchProduct = useFetchProduct()
   const save = useSaveQuote()
   const duplicate = useDuplicateQuote()
@@ -85,6 +86,7 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
 
   const status = detail.data?.status
   const readOnly = Boolean(quoteId) && !isQuoteEditable(status)
+  const dirty = isDirty(baseline, form, readOnly, buildQuotePayload)
   /** Apres une action : ecran d'origine (sans garde), ou fenetre fermee. */
   const close = () => (mode.kind === 'screen' ? void nav.back({ force: true }) : mode.onOpenChange(false))
 
@@ -211,7 +213,9 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
               onSelectProfile={selectProfile}
               onViewClient={panels.viewClient}
               viewClientHref={panels.clientHref}
-              onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
+              onNewClient={() =>
+                mode.kind === 'screen' ? createClient(form, baseline ?? form, dirty) : panels.newClient((clientId) => patch({ clientId }))
+              }
               expiryError={errors?.date ?? undefined}
             />
           </Section>
@@ -254,7 +258,7 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
       />
 
       {panels.element}
-      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildQuotePayload)} onAsk={panels.close} />}
+      {mode.kind === 'screen' && <LeaveGuard dirty={dirty} onAsk={panels.close} />}
     </ObjectFrame>
   )
 }

@@ -34,6 +34,8 @@ export type AppRoute = ListRoute | { section: FullSection; view: 'object'; id: s
 export interface EntryState {
   kpFrom?: string
   kpFocus?: string
+  /** Jeton de la saisie mise de cote, pose sur l'entree du document (N9). */
+  kpDraft?: string
 }
 export interface NavIntent {
   href: string
@@ -289,4 +291,116 @@ export type LeaveAnswer = 'rester' | 'quitter'
 export function leaveDecision(dirty: boolean, answer?: LeaveAnswer): 'ask' | 'stay' | 'leave' {
   if (!dirty || answer === 'quitter') return 'leave'
   return answer === 'rester' ? 'stay' : 'ask'
+}
+
+// Saisie mise de cote (N9, section D de la spec ; contrat 7 du plan) : une seule entree dans la memoire
+// de session de l'onglet, rattachee a son etape d'historique par un jeton. Stockage en parametre.
+
+/** Retour (ecran ou navigateur) ; tout autre depart ; rechargement. */
+export type LeaveMove = 'back' | 'other' | 'reload'
+export type DraftKind = 'quote' | 'invoice'
+/** '' si absent (apercus /kit). */
+export interface DraftOwner {
+  userId: string
+  orgId: string
+}
+export interface DocumentDraft<T> extends DraftOwner {
+  v: 1
+  token: string
+  kind: DraftKind
+  docId: string | null
+  /** Adresse du document. */
+  href: string
+  form: T
+  baseline: T
+  dirty: boolean
+  createdClientId?: string
+}
+export interface DraftStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
+export const DRAFT_KEY = 'kerpta.navigation.draft'
+
+/** false si le stockage refuse (navigation privee stricte, quota). */
+export function writeDraft<T>(storage: DraftStorage, draft: DocumentDraft<T>): boolean {
+  try {
+    storage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Tolerant : JSON faux, autre version ou champ manquant -> null. */
+export function parseDraft(text: string | null): DocumentDraft<unknown> | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text ?? 'null')
+  } catch {
+    return null
+  }
+  if (typeof raw !== 'object' || raw === null) return null
+  const d = raw as Record<string, unknown>
+  const texts = ['token', 'href', 'userId', 'orgId'].every((key) => typeof d[key] === 'string')
+  const valid =
+    d.v === 1 &&
+    texts &&
+    (d.kind === 'quote' || d.kind === 'invoice') &&
+    (d.docId === null || typeof d.docId === 'string') &&
+    typeof d.dirty === 'boolean' &&
+    typeof d.form === 'object' &&
+    d.form !== null &&
+    typeof d.baseline === 'object' &&
+    d.baseline !== null &&
+    (d.createdClientId === undefined || typeof d.createdClientId === 'string')
+  return valid ? (raw as DocumentDraft<unknown>) : null
+}
+
+/** Saisie du proprietaire ; celle d'un autre utilisateur ou d'une autre organisation est effacee (D.6). */
+function ownedDraft(storage: DraftStorage, owner: DraftOwner): DocumentDraft<unknown> | null {
+  const draft = parseDraft(storage.getItem(DRAFT_KEY))
+  if (draft && draft.userId === owner.userId && draft.orgId === owner.orgId) return draft
+  if (draft) dropDraft(storage)
+  return null
+}
+
+/** Saisie de cette etape d'historique ; jeton, type ou document different : null (gardee). */
+export function draftFor<T>(
+  storage: DraftStorage,
+  owner: DraftOwner,
+  entry: { token?: string; kind: DraftKind; docId: string | null },
+): DocumentDraft<T> | null {
+  const draft = ownedDraft(storage, owner)
+  const match = draft && entry.token && draft.token === entry.token && draft.kind === entry.kind && draft.docId === entry.docId
+  return match ? (draft as DocumentDraft<T>) : null
+}
+
+/** Pour « Nouveau client » : la saisie du document d'ou l'on vient (href = kpFrom). */
+export function pendingDraft(storage: DraftStorage, owner: DraftOwner, kpFrom?: string): DocumentDraft<unknown> | null {
+  const draft = ownedDraft(storage, owner)
+  return draft && kpFrom && draft.href === kpFrom ? draft : null
+}
+
+/** Client cree : note dans la saisie en attente, s'il y en a une. */
+export function markClientCreated(storage: DraftStorage, clientId: string): void {
+  const draft = parseDraft(storage.getItem(DRAFT_KEY))
+  if (draft) writeDraft(storage, { ...draft, createdClientId: clientId })
+}
+
+export function dropDraft(storage: DraftStorage): void {
+  storage.removeItem(DRAFT_KEY)
+}
+
+/** null si absente ou document non modifiable ; seul le client cree change (D.2). */
+export function restoreDraft<T extends { clientId: string }>(draft: DocumentDraft<T> | null, editable: boolean): { form: T; baseline: T } | null {
+  if (!draft || !editable) return null
+  const form = draft.createdClientId ? { ...draft.form, clientId: draft.createdClientId } : draft.form
+  return { form, baseline: draft.baseline }
+}
+
+/** Garde de « Nouveau client » : Retour revient au document, le rechargement garde la saisie (D.3 a D.5). */
+export function draftGuardDirty(input: { formDirty: boolean; pendingDirty: boolean; move: LeaveMove }): boolean {
+  return input.formDirty || (input.move === 'other' && input.pendingDirty)
 }

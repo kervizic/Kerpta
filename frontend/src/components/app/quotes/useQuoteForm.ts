@@ -6,6 +6,8 @@
 // profil de facturation par defaut, profil du client, actualisation d'une
 // ligne depuis le catalogue. `baseline` : formulaire de reference de la garde
 // de modification (devis charge, ou formulaire vide avec le profil par defaut).
+// `draft` : saisie mise de cote au depart vers « Nouveau client » (N9), reprise
+// telle quelle si le devis est encore modifiable.
 
 import { useEffect, useState } from 'react'
 import { toISODate } from '@/components/blocks'
@@ -13,7 +15,8 @@ import type { BillingProfile } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { CatalogProduct } from '@/hooks/useProducts'
 import { applyCatalogProduct } from '@/lib/documentLines'
-import { emptyQuoteForm, quoteToForm, type QuoteDetail, type QuoteForm } from '@/lib/quotes'
+import { restoreDraft, type DocumentDraft } from '@/lib/navigation'
+import { emptyQuoteForm, isQuoteEditable, quoteToForm, type QuoteDetail, type QuoteForm } from '@/lib/quotes'
 
 /** Applique un profil : profil choisi, et son pied de page s'il en a un. */
 export function applyProfile(form: QuoteForm, profileId: string, profiles: readonly BillingProfile[]): QuoteForm {
@@ -22,19 +25,26 @@ export function applyProfile(form: QuoteForm, profileId: string, profiles: reado
   return { ...form, billingProfileId: profile.id, footer: profile.footer || form.footer }
 }
 
-export function useQuoteForm(quoteId: string | null, detail: QuoteDetail | undefined, profiles: readonly BillingProfile[] | undefined) {
-  const [form, setForm] = useState<QuoteForm | null>(() => (quoteId ? null : emptyQuoteForm(toISODate(new Date()))))
-  const [baseline, setBaseline] = useState<QuoteForm | null>(form)
+export function useQuoteForm(
+  quoteId: string | null,
+  detail: QuoteDetail | undefined,
+  profiles: readonly BillingProfile[] | undefined,
+  draft: DocumentDraft<QuoteForm> | null = null,
+) {
+  const [restored] = useState(() => (quoteId ? null : restoreDraft(draft, true)))
+  const [form, setForm] = useState<QuoteForm | null>(() => restored?.form ?? (quoteId ? null : emptyQuoteForm(toISODate(new Date()))))
+  const [baseline, setBaseline] = useState<QuoteForm | null>(() => restored?.baseline ?? form)
 
-  // Modification : le formulaire part du devis charge (une seule fois).
+  // Modification : le formulaire part du devis charge (une seule fois), ou de la saisie mise de cote.
   if (quoteId && detail && !form) {
     const loaded = quoteToForm(detail)
-    setForm(loaded)
-    setBaseline(loaded)
+    const start = restoreDraft(draft, isQuoteEditable(detail.status)) ?? { form: loaded, baseline: loaded }
+    setForm(start.form)
+    setBaseline(start.baseline)
   }
 
-  // Creation : profil par defaut preselectionne avec son pied de page.
-  const [seeded, setSeeded] = useState(Boolean(quoteId))
+  // Creation : profil par defaut preselectionne avec son pied de page (deja dans une saisie reprise).
+  const [seeded, setSeeded] = useState(Boolean(quoteId || restored))
   useEffect(() => {
     if (seeded || !profiles) return
     setSeeded(true)

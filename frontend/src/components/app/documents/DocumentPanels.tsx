@@ -4,8 +4,10 @@
 
 // Panneaux ouverts par-dessus les documents : fiche client, creation de client,
 // fiche article (etape 4b) et profil de facturation (etape 5), disponibles dans
-// l'apercu. Ecran du lot 1 : une seule couche, « Voir le client » est un lien vers
-// sa fiche (clientHref) ; fenetre du lot 2 : fiche client empilee (viewClient).
+// l'apercu. Ecran du lot 1 : une seule couche (fiche article, profil), « Voir le
+// client » est un lien vers sa fiche (clientHref) et « Nouveau client » ouvre son
+// ecran (N9, useDocumentDraft) ; fenetre du lot 2 : fiche client empilee
+// (viewClient) et creation de client en couche (newClient).
 
 import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'

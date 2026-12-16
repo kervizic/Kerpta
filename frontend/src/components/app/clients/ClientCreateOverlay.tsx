@@ -6,10 +6,11 @@
 // France, VIES pour l'UE), raison sociale, adresse (etablissement INSEE ou
 // saisie avec suggestions de la Base adresse nationale), contact principal
 // optionnel, profil de facturation, notes. POST /clients puis
-// POST /clients/{id}/contacts. Ecran /app/clients/nouveau (garde de modification),
-// couche par-dessus un devis ou une facture (docs/usine/navigation/spec.md, D).
+// POST /clients/{id}/contacts. Ecran /app/clients/nouveau (garde de modification,
+// y compris du devis ou de la facture mis de cote, N9), fenetre depuis un ecran
+// du lot 2 (docs/usine/navigation/spec.md, D).
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CheckCircle2, Info } from 'lucide-react'
 import {
   Button,
@@ -44,7 +45,7 @@ import {
   type CreateClientForm,
 } from '@/lib/clients'
 import { isDirty } from '@/lib/navigation'
-import { LeaveGuard } from '@/lib/navigationContext'
+import { LeaveGuard, usePendingDraft } from '@/lib/navigationContext'
 import { emailError } from '@/lib/validation'
 import { ClientIdentificationFields } from './ClientIdentificationFields'
 import { CreateAddressFields } from './CreateAddressFields'
@@ -57,7 +58,7 @@ const TYPE_OPTIONS = [
 const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 
 export interface ClientCreateOverlayProps {
-  /** Ecran (Retour) ou couche par-dessus un document (Annuler). */
+  /** Ecran (Retour) ou fenetre depuis un ecran du lot 2 (Annuler). */
   mode: ObjectFrameMode
   /** Client cree : identifiant renvoye au parent (le parent quitte l'ecran ou ferme la couche). */
   onCreated: (clientId: string) => void
@@ -76,6 +77,9 @@ export function ClientCreateOverlay({ mode, onCreated }: ClientCreateOverlayProp
   const [profileTouched, setProfileTouched] = useState(false)
   const [lookup, setLookup] = useState<LookupState>({ results: [], details: null })
   const [error, setError] = useState('')
+  const { guard, onLeave, created: noteCreated } = usePendingDraft()
+  const formDirty = isDirty(baseline, form, false, buildCreateClientPayload)
+  const leaveGuard = useMemo(() => guard(formDirty), [guard, formDirty])
 
   const patch = (p: Partial<CreateClientForm>) => setForm((f) => ({ ...f, ...p }))
   const defaultProfile = profiles.data?.find((p) => p.is_default)?.id ?? ''
@@ -90,6 +94,7 @@ export function ClientCreateOverlay({ mode, onCreated }: ClientCreateOverlayProp
     try {
       const created = await create.mutateAsync({ ...form, billingProfileId: profileId })
       toast.success(`Client « ${form.name} » créé`)
+      if (mode.kind === 'screen') noteCreated(created.id)
       onCreated(created.id)
     } catch (err) {
       setError(httpError(err, 'Erreur lors de la création'))
@@ -113,7 +118,7 @@ export function ClientCreateOverlay({ mode, onCreated }: ClientCreateOverlayProp
         </>
       }
     >
-      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, false, buildCreateClientPayload)} />}
+      {mode.kind === 'screen' && <LeaveGuard dirty={leaveGuard} onLeave={onLeave} />}
       {error && <Notice tone="danger">{error}</Notice>}
 
       <Section title="Identification">

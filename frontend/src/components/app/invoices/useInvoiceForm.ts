@@ -5,7 +5,9 @@
 // Etat du formulaire de facture : chargement, profil par defaut, profil du
 // client, echeance recalculee, actualisation d'une ligne depuis le catalogue.
 // `baseline` : formulaire de reference de la garde de modification (facture
-// chargee, ou formulaire vide avec le profil par defaut).
+// chargee, ou formulaire vide avec le profil par defaut). `draft` : saisie mise
+// de cote au depart vers « Nouveau client » (N9), reprise telle quelle si la
+// facture est encore modifiable.
 
 import { useEffect, useState } from 'react'
 import { toISODate } from '@/components/blocks'
@@ -18,23 +20,32 @@ import {
   changeIssueDate,
   emptyInvoiceForm,
   invoiceToForm,
+  isInvoiceEditable,
   type InvoiceDetail,
   type InvoiceForm,
 } from '@/lib/invoices'
+import { restoreDraft, type DocumentDraft } from '@/lib/navigation'
 
-export function useInvoiceForm(invoiceId: string | null, detail: InvoiceDetail | undefined, profiles: readonly BillingProfile[] | undefined) {
-  const [form, setForm] = useState<InvoiceForm | null>(() => (invoiceId ? null : emptyInvoiceForm(toISODate(new Date()))))
-  const [baseline, setBaseline] = useState<InvoiceForm | null>(form)
+export function useInvoiceForm(
+  invoiceId: string | null,
+  detail: InvoiceDetail | undefined,
+  profiles: readonly BillingProfile[] | undefined,
+  draft: DocumentDraft<InvoiceForm> | null = null,
+) {
+  const [restored] = useState(() => (invoiceId ? null : restoreDraft(draft, true)))
+  const [form, setForm] = useState<InvoiceForm | null>(() => restored?.form ?? (invoiceId ? null : emptyInvoiceForm(toISODate(new Date()))))
+  const [baseline, setBaseline] = useState<InvoiceForm | null>(() => restored?.baseline ?? form)
 
-  // Modification : le formulaire part de la facture chargee (une seule fois).
+  // Modification : le formulaire part de la facture chargee (une seule fois), ou de la saisie mise de cote.
   if (invoiceId && detail && !form) {
     const loaded = invoiceToForm(detail)
-    setForm(loaded)
-    setBaseline(loaded)
+    const start = restoreDraft(draft, isInvoiceEditable(detail.status)) ?? { form: loaded, baseline: loaded }
+    setForm(start.form)
+    setBaseline(start.baseline)
   }
 
-  // Creation : profil par defaut applique (pied, reglement, echeance, RIB).
-  const [seeded, setSeeded] = useState(Boolean(invoiceId))
+  // Creation : profil par defaut applique (pied, reglement, echeance, RIB ; deja dans une saisie reprise).
+  const [seeded, setSeeded] = useState(Boolean(invoiceId || restored))
   useEffect(() => {
     if (seeded || !profiles) return
     setSeeded(true)

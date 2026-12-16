@@ -7,7 +7,8 @@
 // jointes). Meme disposition que le devis : en-tete, lignes, options et
 // recapitulatif, pied d'actions. Ecran /app/factures/<id> ou
 // /app/factures/nouveau (garde de modification, retour d'ou l'on vient apres
-// une action ; docs/usine/navigation/spec.md).
+// une action ; « Nouveau client » ouvre son ecran, saisie mise de cote, N9 ;
+// docs/usine/navigation/spec.md).
 
 import { useState } from 'react'
 import { Check, FileDown, FileMinus, Lock, Send, ShieldCheck } from 'lucide-react'
@@ -44,10 +45,11 @@ import {
   invoiceTypeLabel,
   isInvoiceEditable,
   vatExemptionState,
+  type InvoiceForm,
 } from '@/lib/invoices'
 import { calcTotals } from '@/lib/money'
 import { isDirty, objectHref } from '@/lib/navigation'
-import { LeaveGuard, useAppNavigation } from '@/lib/navigationContext'
+import { LeaveGuard, useAppNavigation, useDocumentDraft } from '@/lib/navigationContext'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { InvoiceHeaderFields } from './InvoiceHeaderFields'
 import { useInvoiceForm } from './useInvoiceForm'
@@ -73,7 +75,13 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const profiles = useBillingProfiles()
   const globalColumns = useDocumentColumns()
   const vatRegime = useOrgVatRegime()
-  const { form, baseline, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(invoiceId, detail.data, profiles.data)
+  const { draft, createClient } = useDocumentDraft<InvoiceForm>('invoice', invoiceId)
+  const { form, baseline, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(
+    invoiceId,
+    detail.data,
+    profiles.data,
+    draft,
+  )
   const save = useSaveInvoice()
   const action = useInvoiceAction()
   const downloadPdf = useInvoicePdf()
@@ -85,6 +93,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
 
   const status = detail.data?.status
   const readOnly = Boolean(invoiceId) && !isInvoiceEditable(status)
+  const dirty = isDirty(baseline, form, readOnly, buildInvoicePayload)
   const can = invoiceActions(status ?? 'draft')
   /** Apres une action : ecran d'origine, sans garde. */
   const close = () => void nav.back({ force: true })
@@ -242,7 +251,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
               onIssueDate={setIssueDate}
               onViewClient={panels.viewClient}
               viewClientHref={panels.clientHref}
-              onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
+              onNewClient={() => createClient(form, baseline ?? form, dirty)}
               onEditProfile={editProfile}
               onNewProfile={() => panels.editProfile(null)}
               dueError={errors?.date ?? undefined}
@@ -292,7 +301,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
       />
 
       {panels.element}
-      <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildInvoicePayload)} onAsk={panels.close} />
+      <LeaveGuard dirty={dirty} onAsk={panels.close} />
     </ObjectFrame>
   )
 }
