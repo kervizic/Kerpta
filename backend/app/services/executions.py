@@ -1100,8 +1100,8 @@ async def create_from_quote(
     if data.exec_type == "progress":
         previous = await _previous_by_line(org_id, quote_data.get("contract_id"), quote_id, db) or {}
         for ql in quote_lines:
-            total_contract = Decimal(str(ql["quantity"])) * Decimal(str(ql["unit_price"]))
-            total_contract = total_contract.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            # Montant du marche = HT enregistre de la ligne de devis, remise de ligne deduite (regle L1)
+            total_contract = Decimal(str(ql["total_ht"]))
             lines.append(ExecutionLineIn(
                 position=ql["position"],
                 reference=ql.get("reference"),
@@ -1287,7 +1287,7 @@ async def create_from_contract(
             SELECT ql.id::text AS line_id, ql.position, ql.reference,
                    ql.description, ql.quantity, ql.unit,
                    ql.unit_price, ql.vat_rate, ql.discount_percent,
-                   p.id::text AS product_id, q.id::text AS quote_id
+                   ql.total_ht, p.id::text AS product_id, q.id::text AS quote_id
             FROM quote_lines ql
             JOIN quotes q ON q.id = ql.quote_id
             LEFT JOIN products p ON p.id = ql.product_id AND p.organization_id = :org_id
@@ -1319,9 +1319,6 @@ async def create_from_contract(
 
     lines = []
     for bl in bpu_lines:
-        total_contract = Decimal(str(bl["quantity"])) * Decimal(str(bl["unit_price"]))
-        total_contract = total_contract.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
         if data.exec_type == "progress":
             prev_pct = previous.get(bl["line_id"], _NO_PREVIOUS)[0]
             lines.append(ExecutionLineIn(
@@ -1332,7 +1329,8 @@ async def create_from_contract(
                 product_id=bl.get("product_id"),
                 unit_price=Decimal(str(bl["unit_price"])),
                 vat_rate=Decimal(str(bl["vat_rate"])),
-                total_contract=total_contract,
+                # Montant du marche = HT enregistre de la ligne de devis, remise de ligne deduite (regle L1)
+                total_contract=Decimal(str(bl["total_ht"])),
                 current_pct=prev_pct,
                 source_line_id=bl["line_id"],
                 source_quote_id=bl["quote_id"],
