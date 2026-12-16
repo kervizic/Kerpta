@@ -125,12 +125,12 @@ export function useSaveInvoice() {
 
 export type InvoiceAction = 'send' | 'mark-paid' | 'credit-note'
 
-/** Suivi d'une facture emise : envoyer, marquer payee, creer un avoir. */
+/** Suivi d'une facture emise : envoyer, marquer payee, creer un avoir (rend l'`id` de l'avoir cree). */
 export function useInvoiceAction() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: InvoiceAction }) => api.post(`/invoices/${id}/${action}`),
+    mutationFn: ({ id, action }: { id: string; action: InvoiceAction }) => api.post<{ id?: string } | undefined>(`/invoices/${id}/${action}`),
     onSettled: () => qc.invalidateQueries({ queryKey: [INVOICES] }),
   })
 }

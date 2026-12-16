@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Overlay facture : creation et modification d'un brouillon, consultation
+// Facture ou avoir : creation et modification d'un brouillon, consultation
 // d'une facture emise (envoyer, marquer payee, creer un avoir, pieces
 // jointes). Meme disposition que le devis : en-tete, lignes, options et
-// recapitulatif, pied d'actions.
+// recapitulatif, pied d'actions. Ecran /app/factures/<id> ou
+// /app/factures/nouveau (garde de modification, retour d'ou l'on vient apres
+// une action), ou fenetre depuis le tableau de bord (docs/usine/navigation/spec.md).
 
 import { useState } from 'react'
 import { Check, FileDown, FileMinus, Lock, Send, ShieldCheck } from 'lucide-react'
@@ -14,7 +16,6 @@ import {
   ErrorState,
   IconButton,
   Notice,
-  Overlay,
   Section,
   Skeleton,
   StatusBadge,
@@ -29,13 +30,24 @@ import {
   ReadOnlyScope,
   useDocumentPanels,
 } from '@/components/app/documents'
+import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { useBillingProfiles, useDocumentColumns, useOrgVatRegime } from '@/hooks/useBilling'
 import { InvoiceFollowUpError, useInvoice, useInvoiceAction, useInvoicePdf, useSaveInvoice, type InvoiceAction } from '@/hooks/useInvoices'
 import { useFetchProduct } from '@/hooks/useProducts'
 import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
-import { invoiceActions, invoiceSourceLabel, isInvoiceEditable, vatExemptionState } from '@/lib/invoices'
+import {
+  buildInvoicePayload,
+  invoiceActions,
+  invoiceNumber,
+  invoiceSourceLabel,
+  invoiceTypeLabel,
+  isInvoiceEditable,
+  vatExemptionState,
+} from '@/lib/invoices'
 import { calcTotals } from '@/lib/money'
+import { isDirty, objectHref } from '@/lib/navigation'
+import { LeaveGuard, useAppNavigation } from '@/lib/navigationContext'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { InvoiceHeaderFields } from './InvoiceHeaderFields'
 import { useInvoiceForm } from './useInvoiceForm'
@@ -52,28 +64,30 @@ const ACTION_TEXT: Record<InvoiceAction, { success: string; failure: string }> =
 export interface InvoiceOverlayProps {
   /** null : nouvelle facture. */
   invoiceId: string | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  /** Ecran (Retour) ou fenetre depuis le tableau de bord (Fermer, Annuler). */
+  mode: ObjectFrameMode
 }
 
-export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlayProps) {
+export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const detail = useInvoice(invoiceId)
   const profiles = useBillingProfiles()
   const globalColumns = useDocumentColumns()
   const vatRegime = useOrgVatRegime()
-  const { form, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(invoiceId, detail.data, profiles.data)
+  const { form, baseline, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(invoiceId, detail.data, profiles.data)
   const save = useSaveInvoice()
   const action = useInvoiceAction()
   const downloadPdf = useInvoicePdf()
   const fetchProduct = useFetchProduct()
-  const panels = useDocumentPanels()
+  const panels = useDocumentPanels(mode.kind)
+  const nav = useAppNavigation()
   const [pending, setPending] = useState<Pending>(null)
   const [confirmCredit, setConfirmCredit] = useState(false)
 
   const status = detail.data?.status
   const readOnly = Boolean(invoiceId) && !isInvoiceEditable(status)
   const can = invoiceActions(status ?? 'draft')
-  const close = () => onOpenChange(false)
+  /** Apres une action : ecran d'origine (sans garde), ou fenetre fermee. */
+  const close = () => (mode.kind === 'screen' ? void nav.back({ force: true }) : mode.onOpenChange(false))
   const editProfile = (id: string) => {
     const p = profiles.data?.find((x) => x.id === id)
     if (p) panels.editProfile(p)
@@ -102,9 +116,11 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
     if (!invoiceId) return
     setPending(kind)
     try {
-      await action.mutateAsync({ id: invoiceId, action: kind })
+      const created = await action.mutateAsync({ id: invoiceId, action: kind })
       toast.success(ACTION_TEXT[kind].success)
       setConfirmCredit(false)
+      // Avoir : l'avoir cree s'ouvre, Retour ramene a la facture.
+      if (kind === 'credit-note' && created?.id) nav.go(objectHref('factures', created.id), { force: true })
     } catch (err) {
       toast.error(ACTION_TEXT[kind].failure, httpError(err, 'Réessayez.'))
     } finally {
@@ -134,7 +150,11 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
     }
   }
 
-  const title = !invoiceId ? 'Nouvelle facture' : readOnly ? 'Consulter la facture' : 'Modifier la facture'
+  const title = !invoiceId
+    ? 'Nouvelle facture'
+    : detail.data
+      ? `${invoiceTypeLabel(detail.data)} ${invoiceNumber(detail.data)}`
+      : 'Facture'
   const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
@@ -157,12 +177,9 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
   const locked = !form?.clientId || hasDocumentErrors(errors) || Boolean(exemption.referenceError)
 
   return (
-    <Overlay
-      open={open}
-      onOpenChange={onOpenChange}
-      size="full"
+    <ObjectFrame
+      mode={mode}
       title={title}
-      description={detail.data?.number || detail.data?.proforma_number || undefined}
       status={status ? <StatusBadge kind="invoice" status={status} /> : undefined}
       actions={
         form &&
@@ -179,8 +196,8 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
       footer={
         form && (
           <DocumentFooter
-            closeLabel={readOnly ? 'Fermer' : 'Annuler'}
-            onClose={close}
+            closeLabel={mode.kind === 'window' ? (readOnly ? 'Fermer' : 'Annuler') : undefined}
+            onClose={mode.kind === 'window' ? close : undefined}
             pending={pending}
             actions={
               readOnly
@@ -200,7 +217,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
     >
       {!form ? (
         detail.isError ? (
-          <ErrorState title="La facture n’a pas pu être chargée" onRetry={() => void detail.refetch()} />
+          <ErrorState title="Facture introuvable" onRetry={() => void detail.refetch()} />
         ) : (
           <Skeleton rows={8} />
         )
@@ -219,11 +236,14 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
               readOnly={readOnly}
               profiles={profiles.data ?? []}
               sourceLabel={detail.data ? invoiceSourceLabel(detail.data) : null}
+              quoteId={detail.data?.quote_id}
+              creditNoteFor={detail.data?.credit_note_for ?? null}
               onPatch={patch}
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
               onIssueDate={setIssueDate}
               onViewClient={panels.viewClient}
+              viewClientHref={panels.clientHref}
               onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
               onEditProfile={editProfile}
               onNewProfile={() => panels.editProfile(null)}
@@ -274,6 +294,7 @@ export function InvoiceOverlay({ invoiceId, open, onOpenChange }: InvoiceOverlay
       />
 
       {panels.element}
-    </Overlay>
+      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildInvoicePayload)} onAsk={panels.close} />}
+    </ObjectFrame>
   )
 }

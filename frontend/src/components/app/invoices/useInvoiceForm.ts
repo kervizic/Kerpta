@@ -4,6 +4,8 @@
 
 // Etat du formulaire de facture : chargement, profil par defaut, profil du
 // client, echeance recalculee, actualisation d'une ligne depuis le catalogue.
+// `baseline` : formulaire de reference de la garde de modification (facture
+// chargee, ou formulaire vide avec le profil par defaut).
 
 import { useEffect, useState } from 'react'
 import { toISODate } from '@/components/blocks'
@@ -22,9 +24,14 @@ import {
 
 export function useInvoiceForm(invoiceId: string | null, detail: InvoiceDetail | undefined, profiles: readonly BillingProfile[] | undefined) {
   const [form, setForm] = useState<InvoiceForm | null>(() => (invoiceId ? null : emptyInvoiceForm(toISODate(new Date()))))
+  const [baseline, setBaseline] = useState<InvoiceForm | null>(form)
 
   // Modification : le formulaire part de la facture chargee (une seule fois).
-  if (invoiceId && detail && !form) setForm(invoiceToForm(detail))
+  if (invoiceId && detail && !form) {
+    const loaded = invoiceToForm(detail)
+    setForm(loaded)
+    setBaseline(loaded)
+  }
 
   // Creation : profil par defaut applique (pied, reglement, echeance, RIB).
   const [seeded, setSeeded] = useState(Boolean(invoiceId))
@@ -32,13 +39,17 @@ export function useInvoiceForm(invoiceId: string | null, detail: InvoiceDetail |
     if (seeded || !profiles) return
     setSeeded(true)
     const def = profiles.find((p) => p.is_default)
-    if (def) setForm((f) => (f ? applyInvoiceProfile(f, def.id, profiles) : f))
+    if (!def) return
+    const withDefault = (f: InvoiceForm | null) => (f ? applyInvoiceProfile(f, def.id, profiles) : f)
+    setForm(withDefault)
+    setBaseline(withDefault)
   }, [seeded, profiles])
 
   const update = (fn: (f: InvoiceForm) => InvoiceForm) => setForm((f) => (f ? fn(f) : f))
 
   return {
     form,
+    baseline,
     patch: (changes: Partial<InvoiceForm>) => update((f) => ({ ...f, ...changes })),
     /** Choix d'un client : son profil de facturation s'applique s'il en a un. */
     selectClient: (clientId: string, client: ClientOption | undefined) =>

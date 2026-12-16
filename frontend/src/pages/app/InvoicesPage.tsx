@@ -2,58 +2,66 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Ecran Factures : liste filtrable (DataList), actions groupees, import IA,
-// creation, modification et consultation en overlay. Assemblage de blocs.
+// Ecran Factures selon l'adresse (docs/usine/navigation/spec.md) : liste
+// filtrable (DataList) en /app/factures?client=&nom=&...&paye=&page=, actions
+// groupees, import IA ; facture ou avoir en /app/factures/<id>, creation en
+// /app/factures/nouveau. Assemblage de blocs.
 
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, FileDown, Plus, Upload } from 'lucide-react'
-import { Button, DataList, IconButton, Page, Section, SwitchInput, Tabs, toast, type FilterValues } from '@/components/blocks'
+import { Button, DataList, IconButton, Page, Section, SwitchInput, Tabs, toast } from '@/components/blocks'
 import { ImportOverlay } from '@/components/app/ImportOverlay'
+import { ClientFilterTag } from '@/components/app/clients/ClientFilterTag'
 import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
 import { INVOICE_COLUMNS, toInvoiceFilters } from '@/components/app/invoices/invoiceColumns'
 import { useInvalidateInvoices, useInvoiceBatch, useInvoiceList, useInvoicePdf } from '@/hooks/useInvoices'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
 import { INVOICE_PAGE_SIZE, invoicePdfLabel, invoicePdfName, invoiceRef, type Invoice } from '@/lib/invoices'
-
-type Scope = 'all' | 'me'
-
-/** Overlay ouvert : creation ou facture existante ; `seq` remonte le formulaire a chaque ouverture. */
-interface OverlayTarget {
-  invoiceId: string | null
-  seq: number
-}
-
-/** ?open=<id> : facture ouverte d'emblee (redirection depuis « Facturer » d'un devis). */
-function initialTarget(): OverlayTarget | null {
-  const id = new URLSearchParams(window.location.search).get('open')
-  return id ? { invoiceId: id, seq: 1 } : null
-}
+import {
+  changeList,
+  defaultVue,
+  fromFilterValues,
+  newHref,
+  objectHref,
+  removeClientFilter,
+  showBack,
+  toFilterValues,
+  vueParam,
+  type ListParams,
+  type ListRoute,
+  type Vue,
+} from '@/lib/navigation'
+import { useAppNavigation } from '@/lib/navigationContext'
 
 export default function InvoicesPage() {
+  const nav = useAppNavigation()
+  const route = nav.route
+  const mode = { kind: 'screen', onBack: () => void nav.back() } as const
+
+  if (route?.view === 'object') return <InvoiceOverlay key={route.id} invoiceId={route.id} mode={mode} />
+  if (route?.view === 'new') return <InvoiceOverlay key="nouveau" invoiceId={null} mode={mode} />
+  return <InvoiceList route={route?.view === 'list' ? route : { section: 'factures', view: 'list', params: {} }} />
+}
+
+function InvoiceList({ route }: { route: ListRoute }) {
+  const nav = useAppNavigation()
   const role = useActiveOrgRole()
-  const [scope, setScope] = useState<Scope>(role === 'commercial' ? 'me' : 'all')
-  const [archived, setArchived] = useState(false)
-  const [filters, setFilters] = useState<FilterValues>({})
-  const [page, setPage] = useState(1)
+  const { client, vue = defaultVue(role), archives = false, page = 1 } = route.params
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [overlay, setOverlay] = useState<OverlayTarget | null>(initialTarget)
-  const [overlayOpen, setOverlayOpen] = useState(overlay !== null)
   const [importOpen, setImportOpen] = useState(false)
 
-  const query = useMemo(() => ({ page, filters: toInvoiceFilters(filters), archived, assigned: scope }), [page, filters, archived, scope])
-  const list = useInvoiceList(query)
+  const filters = useMemo(() => toFilterValues('factures', route.params), [route.params])
+  const list = useInvoiceList({
+    page,
+    filters: { ...toInvoiceFilters(filters), clientId: client },
+    archived: archives,
+    assigned: vue === 'moi' ? 'me' : 'all',
+  })
   const batch = useInvoiceBatch()
   const downloadPdf = useInvoicePdf()
   const invalidate = useInvalidateInvoices()
 
-  const resetPage = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v)
-    setPage(1)
-  }
-  const open = (invoiceId: string | null) => {
-    setOverlay((prev) => ({ invoiceId, seq: (prev?.seq ?? 0) + 1 }))
-    setOverlayOpen(true)
-  }
+  const change = (patch: Partial<ListParams>) => nav.go(changeList(route, patch).href, { replace: true })
   const runBatch = async (action: () => Promise<unknown>, failure: string) => {
     try {
       await action()
@@ -66,12 +74,13 @@ export default function InvoicesPage() {
   return (
     <Page
       title="Factures"
+      onBack={showBack(route, nav.state) ? () => void nav.back() : undefined}
       actions={
         <>
           <Button variant="secondary" leadingIcon={Upload} onClick={() => setImportOpen(true)}>
             Import IA
           </Button>
-          <Button variant="primary" leadingIcon={Plus} onClick={() => open(null)}>
+          <Button variant="primary" leadingIcon={Plus} onClick={() => nav.go(newHref('factures'))}>
             Nouvelle facture
           </Button>
         </>
@@ -84,7 +93,8 @@ export default function InvoicesPage() {
           rows={list.rows}
           rowKey={(inv: Invoice) => inv.id}
           rowLabel={invoiceRef}
-          onRowClick={(inv) => open(inv.id)}
+          onRowClick={(inv) => nav.go(objectHref('factures', inv.id), { focus: inv.id })}
+          focusKey={nav.state.kpFocus}
           rowActions={(inv) => (
             <IconButton
               label={invoicePdfLabel(inv)}
@@ -97,7 +107,7 @@ export default function InvoicesPage() {
           onRetry={() => void list.refetch()}
           empty={{ title: 'Aucune facture trouvée', description: 'Modifiez les filtres ou créez une nouvelle facture.' }}
           filters={filters}
-          onFiltersChange={resetPage(setFilters)}
+          onFiltersChange={(next) => change(fromFilterValues('factures', next))}
           selection={{
             selected,
             onChange: setSelected,
@@ -108,41 +118,41 @@ export default function InvoicesPage() {
                 onAction: (ids) => void runBatch(() => batch.pdf.mutateAsync(ids), 'Le téléchargement des PDF a échoué.'),
               },
               {
-                label: archived ? 'Désarchiver' : 'Archiver',
-                icon: archived ? ArchiveRestore : Archive,
+                label: archives ? 'Désarchiver' : 'Archiver',
+                icon: archives ? ArchiveRestore : Archive,
                 onAction: (ids) =>
-                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: !archived }), 'L’archivage a échoué.'),
+                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: !archives }), 'L’archivage a échoué.'),
               },
             ],
           }}
-          pagination={{ page, pageSize: INVOICE_PAGE_SIZE, total: list.total, onPageChange: setPage }}
+          pagination={{ page, pageSize: INVOICE_PAGE_SIZE, total: list.total, onPageChange: (p) => change({ page: p }) }}
           toolbar={
             <>
-              <Tabs
+              {client && (
+                <ClientFilterTag clientId={client} onRemove={() => nav.go(removeClientFilter(route).href, { replace: true })} />
+              )}
+              <Tabs<Vue>
                 label="Factures affichées"
                 items={[
-                  { value: 'all', label: 'Toutes' },
-                  { value: 'me', label: 'Mes factures' },
+                  { value: 'tous', label: 'Toutes' },
+                  { value: 'moi', label: 'Mes factures' },
                 ]}
-                value={scope}
-                onValueChange={resetPage(setScope)}
+                value={vue}
+                onValueChange={(v) => change({ vue: vueParam(v, role) })}
               />
               <SwitchInput
                 label="Archivées"
-                checked={archived}
-                onCheckedChange={resetPage((v: boolean) => {
-                  setArchived(v)
+                checked={archives}
+                onCheckedChange={(v: boolean) => {
                   setSelected(new Set())
-                })}
+                  change({ archives: v || undefined })
+                }}
               />
             </>
           }
         />
       </Section>
 
-      {overlay && (
-        <InvoiceOverlay key={overlay.seq} invoiceId={overlay.invoiceId} open={overlayOpen} onOpenChange={setOverlayOpen} />
-      )}
       <ImportOverlay open={importOpen} onOpenChange={setImportOpen} documentType="invoice" onImported={() => void invalidate()} />
     </Page>
   )

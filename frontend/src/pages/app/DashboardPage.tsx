@@ -206,7 +206,11 @@ export default function DashboardPage() {
         />
       )}
       {overlay?.kind === 'invoice' && (
-        <InvoiceOverlay key={overlay.seq} invoiceId={overlay.id} open={overlayOpen} onOpenChange={setOverlayOpen} />
+        <InvoiceOverlay
+          key={overlay.seq}
+          invoiceId={overlay.id}
+          mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'full' }}
+        />
       )}
     </Page>
   )

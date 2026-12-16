@@ -2,15 +2,19 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// En-tete de la facture : client, profil, dates, reglement, references, et
-// document d'execution source quand la facture en a un.
+// En-tete de la facture : client, profil, dates, reglement, references ;
+// liens « Devis d'origine » et « Facture d'origine » (absents si l'origine est
+// illisible) et document d'execution source quand la facture en a un.
 
-import { DateInput, DescriptionList, Field, FieldGrid, NO_VALUE, SelectInput, TextInput } from '@/components/blocks'
+import { AppLink, DateInput, DescriptionList, Field, FieldGrid, NO_VALUE, SelectInput, TextInput } from '@/components/blocks'
 import { ClientField, ProfileField } from '@/components/app/documents'
 import type { BillingProfile } from '@/hooks/useBilling'
 import { usePaymentMethods } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
-import type { InvoiceForm } from '@/lib/invoices'
+import { useInvoice } from '@/hooks/useInvoices'
+import { useQuote } from '@/hooks/useQuotes'
+import { invoiceNumber, type InvoiceForm } from '@/lib/invoices'
+import { objectHref } from '@/lib/navigation'
 
 export interface InvoiceHeaderFieldsProps {
   form: InvoiceForm
@@ -18,11 +22,17 @@ export interface InvoiceHeaderFieldsProps {
   profiles: readonly BillingProfile[]
   /** Libelle du document d'execution source (invoiceSourceLabel) ; ligne absente sans source. */
   sourceLabel?: string | null
+  /** Facture creee depuis un devis : ligne « Devis d'origine ». */
+  quoteId?: string | null
+  /** Avoir : ligne « Facture d'origine ». */
+  creditNoteFor?: string | null
   onPatch: (changes: Partial<InvoiceForm>) => void
   onSelectClient: (clientId: string, client: ClientOption | undefined) => void
   onSelectProfile: (profileId: string) => void
   onIssueDate: (date: string) => void
   onViewClient: (clientId: string) => void
+  /** Ecran : « Voir le client » en lien vers sa fiche. */
+  viewClientHref?: (clientId: string) => string
   onNewClient: () => void
   onEditProfile: (profileId: string) => void
   onNewProfile: () => void
@@ -34,17 +44,22 @@ export function InvoiceHeaderFields({
   readOnly,
   profiles,
   sourceLabel,
+  quoteId = null,
+  creditNoteFor = null,
   onPatch,
   onSelectClient,
   onSelectProfile,
   onIssueDate,
   onViewClient,
+  viewClientHref,
   onNewClient,
   onEditProfile,
   onNewProfile,
   dueError,
 }: InvoiceHeaderFieldsProps) {
   const methods = usePaymentMethods()
+  const quote = useQuote(quoteId)
+  const original = useInvoice(creditNoteFor)
   const methodOptions = [
     { value: NO_VALUE, label: 'Non spécifié' },
     ...(methods.data ?? []).map((m) => ({ value: m.label, label: m.label })),
@@ -54,9 +69,31 @@ export function InvoiceHeaderFields({
   }
   return (
     <div className="flex flex-col gap-4">
-      {sourceLabel && <DescriptionList columns={2} items={[{ label: 'Document d’exécution source', value: sourceLabel }]} />}
+      {(quote.data || original.data || sourceLabel) && (
+        <DescriptionList
+          columns={2}
+          items={[
+            quote.data && {
+              label: 'Devis d’origine',
+              value: <AppLink to={objectHref('devis', quote.data.id)}>{quote.data.number}</AppLink>,
+            },
+            original.data && {
+              label: 'Facture d’origine',
+              value: <AppLink to={objectHref('factures', original.data.id)}>{invoiceNumber(original.data)}</AppLink>,
+            },
+            sourceLabel && { label: 'Document d’exécution source', value: sourceLabel },
+          ]}
+        />
+      )}
       <FieldGrid>
-        <ClientField value={form.clientId} readOnly={readOnly} onSelect={onSelectClient} onView={onViewClient} onCreate={onNewClient} />
+        <ClientField
+          value={form.clientId}
+          readOnly={readOnly}
+          onSelect={onSelectClient}
+          onView={onViewClient}
+          viewHref={viewClientHref}
+          onCreate={onNewClient}
+        />
         <ProfileField
           value={form.billingProfileId}
           profiles={profiles}
