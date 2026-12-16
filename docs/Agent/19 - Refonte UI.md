@@ -58,9 +58,16 @@ Le moins de styles différents possible, d'une page à l'autre et d'un titre à 
   et en sombre.
 - `--muted-foreground` en clair : `#6b6b6b` (un cran plus foncé que le `#737373` standard, voir
   section 8). En sombre : `#a3a3a3`, inchangé.
+- `--color-logo` = `#888888` (classe `text-logo`), déclaré dans le `@theme` d'`index.css` à côté
+  de l'échelle `kerpta` : gris propre au logo, celui de « KER » avant la refonte et du fond des
+  icônes d'application (`BG_COLOR` de `scripts/generate-icons.py`). Même valeur en clair et en
+  sombre (pas de variable `.dark`). Un seul usage : « KER » du bloc `Logo`
+  (`components/app/shell/Logo.tsx`) ; aucun autre composant ne s'en sert. Décision du
+  2026-12-16, section 15.
 - **Cinq tons sémantiques, pas un de plus** : `neutral`, `info`, `success`, `warning`, `danger`
   (plus `brand`). Chaque ton a un fond, un texte, une bordure, en clair et en sombre.
-- Texte : deux couleurs (`foreground`, `muted-foreground`). Pas de paliers d'opacité.
+- Texte : deux couleurs (`foreground`, `muted-foreground`). Pas de paliers d'opacité. Seule
+  exception, le logotype : « KER » en `logo`, « PTA » en `primary`.
 - Typographie : les six rôles @fluid, trois graisses (normal, semibold, bold pour l'affichage
   uniquement). Pas de capitales forcées, pas d'interlettrage. Taille minimale 12 px.
 - Rayons : la paire imbriquée @fluid (conteneur / intérieur). Rien d'autre.
@@ -511,3 +518,74 @@ saisies listées en section 13 ; constats de la vérification à l'écran (total
 affiché pendant une remise hors bornes, survol des cartes `ChoiceList` en sombre, en-tête
 dupliqué de `Section`, `text-pretty` redondant de `SettingRow`, ignorance « side-tab » trop
 large, nom accessible du bouton « Créer ma structure » en chargement, lien Trustpilot).
+
+
+## 15. Décisions du 2026-12-16 (Emmanuel, voie courte)
+
+Deux petites demandes, écrites avant le code. Critères non encore construits ni vérifiés.
+
+### Gris du logo
+
+Demande : « LE logo n'est pas le bon (bons gris) si ? ». Avant la refonte, « KER » était en
+`#888888` (valeur en dur) ; depuis l'étape 7, il suit `muted-foreground` (`#6b6b6b` en clair,
+`#a3a3a3` en sombre). Décision : « KER » retrouve `#888888`, par un jeton de marque `logo`
+(section 2, Tokens), identique en clair et en sombre. « PTA » (`primary`), la police Sarpanch,
+la taille et les icônes d'application ne changent pas.
+
+Contraste de « KER » (calculé, non mesuré à l'écran) : 3,39:1 sur `#fafafa`, 3,54:1 sur
+`#ffffff`, 5,06:1 sur `#171717`, 5,59:1 sur `#0a0a0a` ; au-dessus de 3:1 (texte de grande
+taille), et un logotype est de toute façon hors exigence de contraste (WCAG 1.4.3). Un constat de
+contraste d'`impeccable` ou d'axe-core sur « KER » est un faux positif nommé, comme « PTA ».
+
+- [ ] S1-CA1. Le `@theme` d'`index.css` déclare `--color-logo: #888888;` ; `--color-logo`
+  n'est déclaré ni dans `:root` ni dans `.dark`.
+- [ ] S1-CA2. Dans `Logo.tsx`, « KER » porte `text-logo` et plus `text-muted-foreground` ; le
+  fichier ne contient ni hex, ni `text-[`, ni classe de palette (`gray-*`...).
+- [ ] S1-CA3. « PTA » garde `text-primary` ; `font-sarpanch`, `text-display` et le lien vers `/`
+  sont inchangés.
+- [ ] S1-CA4. À l'écran, en clair puis en sombre, la couleur calculée de « KER » vaut
+  `rgb(136, 136, 136)` à chaque emplacement du logo : barre latérale, barre du haut (mobile ou
+  barre repliée), écrans d'entrée (`EntryFrame`), en-tête et pied de la vitrine.
+- [ ] S1-CA5. Une recherche de `text-logo` dans `frontend/src` ne trouve que `Logo.tsx`.
+- [ ] S1-CA6. Ni `scripts/generate-icons.py`, ni `public/`, ni le `Dockerfile` ne sont modifiés.
+
+### Date de dernière synchronisation (Ma structure)
+
+Besoin : après un clic sur « Actualiser » des informations légales, savoir que les données
+viennent d'être relues à la source et quand. Constat dans le code (2026-12-16) :
+« Actualiser » interroge déjà la source à chaque appel, sans lire le cache de 24 h, et respecte
+les champs manuels ; il pose `last_enriched_at`, rendu par l'API mais jamais affiché. Ce qui
+manque : l'affichage de la date, et les tests qui fixent ce comportement. Comportement serveur :
+spec 00, « Actualisation des informations légales » ; inventaire : `19d`, points 108, 113 et
+113a.
+
+Écran : la description de la section « Informations légales » affiche « Dernière
+synchronisation : le JJ/MM/AAAA à HH:MM » (heure locale du navigateur, comme `DateText`
+`datetime`), ou « Jamais synchronisé » si `last_enriched_at` est vide. Le libellé est une
+fonction pure de `lib/organization.ts`. La date suit la fiche relue après toute actualisation
+réussie, celle du bouton comme l'automatique de l'ouverture (point 108).
+
+- [ ] S2-CA1. (pytest, base jetable) Une organisation de SIREN valide, une ligne `companies` de
+  ce SIREN synchronisée il y a moins de 24 h avec une dénomination A, la source data.gouv simulée
+  qui rend une dénomination B : après `enrich_single_org`, la source a été interrogée avec ce
+  SIREN, `organizations.name` vaut B (pas A), et `last_enriched_at` est postérieur au début du
+  test.
+- [ ] S2-CA2. (pytest, base jetable) Même montage avec `manual_fields` = `["name", "address",
+  "capital"]` et INPI simulé qui rend un autre capital : `name`, `address` et `capital` sont
+  inchangés ; un champ non manuel que la source modifie (par exemple `ape_code`) est mis à jour ;
+  `last_enriched_at` est mis à jour.
+- [ ] S2-CA3. (pytest) La source data.gouv en erreur réseau sur toutes ses tentatives (simulées,
+  sans attente réelle) : `enrich_single_org` échoue, et ni les champs ni `last_enriched_at` de
+  l'organisation ne changent.
+- [ ] S2-CA4. (vitest) Le libellé rend « Dernière synchronisation : le 16/12/2026 à 14:30 » pour
+  `2026-12-16T13:30:00Z` en fuseau `Europe/Paris`, et « Jamais synchronisé » pour `null`,
+  `undefined` et `""` ; le test ne dépend pas du fuseau de la machine (GitHub tourne en UTC).
+- [ ] S2-CA5. (écran) Dans Ma structure, la description de « Informations légales » affiche le
+  libellé ; après un « Actualiser » réussi, la date affichée change sans recharger la page ; après
+  un échec (message d'erreur), elle ne change pas.
+- [ ] S2-CA6. Aucun changement de contrat d'API ni de schéma de base. Si S2-CA1 à S2-CA3 révèlent
+  un écart avec la spec 00, c'est le code qui est corrigé.
+
+Hors périmètre : bouton « Actualiser » d'une organisation sans SIREN (répond « Données à jour »
+alors que rien n'est interrogé ; la date reste « Jamais synchronisé ») ; date propre à l'INPI ;
+fréquence de l'actualisation automatique (inchangée, 24 h).

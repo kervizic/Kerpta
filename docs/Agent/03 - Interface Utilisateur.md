@@ -40,6 +40,7 @@ Thème shadcn standard, **gris neutres** (base `neutral`), orange Kerpta en acce
 - Texte orange sur fond clair : ton `brand` (`brand-fg` `#ad5200`), car `#ff9900` sur blanc ne
   fait que 2.14 de contraste.
 - Deux couleurs de texte seulement : `foreground` et `muted-foreground`. Pas de paliers d'opacité.
+  Seule exception, le logotype (voir Typographie).
 
 ### Tons sémantiques
 
@@ -57,8 +58,9 @@ atténué.
 - **Inter** variable (axes `wght` et `opsz`), auto-hébergée : `public/fonts/InterVariable.woff2`
   et `InterVariable-Italic.woff2` (licence OFL `Inter-LICENSE.txt`), préchargée dans `index.html`.
   Plus de Google Fonts.
-- **Sarpanch** réservée au logo (`font-sarpanch`) : « KER » en `muted-foreground`, « PTA » en
-  `primary`.
+- **Sarpanch** réservée au logo (`font-sarpanch`) : « KER » en `logo` (`#888888`, jeton de
+  marque du `@theme`, identique en clair et en sombre, utilisé par le seul bloc `Logo`), « PTA »
+  en `primary`. Décision du 2026-12-16, spec 19 section 15.
 - Échelle : les six rôles @fluid (`display`, `title`, `subtitle`, `body`, `caption`, `micro`,
   `src/lib/type-scale.ts`), exposés en classes `text-<rôle>`. Trois graisses (normal, semibold,
   bold pour l'affichage). Pas de capitales forcées, pas d'interlettrage.

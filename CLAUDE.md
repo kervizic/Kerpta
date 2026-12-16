@@ -78,7 +78,7 @@ Tu es le chef d'orchestre de l'usine, pas le developpeur. Emmanuel est le propri
 - **Un seul exemplaire** : titre d'ecran `PageTitle` (seul `<h1`), largeur `PAGE_FRAME` / `PAGE_MAX_WIDTH` et anneau de focus `FOCUS_RING` (`blocks/tokens.ts`), option vide `NO_VALUE`, valeur absente `NOT_PROVIDED` (« Non renseigne ») dans les fiches, rien dans les listes ; jamais de tiret cadratin comme valeur vide
 - **Icones : `lucide-react` uniquement**
 - **Theme** : Tailwind v4, pas de `tailwind.config.js`. Tout est dans `src/index.css` :
-  - `@theme` : palette de marque `kerpta-50..950` (#ff9900), polices `font-sans` (Inter variable auto-hebergee) et `font-sarpanch` (logo uniquement)
+  - `@theme` : palette de marque `kerpta-50..950` (#ff9900), gris du logo `logo` (#888888, « KER » du seul bloc `Logo`, identique en clair et en sombre), polices `font-sans` (Inter variable auto-hebergee) et `font-sarpanch` (logo uniquement)
   - variables shadcn gris neutres en clair (`:root`) et sombre (`.dark`) : `background`, `foreground`, `card`, `muted`, `muted-foreground`, `primary` (#ff9900, accent seulement), `border`, `input`, `ring`...
   - tons semantiques `neutral`, `info`, `success`, `warning`, `danger` + `brand`, chacun en `-bg`, `-fg`, `-border` (ex. `bg-success-bg text-success-fg`)
   - dark mode : classe `.dark` sur `<html>` (themeStore), les tokens basculent seuls
