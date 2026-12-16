@@ -29,6 +29,7 @@ from app.services.invoices import (
     compute_document_totals,
 )
 from app.services.numbering import lock_sequence
+from app.services.ownership import NOT_FOUND, assert_owned
 
 # Mapping exec_type -> prefixe de numerotation
 _TYPE_PREFIX = {
@@ -40,37 +41,6 @@ _TYPE_PREFIX = {
 
 
 # ── Isolation entre societes ────────────────────────────────────────────────
-
-# Regle I1 (docs/usine/isolation-situations/spec.md) : table d'une societe -> message d'un identifiant absent
-_NOT_FOUND = {
-    "clients": "Client introuvable",
-    "quotes": "Devis introuvable",
-    "contracts": "Contrat introuvable",
-    "billing_profiles": "Profil introuvable",
-    "products": "Article introuvable",
-    "execution_documents": "Document d'execution introuvable",
-}
-
-
-async def assert_owned(org_id: uuid.UUID, db: AsyncSession, *refs: tuple[str, str | None]) -> None:
-    """HTTPException(404, _NOT_FOUND[table]) au premier identifiant renseigne de `refs` (dans leur ordre) qui
-    n'est pas une ligne de la societe dans `table` : autre societe ou inexistant, meme reponse. Identifiant
-    vide ignore. N'ecrit rien. Une requete par table."""
-    wanted: dict[str, list[str]] = {}
-    for table, ref in refs:
-        if ref:
-            wanted.setdefault(table, []).append(ref)
-    owned: set[tuple[str, str]] = set()
-    for table, ids in wanted.items():
-        result = await db.execute(
-            text(f"SELECT id::text FROM {table} WHERE organization_id = :org_id AND id = ANY(:ids)"),
-            {"org_id": str(org_id), "ids": ids},
-        )
-        owned |= {(table, row[0]) for row in result.fetchall()}
-    for table, ref in refs:
-        if ref and (table, str(uuid.UUID(ref))) not in owned:
-            raise HTTPException(404, _NOT_FOUND[table])
-
 
 def _line_refs(lines: list[ExecutionLineIn]) -> list[tuple[str, str | None]]:
     """("quotes", source_quote_id), ("products", product_id) de chaque ligne, dans l'ordre des lignes."""
@@ -94,7 +64,7 @@ def _doc_client(doc: dict) -> str:
     """Client d'un document lu par get_execution, obligatoire pour une creation derivee ou une facture :
     HTTPException(404, "Client introuvable") s'il est absent ou d'une autre societe (D3)."""
     if not doc["client_id"]:
-        raise HTTPException(404, _NOT_FOUND["clients"])
+        raise HTTPException(404, NOT_FOUND["clients"])
     return doc["client_id"]
 
 

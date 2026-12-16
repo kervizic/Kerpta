@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.contracts import ContractCreate, ContractUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
-from app.services.executions import assert_owned
 from app.services.numbering import generate_number
+from app.services.ownership import assert_owned
 
 
 async def list_contracts(

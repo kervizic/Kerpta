@@ -14,9 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.quotes import QuoteCreate, QuoteLineIn, QuoteUpdate
 from app.services.display_status import QUOTE_DISPLAY_STATUS
-from app.services.executions import assert_owned
 from app.services.invoices import check_global_discount, compute_document_totals, updated_document_totals
 from app.services.numbering import generate_number
+from app.services.ownership import assert_owned
 
 
 def _calc_line(line: QuoteLineIn) -> dict:
