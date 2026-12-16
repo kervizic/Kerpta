@@ -85,7 +85,7 @@ Chaque organisation active uniquement les types dont elle a besoin via la config
 | **Champs quantite** (order, delivery, work_report) | | |
 | quantity | NUMERIC(15,4) DEFAULT 0 | Quantite commandee / livree / mesuree |
 | **Champs avancement** (progress) | | |
-| total_contract | NUMERIC(15,2) DEFAULT 0 | Montant total du marche pour cette ligne |
+| total_contract | NUMERIC(15,2) DEFAULT 0 | Montant total du marche pour cette ligne. Ligne creee depuis une ligne de devis (`from-quote`, `from-contract`, `accept_quote`) : `quote_lines.total_ht` tel qu'enregistre, remise de ligne du devis deduite (section « Remise de ligne d'une ligne du marche ») |
 | previous_pct | NUMERIC(5,2) DEFAULT 0 | Plus grand % cumule de cette ligne du marche dans les situations precedentes (calcule par le serveur, regle 4) |
 | current_pct | NUMERIC(5,2) DEFAULT 0 | % cumule a cette situation |
 | cumulative_amount | NUMERIC(15,2) DEFAULT 0 | arrondi(total_contract x current_pct / 100) |
@@ -329,9 +329,59 @@ decisions : `docs/usine/remise-situations/spec.md` (montant) et `docs/usine/remi
   `test_facturx_vat_rounding.py`, deux tests de `test_global_discount_executions.py` ; vitest `money.test.ts`,
   `validation.test.ts`, `executions.test.ts`, `documentLines.test.ts` ; valeurs partagees
   `frontend/src/lib/progressDiscount.cases.json`.
-- **Limites** (tableau) : la remise de ligne du marche n'est pas comptee dans `total_contract` ; `create_from_execution`
-  vers une situation recopie une ligne Remise comme ligne ordinaire ; les situations enregistrees avant ce code
-  n'ont pas de ligne Remise (aucune sur le serveur de test au 2026-12-14).
+- **Limites** (tableau) : `create_from_execution` vers une situation recopie une ligne Remise comme ligne
+  ordinaire ; les situations enregistrees avant ce code n'ont pas de ligne Remise (aucune sur le serveur de test
+  au 2026-12-14).
+
+---
+
+## Remise de ligne d'une ligne du marche
+
+Une remise de ligne accordee sur une ligne d'un devis du marche (BPU, avenant accepte, devis source) est
+facturee par les situations au prix remise, une seule fois. Specification detaillee, exemples chiffres et
+decisions : `docs/usine/remise-ligne-situations/spec.md`. Code : `services/executions.py` (`create_from_quote`,
+`create_from_contract`, `_prefill_pct`, `_refuse_market_line_discount`).
+
+- **Montant du marche** : `total_contract` d'une ligne de situation creee depuis une ligne de devis
+  (`from-quote`, `from-contract`, `accept_quote`) = `quote_lines.total_ht` tel que le devis l'a enregistre et
+  l'imprime : arrondi(quantite x prix x (1 - remise de ligne / 100)), ROUND_HALF_UP, calcule une fois sur le devis,
+  jamais recalcule sur la situation. Sans remise de ligne : quantite x prix arrondi, comme avant.
+- **Une seule representation** : la remise de ligne n'existe que dans ce montant. La ligne de situation porte
+  `discount_percent` = 0, sa ligne de facture aussi (quantite 1, prix unitaire = a facturer remise). Le cumul
+  (regle 4) s'applique tel quel : a 100 %, la somme facturee de la ligne vaut son HT sur le devis, au centime.
+  Avec une remise globale du devis, les lignes Remise (section precedente) sont calculees sur les bases du devis
+  apres remises de ligne ; leur pourcentage par defaut, pondere par `total_contract`, suit donc les montants
+  remises. Somme des factures d'un marche termine = HT du devis ; la TVA peut differer d'un centime par taux
+  (TVA arrondie par ligne, regle 9).
+- **Refus** 422, rien n'est ecrit ni numerote : une ligne du marche (hors ligne Remise, `source_line_id` d'une
+  ligne d'un devis du marche de la situation, compare en minuscules) envoyee avec une remise de ligne non nulle,
+  a la creation (`POST /executions`, duplication) ou a l'envoi des lignes d'un brouillon (`PATCH`) : « Ligne n : la
+  remise de cette ligne du marché est déjà comprise dans son montant ; elle ne peut pas porter de remise de
+  ligne. » (`MARKET_LINE_DISCOUNT`, n = rang envoye). Ce refus passe avant les autres refus de ligne d'une
+  situation. Inatteignable depuis l'ecran (`buildExecutionPayload` envoie toujours `discount_percent: 0`). Une
+  ligne sans `source_line_id`, ou dont le `source_line_id` n'est pas une ligne du marche (situation autonome,
+  ligne ajoutee a la main, ligne d'un devis d'une autre organisation), garde sa remise de ligne (regle 9).
+- **Pre-remplissage d'une ligne deja facturee au-dela de son cumul** (`_prefill_pct`, `from-contract` et
+  `from-quote`, donc `accept_quote`) : pour une ligne du marche de montant M > 0, de % precedent p et de deja
+  facture F : si arrondi(M x p / 100) >= F, la ligne part a p ; sinon, si M >= F, elle part au plus petit
+  pourcentage au centieme dont le cumule arrondi (ROUND_HALF_UP) est >= F (a facturer pre-rempli positif ou nul,
+  0,00 dans les exemples) ; sinon (F > M) elle part a p et le refus « montant cumulé inférieur au déjà facturé » de
+  la regle 4 s'applique. Ne concerne en pratique que les chantiers factures avant cette regle (montant du marche
+  baisse) ; un chantier ordinaire part toujours a p. `previous_pct`, `previously_invoiced`, le cumul et les refus
+  sont inchanges ; `POST /executions`, `PATCH`, duplication et lignes Remise ne passent pas par cette regle.
+- **Donnees enregistrees avant cette regle** (commit `ea06d33`, non deploye au 2026-12-16) : situations validees
+  ou facturees, factures, brouillons et contrats gardent leurs montants (regle 1) ; les situations suivantes
+  rattrapent l'ecart ; un chantier deja facture au-dela du montant remise d'une ligne ne peut plus avoir de
+  situation (refus de la regle 4) ; un chantier a remise de ligne et remise globale facture avant la regle voit la
+  creation de la situation suivante refusee par le refus « la remise déduite dans cette situation dépasse les
+  travaux facturés » (limite connue, tableau). Comptage en lecture seule avant deploiement : spec du sujet,
+  « Donnees existantes ».
+- **Factur-X** : inchange ; ligne du marche remisee : BT-129 = 1, BT-146 = BT-131 = a facturer remise, ni BT-147, ni
+  BT-148, ni BG-27 ; la remise de ligne n'apparait pas comme montant separe sur la facture de situation (question 1
+  du sujet, en attente d'Emmanuel).
+- **Tests** : `backend/tests/test_progress_line_discount.py`, `test_progress_line_discount_facturx.py`,
+  `test_progress_line_discount_prefill.py`, module d'aide `progress_line_discount_support.py` ; vitest
+  `progressLineDiscount.test.ts` ; valeurs partagees `frontend/src/lib/progressLineDiscount.cases.json`.
 
 ---
 
@@ -384,8 +434,8 @@ Quand on cree un document d'execution depuis un autre document, les lignes sont 
 | Devis accepte → BL | Lignes du devis | Copie directe |
 | Commande → BL | Lignes de la commande | Quantites restantes = cmd.qty - sum(BL precedents.qty) |
 | Contrat → Attachement | Lignes du BPU + avenants | Quantites a 0 (a saisir), avec cumul deja releve |
-| Contrat → Situation | Lignes du BPU + avenants acceptes | % cumule pre-rempli = % precedent de chaque ligne (regle 4) ; une ligne ajoutee par avenant part de 0 ; lignes Remise des devis du marche a remise en montant, au % par defaut |
-| Devis → Situation | Lignes du devis | Idem, engagement = contrat du devis s'il en a un, sinon le devis ; lignes Remise du marche (devis source compris) |
+| Contrat → Situation | Lignes du BPU + avenants acceptes | Montant du marche = HT de la ligne de devis, remise de ligne deduite ; % cumule pre-rempli = % precedent de chaque ligne (regle 4), sauf une ligne dont le cumul a ce % est inferieur au deja facture et que 100 % couvre : plus petit % au centieme qui couvre le deja facture (section « Remise de ligne d'une ligne du marche ») ; une ligne ajoutee par avenant part de 0 ; lignes Remise des devis du marche a remise en montant ou en pourcentage, au % par defaut |
+| Devis → Situation | Lignes du devis | Idem (montant du marche, % pre-rempli), engagement = contrat du devis s'il en a un, sinon le devis ; lignes Remise du marche (devis source compris) |
 | Attachements → Situation | Quantites cumulees des attachements | Auto-calcul des % depuis quantites / total marche |
 
 Le lien horizontal (execution_links) est cree automatiquement lors du pre-remplissage.
@@ -468,7 +518,7 @@ Regles I1 a I3 (spec 05, « Ce qu'un membre peut atteindre d'une autre organisat
    - **Situations precedentes** : situations de la meme organisation et du meme engagement, autres qu'elle, `validated` ou `invoiced` ; pour une situation validee, seulement celles validees avant elle (`validated_at` anterieur ; une situation sans `validated_at` n'en fait pas partie). Si la situation validee ou facturee n'a elle-meme pas de `validated_at` (impossible par l'API, possible pour une ligne inseree a la main), toutes les autres situations validees ou facturees de l'engagement comptent, comme pour un brouillon. Les brouillons ne comptent jamais ; un brouillon supprime n'existe plus ; il n'existe pas de situation annulee.
    - Par ligne du marche (`source_line_id`) : `previous_pct` = plus grand `current_pct` des situations precedentes ; `previously_invoiced` = somme de leurs `line_invoice_amount` ; `cumulative_amount` = arrondi(`total_contract` x `current_pct` / 100), ROUND_HALF_UP ; `line_invoice_amount` = `cumulative_amount` - `previously_invoiced`, sans nouvel arrondi. Ligne sans `source_line_id` : precedents a 0.
    - Consequence : sur une suite de situations, les montants factures d'une ligne s'additionnent exactement en cumul de la derniere (ex. ligne de 1 234,57 a 50 % puis 100 % : 617,29 puis 617,28). L'egalite au centime porte sur le HT ; chaque facture garde sa TVA arrondie par ligne (regle 9).
-   - Refus 422, rien n'est ecrit ni numerote (`n` = rang de la ligne dans la liste envoyee + 1) : « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » (tous types de documents) ; « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » ; « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » (montant du marche baisse sous le deja facture) ; « Ligne n : cette ligne du marché figure déjà dans la situation. » (meme `source_line_id` deux fois, situation a engagement). Pourcentage negatif : 422 de validation Pydantic. Refus propres aux lignes Remise : section « Remise en montant du marche dans les situations ».
+   - Refus 422, rien n'est ecrit ni numerote (`n` = rang de la ligne dans la liste envoyee + 1) : « Ligne n : le pourcentage cumulé ne peut pas dépasser 100 %. » (tous types de documents) ; « Ligne n : le pourcentage cumulé (x %) ne peut pas être inférieur à celui des situations précédentes (y %). » ; « Ligne n : le montant cumulé (x €) est inférieur au déjà facturé (y €). » (montant du marche baisse sous le deja facture) ; « Ligne n : cette ligne du marché figure déjà dans la situation. » (meme `source_line_id` deux fois, situation a engagement). Pourcentage negatif : 422 de validation Pydantic. Refus propres aux lignes Remise : section « Remise du marche dans les situations ». Remise de ligne non nulle sur une ligne du marche : « Ligne n : la remise de cette ligne du marché est déjà comprise dans son montant ; elle ne peut pas porter de remise de ligne. », avant les refus ci-dessus (section « Remise de ligne d'une ligne du marche »).
    - Refus 409 : valider un brouillon dont le precedent enregistre n'est plus celui des situations validees (« Une situation précédente a été validée depuis le dernier enregistrement de celle-ci : enregistrez de nouveau ses lignes avant de la valider. ») ; facturer une situation au precedent faux (section « Facturation »).
    - Les valeurs `previous_pct` et `previously_invoiced` envoyees par un client sont ignorees. Dupliquer une situation qui n'est plus la derniere de son engagement donne une copie sous le precedent : 422.
    - Ecran : « % precedent » en lecture seule (valeur du serveur) ; sous « % cumule », « Ne peut pas dépasser 100 % » ou « Ne peut pas être inférieur au % précédent (y %) » (une valeur negative recoit ce second message, avec 0 %) ; « Enregistrer » et « Valider » desactives tant qu'un message est affiche (`progressLineErrors` de `frontend/src/lib/validation.ts`, bloc `ProgressLineEditor`).
@@ -485,7 +535,7 @@ Regles I1 a I3 (spec 05, « Ce qu'un membre peut atteindre d'une autre organisat
 
 9. **Les totaux enregistres d'une situation sont ceux de la facture qui en sortira.** A chaque creation (`POST /executions`, `from-quote`, `from-execution`, `from-contract`, `duplicate`) et a chaque modification des lignes d'un brouillon (`PATCH`), chaque ligne `progress` est chiffree comme sa future ligne de facture, en `Decimal`, ROUND_HALF_UP a 2 decimales (`_calc_progress_line`, `_progress_invoice_amounts` de `services/executions.py`, meme formule que `_calc_invoice_line` de `services/invoices.py`) :
    - `cumulative_amount`, `previously_invoiced` et `line_invoice_amount` : regle 4 ;
-   - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ;
+   - `total_ht` = arrondi(`line_invoice_amount` x (1 - `discount_percent` / 100)) ; une ligne du marche venue d'un devis porte `discount_percent` = 0 (toute autre valeur est refusee, regle 4), sa remise de ligne etant deja dans `total_contract` (section « Remise de ligne d'une ligne du marche ») : la formule sert aux lignes sans ligne de devis du marche ;
    - `total_vat` = arrondi(`total_ht` x `vat_rate` / 100), TVA arrondie par ligne ;
    - document sans remise globale : `subtotal_ht` et `total_vat` = sommes des lignes, sans nouvel arrondi ; `total_ttc` = `subtotal_ht` + `total_vat` ; ventilation par taux = sommes des `total_ht` et `total_vat` des lignes de chaque taux ;
    - document avec une remise globale en pourcentage (seule acceptee sur une situation) : regle commune de la spec 01 appliquee a ces montants de ligne (section « Remise globale d'un document d'execution »).

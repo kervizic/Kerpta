@@ -163,6 +163,16 @@ facturées à quantité -1 ; `InvoiceLineIn.quantity` accepte toute quantité no
 `progressLineErrors`, bloc `ProgressLineEditor`. Règle : spec 18 « Remise en montant du marché dans les
 situations ».
 
+Remises de ligne dans les situations (sujet `remise-ligne-situations`, `beta` `1201613` à `857fa1c`,
+relu, contrôles verts, aucune migration, **non déployé** au 2026-12-16) : le montant du marché
+(`total_contract`) d'une ligne de situation créée depuis une ligne de devis est le HT enregistré de
+cette ligne, remise de ligne déduite ; la ligne de situation et sa ligne de facture portent une
+remise de ligne 0, refusée en 422 si elle est envoyée non nulle sur une ligne du marché ; au
+pré-remplissage (`from-contract`, `from-quote`), une ligne déjà facturée au-delà de son cumul au
+% précédent part au plus petit pourcentage qui couvre le déjà facturé (`_prefill_pct`). Code :
+`services/executions.py` seul ; écran, PDF et Factur-X inchangés. Règle : spec 18 « Remise de ligne
+d'une ligne du marché ».
+
 Tâches Celery (`app/tasks/`) : `extract_document_task` (extraction d'un import par le modèle VL),
 `generate_recurring_invoices` (voir bugs connus).
 

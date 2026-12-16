@@ -1,5 +1,5 @@
 # Remises de ligne dans les situations d'avancement
-Statut : prête
+Statut : livrée (sur `beta` à `857fa1c`, relue, contrôles verts, **non déployée** ; lecture seule de « Données existantes » à lancer avant tout déploiement, sur autorisation d'Emmanuel)
 
 Demande d'Emmanuel du 2026-12-16 (« SUJET 1 », montant faux, prioritaire), transmise mot pour mot par l'orchestrateur, voie complète, zones critiques « Montants et TVA » et « Facture électronique ». Répond au relevé R4 du tableau (= RS3 de `remise-situations`, question 1 et D8 de `remise-pourcentage-situations`). Avancé sans validation préalable de la spec, à la demande d'Emmanuel : les détails qu'il ne tranche pas sont dans « Décisions prises pour vous ». Prolonge `docs/usine/cumul-situations/spec.md` (règle du cumul), `docs/usine/remise-situations/spec.md` et `docs/usine/remise-pourcentage-situations/spec.md` (lignes Remise), dont tout ce qui n'est pas écrit ici reste vrai.
 
@@ -170,41 +170,41 @@ Lignes du marché : celles de V4.
 Tests backend sur la base jetable (fixtures `main_client` et `db`), montants envoyés en chaînes, relus en `Decimal`. Valeurs attendues de V1 à V6 et C1, C6 écrites une seule fois dans un **nouveau** fichier `frontend/src/lib/*.cases.json` lu par pytest et par vitest (`.claude/rules/testing.md`) ; `progressDiscount.cases.json` et `progressPercentDiscount.cases.json` ne sont pas modifiés (preuves figées des sujets précédents).
 
 ### CA1. Preuve du défaut (rouge avant, vert après, sans modification)
-- [ ] **CA1.1** Un commit qui ne contient que des tests est poussé sur `beta` avant toute correction ; son exécution `Verification` est rouge **sur des assertions** qui montrent l'état d'aujourd'hui, au moins : (a) V1 S1 : HT 2 700,00 au lieu de 1 800,00 ; (b) somme des trois factures de V1 : 9 000,00 au lieu de 6 000,00 ; (c) V2 : 8 700,00 au lieu de 5 700,00 ; (d) V4, V5, V6 ; (e) C3 : 201 au lieu de 422.
-- [ ] **CA1.2** Après correction, l'exécution du SHA final est verte et les fichiers du commit rouge sont identiques entre les deux SHA (`git diff <SHA rouge> <SHA final>` restreint à ces fichiers vide). La note de livraison donne les deux numéros d'exécution, le nombre d'échecs par job et la liste des tests rouges. Peuvent être verts avant : C8, C9, les tests vitest (l'écran ne change pas), CA6.
-- [ ] **CA1.3** Aucun test existant n'est retiré ni affaibli. Lecture faite par l'analyste : aucun test des sujets précédents n'affirme un montant de ligne du marché sans sa remise de ligne (voir « Tests des sujets précédents ») ; si le développeur en trouve un, il est réécrit **dans le commit rouge**, signalé comme dérogation dans la note de livraison et au compte rendu d'Emmanuel.
+- [x] **CA1.1** Un commit qui ne contient que des tests est poussé sur `beta` avant toute correction ; son exécution `Verification` est rouge **sur des assertions** qui montrent l'état d'aujourd'hui, au moins : (a) V1 S1 : HT 2 700,00 au lieu de 1 800,00 ; (b) somme des trois factures de V1 : 9 000,00 au lieu de 6 000,00 ; (c) V2 : 8 700,00 au lieu de 5 700,00 ; (d) V4, V5, V6 ; (e) C3 : 201 au lieu de 422.
+- [x] **CA1.2** Après correction, l'exécution du SHA final est verte et les fichiers du commit rouge sont identiques entre les deux SHA (`git diff <SHA rouge> <SHA final>` restreint à ces fichiers vide). La note de livraison donne les deux numéros d'exécution, le nombre d'échecs par job et la liste des tests rouges. Peuvent être verts avant : C8, C9, les tests vitest (l'écran ne change pas), CA6.
+- [x] **CA1.3** Aucun test existant n'est retiré ni affaibli. Lecture faite par l'analyste : aucun test des sujets précédents n'affirme un montant de ligne du marché sans sa remise de ligne (voir « Tests des sujets précédents ») ; si le développeur en trouve un, il est réécrit **dans le commit rouge**, signalé comme dérogation dans la note de livraison et au compte rendu d'Emmanuel.
 
 ### CA2. Exemples d'Emmanuel
-- [ ] **CA2.1** V1 à V6 par le parcours de l'écran (`from-contract`, `PATCH` des lignes du marché sans la Remise, validation, facture `global`, facture validée) : montants du marché enregistrés, lignes (à facturer, TVA), totaux et ventilation par taux de chaque situation et de chaque facture, et somme des trois factures, exactement ceux des tableaux, au centime. La somme des HT des trois factures égale le HT du devis dans les six variantes.
-- [ ] **CA2.2** V2 et V5 par `from-quote` (devis sans contrat) : mêmes montants que CA2.1.
-- [ ] **CA2.3** `contracts.total_invoiced` vaut 1 710,00, 3 990,00, 5 700,00 après chaque facturation de V2 ; 5 700,00 = `total_budget`.
-- [ ] **CA2.4** Sur chaque ligne de situation venue du devis : `discount_percent` = 0 ; sur chaque ligne de facture issue : remise de ligne 0, quantité 1 (lignes Remise : quantité -1, inchangé).
+- [x] **CA2.1** V1 à V6 par le parcours de l'écran (`from-contract`, `PATCH` des lignes du marché sans la Remise, validation, facture `global`, facture validée) : montants du marché enregistrés, lignes (à facturer, TVA), totaux et ventilation par taux de chaque situation et de chaque facture, et somme des trois factures, exactement ceux des tableaux, au centime. La somme des HT des trois factures égale le HT du devis dans les six variantes.
+- [x] **CA2.2** V2 et V5 par `from-quote` (devis sans contrat) : mêmes montants que CA2.1.
+- [x] **CA2.3** `contracts.total_invoiced` vaut 1 710,00, 3 990,00, 5 700,00 après chaque facturation de V2 ; 5 700,00 = `total_budget`.
+- [x] **CA2.4** Sur chaque ligne de situation venue du devis : `discount_percent` = 0 ; sur chaque ligne de facture issue : remise de ligne 0, quantité 1 (lignes Remise : quantité -1, inchangé).
 
 ### CA3. Cas limites
-- [ ] **CA3.1** C1 à C11 donnent exactement l'attendu de E ; pour un refus : code 422, message exact, aucun document, aucune ligne ni aucun total modifié, aucun numéro consommé. C1 à C9 sont prouvés par les tests du commit rouge (inchangés, CA1.2) ; l'état à la création de S2 de C4 (pourcentages pré-remplis, à facturer 0,00, HT 0,00), C10 et C11 (règle L6, ajoutée le 2026-12-16 après T1) le sont par des tests **nouveaux**, dans un fichier nouveau, hors des fichiers du commit rouge.
-- [ ] **CA3.2** `accept_quote(..., exec_type="progress")` sur le devis de V2 (service) : situation dont les montants du marché sont 3 000,00 et 3 000,00, avec sa ligne Remise -300,00.
-- [ ] **CA3.3** Isolation : aucune requête nouvelle sans filtre de société ; une ligne de devis d'une autre organisation ne donne jamais de montant du marché (même vérification que CA3.6 de `remise-situations`, sur un devis à remise de ligne).
+- [x] **CA3.1** C1 à C11 donnent exactement l'attendu de E ; pour un refus : code 422, message exact, aucun document, aucune ligne ni aucun total modifié, aucun numéro consommé. C1 à C9 sont prouvés par les tests du commit rouge (inchangés, CA1.2) ; l'état à la création de S2 de C4 (pourcentages pré-remplis, à facturer 0,00, HT 0,00), C10 et C11 (règle L6, ajoutée le 2026-12-16 après T1) le sont par des tests **nouveaux**, dans un fichier nouveau, hors des fichiers du commit rouge.
+- [x] **CA3.2** `accept_quote(..., exec_type="progress")` sur le devis de V2 (service) : situation dont les montants du marché sont 3 000,00 et 3 000,00, avec sa ligne Remise -300,00.
+- [x] **CA3.3** Isolation : aucune requête nouvelle sans filtre de société ; une ligne de devis d'une autre organisation ne donne jamais de montant du marché (même vérification que CA3.6 de `remise-situations`, sur un devis à remise de ligne).
 
 ### CA4. Écran
-- [ ] **CA4.1** Vitest sur le fichier de cas partagé : `calcProgressLine` et `calcProgressTotals` appliqués aux lignes de V1 à V6 et C1 telles que le serveur les renvoie donnent les mêmes à facturer, totaux et ventilation par taux que le backend ; `progressDiscountDefault` donne 50,00 pour C6, comme le backend.
-- [ ] **CA4.2** Contrôle `frontend` vert (`tsc`, vitest, build). Aucun composant ni fonction d'écran modifié, sauf besoin démontré par l'architecte.
+- [x] **CA4.1** Vitest sur le fichier de cas partagé : `calcProgressLine` et `calcProgressTotals` appliqués aux lignes de V1 à V6 et C1 telles que le serveur les renvoie donnent les mêmes à facturer, totaux et ventilation par taux que le backend ; `progressDiscountDefault` donne 50,00 pour C6, comme le backend.
+- [x] **CA4.2** Contrôle `frontend` vert (`tsc`, vitest, build). Aucun composant ni fonction d'écran modifié, sauf besoin démontré par l'architecte.
 
 ### CA5. PDF et Factur-X
-- [ ] **CA5.1** Les factures validées de V1 à V6 : XML extrait du PDF réel rendu par la route HTTP, valides au validateur (`assert_valid`). Si le validateur en refuse une : arrêt avant de continuer, retour à l'analyste et à Emmanuel ; aucun montant n'est changé sans sa décision.
-- [ ] **CA5.2** Dans ces XML, recalculé depuis le XML : pour une ligne du marché remisée, BT-129 = 1, BT-146 = BT-131 = à facturer remisé, aucun BT-147, BT-148 ni BG-27 ; BT-106 = somme des BT-131 = HT de la facture en base ; par taux, BT-116 = somme des BT-131 du taux et BT-117 = TVA du taux en base ; BT-110 = `total_vat`, BT-112 = `total_ttc`.
-- [ ] **CA5.3** S2 de V6 : écran (vitest, CA4.1), base, HTML du PDF (gabarit réel par la route) et Factur-X donnent le même HT (2 560,02), la même TVA par taux (222,61 / 111,30 / 18,37) et le même TTC (2 912,30), au centime.
+- [x] **CA5.1** Les factures validées de V1 à V6 : XML extrait du PDF réel rendu par la route HTTP, valides au validateur (`assert_valid`). Si le validateur en refuse une : arrêt avant de continuer, retour à l'analyste et à Emmanuel ; aucun montant n'est changé sans sa décision.
+- [x] **CA5.2** Dans ces XML, recalculé depuis le XML : pour une ligne du marché remisée, BT-129 = 1, BT-146 = BT-131 = à facturer remisé, aucun BT-147, BT-148 ni BG-27 ; BT-106 = somme des BT-131 = HT de la facture en base ; par taux, BT-116 = somme des BT-131 du taux et BT-117 = TVA du taux en base ; BT-110 = `total_vat`, BT-112 = `total_ttc`.
+- [x] **CA5.3** S2 de V6 : écran (vitest, CA4.1), base, HTML du PDF (gabarit réel par la route) et Factur-X donnent le même HT (2 560,02), la même TVA par taux (222,61 / 111,30 / 18,37) et le même TTC (2 912,30), au centime.
 
 ### CA6. Documents figés, données existantes
-- [ ] **CA6.1** S1 de V6 validée et facturée, sa facture validée : après la création, la modification et la facturation de S2 et S3, leurs lignes, totaux, statut et numéro sont identiques à ceux relus juste après leur validation.
-- [ ] **CA6.2** C4 et C8 : la situation insérée avec les montants d'aujourd'hui (validée et facturée, ou brouillon) et sa facture validée ne sont ni recalculées ni modifiées, par aucune lecture, aucun PDF, aucune création de situation suivante, aucune tentative refusée.
-- [ ] **CA6.3** Aucune donnée existante corrigée (aucune situation, facture, devis ni contrat modifié par un script ou une migration), **aucune migration**. Si l'architecte estime une modification de structure nécessaire : arrêt et question à Emmanuel (seule admise après son accord : migration qui ajoute des colonnes facultatives, réversible, testée, non appliquée au serveur).
+- [x] **CA6.1** S1 de V6 validée et facturée, sa facture validée : après la création, la modification et la facturation de S2 et S3, leurs lignes, totaux, statut et numéro sont identiques à ceux relus juste après leur validation.
+- [x] **CA6.2** C4 et C8 : la situation insérée avec les montants d'aujourd'hui (validée et facturée, ou brouillon) et sa facture validée ne sont ni recalculées ni modifiées, par aucune lecture, aucun PDF, aucune création de situation suivante, aucune tentative refusée.
+- [x] **CA6.3** Aucune donnée existante corrigée (aucune situation, facture, devis ni contrat modifié par un script ou une migration), **aucune migration**. Si l'architecte estime une modification de structure nécessaire : arrêt et question à Emmanuel (seule admise après son accord : migration qui ajoute des colonnes facultatives, réversible, testée, non appliquée au serveur).
 
 ### CA7. Non-régression
-- [ ] **CA7.1** `test_progress_discount.py`, `test_progress_discount_facturx.py`, `test_progress_percent_discount.py`, `test_progress_vat.py`, `test_progress_cumulative.py`, `test_global_discount_*.py`, `test_facturx_*.py`, `test_executions.py` inchangés et verts (seule exception admise : le commentaire de la ligne 180 de `test_progress_percent_discount.py`, devenu faux, peut être corrigé sans toucher à une assertion).
+- [x] **CA7.1** `test_progress_discount.py`, `test_progress_discount_facturx.py`, `test_progress_percent_discount.py`, `test_progress_vat.py`, `test_progress_cumulative.py`, `test_global_discount_*.py`, `test_facturx_*.py`, `test_executions.py` inchangés et verts (seule exception admise : le commentaire de la ligne 180 de `test_progress_percent_discount.py`, devenu faux, peut être corrigé sans toucher à une assertion).
 
 ### CA8. Fin
-- [ ] **CA8.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta` ; `usine.py verif` réussie. Rien n'est déployé (aucun accès au serveur).
-- [ ] **CA8.2** Specs de référence à jour à la clôture (liste plus bas), tableau, fiche section 6.
+- [x] **CA8.1** `python3 scripts/ci_status.py` réussit sur le commit final de `beta` ; `usine.py verif` réussie. Rien n'est déployé (aucun accès au serveur).
+- [x] **CA8.2** Specs de référence à jour à la clôture (liste plus bas), tableau, fiche section 6.
 
 ## Tests des sujets précédents (point c de la demande)
 
@@ -342,6 +342,32 @@ Aucune.
 - **RL2. `unit_price` d'une ligne de situation** : prix unitaire brut du devis recopié par `from-quote` et `from-contract`, inutilisé, remis à 0 par l'écran ; donnée incohérente sans effet sur les montants.
 - **RL3. Chantier commencé avant la correction, à remise de ligne et remise globale** (C11) : création de la situation suivante refusée par le refus existant de la ligne Remise, le défaut de la Remise suivant les pourcentages relevés par L6. Cas attendu inexistant (requête 1 avant déploiement). Piste si un cas apparaît : calculer le défaut de la Remise d'une situation pré-remplie sur les pourcentages précédents des lignes.
 
+## Livraison (clôture du 2026-12-16)
+
+**Commits** (base `27f2a50`, branche `beta`) : `1201613` et `5196814` (T0, tests seuls ; SHA rouge de référence `5196814`, exécution 49728088714, 27 échecs), `ea06d33` (T1, règle L1), `dc4bac2` (spec et plan, règle L6), `6d437d0` (T1b, règle L6), `857fa1c` (T2, règle L2). Exécution du SHA final 49735036951, verte : backend 843 passés, 14 désactivés (inchangés), 0 échec ; vitest 429 tests ; `usine.py verif` réussie. **Non déployé** ; aucune migration ; aucune donnée modifiée.
+
+**Code livré** : `backend/app/services/executions.py` seul (lu à `857fa1c`) : `create_from_quote` et `create_from_contract` (branche `progress`) posent `total_contract` = `quote_lines.total_ht` (L1) et le pourcentage pré-rempli par `_prefill_pct` (L6) ; `_refuse_market_line_discount` et le message `MARKET_LINE_DISCOUNT`, appelés en tête de `_progress_line_dicts` (L2) ; condition `_IN_MARKET` partagée avec `_market_discounts` (SQL équivalent). `pdf.py`, `quotes.py`, `invoices.py`, schémas et écran inchangés.
+
+**Tests livrés** : `backend/tests/test_progress_line_discount.py`, `test_progress_line_discount_facturx.py`, module d'aide non collecté `progress_line_discount_support.py`, valeurs partagées `frontend/src/lib/progressLineDiscount.cases.json`, vitest `progressLineDiscount.test.ts` (T0, preuve figée, identiques entre `5196814` et `857fa1c` d'après l'orchestrateur) ; `test_progress_line_discount_prefill.py` (T1b : fonction `_prefill_pct` sur huit cas, S2 de C4 à la création, C10 par `from-quote`, C11) ; commentaire de la ligne 180 de `test_progress_percent_discount.py` corrigé, aucune assertion touchée.
+
+**Écarts entre prévu et livré**
+- **Ajouté en cours de route : règle L6 et tâche T1b** (mode 2 du 2026-12-16, D9). Prévu au départ : L1 et L2 seulement ; C4 était inatteignable par `from-contract` après T1 (refus existant au pré-remplissage). Livré : une fonction pure `_prefill_pct`, un fichier de tests nouveau hors des fichiers de T0. Les attendus de C4 et C5 écrits à T0 n'ont pas changé.
+- **T0 en deux commits** (`1201613`, puis `5196814` pour la TVA par taux de CA5.2) : le SHA rouge de référence est le second, conformément au plan.
+- **Dérogations de barrière** (zone critique sans test dans le même commit) : `ea06d33` (T1) et `857fa1c` (T2), motivées par le SHA rouge `5196814`, comme prévu par le plan. T1b porte ses tests, sans dérogation.
+- **Aucun test des sujets précédents réécrit** (CA1.3, D8) : seul le commentaire autorisé par CA7.1.
+- **Ordre des refus** : le refus L2 passe avant tous les autres refus de ligne d'une situation (décision réversible de l'architecte, plan) ; la spec ne fixait pas cet ordre.
+- **Comparaison des identifiants** : le refus L2 compare `source_line_id` en minuscules ; le cumul existant (`_previous_by_line` lu par `_line_dicts`) le compare tel qu'envoyé. Faiblesse antérieure, laissée hors périmètre (tableau).
+- **Formule de L6** : le plus petit pourcentage au centième est calculé en une fois, plafond au centième de (déjà facturé - 0,005) x 100 / montant du marché, équivalent à la règle écrite pour un déjà facturé à deux décimales (vérifié à la lecture et par C10 : 33,32).
+
+**Non vérifié**
+- Duplication et acceptation d'un devis (`accept_quote`) sous le refus L2 : couverts par lecture du code (`duplicate_execution` et `create_from_quote` passent par `create_execution`, donc par `_progress_line_dicts`), sans test propre.
+- Cas « déjà facturé = montant du marché » de L6 (`_prefill_pct` rend 100) : lu, non testé.
+- Écran connecté : non essayé (aucun composant modifié ; « total contrat » affiché tel que le serveur le rend).
+- La clôture a lu le code et les tests à `857fa1c` fonction par fonction, sans accès à `git diff` : la liste des fichiers modifiés vient du plan, des notes de livraison et de l'orchestrateur.
+
+**Comportement non demandé trouvé dans le code** : aucun.
+
 ## Journal
 - 2026-12-16 : création (usine-analyste, mode 1), d'après la demande d'Emmanuel du 2026-12-16 (« SUJET 1 ») transmise mot pour mot par l'orchestrateur, et le code de `beta` à `27f2a50`. Exemple d'Emmanuel confirmé dans le code (constat 1). Variantes V1 à V6 et cas C1 à C9 calculés au centime. Représentation unique de la remise de ligne choisie (D1). Tests des sujets précédents lus : aucune réécriture. Requête de comptage en lecture seule écrite. Décisions D1 à D8 ; deux questions non bloquantes. Statut « prête ».
 - 2026-12-16 : règle L6 ajoutée (usine-analyste, mode 2), sur constat du développeur après T1 (`ea06d33`, exécution 49729565180 : C4 rouge, `from-contract` refusé en 422 au pré-remplissage) et consigne de l'orchestrateur (résoudre C4 contre C5 sans toucher aux tests de T0 ni au déjà facturé). Décision D9 (analyste). Critères touchés : C4 (état à la création précisé, montants finaux inchangés), C5 (chemin précisé, attendu inchangé), C10 et C11 nouveaux, CA3.1 (C1 à C11, tests nouveaux hors commit rouge), contrats `from-contract` / `from-quote`, « Données existantes », question 2, relevé RL3. Vérifié à la lecture contre `test_chantier_commence_avant_la_correction_c4`, `test_situation_d_avant_la_correction_et_sa_facture_figees_c4`, `test_chantier_deja_surfacture_refuse_c5`, `test_brouillon_enregistre_avant_la_correction_garde_son_montant_c8` et `test_progress_cumulative.py` (refus par `PATCH`, non concerné). Statut inchangé « prête ».
+- 2026-12-16 : clôture (usine-analyste, mode 3), sur le code et les tests de `beta` à `857fa1c` (exécution 49735036951 verte, `usine.py verif` réussie). Critères cochés ; section « Livraison » (écarts, non vérifié) ; statut « livrée », non déployée. Specs de référence mises à jour : 18 (colonne `total_contract`, règles 4 et 9, section « Remise de ligne d'une ligne du marché », limites de la remise du marché, pré-remplissage), 00 ; 15, 19b, 02 et 06 relues, inchangées. Fiche section 6, `.claude/rules/testing.md` (preuve figée), tableau.
