@@ -4,7 +4,8 @@
 
 // Etat du formulaire de devis et regles de saisie : chargement du devis,
 // profil de facturation par defaut, profil du client, actualisation d'une
-// ligne depuis le catalogue.
+// ligne depuis le catalogue. `baseline` : formulaire de reference de la garde
+// de modification (devis charge, ou formulaire vide avec le profil par defaut).
 
 import { useEffect, useState } from 'react'
 import { toISODate } from '@/components/blocks'
@@ -23,9 +24,14 @@ export function applyProfile(form: QuoteForm, profileId: string, profiles: reado
 
 export function useQuoteForm(quoteId: string | null, detail: QuoteDetail | undefined, profiles: readonly BillingProfile[] | undefined) {
   const [form, setForm] = useState<QuoteForm | null>(() => (quoteId ? null : emptyQuoteForm(toISODate(new Date()))))
+  const [baseline, setBaseline] = useState<QuoteForm | null>(form)
 
   // Modification : le formulaire part du devis charge (une seule fois).
-  if (quoteId && detail && !form) setForm(quoteToForm(detail))
+  if (quoteId && detail && !form) {
+    const loaded = quoteToForm(detail)
+    setForm(loaded)
+    setBaseline(loaded)
+  }
 
   // Creation : profil par defaut preselectionne avec son pied de page.
   const [seeded, setSeeded] = useState(Boolean(quoteId))
@@ -33,7 +39,10 @@ export function useQuoteForm(quoteId: string | null, detail: QuoteDetail | undef
     if (seeded || !profiles) return
     setSeeded(true)
     const def = profiles.find((p) => p.is_default)
-    if (def) setForm((f) => (f ? applyProfile(f, def.id, profiles) : f))
+    if (!def) return
+    const withDefault = (f: QuoteForm | null) => (f ? applyProfile(f, def.id, profiles) : f)
+    setForm(withDefault)
+    setBaseline(withDefault)
   }, [seeded, profiles])
 
   const patch = (changes: Partial<QuoteForm>) => setForm((f) => (f ? { ...f, ...changes } : f))
@@ -52,5 +61,5 @@ export function useQuoteForm(quoteId: string | null, detail: QuoteDetail | undef
   const refreshLine = (lineKey: string, product: CatalogProduct) =>
     setForm((f) => (f ? { ...f, lines: f.lines.map((l) => (l.key === lineKey ? applyCatalogProduct(l, product) : l)) } : f))
 
-  return { form, setForm, patch, selectClient, selectProfile, refreshLine }
+  return { form, baseline, setForm, patch, selectClient, selectProfile, refreshLine }
 }

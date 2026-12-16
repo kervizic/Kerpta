@@ -44,7 +44,7 @@ import {
   type CreateClientForm,
 } from '@/lib/clients'
 import { isDirty } from '@/lib/navigation'
-import { useLeaveGuard } from '@/lib/navigationContext'
+import { LeaveGuard } from '@/lib/navigationContext'
 import { emailError } from '@/lib/validation'
 import { ClientIdentificationFields } from './ClientIdentificationFields'
 import { CreateAddressFields } from './CreateAddressFields'
@@ -66,12 +66,6 @@ export interface ClientCreateOverlayProps {
 export interface LookupState {
   results: CompanySearchResult[]
   details: CompanyDetails | null
-}
-
-/** Garde de l'ecran seulement : en couche, celle du document reste en place. */
-function LeaveGuard({ dirty }: { dirty: boolean }) {
-  useLeaveGuard(dirty)
-  return null
 }
 
 export function ClientCreateOverlay({ mode, onCreated }: ClientCreateOverlayProps) {

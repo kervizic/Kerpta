@@ -2,54 +2,68 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Ecran Devis : liste filtrable (DataList), actions groupees, import IA,
-// creation et modification en overlay. Assemblage de blocs uniquement.
+// Ecran Devis selon l'adresse (docs/usine/navigation/spec.md) : liste filtrable
+// (DataList) en /app/devis?client=&nom=&...&page=, actions groupees, import IA ;
+// devis en /app/devis/<id>, creation en /app/devis/nouveau. Assemblage de blocs.
 
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, FileDown, Plus, Upload } from 'lucide-react'
-import { Button, DataList, IconButton, Page, Section, SwitchInput, Tabs, toast, type FilterValues } from '@/components/blocks'
+import { Button, DataList, IconButton, Page, Section, SwitchInput, Tabs, toast } from '@/components/blocks'
 import { ImportOverlay } from '@/components/app/ImportOverlay'
+import { ClientFilterTag } from '@/components/app/clients/ClientFilterTag'
 import { QuoteOverlay } from '@/components/app/quotes/QuoteOverlay'
 import { quoteColumns, toQuoteFilters } from '@/components/app/quotes/quoteColumns'
 import { useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
 import { useInvalidateQuotes, useQuoteBatch, useQuoteList, useQuotePdf } from '@/hooks/useQuotes'
+import {
+  changeList,
+  defaultVue,
+  fromFilterValues,
+  newHref,
+  objectHref,
+  removeClientFilter,
+  showBack,
+  toFilterValues,
+  vueParam,
+  type ListParams,
+  type ListRoute,
+  type Vue,
+} from '@/lib/navigation'
+import { useAppNavigation } from '@/lib/navigationContext'
 import { QUOTE_PAGE_SIZE, type Quote } from '@/lib/quotes'
 
-type Scope = 'all' | 'me'
+export default function QuotesPage() {
+  const nav = useAppNavigation()
+  const route = nav.route
+  const mode = { kind: 'screen', onBack: () => void nav.back() } as const
 
-/** Overlay ouvert : creation ou devis existant ; `seq` remonte le formulaire a chaque ouverture. */
-interface OverlayTarget {
-  quoteId: string | null
-  seq: number
+  if (route?.view === 'object') return <QuoteOverlay key={route.id} quoteId={route.id} mode={mode} />
+  if (route?.view === 'new') return <QuoteOverlay key="nouveau" quoteId={null} mode={mode} />
+  return <QuoteList route={route?.view === 'list' ? route : { section: 'devis', view: 'list', params: {} }} />
 }
 
-export default function QuotesPage() {
+function QuoteList({ route }: { route: ListRoute }) {
+  const nav = useAppNavigation()
   const role = useActiveOrgRole()
-  const [scope, setScope] = useState<Scope>(role === 'commercial' ? 'me' : 'all')
-  const [archived, setArchived] = useState(false)
-  const [filters, setFilters] = useState<FilterValues>({})
-  const [page, setPage] = useState(1)
+  const { client, vue = defaultVue(role), archives = false, page = 1 } = route.params
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [overlay, setOverlay] = useState<OverlayTarget | null>(null)
-  const [overlayOpen, setOverlayOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
   const { types } = useQuoteDocumentTypes()
   const columns = useMemo(() => quoteColumns(types), [types])
-  const list = useQuoteList({ page, filters: toQuoteFilters(filters), archived, assigned: scope })
+  const filters = useMemo(() => toFilterValues('devis', route.params), [route.params])
+  const list = useQuoteList({
+    page,
+    filters: { ...toQuoteFilters(filters), clientId: client },
+    archived: archives,
+    assigned: vue === 'moi' ? 'me' : 'all',
+  })
   const batch = useQuoteBatch()
   const downloadPdf = useQuotePdf()
   const invalidate = useInvalidateQuotes()
 
-  const resetPage = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v)
-    setPage(1)
-  }
-  const open = (quoteId: string | null) => {
-    setOverlay((prev) => ({ quoteId, seq: (prev?.seq ?? 0) + 1 }))
-    setOverlayOpen(true)
-  }
+  const change = (patch: Partial<ListParams>) => nav.go(changeList(route, patch).href, { replace: true })
   const runBatch = async (action: () => Promise<unknown>, failure: string) => {
     try {
       await action()
@@ -62,12 +76,13 @@ export default function QuotesPage() {
   return (
     <Page
       title="Devis"
+      onBack={showBack(route, nav.state) ? () => void nav.back() : undefined}
       actions={
         <>
           <Button variant="secondary" leadingIcon={Upload} onClick={() => setImportOpen(true)}>
             Import IA
           </Button>
-          <Button variant="primary" leadingIcon={Plus} onClick={() => open(null)}>
+          <Button variant="primary" leadingIcon={Plus} onClick={() => nav.go(newHref('devis'))}>
             Nouveau devis
           </Button>
         </>
@@ -80,7 +95,8 @@ export default function QuotesPage() {
           rows={list.rows}
           rowKey={(q: Quote) => q.id}
           rowLabel={(q) => q.number}
-          onRowClick={(q) => open(q.id)}
+          onRowClick={(q) => nav.go(objectHref('devis', q.id), { focus: q.id })}
+          focusKey={nav.state.kpFocus}
           rowActions={(q) => (
             <IconButton label={`Télécharger le PDF de ${q.number}`} icon={FileDown} onClick={() => void downloadPdf(q.id, `${q.number}.pdf`)} />
           )}
@@ -89,7 +105,7 @@ export default function QuotesPage() {
           onRetry={() => void list.refetch()}
           empty={{ title: 'Aucun devis trouvé', description: 'Modifiez les filtres ou créez un nouveau devis.' }}
           filters={filters}
-          onFiltersChange={resetPage(setFilters)}
+          onFiltersChange={(next) => change(fromFilterValues('devis', next))}
           selection={{
             selected,
             onChange: setSelected,
@@ -100,46 +116,41 @@ export default function QuotesPage() {
                 onAction: (ids) => void runBatch(() => batch.pdf.mutateAsync(ids), 'Le téléchargement des PDF a échoué.'),
               },
               {
-                label: archived ? 'Désarchiver' : 'Archiver',
-                icon: archived ? ArchiveRestore : Archive,
+                label: archives ? 'Désarchiver' : 'Archiver',
+                icon: archives ? ArchiveRestore : Archive,
                 onAction: (ids) =>
-                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: !archived }), 'L’archivage a échoué.'),
+                  void runBatch(() => batch.archive.mutateAsync({ ids, archive: !archives }), 'L’archivage a échoué.'),
               },
             ],
           }}
-          pagination={{ page, pageSize: QUOTE_PAGE_SIZE, total: list.total, onPageChange: setPage }}
+          pagination={{ page, pageSize: QUOTE_PAGE_SIZE, total: list.total, onPageChange: (p) => change({ page: p }) }}
           toolbar={
             <>
-              <Tabs
+              {client && (
+                <ClientFilterTag clientId={client} onRemove={() => nav.go(removeClientFilter(route).href, { replace: true })} />
+              )}
+              <Tabs<Vue>
                 label="Devis affichés"
                 items={[
-                  { value: 'all', label: 'Tous' },
-                  { value: 'me', label: 'Mes devis' },
+                  { value: 'tous', label: 'Tous' },
+                  { value: 'moi', label: 'Mes devis' },
                 ]}
-                value={scope}
-                onValueChange={resetPage(setScope)}
+                value={vue}
+                onValueChange={(v) => change({ vue: vueParam(v, role) })}
               />
               <SwitchInput
                 label="Archivés"
-                checked={archived}
-                onCheckedChange={resetPage((v: boolean) => {
-                  setArchived(v)
+                checked={archives}
+                onCheckedChange={(v: boolean) => {
                   setSelected(new Set())
-                })}
+                  change({ archives: v || undefined })
+                }}
               />
             </>
           }
         />
       </Section>
 
-      {overlay && (
-        <QuoteOverlay
-          key={overlay.seq}
-          quoteId={overlay.quoteId}
-          open={overlayOpen}
-          onOpenChange={setOverlayOpen}
-        />
-      )}
       <ImportOverlay
         open={importOpen}
         onOpenChange={setImportOpen}

@@ -2,17 +2,19 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Panneaux ouverts par-dessus les overlays de documents : fiche client,
-// creation de client, fiche article (etape 4b) et profil de facturation
-// (etape 5), tous empiles et disponibles dans l'apercu.
+// Panneaux ouverts par-dessus les documents : fiche client, creation de client,
+// fiche article (etape 4b) et profil de facturation (etape 5), disponibles dans
+// l'apercu. Ecran du lot 1 : une seule couche, « Voir le client » est un lien vers
+// sa fiche (clientHref) ; fenetre du lot 2 : fiche client empilee (viewClient).
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BillingProfileOverlay } from '@/components/app/settings/billing/BillingProfileOverlay'
 import type { BillingProfileInput } from '@/lib/billing'
 import { ClientCreateOverlay } from '@/components/app/clients/ClientCreateOverlay'
 import { ClientOverlay } from '@/components/app/clients/ClientOverlay'
 import { ProductOverlay } from '@/components/app/catalog/ProductOverlay'
+import { objectHref } from '@/lib/navigation'
 
 type Panel =
   | { kind: 'client'; id: string }
@@ -21,12 +23,14 @@ type Panel =
   | { kind: 'profile'; profile: BillingProfileInput | null }
   | null
 
-export function useDocumentPanels() {
+export function useDocumentPanels(mode: 'screen' | 'window' = 'window') {
   const qc = useQueryClient()
   const [panel, setPanel] = useState<Panel>(null)
   // Overlays reecrits : l'etat d'ouverture est separe pour laisser jouer la fermeture.
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [seq, setSeq] = useState(0)
+  // Stable : passee a useLeaveGuard.
+  const close = useCallback(() => setOverlayOpen(false), [])
   const open = (next: Panel) => {
     setPanel(next)
     setSeq((n) => n + 1)
@@ -54,9 +58,12 @@ export function useDocumentPanels() {
 
   return {
     viewClient: (id: string) => open({ kind: 'client', id }),
+    clientHref: mode === 'screen' ? (id: string) => objectHref('clients', id) : undefined,
     newClient: (onCreated: (id: string) => void) => open({ kind: 'new-client', onCreated }),
     editProduct: (id: string) => open({ kind: 'product', id }),
     editProfile: (profile: BillingProfileInput | null) => open({ kind: 'profile', profile }),
+    /** Ferme la couche ouverte (avant la question de N6). */
+    close,
     element,
   }
 }

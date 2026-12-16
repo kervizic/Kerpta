@@ -21,6 +21,8 @@ export interface QuoteHeaderFieldsProps {
   onSelectClient: (clientId: string, client: ClientOption | undefined) => void
   onSelectProfile: (profileId: string) => void
   onViewClient: (clientId: string) => void
+  /** Ecran : « Voir le client » en lien vers sa fiche. */
+  viewClientHref?: (clientId: string) => string
   onNewClient: () => void
   expiryError?: string
 }
@@ -35,13 +37,21 @@ export function QuoteHeaderFields({
   onSelectClient,
   onSelectProfile,
   onViewClient,
+  viewClientHref,
   onNewClient,
   expiryError,
 }: QuoteHeaderFieldsProps) {
   return (
     <div className="flex flex-col gap-4">
       <FieldGrid>
-        <ClientField value={form.clientId} readOnly={readOnly} onSelect={onSelectClient} onView={onViewClient} onCreate={onNewClient} />
+        <ClientField
+          value={form.clientId}
+          readOnly={readOnly}
+          onSelect={onSelectClient}
+          onView={onViewClient}
+          viewHref={viewClientHref}
+          onCreate={onNewClient}
+        />
         <Field label="Type de document">
           <SelectInput
             options={quoteTypeOptions(types, savedType)}

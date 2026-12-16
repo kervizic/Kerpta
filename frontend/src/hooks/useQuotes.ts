@@ -120,6 +120,7 @@ export function useSaveQuote() {
       }
 
       const body = 'clientReference' in followUp ? { client_reference: followUp.clientReference || null } : undefined
+      let invoiceId: string | undefined
       try {
         switch (followUp.kind) {
           case 'send':
@@ -132,15 +133,15 @@ export function useSaveQuote() {
             await api.post(`/quotes/${savedId}/accept`, body)
             break
           case 'invoice': {
-            const resp = await api.post<{ invoice_id?: string }>(`/quotes/${savedId}/invoice`, body)
-            if (resp?.invoice_id) api.openPage(`/app/factures?open=${resp.invoice_id}`)
+            invoiceId = (await api.post<{ invoice_id?: string }>(`/quotes/${savedId}/invoice`, body))?.invoice_id
             break
           }
         }
       } catch (err) {
         throw new QuoteFollowUpError(savedId, err)
       }
-      return { id: savedId, form: withProducts }
+      // Facturer : la facture creee, que l'ecran ouvre.
+      return { id: savedId, form: withProducts, invoiceId }
     },
     onSettled: () => qc.invalidateQueries({ queryKey: [QUOTES] }),
   })

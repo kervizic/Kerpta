@@ -3,10 +3,11 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Champ Client des documents : recherche dans les clients de l'organisation,
-// « Voir le client » et « Nouveau client » a cote du champ.
+// « Voir le client » (lien vers sa fiche depuis un ecran, fiche empilee depuis une
+// fenetre du lot 2) et « Nouveau client » a cote du champ.
 
 import { Eye, UserPlus } from 'lucide-react'
-import { ComboboxInput, Field, IconButton } from '@/components/blocks'
+import { AppLink, ComboboxInput, Field, IconButton } from '@/components/blocks'
 import { useClientOptions, type ClientOption } from '@/hooks/useClients'
 
 export interface ClientFieldProps {
@@ -14,13 +15,15 @@ export interface ClientFieldProps {
   readOnly: boolean
   onSelect: (clientId: string, client: ClientOption | undefined) => void
   onView: (clientId: string) => void
+  /** Si fournie, « Voir le client » est un lien vers cette adresse (onView ignore). */
+  viewHref?: (clientId: string) => string
   onCreate?: () => void
   /** Libelle (defaut « Client ») et caractere obligatoire (defaut oui). */
   label?: string
   required?: boolean
 }
 
-export function ClientField({ value, readOnly, onSelect, onView, onCreate, label = 'Client', required = true }: ClientFieldProps) {
+export function ClientField({ value, readOnly, onSelect, onView, viewHref, onCreate, label = 'Client', required = true }: ClientFieldProps) {
   const clients = useClientOptions()
   const list = clients.data ?? []
   return (
@@ -36,7 +39,12 @@ export function ClientField({ value, readOnly, onSelect, onView, onCreate, label
             onValueChange={(id) => onSelect(id, list.find((c) => c.id === id))}
           />
         </div>
-        {value && <IconButton label="Voir le client" icon={Eye} onClick={() => onView(value)} />}
+        {value &&
+          (viewHref ? (
+            <AppLink to={viewHref(value)} icon={Eye} label="Voir le client" />
+          ) : (
+            <IconButton label="Voir le client" icon={Eye} onClick={() => onView(value)} />
+          ))}
         {!readOnly && onCreate && <IconButton label="Nouveau client" icon={UserPlus} onClick={onCreate} />}
       </div>
     </Field>

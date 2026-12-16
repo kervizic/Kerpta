@@ -190,7 +190,11 @@ export function ContractOverlay({ contractId, open, onOpenChange }: ContractOver
       </ConfirmDialog>
 
       {stacked?.kind === 'quote' && (
-        <QuoteOverlay key={stacked.seq} quoteId={stacked.id} open={stackedOpen} onOpenChange={setStackedOpen} />
+        <QuoteOverlay
+          key={stacked.seq}
+          quoteId={stacked.id}
+          mode={{ kind: 'window', open: stackedOpen, onOpenChange: setStackedOpen, size: 'full' }}
+        />
       )}
       {stacked?.kind === 'execution' && (
         <ExecutionOverlay key={stacked.seq} executionId={stacked.id} open={stackedOpen} onOpenChange={setStackedOpen} />

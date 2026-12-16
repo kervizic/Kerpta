@@ -199,7 +199,11 @@ export default function DashboardPage() {
       {content}
 
       {overlay?.kind === 'quote' && (
-        <QuoteOverlay key={overlay.seq} quoteId={overlay.id} open={overlayOpen} onOpenChange={setOverlayOpen} />
+        <QuoteOverlay
+          key={overlay.seq}
+          quoteId={overlay.id}
+          mode={{ kind: 'window', open: overlayOpen, onOpenChange: setOverlayOpen, size: 'full' }}
+        />
       )}
       {overlay?.kind === 'invoice' && (
         <InvoiceOverlay key={overlay.seq} invoiceId={overlay.id} open={overlayOpen} onOpenChange={setOverlayOpen} />

@@ -2,14 +2,16 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
-// Overlay devis : creation, modification ou consultation selon le statut.
-// En-tete, lignes (LineEditor), options, recapitulatif (Totals), pieces
-// jointes, puis actions : enregistrer, envoyer, PDF, accepter, facturer,
-// dupliquer.
+// Devis : creation, modification ou consultation selon le statut. En-tete,
+// lignes (LineEditor), options, recapitulatif (Totals), pieces jointes, puis
+// actions : enregistrer, envoyer, PDF, accepter, facturer, dupliquer.
+// Ecran /app/devis/<id> ou /app/devis/nouveau (garde de modification, retour
+// d'ou l'on vient apres une action), ou fenetre depuis un ecran du lot 2
+// (docs/usine/navigation/spec.md).
 
 import { useState } from 'react'
 import { Check, Copy, FileDown, Receipt, Send } from 'lucide-react'
-import { ErrorState, IconButton, Overlay, Section, Skeleton, StatusBadge, toast } from '@/components/blocks'
+import { ErrorState, IconButton, Section, Skeleton, StatusBadge, toast } from '@/components/blocks'
 import { AttachmentsSection } from '@/components/app/AttachmentsSection'
 import {
   DocumentFooter,
@@ -19,6 +21,7 @@ import {
   ReadOnlyScope,
   useDocumentPanels,
 } from '@/components/app/documents'
+import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useFetchProduct } from '@/hooks/useProducts'
 import {
@@ -32,7 +35,9 @@ import {
 import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
-import { isQuoteEditable } from '@/lib/quotes'
+import { isDirty, objectHref } from '@/lib/navigation'
+import { LeaveGuard, useAppNavigation } from '@/lib/navigationContext'
+import { buildQuotePayload, isQuoteEditable } from '@/lib/quotes'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
@@ -59,36 +64,40 @@ const FOLLOW_UP_FAILURE: Record<'pdf' | 'send' | QuoteDecision, string> = {
 export interface QuoteOverlayProps {
   /** null : nouveau devis. */
   quoteId: string | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  /** Ecran (Retour) ou fenetre depuis un ecran du lot 2 (Fermer, Annuler). */
+  mode: ObjectFrameMode
 }
 
-export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps) {
+export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
   const detail = useQuote(quoteId)
   const profiles = useBillingProfiles()
   const { types } = useQuoteDocumentTypes()
   const globalColumns = useDocumentColumns()
-  const { form, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data)
+  const { form, baseline, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data)
   const fetchProduct = useFetchProduct()
   const save = useSaveQuote()
   const duplicate = useDuplicateQuote()
   const downloadPdf = useQuotePdf()
   const [pending, setPending] = useState<QuoteAction>(null)
   const [decision, setDecision] = useState<QuoteDecision | null>(null)
-  const panels = useDocumentPanels()
+  const panels = useDocumentPanels(mode.kind)
+  const nav = useAppNavigation()
 
   const status = detail.data?.status
   const readOnly = Boolean(quoteId) && !isQuoteEditable(status)
-  const close = () => onOpenChange(false)
+  /** Apres une action : ecran d'origine (sans garde), ou fenetre fermee. */
+  const close = () => (mode.kind === 'screen' ? void nav.back({ force: true }) : mode.onOpenChange(false))
 
   async function submit(action: 'save' | 'pdf' | 'send' | QuoteDecision, followUp: QuoteFollowUp) {
     if (!form?.clientId) return
     setPending(action)
     try {
-      await save.mutateAsync({ quoteId, form, followUp })
+      const saved = await save.mutateAsync({ quoteId, form, followUp })
       toast.success(SUCCESS[action])
       setDecision(null)
-      close()
+      // Facturer : la facture creee s'ouvre, Retour ramene au devis.
+      if (saved.invoiceId) nav.go(objectHref('factures', saved.invoiceId), { force: true })
+      else close()
     } catch (err) {
       if (err instanceof QuoteFollowUpError && action !== 'save') {
         // Le devis est bien enregistre : on ferme pour ne pas le recreer.
@@ -127,7 +136,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
     }
   }
 
-  const title = !quoteId ? 'Nouveau devis' : readOnly ? 'Consulter le devis' : 'Modifier le devis'
+  const title = !quoteId ? 'Nouveau devis' : detail.data ? `Devis ${detail.data.number}` : 'Devis'
   const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
@@ -143,12 +152,9 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
   const blocked = !form?.clientId || hasDocumentErrors(errors)
 
   return (
-    <Overlay
-      open={open}
-      onOpenChange={onOpenChange}
-      size="full"
+    <ObjectFrame
+      mode={mode}
       title={title}
-      description={detail.data?.number}
       status={status ? <StatusBadge kind="quote" status={status} /> : undefined}
       actions={
         form && (
@@ -167,8 +173,8 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
       footer={
         form && (
           <DocumentFooter
-            closeLabel={readOnly ? 'Fermer' : 'Annuler'}
-            onClose={close}
+            closeLabel={mode.kind === 'window' ? (readOnly ? 'Fermer' : 'Annuler') : undefined}
+            onClose={mode.kind === 'window' ? close : undefined}
             pending={pending}
             actions={
               readOnly
@@ -186,7 +192,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
     >
       {!form ? (
         detail.isError ? (
-          <ErrorState title="Le devis n’a pas pu être chargé" onRetry={() => void detail.refetch()} />
+          <ErrorState title="Devis introuvable" onRetry={() => void detail.refetch()} />
         ) : (
           <Skeleton rows={8} />
         )
@@ -204,6 +210,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
               onSelectClient={selectClient}
               onSelectProfile={selectProfile}
               onViewClient={panels.viewClient}
+              viewClientHref={panels.clientHref}
               onNewClient={() => panels.newClient((clientId) => patch({ clientId }))}
               expiryError={errors?.date ?? undefined}
             />
@@ -247,6 +254,7 @@ export function QuoteOverlay({ quoteId, open, onOpenChange }: QuoteOverlayProps)
       />
 
       {panels.element}
-    </Overlay>
+      {mode.kind === 'screen' && <LeaveGuard dirty={isDirty(baseline, form, readOnly, buildQuotePayload)} onAsk={panels.close} />}
+    </ObjectFrame>
   )
 }
