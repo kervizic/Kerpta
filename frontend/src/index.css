@@ -52,6 +52,9 @@
   --color-kerpta-900: #7a370b;
   --color-kerpta-950: #461a00;
 
+  /* Gris de « KER » dans le logo, identique en clair et en sombre */
+  --color-logo: #888888;
+
   /* Inter : police d'interface (font-sans par defaut) */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
