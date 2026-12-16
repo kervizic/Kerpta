@@ -77,12 +77,16 @@ Un contrat peut avoir plusieurs devis attachés (`quotes.contract_id`). Les type
 ```sql
 contracts.total_budget = SUM(quotes.total_ht)
   WHERE contract_id = :id
+    AND organization_id = :org_id
     AND status = 'accepted'
 ```
-Recalculé automatiquement à chaque mise à jour d'un devis lié. La colonne réellement sommée est
-`quotes.subtotal_ht` (`_update_contract_budget`, `services/quotes.py`), c'est-à-dire le HT **après**
-remise globale du devis (spec 01, « Remise globale ») ; de même `contracts.total_invoiced` somme des HT
-nets des situations facturées.
+Recalculé à l'acceptation d'un devis lié (`_update_contract_budget`, `services/quotes.py`) et à la facturation
+d'une situation du contrat (`update_contract_totals`, `services/contracts.py`). La colonne réellement sommée est
+`quotes.subtotal_ht`, c'est-à-dire le HT **après** remise globale du devis (spec 01, « Remise globale ») ; de même
+`contracts.total_invoiced` somme les HT nets des documents d'exécution `invoiced` du contrat. Les deux sommes ne
+portent que sur les devis et documents de l'organisation, et seul le contrat de l'organisation est mis à jour : un
+devis ou une situation d'une autre organisation qui porterait en base ce `contract_id` ne compte pas et ne le modifie
+pas.
 
 ---
 
@@ -111,7 +115,9 @@ On arrondit le cumul une seule fois, puis on retranche ce qui a déjà été fac
 
 2. Nouvelle situation (bouton « Nouvelle situation » du contrat, POST /executions/from-contract/{id})
    └─ document d'exécution progress (SA-YYYY-NNNN), situation_number auto-incrémenté par contrat
-   └─ une ligne par ligne du BPU et des avenants acceptés (source_line_id = ligne du marché)
+      (situations de l'organisation seule)
+   └─ une ligne par ligne du BPU et des avenants acceptés de l'organisation (source_line_id = ligne du marché) ;
+      un BPU d'une autre organisation vaut « pas de BPU » (422), ses avenants sont ignorés
    └─ % cumulé pré-rempli au % précédent de chaque ligne (à facturer = 0 tant qu'on ne l'augmente pas)
    └─ en fin de situation, lignes Remise des devis du marché à remise en montant (voir plus bas)
 
@@ -183,7 +189,8 @@ Une remise du BPU **en pourcentage** n'est pas reprise par « Nouvelle situation
 Un avenant modifie le périmètre ou les prix d'un contrat existant. Techniquement c'est un devis (`quotes`) avec :
 - `contract_id` = contrat parent
 - `is_avenant = true`
-- `avenant_number` = auto-incrémenté par contrat (1, 2, 3…)
+- `avenant_number` = auto-incrémenté par contrat (1, 2, 3…), sur les seuls avenants de l'organisation
+- `POST /quotes` refuse un `contract_id` d'une autre organisation comme un inexistant (404 « Contrat introuvable ») : une organisation ne peut pas rattacher un avenant au contrat d'une autre
 
 **Affichage dans l'interface :** "Avenant n°1", "Avenant n°2" — numéroté séparément des devis ordinaires.
 
@@ -205,6 +212,17 @@ Un avenant modifie le périmètre ou les prix d'un contrat existant. Techniqueme
 | `GET` | `/api/v1/contracts/{id}/budget` | Récapitulatif budget : BPU + avenants + facturé + restant |
 
 Les routes `/contracts/{id}/situations` et `/situations/*` n'existent plus (migration 0030) : une situation se crée par `POST /api/v1/executions/from-contract/{id}` et se modifie, se valide et se facture par les routes `/api/v1/executions` (spec 18).
+
+### Isolation entre organisations
+
+Règles I1 à I3 de la spec 05 (« Ce qu'un membre peut atteindre d'une autre organisation par un identifiant ») ; détail des documents d'exécution : spec 18, « Isolation entre organisations ».
+
+- `POST /contracts` : `client_id` puis `bpu_quote_id` contrôlés avant le numéro `CT` ; un identifiant d'une autre organisation reçoit la réponse d'un inexistant, 404 « Client introuvable » ou « Devis introuvable », aucun contrat créé, aucun numéro consommé.
+- `PATCH /contracts/{id}` : après le 422 « Aucun champ à mettre à jour », `bpu_quote_id` contrôlé de même (404 « Devis introuvable », contrat inchangé) ; `null` reste accepté (BPU retiré).
+- `POST /quotes/{id}/convert-to-contract` : le rattachement du devis au contrat ne touche que le devis de l'organisation.
+- `from-contract` : contrat lu dans l'organisation ; BPU, avenants, brouillon existant et `situation_number` lus dans l'organisation seule ; client du contrat d'une autre organisation : 404 « Client introuvable », rien d'écrit.
+- Non couverts (tableau de l'usine) : `supplier_id` non contrôlé ; `GET /contracts` et `GET /contracts/{id}` joignent le client et comptent devis, documents et factures sans condition d'organisation (liens déjà en base) ; `DELETE /contracts/{id}` compte les factures sans filtre, donc un contrat d'une autre organisation qui a des factures répond 409, un inexistant 404.
+- Tests : `backend/tests/test_isolation_executions.py`, `backend/tests/test_isolation_rules.py`.
 
 ---
 
@@ -235,6 +253,8 @@ Les routes `/contracts/{id}/situations` et `/situations/*` n'existent plus (migr
 | Validation d'un brouillon après validation d'une autre situation du contrat | Erreur 409 : « Une situation précédente a été validée depuis le dernier enregistrement de celle-ci : enregistrez de nouveau ses lignes avant de la valider. » |
 | Facturation d'une situation au déjà facturé faux (enregistrée avant la règle du cumul) | Erreur 409 : « Le déjà facturé de cette situation ne correspond pas aux situations précédentes : elle ne peut pas être facturée. » |
 | « Nouvelle situation » alors qu'une autre est en `draft` | Erreur 409 : « Une situation en brouillon existe deja pour ce contrat » |
+| « Nouvelle situation » sur un contrat sans BPU, ou dont le BPU est d'une autre organisation | Erreur 422 : « Le contrat n'a pas de BPU rattache » |
+| `client_id` ou `bpu_quote_id` d'une autre organisation (ou inexistant) à la création ou à la modification d'un contrat | Erreur 404 : « Client introuvable » ou « Devis introuvable », rien d'écrit |
 | Avenant lié à un contrat `completed` | Avertissement non-bloquant : "Ce contrat est terminé — êtes-vous sûr ?" |
 | Suppression d'un contrat avec situations facturées | Interdit (409) — proposer résiliation (`terminated`) à la place |
 | BPU modifié après création de situations | Avertissement : "Ce BPU a des situations en cours. Les modifications n'affectent pas les situations passées." |
