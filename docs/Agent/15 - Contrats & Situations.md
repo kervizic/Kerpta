@@ -118,8 +118,9 @@ On arrondit le cumul une seule fois, puis on retranche ce qui a déjà été fac
       (situations de l'organisation seule)
    └─ une ligne par ligne du BPU et des avenants acceptés de l'organisation (source_line_id = ligne du marché) ;
       un BPU d'une autre organisation vaut « pas de BPU » (422), ses avenants sont ignorés
-   └─ % cumulé pré-rempli au % précédent de chaque ligne (à facturer = 0 tant qu'on ne l'augmente pas)
-   └─ en fin de situation, lignes Remise des devis du marché à remise en montant (voir plus bas)
+   └─ % cumulé pré-rempli au % précédent de chaque ligne (à facturer = 0 tant qu'on ne l'augmente pas),
+      sauf une ligne déjà facturée au-delà de son cumul : plus petit % qui couvre le déjà facturé (spec 18)
+   └─ en fin de situation, lignes Remise des devis du marché à remise en montant ou en pourcentage (voir plus bas)
 
 3. Saisie de l'avancement (situation brouillon, modifiable autant de fois que voulu)
    └─ % précédent : lecture seule, calculé par le serveur

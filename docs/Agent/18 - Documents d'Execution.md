@@ -367,7 +367,8 @@ decisions : `docs/usine/remise-ligne-situations/spec.md`. Code : `services/execu
   pourcentage au centieme dont le cumule arrondi (ROUND_HALF_UP) est >= F (a facturer pre-rempli positif ou nul,
   0,00 dans les exemples) ; sinon (F > M) elle part a p et le refus « montant cumulé inférieur au déjà facturé » de
   la regle 4 s'applique. Ne concerne en pratique que les chantiers factures avant cette regle (montant du marche
-  baisse) ; un chantier ordinaire part toujours a p. `previous_pct`, `previously_invoiced`, le cumul et les refus
+  baisse) ; un chantier ordinaire part toujours a p, et une ligne de montant du marche nul ou negatif aussi.
+  `previous_pct`, `previously_invoiced`, le cumul et les refus
   sont inchanges ; `POST /executions`, `PATCH`, duplication et lignes Remise ne passent pas par cette regle.
 - **Donnees enregistrees avant cette regle** (commit `ea06d33`, non deploye au 2026-12-16) : situations validees
   ou facturees, factures, brouillons et contrats gardent leurs montants (regle 1) ; les situations suivantes
