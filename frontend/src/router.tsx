@@ -6,6 +6,7 @@ import { createRouter, createRoute, createRootRoute, Outlet } from '@tanstack/re
 import { lazy, Suspense } from 'react'
 // Applique le theme enregistre des le premier rendu, y compris hors coque
 import '@/stores/themeStore'
+import { ShellSkeleton } from '@/components/app/shell/ShellSkeleton'
 
 // ── Lazy imports ──────────────────────────────────────────────────────────────
 
@@ -75,7 +76,12 @@ const kitRoute = createRoute({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/app/$',
-  component: () => <AppShell />,
+  // Cadre en squelette pendant le code de la coque : jamais de rond plein ecran sous /app (fluidite, B1.11).
+  component: () => (
+    <Suspense fallback={<ShellSkeleton />}>
+      <AppShell />
+    </Suspense>
+  ),
 })
 
 // ── Route tree ────────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ import { QuoteOverlay } from '@/components/app/quotes/QuoteOverlay'
 import { quoteColumns, toQuoteFilters } from '@/components/app/quotes/quoteColumns'
 import { useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
-import { useInvalidateQuotes, useQuoteBatch, useQuoteList, useQuotePdf } from '@/hooks/useQuotes'
+import { useInvalidateQuotes, usePrefetchQuote, useQuoteBatch, useQuoteList, useQuotePdf } from '@/hooks/useQuotes'
 import {
   changeList,
   defaultVue,
@@ -60,6 +60,7 @@ function QuoteList({ route }: { route: ListRoute }) {
     assigned: vue === 'moi' ? 'me' : 'all',
   })
   const batch = useQuoteBatch()
+  const prefetchQuote = usePrefetchQuote()
   const downloadPdf = useQuotePdf()
   const invalidate = useInvalidateQuotes()
 
@@ -96,6 +97,7 @@ function QuoteList({ route }: { route: ListRoute }) {
           rowKey={(q: Quote) => q.id}
           rowLabel={(q) => q.number}
           onRowClick={(q) => nav.go(objectHref('devis', q.id), { focus: q.id })}
+          onRowIntent={(q) => prefetchQuote(q.id)}
           focusKey={nav.state.kpFocus}
           rowActions={(q) => (
             <IconButton label={`Télécharger le PDF de ${q.number}`} icon={FileDown} onClick={() => void downloadPdf(q.id, `${q.number}.pdf`)} />

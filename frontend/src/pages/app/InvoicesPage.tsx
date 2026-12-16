@@ -14,7 +14,7 @@ import { ImportOverlay } from '@/components/app/ImportOverlay'
 import { ClientFilterTag } from '@/components/app/clients/ClientFilterTag'
 import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
 import { INVOICE_COLUMNS, toInvoiceFilters } from '@/components/app/invoices/invoiceColumns'
-import { useInvalidateInvoices, useInvoiceBatch, useInvoiceList, useInvoicePdf } from '@/hooks/useInvoices'
+import { useInvalidateInvoices, useInvoiceBatch, useInvoiceList, useInvoicePdf, usePrefetchInvoice } from '@/hooks/useInvoices'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
 import { INVOICE_PAGE_SIZE, invoicePdfLabel, invoicePdfName, invoiceRef, type Invoice } from '@/lib/invoices'
 import {
@@ -58,6 +58,7 @@ function InvoiceList({ route }: { route: ListRoute }) {
     assigned: vue === 'moi' ? 'me' : 'all',
   })
   const batch = useInvoiceBatch()
+  const prefetchInvoice = usePrefetchInvoice()
   const downloadPdf = useInvoicePdf()
   const invalidate = useInvalidateInvoices()
 
@@ -94,6 +95,7 @@ function InvoiceList({ route }: { route: ListRoute }) {
           rowKey={(inv: Invoice) => inv.id}
           rowLabel={invoiceRef}
           onRowClick={(inv) => nav.go(objectHref('factures', inv.id), { focus: inv.id })}
+          onRowIntent={(inv) => prefetchInvoice(inv.id)}
           focusKey={nav.state.kpFocus}
           rowActions={(inv) => (
             <IconButton

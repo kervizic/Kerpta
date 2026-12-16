@@ -266,3 +266,19 @@ export const DECIMAL_OPTIONS = [0, 1, 2, 3, 4, 5, 6].map((n) => ({
   value: String(n),
   label: `${n === 0 ? '1' : `0,${'0'.repeat(n - 1)}1`} (${n} décimale${n > 1 ? 's' : ''})`,
 }))
+
+// ── Profil par defaut d'un nouveau document ──────────────────────────────────
+
+/**
+ * Profil par defaut pose a l'arrivee des profils (docs/usine/fluidite/spec.md, B1.6) ;
+ * pied de page du profil seulement si celui du formulaire est vide ; rien d'autre
+ * ne change. Sans profil par defaut : formulaire inchange.
+ */
+export function seedDefaultProfile<F extends { billingProfileId: string; footer: string }>(
+  form: F,
+  profiles: readonly { id: string; is_default?: boolean | null; footer?: string | null }[],
+): F {
+  const def = profiles.find((p) => p.is_default)
+  if (!def) return form
+  return { ...form, billingProfileId: def.id, footer: form.footer || def.footer || '' }
+}

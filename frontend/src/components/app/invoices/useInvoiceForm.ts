@@ -14,6 +14,7 @@ import { toISODate } from '@/components/blocks'
 import type { BillingProfile } from '@/hooks/useBilling'
 import type { ClientOption } from '@/hooks/useClients'
 import type { CatalogProduct } from '@/hooks/useProducts'
+import { seedDefaultProfile } from '@/lib/billing'
 import { applyCatalogProduct } from '@/lib/documentLines'
 import {
   applyInvoiceProfile,
@@ -44,14 +45,13 @@ export function useInvoiceForm(
     setBaseline(start.baseline)
   }
 
-  // Creation : profil par defaut applique (pied, reglement, echeance, RIB ; deja dans une saisie reprise).
+  // Creation : formulaire pret sans attendre ; a l'arrivee des profils, profil par defaut
+  // et son pied de page si aucun n'est saisi, rien d'autre (deja dans une saisie reprise).
   const [seeded, setSeeded] = useState(Boolean(invoiceId || restored))
   useEffect(() => {
     if (seeded || !profiles) return
     setSeeded(true)
-    const def = profiles.find((p) => p.is_default)
-    if (!def) return
-    const withDefault = (f: InvoiceForm | null) => (f ? applyInvoiceProfile(f, def.id, profiles) : f)
+    const withDefault = (f: InvoiceForm | null) => (f ? seedDefaultProfile(f, profiles) : f)
     setForm(withDefault)
     setBaseline(withDefault)
   }, [seeded, profiles])

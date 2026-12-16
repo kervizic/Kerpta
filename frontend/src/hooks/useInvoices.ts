@@ -14,15 +14,19 @@ import {
   buildInvoicePayload,
   filterInvoices,
   invoiceBatchPdfFilename,
+  type Invoice,
   type InvoiceDetail,
   type InvoiceForm,
   type InvoiceListQuery,
   type InvoiceListResponse,
 } from '@/lib/invoices'
+import { invoiceStart } from '@/lib/objectStart'
+import { detailKey } from '@/lib/queryCache'
+import { useListed, usePrefetchDetail } from './useObjectCache'
 import { useOrgScope } from './useOrgScope'
 import { createMissingProducts } from './useProducts'
 
-const INVOICES = 'invoices'
+const INVOICES = 'invoices' as const
 
 export function useInvoiceList(query: InvoiceListQuery) {
   const api = useApi()
@@ -43,11 +47,21 @@ export function useInvoice(id: string | null) {
   const api = useApi()
   const org = useOrgScope()
   return useQuery({
-    queryKey: [INVOICES, org, 'detail', id],
+    queryKey: detailKey(INVOICES, org, id ?? ''),
     queryFn: () => api.get<InvoiceDetail>(`/invoices/${id}`),
     enabled: Boolean(id),
     staleTime: 0,
   })
+}
+
+/** Donnee de depart d'une facture ou d'un avoir ouvert : ce que les listes en cache savaient de lui. */
+export function useInvoiceStart(id: string | null) {
+  return invoiceStart(useListed<Invoice>(INVOICES, id))
+}
+
+/** Preparation du detail d'une facture (survol, focus, toucher d'une ligne). */
+export function usePrefetchInvoice() {
+  return usePrefetchDetail(INVOICES, (id) => `/invoices/${id}`)
 }
 
 /**

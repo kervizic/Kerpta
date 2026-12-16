@@ -14,15 +14,19 @@ import {
   buildQuoteListParams,
   buildQuotePayload,
   filterByStatuses,
+  type Quote,
   type QuoteDetail,
   type QuoteForm,
   type QuoteListQuery,
   type QuoteListResponse,
 } from '@/lib/quotes'
+import { quoteStart } from '@/lib/objectStart'
+import { detailKey } from '@/lib/queryCache'
+import { useListed, usePrefetchDetail } from './useObjectCache'
 import { useOrgScope } from './useOrgScope'
 import { createMissingProducts } from './useProducts'
 
-const QUOTES = 'quotes'
+const QUOTES = 'quotes' as const
 
 export function useQuoteList(query: QuoteListQuery) {
   const api = useApi()
@@ -43,11 +47,21 @@ export function useQuote(id: string | null) {
   const api = useApi()
   const org = useOrgScope()
   return useQuery({
-    queryKey: [QUOTES, org, 'detail', id],
+    queryKey: detailKey(QUOTES, org, id ?? ''),
     queryFn: () => api.get<QuoteDetail>(`/quotes/${id}`),
     enabled: Boolean(id),
     staleTime: 0,
   })
+}
+
+/** Donnee de depart d'un devis ouvert : ce que les listes en cache savaient de lui. */
+export function useQuoteStart(id: string | null) {
+  return quoteStart(useListed<Quote>(QUOTES, id))
+}
+
+/** Preparation du detail d'un devis (survol, focus, toucher d'une ligne). */
+export function usePrefetchQuote() {
+  return usePrefetchDetail(QUOTES, (id) => `/quotes/${id}`)
 }
 
 /**

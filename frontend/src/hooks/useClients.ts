@@ -24,9 +24,12 @@ import {
   type Contact,
   type CreateClientForm,
 } from '@/lib/clients'
+import { clientStart } from '@/lib/objectStart'
+import { detailKey } from '@/lib/queryCache'
+import { useListed, usePrefetchDetail } from './useObjectCache'
 import { useOrgScope } from './useOrgScope'
 
-const CLIENTS = 'clients'
+const CLIENTS = 'clients' as const
 
 export interface ClientOption {
   id: string
@@ -59,11 +62,21 @@ export function useClient(id: string | null) {
   const api = useApi()
   const org = useOrgScope()
   return useQuery({
-    queryKey: [CLIENTS, org, 'detail', id],
+    queryKey: detailKey(CLIENTS, org, id ?? ''),
     queryFn: () => api.get<ClientDetail>(`/clients/${id}`),
     enabled: Boolean(id),
     staleTime: 0,
   })
+}
+
+/** Donnee de depart d'une fiche client ouverte : son nom, s'il est dans une liste en cache. */
+export function useClientStart(id: string | null) {
+  return clientStart(useListed<{ id: string; name: string }>(CLIENTS, id))
+}
+
+/** Preparation de la fiche d'un client (survol, focus, toucher d'une ligne ou d'un lien). */
+export function usePrefetchClient() {
+  return usePrefetchDetail(CLIENTS, (id) => `/clients/${id}`)
 }
 
 /** PATCH /clients/{id} (sauvegarde automatique d'un champ), puis relecture de la fiche. */

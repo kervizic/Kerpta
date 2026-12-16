@@ -23,6 +23,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { DropdownLabel } from '@/components/ui/dropdown'
+import { Skeleton } from '@/components/ui/skeleton'
 import { MenuItem } from '@/components/ui/menu-item'
 import { SidebarUserFooter } from '@/components/sidebar-app/user-footer'
 import { IconButton } from '@/components/blocks'
@@ -59,10 +60,22 @@ export function Sidebar({ path, onNavigate, user, orgs, activeOrgId, onSelectOrg
         <div className="flex h-8 items-center px-2">
           <Logo />
         </div>
-        <OrgSwitcher orgs={orgs ?? []} activeOrgId={activeOrgId} onSelect={onSelectOrg} onNavigate={go} />
+        {/* Societes pas encore recues : selecteur et entrees en squelette a leur taille (fluidite, B1.11). */}
+        {orgs === null ? (
+          <Skeleton className="h-10 w-full" />
+        ) : (
+          <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} onSelect={onSelectOrg} onNavigate={go} />
+        )}
       </SidebarHeader>
 
       <SidebarContent>
+        {orgs === null && (
+          <div role="status" aria-label="Chargement" className="flex flex-col gap-2 p-2">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Skeleton key={i} className="h-8 w-full" />
+            ))}
+          </div>
+        )}
         {rules.isPlatformAdmin === null && <p className="px-4 py-2 text-caption text-muted-foreground">Chargement…</p>}
         {hasActiveOrg && (
           <>

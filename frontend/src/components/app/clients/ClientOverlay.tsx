@@ -19,8 +19,8 @@ import {
   NO_VALUE,
   SaveIndicator,
   Section,
+  SectionSkeleton,
   SelectInput,
-  Skeleton,
   useCheckedCommit,
   useSaveStatus,
 } from '@/components/blocks'
@@ -28,7 +28,7 @@ import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/Ob
 import { useAccess } from '@/components/app/shell/access'
 import { isNavItemVisible } from '@/components/app/shell/nav'
 import { useBillingProfiles } from '@/hooks/useBilling'
-import { useClient, useUpdateClient } from '@/hooks/useClients'
+import { useClient, useClientStart, useUpdateClient } from '@/hooks/useClients'
 import { clientTypeLabel, formatSiret, profileLabel, type ClientDetail } from '@/lib/clients'
 import { countLabel } from '@/lib/dashboard'
 import { toAmount } from '@/lib/money'
@@ -70,6 +70,7 @@ function DocumentsSection({ client }: { client: ClientDetail }) {
 
 export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
   const client = useClient(clientId)
+  const start = useClientStart(clientId)
   const profiles = useBillingProfiles()
   const update = useUpdateClient(clientId)
   const save = useSaveStatus()
@@ -85,7 +86,7 @@ export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
   return (
     <ObjectFrame
       mode={mode}
-      title={c?.name ?? 'Client'}
+      title={c?.name ?? start.title}
       description={c ? [clientTypeLabel(c.type), formatSiret(c.siret)].filter(Boolean).join(' · ') : undefined}
       actions={<SaveIndicator status={save.status} />}
     >
@@ -93,7 +94,11 @@ export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
         client.isError ? (
           <ErrorState title="Client introuvable" onRetry={() => void client.refetch()} />
         ) : (
-          <Skeleton rows={8} />
+          <>
+            <SectionSkeleton title="Documents" shape="fields" />
+            <SectionSkeleton title="Contacts" shape="table" />
+            <SectionSkeleton title="Informations" shape="fields" />
+          </>
         )
       ) : (
         <>

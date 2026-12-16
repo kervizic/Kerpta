@@ -127,6 +127,11 @@ export function invoiceTypeLabel(inv: Pick<Invoice, 'is_credit_note'>): string {
   return inv.is_credit_note ? 'Avoir' : 'Facture'
 }
 
+/** Titre : « Facture FA-... », « Facture PF-... » (brouillon), « Avoir AV-... » (donnee de depart et ecran charge). */
+export function invoiceTitle(inv: Pick<Invoice, 'is_credit_note' | 'number' | 'proforma_number'>): string {
+  return `${invoiceTypeLabel(inv)} ${invoiceNumber(inv)}`.trim()
+}
+
 /** Nom du fichier d'un export PDF groupe selon le type renvoye. */
 export function invoiceBatchPdfFilename(contentType: string): string {
   return contentType.includes('zip') ? 'factures.zip' : 'facture.pdf'

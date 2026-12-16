@@ -12,7 +12,7 @@ import { Button, DataList, Page, Section } from '@/components/blocks'
 import { ClientCreateOverlay } from '@/components/app/clients/ClientCreateOverlay'
 import { ClientOverlay } from '@/components/app/clients/ClientOverlay'
 import { CLIENT_COLUMNS } from '@/components/app/clients/clientColumns'
-import { useClientList } from '@/hooks/useClients'
+import { useClientList, usePrefetchClient } from '@/hooks/useClients'
 import { CLIENT_PAGE_SIZE, type Client } from '@/lib/clients'
 import { changeList, fromFilterValues, newHref, objectHref, showBack, toFilterValues, type ListParams, type ListRoute } from '@/lib/navigation'
 import { useAppNavigation } from '@/lib/navigationContext'
@@ -32,6 +32,7 @@ function ClientList({ route }: { route: ListRoute }) {
   const nav = useAppNavigation()
   const { nom, page = 1 } = route.params
   const list = useClientList(useMemo(() => ({ page, search: nom ?? '' }), [page, nom]))
+  const prefetchClient = usePrefetchClient()
   const filters = useMemo(() => toFilterValues('clients', { nom }), [nom])
   const change = (patch: Partial<ListParams>) => nav.go(changeList(route, patch).href, { replace: true })
 
@@ -53,6 +54,7 @@ function ClientList({ route }: { route: ListRoute }) {
           rowKey={(c: Client) => c.id}
           rowLabel={(c) => c.name}
           onRowClick={(c) => nav.go(objectHref('clients', c.id), { focus: c.id })}
+          onRowIntent={(c) => prefetchClient(c.id)}
           focusKey={nav.state.kpFocus}
           loading={list.isLoading}
           error={list.isError ? 'La liste des clients n’a pas pu être chargée.' : null}

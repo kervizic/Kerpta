@@ -78,6 +78,8 @@ export interface DataListProps<T> {
   /** Nom court d'une ligne, pour les cases a cocher ("Selectionner DV-2026-0001"). */
   rowLabel?: (row: T) => string
   onRowClick?: (row: T) => void
+  /** Survol, focus ou toucher d'une ligne : preparation de l'ecran qu'elle ouvre. */
+  onRowIntent?: (row: T) => void
   /** Actions par ligne (boutons icone), derniere colonne. */
   rowActions?: (row: T) => ReactNode
   loading?: boolean
@@ -101,6 +103,11 @@ export interface DataListProps<T> {
 }
 
 const SKELETON_ROWS = 5
+
+/** Survol (souris), toucher (pointeur tactile) et focus (clavier) d'une ligne. */
+function intentHandlers(intent: (() => void) | undefined) {
+  return intent ? { onPointerEnter: intent, onFocus: intent } : {}
+}
 
 export function DataList<T>(props: DataListProps<T>) {
   const { label, columns, rows, selection, filters = {}, onFiltersChange, pagination, toolbar, focusKey } = props
@@ -186,6 +193,7 @@ function DesktopTable<T>({
   rowKey,
   rowLabel,
   onRowClick,
+  onRowIntent,
   rowActions,
   loading,
   error,
@@ -270,6 +278,7 @@ function DesktopTable<T>({
           data-row-key={activate ? key : undefined}
           tabIndex={activate ? 0 : undefined}
           onClick={activate}
+          {...intentHandlers(onRowIntent && (() => onRowIntent(row)))}
           onKeyDown={
             activate
               ? (e: KeyboardEvent<HTMLTableRowElement>) => {
@@ -383,6 +392,7 @@ function MobileCards<T>({
   rowKey,
   rowLabel,
   onRowClick,
+  onRowIntent,
   rowActions,
   loading,
   error,
@@ -439,6 +449,7 @@ function MobileCards<T>({
               data-row-key={activate ? key : undefined}
               tabIndex={activate ? 0 : undefined}
               onClick={activate}
+              {...intentHandlers(onRowIntent && (() => onRowIntent(row)))}
               onKeyDown={
                 activate
                   ? (e) => {

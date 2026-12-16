@@ -189,3 +189,20 @@ export function configSections({ role, isPlatformAdmin }: NavRules): NavSection[
   }
   return sections
 }
+
+const ALL_ITEMS: NavItem[] = [...BUSINESS_SECTIONS.flatMap((s) => s.items), ...ORG_CONFIG_ITEMS, ...KERPTA_CONFIG_ITEMS]
+
+/** Titre de la section d'un chemin pour le gabarit d'attente : libelle de la barre laterale ou du module annonce ; « Tableau de bord » par defaut. */
+export function pageTitleFor(path: string): string {
+  return ALL_ITEMS.find((i) => isActivePath(i.href, path))?.label ?? DASHBOARD_ITEM.label
+}
+
+/** Chemins des pages visibles dans la barre laterale (tableau de bord, sections, configuration), pour le prechargement du code. */
+export function sidebarHrefs(rules: NavRules): string[] {
+  return [DASHBOARD_ITEM, ...[...visibleSections(rules), ...configSections(rules)].flatMap((s) => s.items)].map((i) => i.href)
+}
+
+/** 'routes' : la page peut se monter (societes connues, ou societe active connue de l'appareil) ; 'waiting' : gabarit d'attente. */
+export function shellContent(orgs: readonly unknown[] | null, activeOrgId: string | null): 'routes' | 'waiting' {
+  return orgs !== null || activeOrgId ? 'routes' : 'waiting'
+}

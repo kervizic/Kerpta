@@ -11,7 +11,7 @@
 
 import { useState } from 'react'
 import { Check, Copy, FileDown, Receipt, Send } from 'lucide-react'
-import { ErrorState, IconButton, Section, Skeleton, StatusBadge, toast } from '@/components/blocks'
+import { ErrorState, IconButton, Section, StatusBadge, toast } from '@/components/blocks'
 import { AttachmentsSection } from '@/components/app/AttachmentsSection'
 import {
   DocumentFooter,
@@ -21,6 +21,7 @@ import {
   ReadOnlyScope,
   useDocumentPanels,
 } from '@/components/app/documents'
+import { DocumentSkeleton } from '@/components/app/documents/DocumentSkeleton'
 import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useFetchProduct } from '@/hooks/useProducts'
@@ -29,6 +30,7 @@ import {
   useDuplicateQuote,
   useQuote,
   useQuotePdf,
+  useQuoteStart,
   useSaveQuote,
   type QuoteFollowUp,
 } from '@/hooks/useQuotes'
@@ -37,7 +39,7 @@ import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
 import { isDirty, objectHref } from '@/lib/navigation'
 import { LeaveGuard, useAppNavigation, useDocumentDraft } from '@/lib/navigationContext'
-import { buildQuotePayload, isQuoteEditable, type QuoteForm } from '@/lib/quotes'
+import { buildQuotePayload, isQuoteEditable, quoteTitle, type QuoteForm } from '@/lib/quotes'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
@@ -70,6 +72,7 @@ export interface QuoteOverlayProps {
 
 export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
   const detail = useQuote(quoteId)
+  const start = useQuoteStart(quoteId)
   const profiles = useBillingProfiles()
   const { types } = useQuoteDocumentTypes()
   const globalColumns = useDocumentColumns()
@@ -138,7 +141,8 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
     }
   }
 
-  const title = !quoteId ? 'Nouveau devis' : detail.data ? `Devis ${detail.data.number}` : 'Devis'
+  const title = !quoteId ? 'Nouveau devis' : detail.data ? quoteTitle(detail.data) : start.title
+  const badgeStatus = status ?? start.status
   const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
@@ -157,7 +161,7 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
     <ObjectFrame
       mode={mode}
       title={title}
-      status={status ? <StatusBadge kind="quote" status={status} /> : undefined}
+      status={badgeStatus ? <StatusBadge kind="quote" status={badgeStatus} /> : undefined}
       actions={
         form && (
           <IconButton
@@ -173,30 +177,31 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
         )
       }
       footer={
-        form && (
-          <DocumentFooter
-            closeLabel={mode.kind === 'window' ? (readOnly ? 'Fermer' : 'Annuler') : undefined}
-            onClose={mode.kind === 'window' ? close : undefined}
-            pending={pending}
-            actions={
-              readOnly
-                ? [{ key: 'duplicate', label: 'Dupliquer', icon: Copy, variant: 'primary', onClick: () => void onDuplicate() }]
-                : [
-                    { key: 'accept', label: 'Accepter', icon: Check, disabled: blocked, onClick: () => setDecision('accept') },
-                    { key: 'invoice', label: 'Facturer', icon: Receipt, disabled: blocked, onClick: () => setDecision('invoice') },
-                    { key: 'send', label: 'Envoyer', icon: Send, disabled: blocked, onClick: () => void submit('send', { kind: 'send' }) },
-                    { key: 'save', label: 'Enregistrer', variant: 'primary', disabled: blocked, onClick: () => void submit('save', { kind: 'none' }) },
-                  ]
-            }
-          />
-        )
+        // Barre d'actions presente des l'ouverture, vide tant que le devis n'est pas charge.
+        <DocumentFooter
+          closeLabel={mode.kind === 'window' ? (readOnly ? 'Fermer' : 'Annuler') : undefined}
+          onClose={mode.kind === 'window' ? close : undefined}
+          pending={pending}
+          actions={
+            !form
+              ? []
+              : readOnly
+              ? [{ key: 'duplicate', label: 'Dupliquer', icon: Copy, variant: 'primary', onClick: () => void onDuplicate() }]
+              : [
+                  { key: 'accept', label: 'Accepter', icon: Check, disabled: blocked, onClick: () => setDecision('accept') },
+                  { key: 'invoice', label: 'Facturer', icon: Receipt, disabled: blocked, onClick: () => setDecision('invoice') },
+                  { key: 'send', label: 'Envoyer', icon: Send, disabled: blocked, onClick: () => void submit('send', { kind: 'send' }) },
+                  { key: 'save', label: 'Enregistrer', variant: 'primary', disabled: blocked, onClick: () => void submit('save', { kind: 'none' }) },
+                ]
+          }
+        />
       }
     >
       {!form ? (
         detail.isError ? (
           <ErrorState title="Devis introuvable" onRetry={() => void detail.refetch()} />
         ) : (
-          <Skeleton rows={8} />
+          <DocumentSkeleton start={start} />
         )
       ) : (
         <>

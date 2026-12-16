@@ -23,8 +23,8 @@ import {
 import { pendingQuoteColumns, receivableColumns } from '@/components/app/dashboard/columns'
 import { useAccess } from '@/components/app/shell/access'
 import { isNavItemVisible } from '@/components/app/shell/nav'
-import { useInvoiceCount, useReceivables } from '@/hooks/useInvoices'
-import { usePendingQuotes, useQuoteCount } from '@/hooks/useQuotes'
+import { useInvoiceCount, usePrefetchInvoice, useReceivables } from '@/hooks/useInvoices'
+import { usePendingQuotes, usePrefetchQuote, useQuoteCount } from '@/hooks/useQuotes'
 import { countLabel } from '@/lib/dashboard'
 import type { Invoice } from '@/lib/invoices'
 import { listHref, newHref, objectHref, todoHref } from '@/lib/navigation'
@@ -43,6 +43,8 @@ interface ToDo {
 export default function DashboardPage() {
   const access = useAccess()
   const nav = useAppNavigation()
+  const prefetchInvoice = usePrefetchInvoice()
+  const prefetchQuote = usePrefetchQuote()
   const showQuotes = isNavItemVisible(access, '/app/devis')
   const showInvoices = isNavItemVisible(access, '/app/factures')
   const quotesOn = access.modulesReady && showQuotes
@@ -108,6 +110,7 @@ export default function DashboardPage() {
               rows={receivables.rows}
               rowKey={(inv: Invoice) => inv.id}
               onRowClick={(inv) => nav.go(objectHref('factures', inv.id), { focus: inv.id })}
+              onRowIntent={(inv) => prefetchInvoice(inv.id)}
               focusKey={nav.state.kpFocus}
               loading={receivables.isLoading}
               error={receivables.isError ? 'Les factures à encaisser n’ont pas pu être chargées.' : null}
@@ -134,6 +137,7 @@ export default function DashboardPage() {
               rows={pending.rows}
               rowKey={(q: Quote) => q.id}
               onRowClick={(q) => nav.go(objectHref('devis', q.id), { focus: q.id })}
+              onRowIntent={(q) => prefetchQuote(q.id)}
               focusKey={nav.state.kpFocus}
               loading={pending.isLoading}
               error={pending.isError ? 'Les devis en attente n’ont pas pu être chargés.' : null}
@@ -148,18 +152,20 @@ export default function DashboardPage() {
               description="Les documents à finaliser n’ont pas pu être comptés."
               onRetry={() => toDo.filter((c) => c.count.isError).forEach((c) => void c.count.refetch())}
             />
-          ) : toDo.some((c) => c.count.count === undefined) ? (
-            <Skeleton rows={toDo.length} />
           ) : (
+            // En attente des nombres : memes libelles sur trois colonnes, nombre en squelette (pas de saut).
             <DescriptionList
               columns={3}
               items={toDo.map((c) => ({
                 label: c.label,
-                value: (
-                  <Button variant="tertiary" onClick={() => nav.go(c.href)}>
-                    {countLabel(c.count.count ?? 0, c.singular, c.plural)}
-                  </Button>
-                ),
+                value:
+                  c.count.count === undefined ? (
+                    <Skeleton rows={1} className="w-24 py-2.5" />
+                  ) : (
+                    <Button variant="tertiary" onClick={() => nav.go(c.href)}>
+                      {countLabel(c.count.count, c.singular, c.plural)}
+                    </Button>
+                  ),
               }))}
             />
           )}

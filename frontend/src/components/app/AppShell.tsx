@@ -3,11 +3,12 @@
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
 // Coque de l'application (/app/$) : session, organisations, modules actifs,
-// puis cadre (AppFrame) et routage par chemin (AppRoutes).
+// puis cadre (AppFrame) et routage par chemin (AppRoutes). Le cadre s'affiche
+// sans attendre la liste des societes ; la page se monte des que la societe
+// active est connue de l'appareil (docs/usine/fluidite/spec.md, B1.11).
 
 import { useEffect } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
 import { navigate } from '@/hooks/useRoute'
 import { orgSwitchHref } from '@/lib/navigation'
 import { NavigationProvider, useAppNavigation, useBrowserHost, useConfirmLeave } from '@/lib/navigationContext'
@@ -15,8 +16,11 @@ import { useAuthStore } from '@/stores/authStore'
 import { useModuleStore } from '@/stores/moduleStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { AppFrame } from './shell/AppFrame'
-import { AppRoutes } from './shell/routes'
-import type { NavRules } from './shell/nav'
+import { AppRoutes, PageFallback, preloadPages } from './shell/routes'
+import { shellContent, sidebarHrefs, type NavRules } from './shell/nav'
+
+/** Delai apres le premier affichage avant de precharger le code des pages de la barre laterale. */
+const PRELOAD_DELAY_MS = 1_000
 
 export default function AppShell() {
   return (
@@ -76,17 +80,7 @@ function Shell() {
     if (activeOrgId) void loadModules(activeOrgId)
   }, [activeOrgId, loadModules])
 
-  if (!token) return null
-
-  if (orgs === null) {
-    return (
-      <div role="status" aria-label="Chargement" className="flex min-h-svh items-center justify-center bg-background">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" strokeWidth={1.5} aria-hidden />
-      </div>
-    )
-  }
-
-  const activeOrg = orgs.find((o) => o.org_id === activeOrgId) ?? orgs[0]
+  const activeOrg = orgs?.find((o) => o.org_id === activeOrgId) ?? orgs?.[0]
   const rules: NavRules = {
     // Cle absente = module actif (regle du moduleStore).
     isEnabled: (key) => modules[key] ?? true,
@@ -95,6 +89,17 @@ function Shell() {
     role: activeOrg?.role,
     isPlatformAdmin: isAdmin,
   }
+
+  // Code des pages visibles telecharge en arriere-plan, une fois societes et modules connus.
+  const navReady = orgs !== null && modulesReady
+  useEffect(() => {
+    if (!navReady) return
+    const timer = setTimeout(() => preloadPages(sidebarHrefs(rules)), PRELOAD_DELAY_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois, a l'arrivee des regles de navigation
+  }, [navReady])
+
+  if (!token) return null
 
   return (
     <AppFrame
@@ -111,14 +116,19 @@ function Shell() {
       onLogout={() => void logOut()}
       modulesReady={modulesReady}
     >
-      <AppRoutes
-        path={path}
-        activeOrgId={activeOrgId}
-        hasOrgs={orgs.length > 0}
-        isPlatformAdmin={isAdmin}
-        onboardingAction={new URLSearchParams(window.location.search).get('action')}
-        onOrganizationCreated={onOrganizationCreated}
-      />
+      {shellContent(orgs, activeOrgId) === 'waiting' ? (
+        <PageFallback path={path} />
+      ) : (
+        <AppRoutes
+          path={path}
+          activeOrgId={activeOrgId}
+          // Societes pas encore recues : la societe active de l'appareil vaut appartenance (pickActiveOrg corrige ensuite).
+          hasOrgs={orgs === null || orgs.length > 0}
+          isPlatformAdmin={isAdmin}
+          onboardingAction={new URLSearchParams(window.location.search).get('action')}
+          onOrganizationCreated={onOrganizationCreated}
+        />
+      )}
     </AppFrame>
   )
 }

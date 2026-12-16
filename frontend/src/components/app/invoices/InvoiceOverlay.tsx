@@ -18,7 +18,6 @@ import {
   IconButton,
   Notice,
   Section,
-  Skeleton,
   StatusBadge,
   toast,
 } from '@/components/blocks'
@@ -31,18 +30,26 @@ import {
   ReadOnlyScope,
   useDocumentPanels,
 } from '@/components/app/documents'
+import { DocumentSkeleton } from '@/components/app/documents/DocumentSkeleton'
 import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { useBillingProfiles, useDocumentColumns, useOrgVatRegime } from '@/hooks/useBilling'
-import { InvoiceFollowUpError, useInvoice, useInvoiceAction, useInvoicePdf, useSaveInvoice, type InvoiceAction } from '@/hooks/useInvoices'
+import {
+  InvoiceFollowUpError,
+  useInvoice,
+  useInvoiceAction,
+  useInvoicePdf,
+  useInvoiceStart,
+  useSaveInvoice,
+  type InvoiceAction,
+} from '@/hooks/useInvoices'
 import { useFetchProduct } from '@/hooks/useProducts'
 import { httpError } from '@/lib/api'
 import { resolveLineColumns } from '@/lib/documentLines'
 import {
   buildInvoicePayload,
   invoiceActions,
-  invoiceNumber,
   invoiceSourceLabel,
-  invoiceTypeLabel,
+  invoiceTitle,
   isInvoiceEditable,
   vatExemptionState,
   type InvoiceForm,
@@ -72,6 +79,7 @@ export interface InvoiceOverlayProps {
 
 export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const detail = useInvoice(invoiceId)
+  const start = useInvoiceStart(invoiceId)
   const profiles = useBillingProfiles()
   const globalColumns = useDocumentColumns()
   const vatRegime = useOrgVatRegime()
@@ -159,11 +167,8 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
     }
   }
 
-  const title = !invoiceId
-    ? 'Nouvelle facture'
-    : detail.data
-      ? `${invoiceTypeLabel(detail.data)} ${invoiceNumber(detail.data)}`
-      : 'Facture'
+  const title = !invoiceId ? 'Nouvelle facture' : detail.data ? invoiceTitle(detail.data) : start.title
+  const badgeStatus = status ?? start.status
   const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
   const errors =
     form && !readOnly
@@ -189,7 +194,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
     <ObjectFrame
       mode={mode}
       title={title}
-      status={status ? <StatusBadge kind="invoice" status={status} /> : undefined}
+      status={badgeStatus ? <StatusBadge kind="invoice" status={badgeStatus} /> : undefined}
       actions={
         form &&
         invoiceId && (
@@ -203,30 +208,31 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
         )
       }
       footer={
-        form && (
-          <DocumentFooter
-            pending={pending}
-            actions={
-              readOnly
-                ? [
-                    can.creditNote && { key: 'credit-note', label: 'Créer un avoir', icon: FileMinus, onClick: () => setConfirmCredit(true) },
-                    can.markPaid && { key: 'mark-paid', label: 'Marquer payée', icon: Check, variant: 'primary', onClick: () => void run('mark-paid') },
-                    can.send && { key: 'send', label: 'Envoyer', icon: Send, variant: 'primary', onClick: () => void run('send') },
-                  ]
-                : [
-                    { key: 'save', label: 'Enregistrer', disabled: locked, onClick: () => void submit(false) },
-                    { key: 'validate', label: 'Valider', icon: ShieldCheck, variant: 'primary', disabled: locked || Boolean(exemption.error), onClick: () => void submit(true) },
-                  ]
-            }
-          />
-        )
+        // Barre d'actions presente des l'ouverture, vide tant que la facture n'est pas chargee.
+        <DocumentFooter
+          pending={pending}
+          actions={
+            !form
+              ? []
+              : readOnly
+              ? [
+                  can.creditNote && { key: 'credit-note', label: 'Créer un avoir', icon: FileMinus, onClick: () => setConfirmCredit(true) },
+                  can.markPaid && { key: 'mark-paid', label: 'Marquer payée', icon: Check, variant: 'primary', onClick: () => void run('mark-paid') },
+                  can.send && { key: 'send', label: 'Envoyer', icon: Send, variant: 'primary', onClick: () => void run('send') },
+                ]
+              : [
+                  { key: 'save', label: 'Enregistrer', disabled: locked, onClick: () => void submit(false) },
+                  { key: 'validate', label: 'Valider', icon: ShieldCheck, variant: 'primary', disabled: locked || Boolean(exemption.error), onClick: () => void submit(true) },
+                ]
+          }
+        />
       }
     >
       {!form ? (
         detail.isError ? (
           <ErrorState title="Facture introuvable" onRetry={() => void detail.refetch()} />
         ) : (
-          <Skeleton rows={8} />
+          <DocumentSkeleton start={start} />
         )
       ) : (
         <>

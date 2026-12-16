@@ -4,11 +4,14 @@
 
 import { QueryClient } from '@tanstack/react-query'
 
+/** Demarrage de l'onglet : une donnee recue avant vient d'une copie, pas du serveur (fluidite, B1.7). */
+export const TAB_STARTED_AT = Date.now()
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,        // 30s avant refetch en arriere-plan
-      gcTime: 5 * 60_000,       // 5min de cache apres demontage
+      gcTime: 24 * 60 * 60_000, // 24 h de memoire de l'onglet (docs/usine/fluidite/spec.md, B1.3)
       refetchOnWindowFocus: true,
       retry: 1,
     },

@@ -8,7 +8,7 @@
 
 import { Eye, UserPlus } from 'lucide-react'
 import { AppLink, ComboboxInput, Field, IconButton } from '@/components/blocks'
-import { useClientOptions, type ClientOption } from '@/hooks/useClients'
+import { useClientOptions, usePrefetchClient, type ClientOption } from '@/hooks/useClients'
 
 export interface ClientFieldProps {
   value: string
@@ -26,6 +26,7 @@ export interface ClientFieldProps {
 export function ClientField({ value, readOnly, onSelect, onView, viewHref, onCreate, label = 'Client', required = true }: ClientFieldProps) {
   const clients = useClientOptions()
   const list = clients.data ?? []
+  const prefetchClient = usePrefetchClient()
   return (
     <Field label={label} required={required}>
       <div className="flex items-center gap-1">
@@ -41,7 +42,7 @@ export function ClientField({ value, readOnly, onSelect, onView, viewHref, onCre
         </div>
         {value &&
           (viewHref ? (
-            <AppLink to={viewHref(value)} icon={Eye} label="Voir le client" />
+            <AppLink to={viewHref(value)} icon={Eye} label="Voir le client" onIntent={() => prefetchClient(value)} />
           ) : (
             <IconButton label="Voir le client" icon={Eye} onClick={() => onView(value)} />
           ))}

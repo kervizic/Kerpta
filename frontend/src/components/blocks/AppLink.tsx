@@ -12,10 +12,14 @@ import { cn } from '@/lib/utils'
 import { IconButton } from './Button'
 import { TEXT_LINK } from './TextLink'
 
-export type AppLinkProps =
+export type AppLinkProps = (
   | { to: string; children: ReactNode; className?: string; icon?: never; label?: never }
   /** Bouton icone : label = aria-label et info-bulle (memes mots). */
   | { to: string; icon: LucideIcon; label: string; children?: never; className?: never }
+) & {
+  /** Survol, toucher ou focus : preparation de l'objet vise (docs/usine/fluidite/spec.md, B1.8). */
+  onIntent?: () => void
+}
 
 export function AppLink(props: AppLinkProps) {
   const nav = useAppNavigation()
@@ -26,10 +30,11 @@ export function AppLink(props: AppLinkProps) {
     e.preventDefault()
     nav.go(props.to)
   }
+  const intent = props.onIntent ? { onPointerEnter: props.onIntent, onFocus: props.onIntent } : {}
 
-  if (props.icon) return <IconButton href={href} onClick={onClick} icon={props.icon} label={props.label} />
+  if (props.icon) return <IconButton href={href} onClick={onClick} icon={props.icon} label={props.label} {...intent} />
   return (
-    <a href={href} onClick={onClick} className={cn(TEXT_LINK, props.className)}>
+    <a href={href} onClick={onClick} className={cn(TEXT_LINK, props.className)} {...intent}>
       {props.children}
     </a>
   )

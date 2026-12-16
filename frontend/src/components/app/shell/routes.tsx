@@ -9,50 +9,59 @@
 
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { Construction } from 'lucide-react'
-import { EmptyState, Page, Skeleton } from '@/components/blocks'
+import { EmptyState, Page, Section, Skeleton } from '@/components/blocks'
 import { initialOnboardingStep } from '@/lib/onboarding'
-import { needsOnboarding } from './nav'
+import { needsOnboarding, pageTitleFor } from './nav'
 
-const DashboardPage = lazy(() => import('@/pages/app/DashboardPage'))
-const ConfigApiKeysPage = lazy(() => import('@/pages/app/ConfigApiKeysPage'))
-const OnboardingPage = lazy(() => import('@/pages/app/OnboardingPage'))
-const OrgSettingsPage = lazy(() => import('@/pages/app/OrgSettingsPage'))
-const ClientsPage = lazy(() => import('@/pages/app/ClientsPage'))
-const CatalogPage = lazy(() => import('@/pages/app/CatalogPage'))
-const QuotesPage = lazy(() => import('@/pages/app/QuotesPage'))
-const ExecutionsPage = lazy(() => import('@/pages/app/ExecutionsPage'))
-const ContractsPage = lazy(() => import('@/pages/app/ContractsPage'))
-const InvoicesPage = lazy(() => import('@/pages/app/InvoicesPage'))
-const ModulesPage = lazy(() => import('@/pages/app/ModulesPage'))
-const InvoiceSettingsPage = lazy(() => import('@/pages/app/InvoiceSettingsPage'))
-const DocumentSettingsPage = lazy(() => import('@/pages/app/DocumentSettingsPage'))
-const StorageSettingsPage = lazy(() => import('@/pages/app/StorageSettingsPage'))
-const ConfigAiPage = lazy(() => import('@/pages/app/ConfigAiPage'))
-const ImportsPage = lazy(() => import('@/pages/app/ImportsPage'))
-
-/** Pages exactes. */
-type LazyPage = LazyExoticComponent<ComponentType>
-
-const EXACT: Record<string, LazyPage> = {
-  '/app/config/api-keys': ConfigApiKeysPage,
-  '/app/config/stockage': StorageSettingsPage,
-  '/app/config/documents': DocumentSettingsPage,
-  '/app/config/facturation': InvoiceSettingsPage,
-  '/app/config/ai': ConfigAiPage,
-  '/app/org/settings': OrgSettingsPage,
-  '/app/org/modules': ModulesPage,
-  '/app/suivi': ExecutionsPage,
-  '/app/imports': ImportsPage,
+/** Code de chaque page, charge a la demande ; le meme import sert au prechargement (preloadPages). */
+const PAGE_IMPORTS: Record<string, () => Promise<{ default: ComponentType }>> = {
+  '/app': () => import('@/pages/app/DashboardPage'),
+  '/app/config/api-keys': () => import('@/pages/app/ConfigApiKeysPage'),
+  '/app/org/settings': () => import('@/pages/app/OrgSettingsPage'),
+  '/app/clients': () => import('@/pages/app/ClientsPage'),
+  '/app/catalogue': () => import('@/pages/app/CatalogPage'),
+  '/app/devis': () => import('@/pages/app/QuotesPage'),
+  '/app/suivi': () => import('@/pages/app/ExecutionsPage'),
+  '/app/contrats': () => import('@/pages/app/ContractsPage'),
+  '/app/factures': () => import('@/pages/app/InvoicesPage'),
+  '/app/org/modules': () => import('@/pages/app/ModulesPage'),
+  '/app/config/facturation': () => import('@/pages/app/InvoiceSettingsPage'),
+  '/app/config/documents': () => import('@/pages/app/DocumentSettingsPage'),
+  '/app/config/stockage': () => import('@/pages/app/StorageSettingsPage'),
+  '/app/config/ai': () => import('@/pages/app/ConfigAiPage'),
+  '/app/imports': () => import('@/pages/app/ImportsPage'),
 }
 
+/** Telecharge en arriere-plan le code des pages donnees (celles de la barre laterale), sans rien afficher. */
+export function preloadPages(hrefs: readonly string[]): void {
+  for (const href of hrefs) void PAGE_IMPORTS[href]?.().catch(() => undefined)
+}
+
+type LazyPage = LazyExoticComponent<ComponentType>
+
+const page = (href: string): LazyPage => lazy(PAGE_IMPORTS[href])
+const DashboardPage = page('/app')
+const OnboardingPage = lazy(() => import('@/pages/app/OnboardingPage'))
+
+/** Pages exactes. */
+const EXACT: Record<string, LazyPage> = Object.fromEntries(
+  [
+    '/app/config/api-keys',
+    '/app/config/stockage',
+    '/app/config/documents',
+    '/app/config/facturation',
+    '/app/config/ai',
+    '/app/org/settings',
+    '/app/org/modules',
+    '/app/suivi',
+    '/app/imports',
+  ].map((href): [string, LazyPage] => [href, page(href)]),
+)
+
 /** Pages par prefixe (sous-chemins compris). */
-const PREFIX: [string, LazyPage][] = [
-  ['/app/catalogue', CatalogPage],
-  ['/app/contrats', ContractsPage],
-  ['/app/clients', ClientsPage],
-  ['/app/devis', QuotesPage],
-  ['/app/factures', InvoicesPage],
-]
+const PREFIX: [string, LazyPage][] = ['/app/catalogue', '/app/contrats', '/app/clients', '/app/devis', '/app/factures'].map(
+  (href): [string, LazyPage] => [href, page(href)],
+)
 
 /** Modules annonces, pas encore developpes. */
 const PLACEHOLDERS: [string, string][] = [
@@ -71,11 +80,14 @@ const PLACEHOLDERS: [string, string][] = [
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + '/')
 
-function PageFallback() {
+/** Pendant le telechargement du code d'une page (ou l'attente des societes) : gabarit de page titre, contenu en squelette. */
+export function PageFallback({ path }: { path: string }) {
   return (
-    <div className="w-full p-6">
-      <Skeleton rows={4} />
-    </div>
+    <Page title={pageTitleFor(path)}>
+      <Section>
+        <Skeleton rows={4} />
+      </Section>
+    </Page>
   )
 }
 
@@ -120,7 +132,7 @@ export function AppRoutes({
   } else if (placeholder) content = <ModulePlaceholder title={placeholder} />
   else content = <DashboardPage key={key} />
 
-  return <Suspense fallback={<PageFallback />}>{content}</Suspense>
+  return <Suspense fallback={<PageFallback path={path} />}>{content}</Suspense>
 }
 
 function ModulePlaceholder({ title }: { title: string }) {

@@ -139,6 +139,11 @@ export function batchPdfFilename(contentType: string): string {
   return contentType.includes('zip') ? 'devis.zip' : 'devis.pdf'
 }
 
+/** Titre d'un devis : « Devis DV-2026-0012 » (donnee de depart et ecran charge). */
+export function quoteTitle(quote: Pick<Quote, 'number'>): string {
+  return `Devis ${quote.number}`
+}
+
 // ── Formulaire ───────────────────────────────────────────────────────────────
 
 export interface QuoteForm {
