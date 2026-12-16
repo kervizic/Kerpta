@@ -52,7 +52,7 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 
 ## C. Liste des devis
 
-30. [x] `GET /quotes` avec : `page`, `search` (filtre N°), `document_type` (filtre Type), `client_search` (filtre Client), `date_from` / `date_to` (filtre Date), `status` (seulement si un seul statut coché), `archived=true` (bascule Archivés), `assigned_to=me` (bascule Mes docs). - `hooks/useQuotes.ts` (`buildQuoteListParams`)
+30. [x] `GET /quotes` avec : `page`, `search` (filtre N°), `document_type` (filtre Type), `client_search` (filtre Client), `date_from` / `date_to` (filtre Date), `status` (seulement si un seul statut coché), `archived=true` (bascule Archivés), `assigned_to=me` (bascule Mes docs, ignoré par le serveur). - `hooks/useQuotes.ts` (`buildQuoteListParams`). Le filtre Client répondait 500 jusqu'au sujet `recherche-client-listes` (`a33d554`, non déployé) : il fonctionne, avec `total` et `total_pages` justes (spec 01, « Liste des devis ») ; les devis sans client ne sont ni listés ni comptés
 31. [x] Plusieurs statuts cochés : filtrage côté navigateur sur la page reçue (comportement d'origine). - `hooks/useQuotes.ts` (`filterByStatuses`)
 32. [x] Filtres texte appliqués après 300 ms de pause. - bloc `DataList` (filtres texte), `hooks/useQuotes.ts`
 33. [x] Retour en page 1 à chaque changement de filtre ou de bascule. - `pages/app/QuotesPage.tsx`

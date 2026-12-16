@@ -28,7 +28,7 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 
 ## A. Factures : liste
 
-1. [x] `GET /invoices` avec : `page`, `search` (filtre N°), `is_credit_note` (filtre Type : Facture `false` / Avoir `true`), `client_search` (filtre Client), `date_from` / `date_to` (filtre Date), `status` (seulement si un seul statut coché), `archived=true` (bascule Archivées), `assigned_to=me` (bascule Mes docs). - `lib/invoices.ts` (`buildInvoiceListParams`), `hooks/useInvoices.ts`
+1. [x] `GET /invoices` avec : `page`, `search` (filtre N°), `is_credit_note` (filtre Type : Facture `false` / Avoir `true`), `client_search` (filtre Client), `date_from` / `date_to` (filtre Date), `status` (seulement si un seul statut coché), `archived=true` (bascule Archivées), `assigned_to=me` (bascule Mes docs, ignoré par le serveur). - `lib/invoices.ts` (`buildInvoiceListParams`), `hooks/useInvoices.ts`. Le filtre Client répondait 500 jusqu'au sujet `recherche-client-listes` (`a33d554`, non déployé) : il fonctionne, avec `total` et `total_pages` justes (spec 01, « Liste des factures »)
 2. [x] Plusieurs statuts cochés : filtrage côté navigateur sur la page reçue. - `lib/invoices.ts` (`filterInvoices`)
 3. [~] Filtre « Payé » (Non / Partiellement / Oui) côté navigateur : Non = rien payé ; Partiellement = payé > 0 et < TTC ; Oui = payé >= TTC et TTC > 0. - `lib/invoices.ts` (`filterInvoices`). Écart : montants relus en nombres (`toAmount`) ; l'ancien filtre comparait des chaînes et « Non » ne trouvait jamais rien
 4. [x] Filtres appliqués après 300 ms de pause. - bloc `DataList` (filtres texte)
