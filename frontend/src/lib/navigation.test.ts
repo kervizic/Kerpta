@@ -574,6 +574,14 @@ describe('navigation - Echap (CA2.9)', () => {
   it('test_echap_sur_une_liste', () => {
     expect(escapeAction({ objectScreen: false, inField: false, layerOpen: false })).toBe('none')
   })
+
+  it('test_echap_maintenu_ne_refait_pas_retour', () => {
+    expect(escapeAction({ objectScreen: true, inField: false, layerOpen: false, repeat: true })).toBe('none')
+  })
+
+  it('test_echap_deja_traite_ne_fait_pas_retour', () => {
+    expect(escapeAction({ objectScreen: true, inField: false, layerOpen: false, handled: true })).toBe('none')
+  })
 })
 
 // ── CA2.10 et CA2.11 ────────────────────────────────────────────────────────
