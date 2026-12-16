@@ -44,3 +44,25 @@ export function shouldPrefetch({ offline, updatedAt, now }: { offline: boolean; 
   if (offline) return false
   return !updatedAt || now - updatedAt >= PREFETCH_FRESH_MS
 }
+
+/** Retire `ids` de `items`, `total` diminue du nombre reellement retire ; undefined -> undefined. */
+export function withoutRows<T extends { items: { id: string }[]; total: number }>(data: T | undefined, ids: readonly string[]): T | undefined {
+  if (!data) return data
+  const items = data.items.filter((item) => !ids.includes(item.id))
+  return { ...data, items, total: data.total - (data.items.length - items.length) }
+}
+
+/** Fusion superficielle d'un PATCH dans une fiche. */
+export function withPatch<T extends object>(data: T | undefined, patch: Record<string, unknown>): T | undefined {
+  return data && { ...data, ...patch }
+}
+
+/** Fusion superficielle d'un PATCH dans l'element `id` d'une liste (contacts). */
+export function withItemPatch<T extends { id: string }>(items: T[] | undefined, id: string, patch: Record<string, unknown>): T[] | undefined {
+  return items?.map((item) => (item.id === id ? { ...item, ...patch } : item))
+}
+
+/** Version recue du serveur dans cet onglet : pas une donnee de remplacement, et recue apres le demarrage de l'onglet. */
+export function isConfirmed({ updatedAt, tabStartedAt, isPlaceholder }: { updatedAt: number; tabStartedAt: number; isPlaceholder: boolean }): boolean {
+  return !isPlaceholder && updatedAt >= tabStartedAt
+}

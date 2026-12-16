@@ -15,6 +15,7 @@ import { ClientFilterTag } from '@/components/app/clients/ClientFilterTag'
 import { InvoiceOverlay } from '@/components/app/invoices/InvoiceOverlay'
 import { INVOICE_COLUMNS, toInvoiceFilters } from '@/components/app/invoices/invoiceColumns'
 import { useInvalidateInvoices, useInvoiceBatch, useInvoiceList, useInvoicePdf, usePrefetchInvoice } from '@/hooks/useInvoices'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
 import { INVOICE_PAGE_SIZE, invoicePdfLabel, invoicePdfName, invoiceRef, type Invoice } from '@/lib/invoices'
 import {
@@ -31,6 +32,7 @@ import {
   type ListRoute,
   type Vue,
 } from '@/lib/navigation'
+import { actionAllowed } from '@/lib/connection'
 import { useAppNavigation } from '@/lib/navigationContext'
 
 export default function InvoicesPage() {
@@ -57,6 +59,7 @@ function InvoiceList({ route }: { route: ListRoute }) {
     archived: archives,
     assigned: vue === 'moi' ? 'me' : 'all',
   })
+  const load = useScreenLoad(list, 'La liste des factures n’a pas pu être chargée.')
   const batch = useInvoiceBatch()
   const prefetchInvoice = usePrefetchInvoice()
   const downloadPdf = useInvoicePdf()
@@ -101,11 +104,12 @@ function InvoiceList({ route }: { route: ListRoute }) {
             <IconButton
               label={invoicePdfLabel(inv)}
               icon={FileDown}
+              disabled={!actionAllowed('pdf', load.offline)}
               onClick={() => void downloadPdf(inv.id, invoicePdfName(inv)).catch(() => toast.error('Le téléchargement du PDF a échoué.'))}
             />
           )}
-          loading={list.isLoading}
-          error={list.isError ? 'La liste des factures n’a pas pu être chargée.' : null}
+          loading={load.loading}
+          error={load.error}
           onRetry={() => void list.refetch()}
           empty={{ title: 'Aucune facture trouvée', description: 'Modifiez les filtres ou créez une nouvelle facture.' }}
           filters={filters}

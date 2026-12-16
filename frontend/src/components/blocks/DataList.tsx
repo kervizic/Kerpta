@@ -15,6 +15,7 @@ import { Skeleton as SkeletonBar } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useShape } from '@/lib/shape-context'
 import { cn } from '@/lib/utils'
+import { useOffline } from '@/stores/connectionStore'
 import { Button } from './Button'
 import { Overlay } from './Overlay'
 import { EmptyState, ErrorState } from './States'
@@ -503,6 +504,7 @@ function BulkBar({
   onClear: () => void
 }) {
   const shape = useShape()
+  const offline = useOffline()
   return (
     <div
       role="region"
@@ -519,6 +521,7 @@ function BulkBar({
             size="compact"
             variant={a.destructive ? 'danger' : 'tertiary'}
             leadingIcon={a.icon}
+            disabled={offline}
             onClick={() => onAction(a)}
           >
             {a.label}

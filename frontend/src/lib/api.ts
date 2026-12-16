@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Emmanuel Kervizic
 // Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
 
+import { isOffline, sendDecision, type HttpMethod } from "./connection";
+import { useConnectionStore } from "@/stores/connectionStore";
+
 const API_BASE = import.meta.env.VITE_API_URL ?? "/api/v1";
 const ADMIN_BASE = "/api/admin";
 
@@ -53,7 +56,19 @@ async function request<T>(
     ...(options.headers as Record<string, string> ?? {}),
   };
 
-  const response = await fetch(`${base}${url}`, { ...options, headers });
+  const connection = useConnectionStore.getState();
+  // Hors connexion, une ecriture est refusee aussitot (message d'erreur habituel), jamais mise en attente (B2.7).
+  if (sendDecision((options.method ?? "GET") as HttpMethod, isOffline(connection.state)) === "refuse") {
+    throw new ApiError(0, null);
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${base}${url}`, { ...options, headers });
+  } catch (err) {
+    connection.report("network-error");
+    throw err;
+  }
+  connection.report("server-response", response.ok);
 
   if (!response.ok) {
     handle401(response);

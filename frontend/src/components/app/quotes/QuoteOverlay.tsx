@@ -25,6 +25,7 @@ import { DocumentSkeleton } from '@/components/app/documents/DocumentSkeleton'
 import { ObjectFrame, type ObjectFrameMode } from '@/components/app/documents/ObjectFrame'
 import { useBillingProfiles, useDocumentColumns, useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useFetchProduct } from '@/hooks/useProducts'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import {
   QuoteFollowUpError,
   useDuplicateQuote,
@@ -35,11 +36,12 @@ import {
   type QuoteFollowUp,
 } from '@/hooks/useQuotes'
 import { httpError } from '@/lib/api'
+import { actionAllowed, canEditDocument } from '@/lib/connection'
 import { resolveLineColumns } from '@/lib/documentLines'
 import { calcTotals } from '@/lib/money'
 import { isDirty, objectHref } from '@/lib/navigation'
 import { LeaveGuard, useAppNavigation, useDocumentDraft } from '@/lib/navigationContext'
-import { buildQuotePayload, isQuoteEditable, quoteTitle, type QuoteForm } from '@/lib/quotes'
+import { buildQuotePayload, isQuoteEditable, quoteTitle, quoteToForm, type QuoteForm } from '@/lib/quotes'
 import { documentErrors, hasDocumentErrors } from '@/lib/validation'
 import { QuoteDecisionDialog, type QuoteDecision } from './QuoteDecisionDialog'
 import { QuoteHeaderFields } from './QuoteHeaderFields'
@@ -72,12 +74,13 @@ export interface QuoteOverlayProps {
 
 export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
   const detail = useQuote(quoteId)
+  const load = useScreenLoad(detail, 'Devis introuvable')
   const start = useQuoteStart(quoteId)
   const profiles = useBillingProfiles()
   const { types } = useQuoteDocumentTypes()
   const globalColumns = useDocumentColumns()
   const { draft, createClient } = useDocumentDraft<QuoteForm>('quote', quoteId)
-  const { form, baseline, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, detail.data, profiles.data, draft)
+  const { form, baseline, patch, selectClient, selectProfile, refreshLine } = useQuoteForm(quoteId, load.confirmed ? detail.data : undefined, profiles.data, draft)
   const fetchProduct = useFetchProduct()
   const save = useSaveQuote()
   const duplicate = useDuplicateQuote()
@@ -88,7 +91,10 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
   const nav = useAppNavigation()
 
   const status = detail.data?.status
-  const readOnly = Boolean(quoteId) && !isQuoteEditable(status)
+  // Formulaire construit seulement sur la version du serveur de l'onglet (B1.7) ; avant, lecture de la donnee disponible.
+  const view = form ?? (detail.data ? quoteToForm(detail.data) : null)
+  const readOnly = !canEditDocument({ isNew: !quoteId, editableStatus: isQuoteEditable(status), confirmed: form !== null, offline: false })
+  const locked = readOnly || load.offline
   const dirty = isDirty(baseline, form, readOnly, buildQuotePayload)
   /** Apres une action : ecran d'origine (sans garde), ou fenetre fermee. */
   const close = () => (mode.kind === 'screen' ? void nav.back({ force: true }) : mode.onOpenChange(false))
@@ -143,7 +149,7 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
 
   const title = !quoteId ? 'Nouveau devis' : detail.data ? quoteTitle(detail.data) : start.title
   const badgeStatus = status ?? start.status
-  const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
+  const totals = calcTotals(view?.lines ?? [], view?.discountType ?? 'none', view?.discountValue ?? '')
   const errors =
     form && !readOnly
       ? documentErrors({
@@ -163,12 +169,12 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
       title={title}
       status={badgeStatus ? <StatusBadge kind="quote" status={badgeStatus} /> : undefined}
       actions={
-        form && (
+        view && (
           <IconButton
             label={readOnly ? 'Télécharger le PDF' : 'Enregistrer et télécharger le PDF'}
             icon={FileDown}
             loading={pending === 'pdf'}
-            disabled={pending !== null || (!readOnly && blocked)}
+            disabled={pending !== null || (!readOnly && blocked) || !actionAllowed('pdf', load.offline)}
             onClick={() => {
               if (readOnly && quoteId) void downloadPdf(quoteId, 'devis.pdf')
               else void submit('pdf', { kind: 'pdf' })
@@ -183,7 +189,8 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
           onClose={mode.kind === 'window' ? close : undefined}
           pending={pending}
           actions={
-            !form
+            // Devis modifiable pas encore relu aupres du serveur : actions a venir (B1.7).
+            !view || (!form && isQuoteEditable(status))
               ? []
               : readOnly
               ? [{ key: 'duplicate', label: 'Dupliquer', icon: Copy, variant: 'primary', onClick: () => void onDuplicate() }]
@@ -197,19 +204,19 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
         />
       }
     >
-      {!form ? (
-        detail.isError ? (
-          <ErrorState title="Devis introuvable" onRetry={() => void detail.refetch()} />
+      {!view ? (
+        load.error ? (
+          <ErrorState title={load.error} description={load.state === 'offline-empty' ? null : undefined} onRetry={() => void detail.refetch()} />
         ) : (
           <DocumentSkeleton start={start} />
         )
       ) : (
         <>
-          <ReadOnlyScope active={readOnly}>
+          <ReadOnlyScope active={locked}>
           <Section title="En-tête">
             <QuoteHeaderFields
-              form={form}
-              readOnly={readOnly}
+              form={view}
+              readOnly={locked}
               types={types}
               savedType={detail.data?.document_type ?? null}
               profiles={profiles.data ?? []}
@@ -218,19 +225,21 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
               onSelectProfile={selectProfile}
               onViewClient={panels.viewClient}
               viewClientHref={panels.clientHref}
-              onNewClient={() =>
-                mode.kind === 'screen' ? createClient(form, baseline ?? form, dirty) : panels.newClient((clientId) => patch({ clientId }))
-              }
+              onNewClient={() => {
+                if (!form) return
+                if (mode.kind === 'screen') createClient(form, baseline ?? form, dirty)
+                else panels.newClient((clientId) => patch({ clientId }))
+              }}
               expiryError={errors?.date ?? undefined}
             />
           </Section>
 
           <DocumentLinesSection
-            lines={form.lines}
+            lines={view.lines}
             onChange={(lines) => patch({ lines })}
-            readOnly={readOnly}
-            clientId={form.clientId}
-            columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === form.documentType)?.columns)}
+            readOnly={locked}
+            clientId={view.clientId}
+            columns={resolveLineColumns(globalColumns.data, types.find((t) => t.key === view.documentType)?.columns)}
             onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
             errors={errors?.lines}
@@ -238,18 +247,18 @@ export function QuoteOverlay({ quoteId, mode }: QuoteOverlayProps) {
 
           <DocumentSummarySection
             totals={totals}
-            discount={{ type: form.discountType, value: form.discountValue }}
+            discount={{ type: view.discountType, value: view.discountValue }}
           >
             <DocumentOptionsFields
-              values={{ discountType: form.discountType, discountValue: form.discountValue, notes: form.notes, footer: form.footer }}
-              readOnly={readOnly}
+              values={{ discountType: view.discountType, discountValue: view.discountValue, notes: view.notes, footer: view.footer }}
+              readOnly={locked}
               onPatch={patch}
               discountError={errors?.discount ?? undefined}
             />
           </DocumentSummarySection>
 
           </ReadOnlyScope>
-          {readOnly && quoteId && <AttachmentsSection parentType="quote" parentId={quoteId} />}
+          {quoteId && !isQuoteEditable(status) && <AttachmentsSection parentType="quote" parentId={quoteId} />}
         </>
       )}
 

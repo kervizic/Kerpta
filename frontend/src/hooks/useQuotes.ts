@@ -21,8 +21,8 @@ import {
   type QuoteListResponse,
 } from '@/lib/quotes'
 import { quoteStart } from '@/lib/objectStart'
-import { detailKey } from '@/lib/queryCache'
-import { useListed, usePrefetchDetail } from './useObjectCache'
+import { detailKey, withoutRows } from '@/lib/queryCache'
+import { immediateWrite, useListed, usePrefetchDetail } from './useObjectCache'
 import { useOrgScope } from './useOrgScope'
 import { createMissingProducts } from './useProducts'
 
@@ -78,7 +78,7 @@ export function usePendingQuotes(enabled: boolean) {
       enabled,
     })),
   })
-  return mergeStatusLists(results, DASHBOARD_LIST_SIZE)
+  return { ...mergeStatusLists(results, DASHBOARD_LIST_SIZE), results }
 }
 
 /** Tableau de bord : nombre de devis d'un statut. */
@@ -174,10 +174,12 @@ export function useDuplicateQuote() {
 export function useQuoteBatch() {
   const api = useApi()
   const qc = useQueryClient()
+  const org = useOrgScope()
   const archive = useMutation({
     mutationFn: ({ ids, archive }: { ids: string[]; archive: boolean }) =>
       api.post('/quotes/batch/archive', { ids, archive }),
-    onSettled: () => qc.invalidateQueries({ queryKey: [QUOTES] }),
+    // Les lignes quittent les listes aussitot ; elles reviennent si le serveur refuse (B1.9).
+    ...immediateWrite<{ ids: string[]; archive: boolean }, QuoteListResponse>(qc, [QUOTES, org, 'list'], (data, { ids }) => withoutRows(data, ids), [QUOTES]),
   })
   const pdf = useMutation({
     mutationFn: (ids: string[]) => api.postDownload('/quotes/batch/pdf', { ids }, batchPdfFilename),

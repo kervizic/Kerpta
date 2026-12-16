@@ -16,6 +16,7 @@ import { quoteColumns, toQuoteFilters } from '@/components/app/quotes/quoteColum
 import { useQuoteDocumentTypes } from '@/hooks/useBilling'
 import { useActiveOrgRole } from '@/hooks/useOrgScope'
 import { useInvalidateQuotes, usePrefetchQuote, useQuoteBatch, useQuoteList, useQuotePdf } from '@/hooks/useQuotes'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import {
   changeList,
   defaultVue,
@@ -30,6 +31,7 @@ import {
   type ListRoute,
   type Vue,
 } from '@/lib/navigation'
+import { actionAllowed } from '@/lib/connection'
 import { useAppNavigation } from '@/lib/navigationContext'
 import { QUOTE_PAGE_SIZE, type Quote } from '@/lib/quotes'
 
@@ -59,6 +61,7 @@ function QuoteList({ route }: { route: ListRoute }) {
     archived: archives,
     assigned: vue === 'moi' ? 'me' : 'all',
   })
+  const load = useScreenLoad(list, 'La liste des devis n’a pas pu être chargée.')
   const batch = useQuoteBatch()
   const prefetchQuote = usePrefetchQuote()
   const downloadPdf = useQuotePdf()
@@ -100,10 +103,10 @@ function QuoteList({ route }: { route: ListRoute }) {
           onRowIntent={(q) => prefetchQuote(q.id)}
           focusKey={nav.state.kpFocus}
           rowActions={(q) => (
-            <IconButton label={`Télécharger le PDF de ${q.number}`} icon={FileDown} onClick={() => void downloadPdf(q.id, `${q.number}.pdf`)} />
+            <IconButton label={`Télécharger le PDF de ${q.number}`} icon={FileDown} disabled={!actionAllowed('pdf', load.offline)} onClick={() => void downloadPdf(q.id, `${q.number}.pdf`)} />
           )}
-          loading={list.isLoading}
-          error={list.isError ? 'La liste des devis n’a pas pu être chargée.' : null}
+          loading={load.loading}
+          error={load.error}
           onRetry={() => void list.refetch()}
           empty={{ title: 'Aucun devis trouvé', description: 'Modifiez les filtres ou créez un nouveau devis.' }}
           filters={filters}

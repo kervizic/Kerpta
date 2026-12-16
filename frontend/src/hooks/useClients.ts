@@ -25,8 +25,8 @@ import {
   type CreateClientForm,
 } from '@/lib/clients'
 import { clientStart } from '@/lib/objectStart'
-import { detailKey } from '@/lib/queryCache'
-import { useListed, usePrefetchDetail } from './useObjectCache'
+import { detailKey, withItemPatch, withPatch } from '@/lib/queryCache'
+import { immediateWrite, useListed, usePrefetchDetail } from './useObjectCache'
 import { useOrgScope } from './useOrgScope'
 
 const CLIENTS = 'clients' as const
@@ -79,14 +79,14 @@ export function usePrefetchClient() {
   return usePrefetchDetail(CLIENTS, (id) => `/clients/${id}`)
 }
 
-/** PATCH /clients/{id} (sauvegarde automatique d'un champ), puis relecture de la fiche. */
+/** PATCH /clients/{id} (sauvegarde automatique d'un champ) : valeur affichee aussitot, remise sur refus, puis relecture. */
 export function useUpdateClient(id: string) {
   const api = useApi()
   const qc = useQueryClient()
   const org = useOrgScope()
   return useMutation({
     mutationFn: (patch: Record<string, unknown>) => api.patch(`/clients/${id}`, patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [CLIENTS, org] }),
+    ...immediateWrite<Record<string, unknown>, ClientDetail>(qc, detailKey(CLIENTS, org, id), withPatch, [CLIENTS, org]),
   })
 }
 
@@ -129,7 +129,11 @@ export function useContactMutations(clientId: string) {
     }),
     update: useMutation({
       mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) => api.patch(`${base}/${id}`, patch),
-      onSuccess: refresh,
+      ...immediateWrite<{ id: string; patch: Record<string, unknown> }, Contact[]>(
+        qc,
+        [CLIENTS, org, 'contacts', clientId],
+        (contacts, { id, patch }) => withItemPatch(contacts, id, patch),
+      ),
     }),
     remove: useMutation({
       mutationFn: (id: string) => api.delete(`${base}/${id}`),

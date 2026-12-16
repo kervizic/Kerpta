@@ -8,10 +8,13 @@
 
 import { forwardRef, useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { OFFLINE_NOTICE } from '@/lib/connection'
 import { escapeAction } from '@/lib/navigation'
 import { useInApp } from '@/lib/navigationContext'
 import { cn } from '@/lib/utils'
+import { useOffline } from '@/stores/connectionStore'
 import { Button } from './Button'
+import { Notice } from './Notice'
 import { PAGE_FRAME, WEIGHT } from './tokens'
 
 export interface PageProps {
@@ -37,6 +40,8 @@ export function Page({ title, subtitle, actions, onBack, status, footer, backOnE
   const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const inApp = useInApp()
+  // Hors connexion dans l'application : consultation seule, actions et pied desactives (B2.7).
+  const readOnly = useOffline() && inApp
 
   // Focus sur le titre a l'ouverture d'un ecran de l'application (D19), sauf s'il est deja dans la page (ligne refocalisee par DataList).
   useEffect(() => {
@@ -72,12 +77,19 @@ export function Page({ title, subtitle, actions, onBack, status, footer, backOnE
           </div>
           {subtitle && <p className="mt-1 text-body text-muted-foreground">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <fieldset disabled={readOnly} className="flex flex-wrap items-center gap-2">
+            {actions}
+          </fieldset>
+        )}
       </header>
+      {readOnly && <Notice tone="warning">{OFFLINE_NOTICE}</Notice>}
       {children}
       {footer && (
-        <footer className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">
-          {footer}
+        <footer className="sticky bottom-0 border-t border-border bg-background py-3">
+          <fieldset disabled={readOnly} className="flex flex-wrap items-center justify-end gap-2">
+            {footer}
+          </fieldset>
         </footer>
       )}
     </div>

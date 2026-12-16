@@ -25,11 +25,13 @@ import { useAccess } from '@/components/app/shell/access'
 import { isNavItemVisible } from '@/components/app/shell/nav'
 import { useInvoiceCount, usePrefetchInvoice, useReceivables } from '@/hooks/useInvoices'
 import { usePendingQuotes, usePrefetchQuote, useQuoteCount } from '@/hooks/useQuotes'
+import { loadView, useScreenData } from '@/hooks/useScreenData'
 import { countLabel } from '@/lib/dashboard'
 import type { Invoice } from '@/lib/invoices'
 import { listHref, newHref, objectHref, todoHref } from '@/lib/navigation'
 import { useAppNavigation } from '@/lib/navigationContext'
 import type { Quote } from '@/lib/quotes'
+import { useOffline } from '@/stores/connectionStore'
 
 /** Nombre de « À finaliser » et la page qui liste ces documents. */
 interface ToDo {
@@ -55,6 +57,10 @@ export default function DashboardPage() {
   const draftQuotes = useQuoteCount('draft', quotesOn)
   const draftInvoices = useInvoiceCount('draft', invoicesOn)
   const validatedInvoices = useInvoiceCount('validated', invoicesOn)
+  const offline = useOffline()
+  useScreenData([...receivables.results, ...pending.results])
+  const receivablesView = loadView(receivables.results.every((r) => r.data), receivables.isError, offline, 'Les factures à encaisser n’ont pas pu être chargées.')
+  const pendingView = loadView(pending.results.every((r) => r.data), pending.isError, offline, 'Les devis en attente n’ont pas pu être chargés.')
 
   const toDo: ToDo[] = [
     ...(quotesOn ? [{ label: 'Devis en brouillon', href: todoHref('draft-quotes'), count: draftQuotes, singular: 'devis', plural: 'devis' }] : []),
@@ -71,6 +77,13 @@ export default function DashboardPage() {
         ]
       : []),
   ]
+
+  const toDoView = loadView(
+    toDo.every((c) => c.count.count !== undefined),
+    toDo.some((c) => c.count.isError),
+    offline,
+    'Les documents à finaliser n’ont pas pu être comptés.',
+  )
 
   let content: ReactNode
   if (!access.modulesReady)
@@ -94,7 +107,7 @@ export default function DashboardPage() {
           <Section
             title="Factures à encaisser"
             description={
-              !receivables.isLoading && !receivables.isError
+              receivablesView.state === 'ready' && !receivables.isError
                 ? countLabel(receivables.count, 'facture à encaisser', 'factures à encaisser')
                 : undefined
             }
@@ -112,8 +125,8 @@ export default function DashboardPage() {
               onRowClick={(inv) => nav.go(objectHref('factures', inv.id), { focus: inv.id })}
               onRowIntent={(inv) => prefetchInvoice(inv.id)}
               focusKey={nav.state.kpFocus}
-              loading={receivables.isLoading}
-              error={receivables.isError ? 'Les factures à encaisser n’ont pas pu être chargées.' : null}
+              loading={receivablesView.loading}
+              error={receivablesView.error}
               onRetry={receivables.refetch}
               empty={{ title: 'Aucune facture à encaisser', description: 'Les factures envoyées et non payées apparaîtront ici.' }}
             />
@@ -123,7 +136,7 @@ export default function DashboardPage() {
           <Section
             title="Devis en attente de réponse"
             description={
-              !pending.isLoading && !pending.isError ? countLabel(pending.count, 'devis en attente', 'devis en attente') : undefined
+              pendingView.state === 'ready' && !pending.isError ? countLabel(pending.count, 'devis en attente', 'devis en attente') : undefined
             }
             actions={
               <Button variant="tertiary" onClick={() => nav.go(listHref('devis'))}>
@@ -139,17 +152,17 @@ export default function DashboardPage() {
               onRowClick={(q) => nav.go(objectHref('devis', q.id), { focus: q.id })}
               onRowIntent={(q) => prefetchQuote(q.id)}
               focusKey={nav.state.kpFocus}
-              loading={pending.isLoading}
-              error={pending.isError ? 'Les devis en attente n’ont pas pu être chargés.' : null}
+              loading={pendingView.loading}
+              error={pendingView.error}
               onRetry={pending.refetch}
               empty={{ title: 'Aucun devis en attente', description: 'Les devis envoyés au client apparaîtront ici.' }}
             />
           </Section>
         )}
         <Section title="À finaliser">
-          {toDo.some((c) => c.count.isError) ? (
+          {toDoView.error ? (
             <ErrorState
-              description="Les documents à finaliser n’ont pas pu être comptés."
+              description={toDoView.error}
               onRetry={() => toDo.filter((c) => c.count.isError).forEach((c) => void c.count.refetch())}
             />
           ) : (

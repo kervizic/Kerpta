@@ -8,6 +8,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/blocks'
+import { useOffline } from '@/stores/connectionStore'
 
 export interface DocumentAction {
   key: string
@@ -30,6 +31,8 @@ export interface DocumentFooterProps {
 
 export function DocumentFooter({ closeLabel, onClose, actions, pending }: DocumentFooterProps) {
   const shown = actions.filter((a): a is DocumentAction => Boolean(a))
+  // Hors connexion : toute action ecrit ou demande le serveur (B2.7) ; fermer reste possible.
+  const offline = useOffline()
   return (
     <>
       {closeLabel && onClose && (
@@ -43,7 +46,7 @@ export function DocumentFooter({ closeLabel, onClose, actions, pending }: Docume
           variant={a.variant ?? 'secondary'}
           leadingIcon={a.icon}
           loading={pending === a.key}
-          disabled={pending !== null || a.disabled}
+          disabled={pending !== null || a.disabled || offline}
           onClick={a.onClick}
         >
           {a.label}

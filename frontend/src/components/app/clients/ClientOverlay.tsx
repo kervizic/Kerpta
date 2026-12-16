@@ -29,6 +29,7 @@ import { useAccess } from '@/components/app/shell/access'
 import { isNavItemVisible } from '@/components/app/shell/nav'
 import { useBillingProfiles } from '@/hooks/useBilling'
 import { useClient, useClientStart, useUpdateClient } from '@/hooks/useClients'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import { clientTypeLabel, formatSiret, profileLabel, type ClientDetail } from '@/lib/clients'
 import { countLabel } from '@/lib/dashboard'
 import { toAmount } from '@/lib/money'
@@ -70,6 +71,7 @@ function DocumentsSection({ client }: { client: ClientDetail }) {
 
 export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
   const client = useClient(clientId)
+  const load = useScreenLoad(client, 'Client introuvable')
   const start = useClientStart(clientId)
   const profiles = useBillingProfiles()
   const update = useUpdateClient(clientId)
@@ -91,8 +93,8 @@ export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
       actions={<SaveIndicator status={save.status} />}
     >
       {!c ? (
-        client.isError ? (
-          <ErrorState title="Client introuvable" onRetry={() => void client.refetch()} />
+        load.error ? (
+          <ErrorState title={load.error} description={load.state === 'offline-empty' ? null : undefined} onRetry={() => void client.refetch()} />
         ) : (
           <>
             <SectionSkeleton title="Documents" shape="fields" />
@@ -104,6 +106,8 @@ export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
         <>
           <DocumentsSection client={c} />
 
+          {/* Hors connexion : fiche et contacts en lecture (B2.7). */}
+          <fieldset disabled={load.offline} className="contents">
           <ClientContactsSection clientId={c.id} />
 
           <Section title="Informations">
@@ -149,6 +153,7 @@ export function ClientOverlay({ clientId, mode }: ClientOverlayProps) {
           </Section>
 
           {c.company_siren && <CompanyInfoSections siren={c.company_siren} />}
+          </fieldset>
         </>
       )}
     </ObjectFrame>

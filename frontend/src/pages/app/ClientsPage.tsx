@@ -13,6 +13,7 @@ import { ClientCreateOverlay } from '@/components/app/clients/ClientCreateOverla
 import { ClientOverlay } from '@/components/app/clients/ClientOverlay'
 import { CLIENT_COLUMNS } from '@/components/app/clients/clientColumns'
 import { useClientList, usePrefetchClient } from '@/hooks/useClients'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import { CLIENT_PAGE_SIZE, type Client } from '@/lib/clients'
 import { changeList, fromFilterValues, newHref, objectHref, showBack, toFilterValues, type ListParams, type ListRoute } from '@/lib/navigation'
 import { useAppNavigation } from '@/lib/navigationContext'
@@ -32,6 +33,7 @@ function ClientList({ route }: { route: ListRoute }) {
   const nav = useAppNavigation()
   const { nom, page = 1 } = route.params
   const list = useClientList(useMemo(() => ({ page, search: nom ?? '' }), [page, nom]))
+  const load = useScreenLoad(list, 'La liste des clients n’a pas pu être chargée.')
   const prefetchClient = usePrefetchClient()
   const filters = useMemo(() => toFilterValues('clients', { nom }), [nom])
   const change = (patch: Partial<ListParams>) => nav.go(changeList(route, patch).href, { replace: true })
@@ -56,8 +58,8 @@ function ClientList({ route }: { route: ListRoute }) {
           onRowClick={(c) => nav.go(objectHref('clients', c.id), { focus: c.id })}
           onRowIntent={(c) => prefetchClient(c.id)}
           focusKey={nav.state.kpFocus}
-          loading={list.isLoading}
-          error={list.isError ? 'La liste des clients n’a pas pu être chargée.' : null}
+          loading={load.loading}
+          error={load.error}
           onRetry={() => void list.refetch()}
           empty={{ title: 'Aucun client trouvé', description: 'Modifiez la recherche ou créez un nouveau client.' }}
           filters={filters}

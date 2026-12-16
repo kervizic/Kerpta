@@ -4,12 +4,14 @@
 
 // Ouverture immediate d'un objet (docs/usine/fluidite/spec.md, B1.4, B1.8) :
 // ce que les listes en cache savaient de lui, et preparation de son detail
-// au survol, au focus ou au toucher d'une ligne ou d'un lien.
+// au survol, au focus ou au toucher d'une ligne ou d'un lien ; ecritures
+// immediates (B1.9).
 
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useApi } from '@/lib/apiContext'
 import { detailKey, findListed, PREFETCH_FRESH_MS, shouldPrefetch, type DetailRoot } from '@/lib/queryCache'
+import { useOffline } from '@/stores/connectionStore'
 import { useOrgScope } from './useOrgScope'
 
 /** Objet lu une fois a l'ouverture dans les listes en cache de la societe active (findListed). */
@@ -25,11 +27,35 @@ export function usePrefetchDetail(root: DetailRoot, url: (id: string) => string)
   const qc = useQueryClient()
   const api = useApi()
   const org = useOrgScope()
+  const offline = useOffline()
   return (id: string) => {
     const queryKey = detailKey(root, org, id)
     const updatedAt = qc.getQueryState(queryKey)?.dataUpdatedAt
-    // T1 : l'etat du navigateur ; l'etat de connexion de l'application arrive en T2.
-    if (!shouldPrefetch({ offline: !navigator.onLine, updatedAt, now: Date.now() })) return
+    if (!shouldPrefetch({ offline, updatedAt, now: Date.now() })) return
     void qc.prefetchQuery({ queryKey, queryFn: () => api.get(url(id)), staleTime: PREFETCH_FRESH_MS })
+  }
+}
+
+/**
+ * Ecriture immediate (archiver, fiche client, contacts ; B1.9) : lectures de `queryKey`
+ * annulees, donnees modifiees aussitot, remises a l'identique sur refus, puis relecture
+ * de `refetchKey`. Les autres ecritures attendent le serveur et ne s'en servent pas.
+ */
+export function immediateWrite<V, D>(
+  qc: QueryClient,
+  queryKey: QueryKey,
+  apply: (data: D | undefined, vars: V) => D | undefined,
+  refetchKey: QueryKey = queryKey,
+) {
+  return {
+    onMutate: async (vars: V) => {
+      await qc.cancelQueries({ queryKey })
+      const previous = qc.getQueriesData<D>({ queryKey })
+      qc.setQueriesData<D>({ queryKey }, (data) => apply(data, vars))
+      return { previous }
+    },
+    onError: (_err: unknown, _vars: V, context: { previous: [QueryKey, D | undefined][] } | undefined) =>
+      context?.previous.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => qc.invalidateQueries({ queryKey: refetchKey }),
   }
 }

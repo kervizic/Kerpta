@@ -15,5 +15,7 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: true,
       retry: 1,
     },
+    // Une ecriture n'est jamais mise en pause pour partir au retour du reseau (B2.7).
+    mutations: { networkMode: 'always' },
   },
 })

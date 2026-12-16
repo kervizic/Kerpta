@@ -43,13 +43,16 @@ import {
   type InvoiceAction,
 } from '@/hooks/useInvoices'
 import { useFetchProduct } from '@/hooks/useProducts'
+import { useScreenLoad } from '@/hooks/useScreenData'
 import { httpError } from '@/lib/api'
+import { actionAllowed, canEditDocument } from '@/lib/connection'
 import { resolveLineColumns } from '@/lib/documentLines'
 import {
   buildInvoicePayload,
   invoiceActions,
   invoiceSourceLabel,
   invoiceTitle,
+  invoiceToForm,
   isInvoiceEditable,
   vatExemptionState,
   type InvoiceForm,
@@ -79,6 +82,7 @@ export interface InvoiceOverlayProps {
 
 export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const detail = useInvoice(invoiceId)
+  const load = useScreenLoad(detail, 'Facture introuvable')
   const start = useInvoiceStart(invoiceId)
   const profiles = useBillingProfiles()
   const globalColumns = useDocumentColumns()
@@ -86,7 +90,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const { draft, createClient } = useDocumentDraft<InvoiceForm>('invoice', invoiceId)
   const { form, baseline, patch, selectClient, selectProfile, setIssueDate, refreshLine } = useInvoiceForm(
     invoiceId,
-    detail.data,
+    load.confirmed ? detail.data : undefined,
     profiles.data,
     draft,
   )
@@ -100,7 +104,11 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
   const [confirmCredit, setConfirmCredit] = useState(false)
 
   const status = detail.data?.status
-  const readOnly = Boolean(invoiceId) && !isInvoiceEditable(status)
+  // Formulaire construit seulement sur la version du serveur de l'onglet (B1.7) ; avant, lecture de la donnee disponible.
+  const view = form ?? (detail.data ? invoiceToForm(detail.data) : null)
+  const statusLocked = Boolean(invoiceId) && !isInvoiceEditable(status)
+  const readOnly = !canEditDocument({ isNew: !invoiceId, editableStatus: !statusLocked, confirmed: form !== null, offline: false })
+  const inputLocked = readOnly || load.offline
   const dirty = isDirty(baseline, form, readOnly, buildInvoicePayload)
   const can = invoiceActions(status ?? 'draft')
   /** Apres une action : ecran d'origine, sans garde. */
@@ -149,7 +157,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
     if (!invoiceId) return
     setPending('pdf')
     try {
-      await (readOnly ? downloadPdf(invoiceId, 'facture.pdf') : downloadPdf(invoiceId, 'proforma.pdf', true))
+      await (statusLocked ? downloadPdf(invoiceId, 'facture.pdf') : downloadPdf(invoiceId, 'proforma.pdf', true))
     } catch {
       toast.error('Le téléchargement du PDF a échoué.')
     } finally {
@@ -169,7 +177,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
 
   const title = !invoiceId ? 'Nouvelle facture' : detail.data ? invoiceTitle(detail.data) : start.title
   const badgeStatus = status ?? start.status
-  const totals = calcTotals(form?.lines ?? [], form?.discountType ?? 'none', form?.discountValue ?? '')
+  const totals = calcTotals(view?.lines ?? [], view?.discountType ?? 'none', view?.discountValue ?? '')
   const errors =
     form && !readOnly
       ? documentErrors({
@@ -182,11 +190,11 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
         })
       : null
   const exemption = vatExemptionState({
-    lines: form?.lines ?? [],
-    reason: form?.vatExemptionReason ?? '',
-    text: form?.vatExemptionText ?? '',
+    lines: view?.lines ?? [],
+    reason: view?.vatExemptionReason ?? '',
+    text: view?.vatExemptionText ?? '',
     franchise: vatRegime.data?.vat_regime === 'none',
-    readOnly,
+    readOnly: inputLocked,
   })
   const locked = !form?.clientId || hasDocumentErrors(errors) || Boolean(exemption.referenceError)
 
@@ -196,13 +204,13 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
       title={title}
       status={badgeStatus ? <StatusBadge kind="invoice" status={badgeStatus} /> : undefined}
       actions={
-        form &&
+        view &&
         invoiceId && (
           <IconButton
-            label={readOnly ? 'Télécharger le PDF' : 'Télécharger le PDF proforma'}
+            label={statusLocked ? 'Télécharger le PDF' : 'Télécharger le PDF proforma'}
             icon={FileDown}
             loading={pending === 'pdf'}
-            disabled={pending !== null}
+            disabled={pending !== null || !actionAllowed('pdf', load.offline)}
             onClick={() => void pdf()}
           />
         )
@@ -212,7 +220,8 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
         <DocumentFooter
           pending={pending}
           actions={
-            !form
+            // Facture modifiable pas encore relue aupres du serveur : actions a venir (B1.7).
+            !view || (!form && !statusLocked)
               ? []
               : readOnly
               ? [
@@ -228,25 +237,25 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
         />
       }
     >
-      {!form ? (
-        detail.isError ? (
-          <ErrorState title="Facture introuvable" onRetry={() => void detail.refetch()} />
+      {!view ? (
+        load.error ? (
+          <ErrorState title={load.error} description={load.state === 'offline-empty' ? null : undefined} onRetry={() => void detail.refetch()} />
         ) : (
           <DocumentSkeleton start={start} />
         )
       ) : (
         <>
-          {readOnly && (
+          {statusLocked && (
             <Notice tone="neutral" icon={Lock} title="Facture non modifiable">
               Une facture validée ne peut plus être modifiée (obligation légale française).
             </Notice>
           )}
 
-          <ReadOnlyScope active={readOnly}>
+          <ReadOnlyScope active={inputLocked}>
           <Section title="En-tête">
             <InvoiceHeaderFields
-              form={form}
-              readOnly={readOnly}
+              form={view}
+              readOnly={inputLocked}
               profiles={profiles.data ?? []}
               sourceLabel={detail.data ? invoiceSourceLabel(detail.data) : null}
               quoteId={detail.data?.quote_id}
@@ -257,7 +266,7 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
               onIssueDate={setIssueDate}
               onViewClient={panels.viewClient}
               viewClientHref={panels.clientHref}
-              onNewClient={() => createClient(form, baseline ?? form, dirty)}
+              onNewClient={() => form && createClient(form, baseline ?? form, dirty)}
               onEditProfile={editProfile}
               onNewProfile={() => panels.editProfile(null)}
               dueError={errors?.date ?? undefined}
@@ -265,34 +274,34 @@ export function InvoiceOverlay({ invoiceId, mode }: InvoiceOverlayProps) {
           </Section>
 
           <DocumentLinesSection
-            lines={form.lines}
+            lines={view.lines}
             onChange={(lines) => patch({ lines })}
-            readOnly={readOnly}
-            clientId={form.clientId}
+            readOnly={inputLocked}
+            clientId={view.clientId}
             columns={resolveLineColumns(globalColumns.data, undefined)}
             onEditProduct={panels.editProduct}
             onRefreshProduct={(key) => void onRefreshLine(key)}
             errors={errors?.lines}
             zeroVatNotice={false}
           >
-            <VatExemptionFields form={form} state={exemption} onPatch={patch} />
+            <VatExemptionFields form={view} state={exemption} onPatch={patch} />
           </DocumentLinesSection>
 
           <DocumentSummarySection
             totals={totals}
-            discount={{ type: form.discountType, value: form.discountValue }}
+            discount={{ type: view.discountType, value: view.discountValue }}
             showVatBreakdown
           >
             <DocumentOptionsFields
-              values={{ discountType: form.discountType, discountValue: form.discountValue, notes: form.notes, footer: form.footer }}
-              readOnly={readOnly}
+              values={{ discountType: view.discountType, discountValue: view.discountValue, notes: view.notes, footer: view.footer }}
+              readOnly={inputLocked}
               onPatch={patch}
               discountError={errors?.discount ?? undefined}
             />
           </DocumentSummarySection>
 
           </ReadOnlyScope>
-          {readOnly && invoiceId && <AttachmentsSection parentType="invoice" parentId={invoiceId} />}
+          {statusLocked && invoiceId && <AttachmentsSection parentType="invoice" parentId={invoiceId} />}
         </>
       )}
 

@@ -12,6 +12,7 @@ import { Toaster } from '@/components/blocks'
 import { Logo } from './Logo'
 import { Sidebar, type SidebarProps } from './Sidebar'
 import { AccessProvider } from './access'
+import { ConnectionMention } from './ConnectionMention'
 
 /** Sous cette largeur, la barre laterale devient un tiroir (comme l'ancien point lg). */
 export const SHELL_MOBILE_BREAKPOINT = 1024
@@ -44,7 +45,12 @@ export function AppFrame({ children, modulesReady = true, navigate, ...sidebar }
 function Topbar() {
   // Le logo de la barre laterale n'est plus visible : tiroir mobile ferme ou barre repliee.
   const { isMobile, open } = useSidebar()
-  return <SidebarInsetTopbar className="px-2">{(isMobile || !open) && <Logo />}</SidebarInsetTopbar>
+  return (
+    <SidebarInsetTopbar className="px-2">
+      {(isMobile || !open) && <Logo />}
+      <ConnectionMention />
+    </SidebarInsetTopbar>
+  )
 }
 
 /** Le tiroir mobile se ferme a chaque changement de page. */
