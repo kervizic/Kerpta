@@ -154,3 +154,4 @@ Ce qui est livré, conforme au plan : comptage et éléments partagent la même 
 
 - 2026-12-16 : création (analyste, mode 1), sur demande d'Emmanuel transmise par l'orchestrateur ; spec non soumise à validation préalable, à la demande d'Emmanuel.
 - 2026-12-16 : clôture (analyste, mode 3) sur `a33d554` : critères cochés, statut « livrée (non déployée) », règle du `status` vide (décision du plan) et effet sur le compteur du tableau de bord (relecteur) reportés dans « Comportement attendu », section « Livraison » ajoutée ; specs de référence 00, 01, 19a, 19b, 19c, 19e, fiche, `testing.md` et tableau mis à jour.
+- 2026-12-16 : correction de clôture (analyste, mode 3) après refus du relecteur : saut de ligne rétabli dans le tableau avant « Relevés des remises de ligne des situations » ; catalogue (`services/catalog.py`) ajouté aux listes paginées sans `total_pages` dans la spec 00 et le tableau. Aucun critère d'acceptation modifié.

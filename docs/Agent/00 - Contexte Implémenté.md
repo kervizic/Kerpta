@@ -143,7 +143,7 @@ contrôles verts, **non déployé** au 2026-12-16) : `GET /quotes` et `GET /invo
 (`client_search` répond 200 ; `total` = somme des pages) ; liste des devis jointe aux clients avec
 la condition de société, devis sans client ni rendus ni comptés. Règles : spec 01, « Liste des
 devis » et « Liste des factures ». La liste du Suivi rend `total_pages` par sa propre ligne
-(`executions.py`) ; les autres listes paginées (clients, contrats, messagerie) ne le rendent pas.
+(`executions.py`) ; les autres listes paginées (clients, catalogue, contrats, messagerie) ne le rendent pas.
 
 Factur-X, TVA à 0 % et avoirs (sujet `facturx-tva-zero`, `beta` `e897ab0` à `eb72e94`, relu,
 contrôles verts, migration `0032`, **non déployé** au 2026-12-15) : motif de la TVA à 0 % par facture
