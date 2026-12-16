@@ -20,17 +20,20 @@ export interface AppFrameProps extends SidebarProps {
   children: ReactNode
   /** Modules de l'organisation active charges (vrai par defaut, comme l'apercu). */
   modulesReady?: boolean
+  /** Navigation des pages (useAccess) ; par defaut celle de la barre laterale. */
+  navigate?: (href: string) => void
 }
 
-export function AppFrame({ children, modulesReady = true, ...sidebar }: AppFrameProps) {
+export function AppFrame({ children, modulesReady = true, navigate, ...sidebar }: AppFrameProps) {
   return (
     <SidebarProvider mobileBreakpoint={SHELL_MOBILE_BREAKPOINT} persist={false}>
       <Sidebar {...sidebar} />
       <SidebarInset>
         <CloseDrawerOnNavigate path={sidebar.path} />
         <Topbar />
-        <AccessProvider value={{ ...sidebar.rules, orgId: sidebar.activeOrgId, navigate: sidebar.onNavigate, modulesReady }}>
-          <div className="flex min-w-0 flex-1 overflow-hidden">{children}</div>
+        <AccessProvider value={{ ...sidebar.rules, orgId: sidebar.activeOrgId, navigate: navigate ?? sidebar.onNavigate, modulesReady }}>
+          {/* overflow-x-clip et non overflow-hidden : la barre d'actions d'un ecran colle au bas de la fenetre. */}
+          <div className="flex min-w-0 flex-1 overflow-x-clip">{children}</div>
         </AccessProvider>
       </SidebarInset>
       <Toaster />

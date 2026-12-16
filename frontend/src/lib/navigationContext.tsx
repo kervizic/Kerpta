@@ -1,0 +1,170 @@
+// Kerpta - Application comptable web francaise
+// Copyright (C) 2026 Emmanuel Kervizic
+// Licence : AGPL-3.0 - https://www.gnu.org/licenses/agpl-3.0.html
+
+// Navigation par adresse (docs/usine/navigation/spec.md) : l'historique vient d'un hote,
+// le vrai historique du navigateur dans la coque (useBrowserHost), un historique simule
+// dans les apercus /kit. La garde de modification (N6) est rendue ici, une seule fois.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useBlocker, useRouter } from '@tanstack/react-router'
+import { ConfirmDialog } from '@/components/blocks/Overlay'
+import { backIntent, leaveDecision, parseRoute, type AppRoute, type EntryState, type LeaveAnswer } from './navigation'
+
+export interface NavigationHost {
+  pathname: string
+  search: string
+  state: EntryState
+  /** force : sans garde (apres un enregistrement). */
+  push(appHref: string, state: EntryState, force?: boolean): void
+  replace(appHref: string, state: EntryState, force?: boolean): void
+  back(force?: boolean): void
+  /** Adresse reelle d'un lien (nouvel onglet). */
+  hrefFor(appHref: string): string
+}
+
+export interface GoOptions {
+  /** Remplace l'entree courante (filtres) au lieu d'ajouter une etape. */
+  replace?: boolean
+  /** Ligne a refocaliser au retour, posee d'abord sur l'entree courante. */
+  focus?: string
+  /** Nouveau chemin, sans Retour (barre laterale, N8). */
+  fresh?: boolean
+  force?: boolean
+}
+
+export interface AppNavigation {
+  pathname: string
+  search: string
+  state: EntryState
+  route: AppRoute | null
+  go(appHref: string, opts?: GoOptions): void
+  /** Entree precedente si l'application y a mene, sinon la liste de la section. */
+  back(opts?: { force?: boolean }): void
+  hrefFor(appHref: string): string
+}
+
+interface NavigationContextValue {
+  navigation: AppNavigation
+  setGuard: (dirty: boolean, onAsk?: () => void) => void
+  confirmLeave: () => Promise<boolean>
+}
+
+const NavigationContext = createContext<NavigationContextValue | null>(null)
+
+function navigationOf(host: NavigationHost): AppNavigation {
+  const here = host.pathname + host.search
+  return {
+    pathname: host.pathname,
+    search: host.search,
+    state: host.state,
+    route: parseRoute(host.pathname, host.search),
+    go(appHref, { replace, focus, fresh, force } = {}) {
+      if (focus) host.replace(here, { ...host.state, kpFocus: focus }, true)
+      if (replace) host.replace(appHref, fresh ? {} : { kpFrom: host.state.kpFrom }, force)
+      else host.push(appHref, fresh ? {} : { kpFrom: here }, force)
+    },
+    back({ force } = {}) {
+      const intent = backIntent(host.pathname, host.state)
+      if (intent.kind === 'pop') host.back(force)
+      else host.replace(intent.href, {}, force)
+    },
+    hrefFor: (appHref) => host.hrefFor(appHref),
+  }
+}
+
+export function NavigationProvider({ host, children }: { host: NavigationHost; children: ReactNode }) {
+  const [dirty, setDirty] = useState(false)
+  const onAskRef = useRef<(() => void) | undefined>(undefined)
+  const [reply, setReply] = useState<((answer: LeaveAnswer) => void) | null>(null)
+
+  const confirmLeave = useCallback(async () => {
+    if (leaveDecision(dirty) === 'leave') return true
+    onAskRef.current?.()
+    const answer = await new Promise<LeaveAnswer>((resolve) => setReply(() => resolve))
+    setReply(null)
+    return leaveDecision(dirty, answer) === 'leave'
+  }, [dirty])
+
+  // Toute navigation d'historique (Retour du navigateur compris) ; rechargement : avertissement du navigateur.
+  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty, disabled: !dirty })
+
+  const value = useMemo<NavigationContextValue>(
+    () => ({
+      navigation: navigationOf(host),
+      setGuard: (next, onAsk) => {
+        onAskRef.current = onAsk
+        setDirty(next)
+      },
+      confirmLeave,
+    }),
+    [host, confirmLeave],
+  )
+
+  return (
+    <NavigationContext.Provider value={value}>
+      {children}
+      <ConfirmDialog
+        open={reply !== null}
+        onOpenChange={(open) => !open && reply?.('rester')}
+        title="Quitter sans enregistrer ?"
+        description="Les modifications de cet écran seront perdues."
+        cancelLabel="Rester"
+        confirmLabel="Quitter sans enregistrer"
+        destructive
+        onConfirm={() => reply?.('quitter')}
+      />
+    </NavigationContext.Provider>
+  )
+}
+
+function useNavigationContext(): NavigationContextValue {
+  const value = useContext(NavigationContext)
+  if (!value) throw new Error('NavigationProvider absent')
+  return value
+}
+
+export function useAppNavigation(): AppNavigation {
+  return useNavigationContext().navigation
+}
+
+/** N6 : l'ecran modifie demande avant d'etre quitte ; onAsk ferme d'abord ses couches. */
+export function useLeaveGuard(dirty: boolean, onAsk?: () => void): void {
+  const { setGuard } = useNavigationContext()
+  useEffect(() => {
+    setGuard(dirty, onAsk)
+    return () => setGuard(false)
+  }, [setGuard, dirty, onAsk])
+}
+
+/** Changement d'organisation : vrai si l'on peut quitter l'ecran (question posee s'il est modifie). */
+export function useConfirmLeave(): () => Promise<boolean> {
+  return useNavigationContext().confirmLeave
+}
+
+function entryState(raw: unknown): EntryState {
+  const state = (raw ?? {}) as Record<string, unknown>
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
+  return { kpFrom: text(state.kpFrom), kpFocus: text(state.kpFocus) }
+}
+
+/** Hote de la coque : historique du navigateur par TanStack Router, adresse lue brute (sans re-encodage). */
+export function useBrowserHost(): NavigationHost {
+  const { history } = useRouter()
+  const location = useSyncExternalStore(
+    (onChange) => history.subscribe(onChange),
+    () => history.location,
+  )
+  return useMemo(
+    () => ({
+      pathname: location.pathname,
+      search: location.search,
+      state: entryState(location.state),
+      push: (appHref, state, force) => history.push(appHref, state, { ignoreBlocker: force }),
+      replace: (appHref, state, force) => history.replace(appHref, state, { ignoreBlocker: force }),
+      back: (force) => history.back({ ignoreBlocker: force }),
+      hrefFor: (appHref) => history.createHref(appHref),
+    }),
+    [history, location],
+  )
+}

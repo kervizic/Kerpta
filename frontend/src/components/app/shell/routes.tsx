@@ -41,17 +41,17 @@ const EXACT: Record<string, LazyPage> = {
   '/app/config/ai': ConfigAiPage,
   '/app/org/settings': OrgSettingsPage,
   '/app/org/modules': ModulesPage,
-  '/app/clients': ClientsPage,
-  '/app/devis': QuotesPage,
   '/app/suivi': ExecutionsPage,
   '/app/imports': ImportsPage,
-  '/app/factures': InvoicesPage,
 }
 
 /** Pages par prefixe (sous-chemins compris). */
 const PREFIX: [string, LazyPage][] = [
   ['/app/catalogue', CatalogPage],
   ['/app/contrats', ContractsPage],
+  ['/app/clients', ClientsPage],
+  ['/app/devis', QuotesPage],
+  ['/app/factures', InvoicesPage],
 ]
 
 /** Modules annonces, pas encore developpes. */
@@ -100,7 +100,7 @@ export function AppRoutes({
 }: AppRoutesProps) {
   const key = activeOrgId ?? undefined
   const Exact: LazyPage | undefined = EXACT[path]
-  const prefixed = PREFIX.find(([p]) => path.startsWith(p))?.[1]
+  const prefixed = PREFIX.find(([p]) => matches(path, p))?.[1]
   const placeholder = PLACEHOLDERS.find(([p]) => matches(path, p))?.[1]
 
   let content: ReactNode

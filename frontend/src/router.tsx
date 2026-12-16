@@ -94,6 +94,8 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
+  // Position des listes rendue au Retour (navigation par adresse, docs/usine/navigation).
+  scrollRestoration: true,
 })
 
 // Type registration

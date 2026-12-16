@@ -274,3 +274,12 @@ export function isDirty<T>(baseline: T | null, current: T | null, readOnly: bool
 export function escapeAction(input: { objectScreen: boolean; inField: boolean; layerOpen: boolean }): 'back' | 'none' {
   return input.objectScreen && !input.inField && !input.layerOpen ? 'back' : 'none'
 }
+
+/** Reponse a « Quitter sans enregistrer ? » : bouton « Rester » ou « Quitter sans enregistrer ». */
+export type LeaveAnswer = 'rester' | 'quitter'
+
+/** Garde de modification (N6) : ecran non modifie -> partir sans question ; sinon demander, puis suivre la reponse. */
+export function leaveDecision(dirty: boolean, answer?: LeaveAnswer): 'ask' | 'stay' | 'leave' {
+  if (!dirty || answer === 'quitter') return 'leave'
+  return answer === 'rester' ? 'stay' : 'ask'
+}

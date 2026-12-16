@@ -9,6 +9,8 @@ import { useEffect } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { navigate } from '@/hooks/useRoute'
+import { orgSwitchHref } from '@/lib/navigation'
+import { NavigationProvider, useAppNavigation, useBrowserHost, useConfirmLeave } from '@/lib/navigationContext'
 import { useAuthStore } from '@/stores/authStore'
 import { useModuleStore } from '@/stores/moduleStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -17,7 +19,17 @@ import { AppRoutes } from './shell/routes'
 import type { NavRules } from './shell/nav'
 
 export default function AppShell() {
+  return (
+    <NavigationProvider host={useBrowserHost()}>
+      <Shell />
+    </NavigationProvider>
+  )
+}
+
+function Shell() {
   const { pathname: path } = useLocation()
+  const nav = useAppNavigation()
+  const confirmLeave = useConfirmLeave()
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
   const orgs = useAuthStore((s) => s.orgs)
@@ -29,6 +41,14 @@ export default function AppShell() {
   const loadModules = useModuleStore((s) => s.loadModules)
   const modulesReady = useModuleStore((s) => s.orgId === activeOrgId && !s.loading)
   const { theme, toggle: toggleTheme } = useThemeStore()
+
+  // Changement d'organisation (N6, G) : liste de la section, sans filtre ; les identifiants de l'adresse sont ceux de l'organisation quittee.
+  const selectOrg = async (orgId: string) => {
+    if (!(await confirmLeave())) return
+    setActiveOrg(orgId)
+    const href = orgSwitchHref(nav.pathname)
+    if (href !== nav.pathname + nav.search) nav.go(href, { replace: true, fresh: true, force: true })
+  }
 
   // L'organisation creee devient active (P6), puis arrivee sur le tableau de bord.
   const onOrganizationCreated = async (orgId: string) => {
@@ -74,11 +94,12 @@ export default function AppShell() {
   return (
     <AppFrame
       path={path}
-      onNavigate={navigate}
+      onNavigate={(href) => nav.go(href, { fresh: true })}
+      navigate={(href) => nav.go(href)}
       user={user}
       orgs={orgs}
       activeOrgId={activeOrgId}
-      onSelectOrg={setActiveOrg}
+      onSelectOrg={(orgId) => void selectOrg(orgId)}
       rules={rules}
       theme={theme}
       onToggleTheme={toggleTheme}
