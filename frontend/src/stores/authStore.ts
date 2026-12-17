@@ -8,6 +8,8 @@
 import { create } from 'zustand'
 import { navigate } from '@/hooks/useRoute'
 import { apiClient } from '@/lib/api'
+import { clearDeviceData } from '@/lib/deviceData'
+import { queryClient } from '@/lib/query'
 import { pickActiveOrg } from '@/lib/session'
 
 export interface AuthUser {
@@ -84,6 +86,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
     localStorage.removeItem(ACTIVE_ORG_KEY)
+    // Donnees gardees sur l'appareil et memoire de l'onglet effacees ; le reglage reste (fluidite, B2.5).
+    clearDeviceData(localStorage)
+    queryClient.clear()
     set({ token: null, user: null, isAdmin: null, orgs: null, activeOrgId: null, permissions: null })
     // La question de N6 est posee avant, par la coque (D20).
     navigate('/login', { ignoreBlocker: true })

@@ -7,9 +7,10 @@
 // sans attendre la liste des societes ; la page se monte des que la societe
 // active est connue de l'appareil (docs/usine/fluidite/spec.md, B1.11).
 
-import { useEffect } from 'react'
+import { useEffect, useReducer } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { navigate } from '@/hooks/useRoute'
+import { clearAllDeviceData, getRetention, setRetention } from '@/lib/deviceCache'
 import { orgSwitchHref } from '@/lib/navigation'
 import { NavigationProvider, useAppNavigation, useBrowserHost, useConfirmLeave } from '@/lib/navigationContext'
 import { useAuthStore } from '@/stores/authStore'
@@ -45,6 +46,8 @@ function Shell() {
   const loadModules = useModuleStore((s) => s.loadModules)
   const modulesReady = useModuleStore((s) => s.orgId === activeOrgId && !s.loading)
   const { theme, toggle: toggleTheme } = useThemeStore()
+  // Reglage de l'appareil pour l'utilisateur courant, relu apres chaque choix (fluidite, B2.1).
+  const [, refreshRetention] = useReducer((n: number) => n + 1, 0)
 
   // Changement d'organisation (N6, G) : liste de la section, sans filtre ; les identifiants de l'adresse sont ceux de l'organisation quittee.
   const selectOrg = async (orgId: string) => {
@@ -114,6 +117,16 @@ function Shell() {
       theme={theme}
       onToggleTheme={toggleTheme}
       onLogout={() => void logOut()}
+      retention={user ? getRetention(user.id) : undefined}
+      onRetentionChange={
+        user
+          ? (r) => {
+              setRetention(user.id, r)
+              refreshRetention()
+            }
+          : undefined
+      }
+      onClearDeviceData={clearAllDeviceData}
       modulesReady={modulesReady}
     >
       {shellContent(orgs, activeOrgId) === 'waiting' ? (

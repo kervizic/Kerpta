@@ -4,12 +4,12 @@
 
 // Barre laterale de l'application, construite sur le bloc @fluid sidebar-app :
 // logo, selecteur d'organisation, navigation par sections repliables,
-// configuration, profil, deconnexion et bascule clair / sombre.
+// configuration, profil (donnees sur cet appareil, deconnexion) et bascule clair / sombre.
 // Composant de presentation : les donnees arrivent en props (AppShell,
 // ou l'apercu /kit avec des donnees fictives).
 
 import { useState } from 'react'
-import { LogOut, Moon, Sun } from 'lucide-react'
+import { HardDrive, LogOut, Moon, Sun, Trash2 } from 'lucide-react'
 import {
   Sidebar as FluidSidebar,
   SidebarContent,
@@ -22,11 +22,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { DropdownLabel } from '@/components/ui/dropdown'
+import { DropdownLabel, DropdownSeparator, DropdownSub, DropdownSubContent, DropdownSubTrigger } from '@/components/ui/dropdown'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MenuItem } from '@/components/ui/menu-item'
 import { SidebarUserFooter } from '@/components/sidebar-app/user-footer'
-import { IconButton } from '@/components/blocks'
+import { ConfirmDialog, IconButton } from '@/components/blocks'
+import type { Retention } from '@/lib/deviceData'
 import type { AuthUser, OrgMembership } from '@/stores/authStore'
 import type { Theme } from '@/stores/themeStore'
 import { Logo } from './Logo'
@@ -44,10 +45,25 @@ export interface SidebarProps {
   theme: Theme
   onToggleTheme: () => void
   onLogout: () => void
+  /** Donnees gardees sur l'appareil (fluidite, B2.2) ; absent (apercu /kit) : pas d'entree. */
+  retention?: Retention
+  onRetentionChange?: (r: Retention) => void
+  onClearDeviceData?: () => void
 }
 
-export function Sidebar({ path, onNavigate, user, orgs, activeOrgId, onSelectOrg, rules, theme, onToggleTheme, onLogout }: SidebarProps) {
+const RETENTION_CHOICES: readonly { value: Retention; label: string }[] = [
+  { value: 'off', label: 'Désactivé' },
+  { value: '1', label: '1 jour' },
+  { value: '7', label: '7 jours (conseillé)' },
+  { value: '30', label: '30 jours' },
+]
+
+export function Sidebar({
+  path, onNavigate, user, orgs, activeOrgId, onSelectOrg, rules, theme, onToggleTheme, onLogout,
+  retention, onRetentionChange, onClearDeviceData,
+}: SidebarProps) {
   const { setOpenMobile } = useSidebar()
+  const [confirmClear, setConfirmClear] = useState(false)
   const go = (href: string) => {
     onNavigate(href)
     setOpenMobile(false)
@@ -104,7 +120,31 @@ export function Sidebar({ path, onNavigate, user, orgs, activeOrgId, onSelectOrg
               menu={
                 <>
                   <DropdownLabel>{user.email}</DropdownLabel>
-                  <MenuItem index={0} icon={LogOut} label="Déconnexion" onSelect={onLogout} />
+                  {onRetentionChange && (
+                    <DropdownSub>
+                      <DropdownSubTrigger index={0} icon={HardDrive} label="Données sur cet appareil" />
+                      <DropdownSubContent checkedIndex={RETENTION_CHOICES.findIndex((c) => c.value === retention)}>
+                        {RETENTION_CHOICES.map((c, i) => (
+                          <MenuItem
+                            key={c.value}
+                            index={i}
+                            label={c.label}
+                            checked={c.value === retention}
+                            onSelect={() => onRetentionChange(c.value)}
+                          />
+                        ))}
+                        <DropdownSeparator />
+                        <MenuItem
+                          index={RETENTION_CHOICES.length}
+                          icon={Trash2}
+                          label="Effacer les données de cet appareil"
+                          destructive
+                          onSelect={() => setConfirmClear(true)}
+                        />
+                      </DropdownSubContent>
+                    </DropdownSub>
+                  )}
+                  <MenuItem index={onRetentionChange ? 1 : 0} icon={LogOut} label="Déconnexion" onSelect={onLogout} />
                 </>
               }
             />
@@ -116,6 +156,18 @@ export function Sidebar({ path, onNavigate, user, orgs, activeOrgId, onSelectOrg
             onClick={onToggleTheme}
           />
         </div>
+        <ConfirmDialog
+          open={confirmClear}
+          onOpenChange={setConfirmClear}
+          title="Effacer les données de cet appareil ?"
+          description="Elles seront rechargées depuis le serveur."
+          confirmLabel="Effacer"
+          destructive
+          onConfirm={() => {
+            onClearDeviceData?.()
+            setConfirmClear(false)
+          }}
+        />
       </SidebarFooter>
     </FluidSidebar>
   )
