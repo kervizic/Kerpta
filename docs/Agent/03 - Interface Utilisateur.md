@@ -393,11 +393,12 @@ Référence : `docs/usine/fluidite/spec.md`, B2.
 - Effacement de toutes les copies de l'appareil : à la déconnexion (mémoire de l'onglet vidée
   aussi), au passage sur « Désactivé », par « Effacer » (confirmation « Effacer les données de
   cet appareil ? Elles seront rechargées depuis le serveur. », « Annuler » / « Effacer » ; le
-  réglage ne change pas). Après « Effacer » ou une échéance, seules les données relues ensuite du
-  serveur sont gardées. Une session expirée (401) n'efface rien.
+  réglage ne change pas). Après « Effacer », une échéance ou « Désactivé » (puis réactivation dans
+  le même onglet), seules les données relues ensuite du serveur sont gardées. Une session expirée (401) n'efface rien.
 - Gardé, par (utilisateur, société) : listes, détails (200 au plus, les plus récents) et
   compteurs des Devis, Factures et avoirs, Clients, tableau de bord ; taux de TVA, unités,
-  colonnes, types de devis, régime de TVA, profils de facturation ; liste des sociétés et modules
+  colonnes, types de devis, régime de TVA, profils de facturation, modes de règlement (libellés
+  seuls) ; liste des sociétés et modules
   actifs. Jamais : jeton au-delà de l'existant, clés, configuration IA, stockage, Réglages,
   coordonnées bancaires (`bank_details`, tout champ `bank_account*`, tout champ dont le nom
   contient `iban`, `bic`, `token`, `secret`, `password`, `api_key`), comptes bancaires, PDF et

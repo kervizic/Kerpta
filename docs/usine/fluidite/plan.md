@@ -172,13 +172,17 @@ export const SETTING_PREFIX = 'kerpta_device_setting:'
 export const SEEN_PREFIX = 'kerpta_device_seen:'
 export const DATA_PREFIX = 'kerpta_device_data:'
 export const MAX_DETAILS = 200                                      // détails gardés au plus, les plus récents
-export const KEPT_ROOTS: readonly string[]                          // 'quotes', 'invoices', 'clients', 'quote-document-types', 'billing-profiles', 'vat-rates', 'units', 'document-columns', 'org-vat-regime'
+export const KEPT_ROOTS: readonly string[]                          // 'quotes', 'invoices', 'clients', 'quote-document-types', 'billing-profiles', 'vat-rates', 'units', 'document-columns', 'org-vat-regime', 'payment-methods'
 export function settingKey(userId: string): string
 export function seenKey(userId: string): string
 export function dataKey(userId: string, orgId: string): string
 export function readRetention(raw: string | null): Retention        // autre valeur ou absence -> 'off'
 export function retentionMs(r: Retention): number                   // 'off' -> 0
 export function isExpired(lastResponseAt: number | null, r: Retention, now: number): boolean   // vrai si 'off', aucune réponse, ou now - last >= durée
+/** Seuil de réception après un changement de réglage : 'off' -> now (seules les données relues ensuite seront gardées) ; autre durée -> previous inchangé. */
+export function eraseThreshold(previous: number, r: Retention, now: number): number
+/** Requête réussie reçue au seuil ou après (status 'success' et dataUpdatedAt >= threshold). */
+export function isReceivedSince(state: { status: string; dataUpdatedAt: number }, threshold: number): boolean
 export function isKeptQuery(key: QueryKey, orgId: string): boolean   // racine dans KEPT_ROOTS, key[1] === orgId, et key[2] ni 'lines' ni 'mapper' (Import IA rangé sous 'quotes', exclu)
 /** Paire sous laquelle l'onglet lit et écrit, seulement si son jeton est encore celui du stockage (storedToken) ; sinon null. */
 export function ownerPair(state: { token: string | null; user: { id: string } | null; activeOrgId: string | null }, storedToken: string | null): { userId: string; orgId: string } | null
@@ -199,16 +203,16 @@ export function clearDeviceData(storage: Pick<Storage, 'length' | 'key' | 'remov
 ```ts
 export function startDeviceCache(qc: QueryClient): void   // appelée dans main.tsx avant le rendu
 export function getRetention(userId: string): Retention
-export function setRetention(userId: string, r: Retention): void   // 'off' -> clearDeviceData ; plus court -> échéance vérifiée aussitôt
+export function setRetention(userId: string, r: Retention): void   // erasedAt = eraseThreshold(...) ; 'off' -> clearDeviceData ; autre durée -> écriture immédiate, échéance vérifiée
 export function clearAllDeviceData(): void                         // bouton « Effacer »
 ```
 
 Comportement de la colle (livré) :
 - Paire courante = `ownerPair(authStore, localStorage[supabase_access_token])` : un onglet dont le jeton n'est plus celui du stockage (déconnexion ou 401 ailleurs, autre connexion) ne lit ni n'écrit plus, sans message.
 - Restauration synchrone au démarrage et à chaque changement de (jeton, utilisateur, société active) : échéance vérifiée, `readSnapshot`, puis `hydrate` des seules requêtes absentes de la mémoire de l'onglet (jamais par-dessus une donnée en mémoire) ; si `orgs` est encore `null`, `authStore.setState({ orgs, permissions })` avec les permissions de la société active de la copie ; si le `moduleStore` n'est pas déjà sur cette société, `moduleStore.setState({ config, orgId, loading: false })` (la coque relance aussitôt `loadModules`, qui repasse `loading` à vrai). Au changement de paire, une écriture en attente est abandonnée.
-- Écriture `dehydrate` (requêtes réussies reçues après le dernier effacement, `dataUpdatedAt >= erasedAt`) + `buildSnapshot` au plus une fois par seconde sur les événements du cache, et au passage de l'onglet en arrière-plan ; rien si le réglage est `off` ; `lastOkAt` du `connectionStore` recopié dans `seenKey` avant le contrôle d'échéance ; modules gardés seulement s'ils sont chargés pour la société active.
+- Écriture `dehydrate` (requêtes réussies reçues après le dernier effacement : `isReceivedSince(state, erasedAt)`) + `buildSnapshot` au plus une fois par seconde sur les événements du cache, et au passage de l'onglet en arrière-plan ; rien si le réglage est `off` ; `lastOkAt` du `connectionStore` recopié dans `seenKey` avant le contrôle d'échéance ; modules gardés seulement s'ils sont chargés pour la société active.
 - Échéance vérifiée au démarrage, au retour sur l'onglet (`visibilitychange`) et à chaque écriture : échue, seules les copies et la date de l'utilisateur concerné sont effacées (toutes ses sociétés), et `erasedAt` est posé.
-- `setRetention(off)` : `clearDeviceData` (toutes les copies) ; autre durée : écriture immédiate (échéance vérifiée). `clearAllDeviceData` : `clearDeviceData` et `erasedAt` posé ; réglage inchangé.
+- `setRetention(off)` : `erasedAt` posé (`eraseThreshold`) et `clearDeviceData` (toutes les copies) ; autre durée : `erasedAt` inchangé, écriture immédiate (échéance vérifiée). `clearAllDeviceData` : `clearDeviceData` et `erasedAt` posé ; réglage inchangé.
 - Quota dépassé : copie de la paire retirée, rien d'autre (aucun `console.log`). L'aperçu `/kit` a son propre `QueryClient` : jamais gardé.
 
 `authStore.logout` : `clearDeviceData(localStorage)` et `queryClient.clear()` (mémoire de l'onglet vidée : avec 24 h de mémoire, un autre compte ne doit rien voir, CA3.6). Une réponse 401 (`handle401`) n'efface rien.
@@ -304,13 +308,13 @@ Décisions prises à sa place (réversibles) : `localStorage` plutôt qu'Indexed
 
 ## État (2026-12-17)
 
-T1 (`194a9af` à `6f62c32`), T2 (`bb709ad` à `833d46a`) et T3 (`97fe2ee` tests rouges `deviceData.test.ts`, `d6e917e` code, `cb5a452` tests rouges `deviceOwner.test.ts`, `4344bfe` correction) livrés, relus et acceptés, non déployés ; contrats 2, 5, 6 et 7 mis à jour pour décrire le code livré (`seedDefaultProfile`, `DocumentSkeleton`, `shouldProbe` et relance, `loadView` / `useScreenLoad`, `ownerPair`, `isKeptQuery` sans l'Import IA, `scrub` sur `bank_account*`, colle). Tests ajoutés en plus du plan : `profileSeed.test.ts` (T1), `connectionProbe.test.ts` (T2), `deviceOwner.test.ts` (T3). T4 : script prêt, non lancé (attend la mise en ligne).
+T1 (`194a9af` à `6f62c32`), T2 (`bb709ad` à `833d46a`) et T3 (`97fe2ee` tests rouges `deviceData.test.ts`, `d6e917e` code, `cb5a452` tests rouges `deviceOwner.test.ts`, `4344bfe` correction) livrés, relus et acceptés, non déployés ; contrats 2, 5, 6 et 7 mis à jour pour décrire le code livré (`seedDefaultProfile`, `DocumentSkeleton`, `shouldProbe` et relance, `loadView` / `useScreenLoad`, `ownerPair`, `isKeptQuery` sans l'Import IA, `scrub` sur `bank_account*`, colle). Tests ajoutés en plus du plan : `profileSeed.test.ts` (T1), `connectionProbe.test.ts` (T2), `deviceOwner.test.ts` (T3). T3 bis (`93fe455` tests rouges `deviceRetention.test.ts`, `d47b141` code) livré, relu et accepté, non déployé : passage sur `off` qui pose `erasedAt` (`eraseThreshold`, filtre `isReceivedSince`), `payment-methods` ajouté à `KEPT_ROOTS` ; contrat 7 mis à jour. T4 : script prêt, non lancé (attend la mise en ligne).
 
 Écarts de T3 au plan, acceptés en revue :
 - `scrub` retire aussi tout champ `bank_account*` (au-delà du motif `iban|bic`).
 - `deviceCache.ts` importe trois stores (`authStore`, `connectionStore`, `moduleStore`) au lieu de s'abonner à des stores passés en argument.
 - Échéance : seule la copie de l'utilisateur concerné est effacée ; déconnexion, `off` et « Effacer » effacent toutes les copies de l'appareil.
-- Après « Effacer » ou une échéance, seules les données reçues ensuite sont gardées (`erasedAt`) ; le passage sur `off` ne pose pas `erasedAt` (relevé au tableau).
+- Après « Effacer » ou une échéance, seules les données reçues ensuite sont gardées (`erasedAt`) ; le passage sur `off` le pose aussi depuis T3 bis.
 - Restauration jamais par-dessus une donnée en mémoire ; permissions de la société active posées depuis la copie (au pire plus restrictives, le serveur reste la référence) ; modules relus aussitôt par la coque (relevé au tableau).
 - Écriture en attente abandonnée au changement de société ou d'utilisateur.
 - Un onglet cesse d'écrire en silence si son jeton n'est plus celui du stockage (`ownerPair`, correction `4344bfe`) ; Import IA (`['quotes', org, 'lines' | 'mapper', ...]`) exclu (même correction).
