@@ -91,9 +91,11 @@ Emplacements : `src/components/ui/` (shadcn et @fluid, non modifiés), `src/comp
 | Bloc | Rôle | Remplace |
 |---|---|---|
 | `AppShell` + `Sidebar` | Coque unique (bloc @fluid `sidebar-app`), sélecteur d'organisation, thème | AppShell, AppSidebar actuels |
-| `Page` | En-tête unique : titre, sous-titre, actions. Une seule largeur. | PageLayout et ses 3 largeurs |
+| `Page` | En-tête unique : titre, sous-titre, actions. Une seule largeur. Écran d'objet (section 16) : `onBack` (« Retour »), `status` (badge), `footer` (barre d'actions collée en bas, présente même vide), `backOnEscape`. Hors connexion : `Notice` de consultation seule, actions et pied désactivés (section 17) | PageLayout et ses 3 largeurs |
+| `AppLink` | Vrai lien vers un écran de l'application (nouvel onglet possible), texte ou bouton icône ; `onIntent` prépare l'objet visé (section 17) | boutons « Voir le client » |
+| `SectionSkeleton` | `Section` titrée en squelette à la forme du contenu (`fields`, `table`, `totals`) | `Skeleton` de 8 barres des écrans d'objet |
 | `Section` | Carte avec titre de section et contenu. Un seul style de titre de section. | CARD, SECTION, titres ad hoc |
-| `DataList` | Liste générique pilotée par une définition de colonnes : tableau en desktop, cartes en mobile, filtres, tri, sélection multiple, actions groupées, pagination, états chargement / vide / erreur intégrés | les 8 tableaux recopiés + ColumnFilter + MobileFilterPanel |
+| `DataList` | Liste générique pilotée par une définition de colonnes : tableau en desktop, cartes en mobile, filtres, tri, sélection multiple, actions groupées, pagination, états chargement / vide / erreur intégrés ; `focusKey` (ligne refocalisée au retour), `onRowIntent` (préparation au survol, focus, toucher) ; actions de sélection désactivées hors connexion | les 8 tableaux recopiés + ColumnFilter + MobileFilterPanel |
 | `Overlay` | Un seul panneau pour créer, voir, modifier : en-tête (titre, `StatusBadge`, actions), corps en `Section`, pied collant. Gestion du focus, Échap, empilement. Depuis la règle de navigation du 2026-12-16 (section 16), réservé aux couches courtes sur les écrans passés à la règle ; ouvre encore les objets des écrans du lot 2 jusqu'à leur passage | ModalOverlay, OVERLAY_*, les modales locales |
 | `ConfirmDialog` | Confirmation des actions destructives | les 11 `confirm()` / `alert()` natifs |
 | `Field` + contrôles | Libellé, contrôle, aide, erreur. Contrôles : texte, nombre, montant, date, select, combobox, textarea, interrupteur | INPUT, SELECT, TEXTAREA, LABEL, InputField locaux |
@@ -605,7 +607,7 @@ fréquence de l'actualisation automatique (inchangée, 24 h).
 Demande (mot pour mot) : « non je trouve l'empilement brouillon et sutout mal adapté aux mobile
 et tablettes ... Je veux un truc ultra simple et surtout uniforme. Je veux que le clic sur un
 client ouvre le meme affichage que le clic sur un devis et autre. » Spec complète : `docs/usine/navigation/spec.md`
-(règles N1 à N8, gabarit, adresses, critères, recensement de chaque écran).
+(règles N1 à N9, gabarit, adresses, critères, recensement de chaque écran).
 
 Cette règle **remplace** « toute navigation intra-page ouvre un `Overlay`, jamais une nouvelle
 page » (étapes 3 à 7, sections 3, 9 et 10 de cette spec ; spec 03 ; `CLAUDE.md` ;
@@ -618,17 +620,29 @@ page » (étapes 3 à 7, sections 3, 9 et 10 de cette spec ; spec 03 ; `CLAUDE.m
   Retour (écran ou navigateur) ramène d'où l'on vient, recharger ne perd rien ;
 - un nom qui désigne autre chose est un lien ; depuis un client, Devis, Factures, Contrats et
   Suivi mènent aux listes filtrées sur ce client ;
-- au plus une couche par-dessus un écran (confirmation, choix, petite saisie annexe), jamais un
-  objet en fenêtre, jamais d'empilement ; `useDocumentPanels` et l'empilement disparaissent des
-  écrans passés à la règle ;
-- quitter un écran modifié et non enregistré demande confirmation ;
+- au plus une couche par-dessus un écran (confirmation, choix, petite saisie annexe sans écran à
+  elle, comme un contact), jamais un objet en fenêtre, jamais d'empilement ; sur les écrans
+  passés à la règle, `useDocumentPanels` n'ouvre plus qu'une couche unique et transitoire (fiche
+  article, profil de facturation, jusqu'au lot 2) ;
+- créer ce qui manque sans perdre sa saisie (N9) : « Nouveau client » depuis un devis ou une
+  facture ouvre l'écran normal `/app/clients/nouveau` ; la saisie du document est mise de côté
+  dans la mémoire de session de l'onglet (`kerpta.navigation.draft`, jeton dans l'état
+  d'historique) et retrouvée au retour, avec le client créé choisi après « Créer » ;
+- quitter un écran modifié et non enregistré demande confirmation (« Rester », « Quitter sans
+  enregistrer ») ; décision en fonction pure `leaveDecision` de `lib/navigation.ts` ;
 - aucun nouveau style, aucune dépendance : blocs et jetons existants ; un bloc qui ne sert plus
   est supprimé.
 
 Application par lots :
 
-- **Lot 1** (en cours au 2026-12-16) : Clients, Devis, Factures et avoirs (listes, écrans,
-  créations, liens entre eux), tableau de bord, filtre client du Suivi et des Contrats.
+- **Lot 1** (livré sur `beta` le 2026-12-17, code `93e9904` à `88cad39`, non déployé) :
+  Clients, Devis, Factures et avoirs (listes, écrans, créations, liens entre eux), tableau de
+  bord, filtre client du Suivi et des Contrats. Construction : `lib/navigation.ts` (adresses,
+  retour, garde, Échap, saisie mise de côté, en fonctions pures), `lib/navigationContext.tsx`
+  (hôte d'historique TanStack Router, garde par `useBlocker`), `Page` étendu (`onBack`,
+  `status`, `footer`, `backOnEscape`), `AppLink`, `DataList` (`focusKey`), `ObjectFrame`,
+  `ClientFilterTag`. Aperçus : `/kit?ecran=<écran>&adresse=<adresse encodée>` (`adresse` omise
+  pour la liste de l'écran).
 - **Lot 2** (au tableau) : Suivi, Contrats, Catalogue, Import IA, Réglages, Config Kerpta.
   Jusque-là, ces écrans gardent leurs fenêtres, y compris l'ouverture empilée d'un client ou
   d'un devis depuis leurs fenêtres ; depuis un écran du lot 1, leurs objets (fiche article,
@@ -636,3 +650,38 @@ Application par lots :
 
 Vérification à l'écran du lot 1 : différée à sa mise en ligne (aperçus `/kit`, 390, 768 et
 1440 px, clair et sombre, captures `.captures/navigation/`).
+
+## 17. Fluidité de l'affichage (2026-12-17, Emmanuel)
+
+Spec : `docs/usine/fluidite/spec.md`. Livré sur `beta` (T1 `194a9af` à `6f62c32`, T2 `bb709ad`
+à `833d46a`), non déployé ; données gardées sur l'appareil (B2) pas encore construites.
+
+- **Plus de rond plein écran sous `/app`** : `Suspense` propre à `/app` avec `ShellSkeleton` ;
+  coque affichée dès que la société active est connue de l'appareil (`shellContent` de
+  `shell/nav.ts`), sélecteur et entrées de la barre latérale en squelette sans la liste des
+  sociétés ; `PageFallback` = `Page` titrée (`pageTitleFor`) pendant le chargement du code ;
+  code des pages de la barre latérale préchargé (`preloadPages(sidebarHrefs(...))`). Le
+  `LoadingScreen` reste pour les pages publiques.
+- **Objet ouvert avec ce que la liste savait** : donnée de départ (`lib/objectStart.ts`,
+  `findListed` de `lib/queryCache.ts`) lue dans les listes en cache du même objet et de la même
+  société : titre complet, statut, client, TTC, jamais rien d'autre ni d'un autre objet ;
+  squelettes à la forme des sections (`SectionSkeleton` du kit, `DocumentSkeleton` de
+  `documents/`), barre d'actions présente.
+- **Nouveau document immédiat** : formulaire et ligne vide sans attendre ; profil par défaut
+  appliqué à l'arrivée des profils sur les seuls champs non saisis (`seedDefaultProfile` de
+  `lib/billing.ts`).
+- **Mémoire de l'onglet** 24 h (`gcTime` de `lib/query.ts`) ; **préparation** au survol, focus
+  ou toucher d'une ligne (`DataList`, `onRowIntent`) ou d'un lien (`AppLink`, `onIntent`), sauf
+  donnée de moins de 30 s ou hors connexion.
+- **Écritures sur la version du serveur** : un devis ou une facture modifiable n'est
+  saisissable qu'une fois sa version reçue dans l'onglet (`isConfirmed`, `canEditDocument`) ;
+  archivage et fiche client (champs, contacts) immédiats, remis sur refus ; le reste attend le
+  serveur.
+- **Hors connexion, consultation seule** (`lib/connection.ts`, `stores/connectionStore.ts`) :
+  écritures refusées aussitôt par `lib/api.ts`, jamais mises en attente (mutations en
+  `networkMode: 'always'`) ; `Page`, `DataList`, `DocumentFooter` et la fiche client
+  désactivent leurs actions, `Page` affiche le `Notice` de consultation seule ; mention de date
+  dans la barre du haut (`ConnectionMention`) ; écran sans donnée : « Pas de connexion... ».
+  Retour du réseau : relecture des écrans actifs à l'événement `online`, et toutes les 10 s
+  tant que le navigateur se dit en ligne sans que le serveur ait répondu (`shouldProbe`).
+  Chaque écran lit son état par `useScreenLoad` / `loadView` (`hooks/useScreenData.ts`).

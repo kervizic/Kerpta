@@ -96,27 +96,34 @@ export function previewAppHref(search: string): string             // lit ecran 
 ### 4. Contexte de navigation : `frontend/src/lib/navigationContext.tsx` (nouveau, comme `apiContext.tsx`)
 
 ```ts
-export interface NavigationHost {                   // fourni par AppShell (vrai historique) ou par l'aperçu /kit
+export interface NavigationHost {                   // fourni par useBrowserHost (coque, ou aperçu /kit avec un HrefMapping)
   pathname: string; search: string; state: EntryState
-  push(appHref: string, state: EntryState, force?: boolean): void   // force : sans garde (après enregistrement)
-  replace(appHref: string, state: EntryState): void
+  push(appHref: string, state: EntryState, force?: boolean): void     // force : sans garde (après enregistrement)
+  replace(appHref: string, state: EntryState, force?: boolean): void
   back(force?: boolean): void
   hrefFor(appHref: string): string                  // adresse réelle d'un lien (nouvel onglet)
-  canOpen(appHref: string): boolean                 // faux dans l'aperçu pour un écran sans aperçu (message)
 }
+export interface GoOptions { replace?: boolean; focus?: string; fresh?: boolean; force?: boolean; draft?: string }
 export interface AppNavigation {
   pathname: string; search: string; state: EntryState; route: AppRoute | null
-  go(appHref: string, opts?: { replace?: boolean; focus?: string; fresh?: boolean; force?: boolean }): void
-  back(opts?: { force?: boolean }): void            // backIntent : pop si kpFrom, sinon replace vers la liste
+  go(appHref: string, opts?: GoOptions): void
+  back(opts?: { force?: boolean }): Promise<void>   // question de N6 ici, puis backIntent : pop si kpFrom, sinon replace vers la liste
   hrefFor(appHref: string): string
 }
+export function navigationOf(host: NavigationHost, confirmLeave: (move?: LeaveMove) => Promise<boolean>): AppNavigation  // exportée pour les tests
 export function NavigationProvider(props: { host: NavigationHost; children: ReactNode }): JSX.Element
 export function useAppNavigation(): AppNavigation
-export function useLeaveGuard(dirty: boolean, onAsk?: () => void): void   // N6 ; onAsk ferme les couches de l'écran
-export function useConfirmLeave(): () => Promise<boolean>               // changement d'organisation
+export function useInApp(): boolean                 // sous un NavigationProvider (faux pour la vitrine et /kit)
+export function useLeaveGuard(dirty: GuardDirty, onAsk?: () => void, onLeave?: (move: LeaveMove) => void): void
+export function LeaveGuard(props: { dirty: GuardDirty; onAsk?: () => void; onLeave?: (move: LeaveMove) => void }): null
+export function useConfirmLeave(): () => Promise<boolean>               // changement d'organisation, déconnexion
+export interface HrefMapping { appHref(realSearch: string): string; realHref(appHref: string): string | null; unavailable(appHref: string): void }
+export function useBrowserHost(mapping?: HrefMapping): NavigationHost
 ```
 
-Règles : `go` pose `kpFrom` = adresse courante (sauf `fresh` : barre latérale, N8) ; `focus` réécrit d'abord l'entrée courante avec `kpFocus` (ligne à refocaliser au retour) ; `replace` garde `kpFrom` de l'entrée. La garde est un seul `ConfirmDialog` (« Quitter sans enregistrer ? Les modifications de cet écran seront perdues. », « Rester », « Quitter sans enregistrer ») rendu par le fournisseur, déclenché par `useBlocker({ shouldBlockFn, enableBeforeUnload, withResolver })` de `@tanstack/react-router` pour toute navigation d'historique, et par `useConfirmLeave` pour le changement d'organisation (qui ne passe pas par l'historique avant d'avoir été accepté).
+Règles : `go` pose `kpFrom` = adresse courante (sauf `fresh` : barre latérale, N8) ; `focus` (et `draft`, contrat 7) réécrit d'abord l'entrée courante avec `kpFocus` (ligne à refocaliser au retour) ; `replace` garde `kpFrom` de l'entrée ; une adresse égale à l'adresse courante remplace au lieu d'ajouter. `force` est transmis à l'historique par `ignoreBlocker` sur `push`, `replace` et `back`. La garde est un seul `ConfirmDialog` (« Quitter sans enregistrer ? Les modifications de cet écran seront perdues. », « Rester », « Quitter sans enregistrer » ; fermé autrement = « Rester ») rendu par le fournisseur ; la décision est `leaveDecision(dirty, answer?)` de `lib/navigation.ts` (`'ask' | 'stay' | 'leave'`, réponse `'rester' | 'quitter'`). Elle est déclenchée par `useBlocker({ shouldBlockFn, enableBeforeUnload, disabled })` de `@tanstack/react-router` pour toute navigation d'historique (`withResolver` n'est pas utilisé : `shouldBlockFn` attend la réponse de la question), et par `useConfirmLeave` pour le changement d'organisation et la déconnexion (qui ne passent pas par l'historique avant d'avoir été acceptés). `enableBeforeUnload` n'agit qu'avec une session (`hasSession()`) : une session expirée ne demande rien (D20).
+
+Hôte : `useBrowserHost` lit l'adresse brute dans `history.location` (par `useSyncExternalStore`, sans le ré-encodage du routeur). Dans la coque, sans `mapping` ; dans l'aperçu `/kit`, avec un `HrefMapping` qui traduit `/kit?ecran=...&adresse=...` en adresse applicative et inversement : `realHref` rend `null` pour un écran sans aperçu, et `unavailable` affiche alors « indisponible dans l'aperçu » (remplace `canOpen`, retiré). La coque passe à `AppFrame` une prop `navigate` (= `nav.go(href)`, nouvelle étape avec Retour), transmise au contexte `Access` des pages à la place de `onNavigate` de la barre latérale (qui, elle, ouvre un nouveau chemin, N8) ; sans `navigate` (aperçus), `Access.navigate` reste `onNavigate`.
 
 ### 5. Kit de blocs et coque
 
@@ -159,7 +166,7 @@ export interface DocumentDraft<T> extends DraftOwner {
 export interface DraftStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
 export const DRAFT_KEY = 'kerpta.navigation.draft'
 
-export function writeDraft<T>(storage: DraftStorage, draft: DocumentDraft<T>): boolean           // false si le stockage refuse
+export function writeDraft(storage: DraftStorage, draft: DocumentDraft<unknown>): boolean        // false si le stockage refuse
 export function parseDraft(text: string | null): DocumentDraft<unknown> | null                   // tolérant : JSON faux, v != 1, champ manquant -> null
 export function draftFor<T>(storage: DraftStorage, owner: DraftOwner, entry: { token?: string; kind: DraftKind; docId: string | null }): DocumentDraft<T> | null
   // autre utilisateur ou organisation : effacée, null ; jeton, type ou document différent : null (gardée)
@@ -179,7 +186,7 @@ export function draftGuardDirty(input: { formDirty: boolean; pendingDirty: boole
 - `useDocumentDraft<T extends { clientId: string }>(kind: DraftKind, docId: string | null): { draft: DocumentDraft<T> | null; createClient(form: T, baseline: T, dirty: boolean): void }` : `draft` lu une fois à la création de l'écran (`useState`, propriétaire de `authStore`, jeton `nav.state.kpDraft`), effacé par un effet ensuite (lecture puis effacement : sûr sous `StrictMode`, présent dans `main.tsx`). `createClient` écrit la saisie (jeton `crypto.randomUUID()`, `href` = adresse courante), puis `go(newHref('clients'), { force: true, draft: token })` ; si `writeDraft` rend `false`, `go` sans `force` (question de N6, rien n'est perdu en silence).
 - `usePendingDraft(): { guard(formDirty: boolean): (move: LeaveMove) => boolean; onLeave(move: LeaveMove): void; created(clientId: string): void }` : saisie lue par `pendingDraft` avec `kpFrom` ; `onLeave('other')` l'efface (D.4 : les deux saisies abandonnées) ; `created` appelle `markClientCreated` s'il y a une saisie, sinon rien (D.7).
 
-Branchements : `useQuoteForm` et `useInvoiceForm` reçoivent `draft?: DocumentDraft<...> | null` (création : formulaire et référence pris de `restoreDraft(draft, true)`, profil par défaut non réappliqué ; modification : `restoreDraft(draft, isQuoteEditable(status))`, resp. `isInvoiceEditable`, sinon le document chargé). `QuoteOverlay` et `InvoiceOverlay` en écran : « Nouveau client » = `createClient(form, baseline, dirty)` ; en fenêtre (devis ouvert depuis un contrat) : `panels.newClient` inchangé. `ClientCreateOverlay` : prop `pending?: ReturnType<typeof usePendingDraft>`, garde `pending.guard(formDirty)` et `onLeave` ; `ClientsPage` (vue création) : `onCreated` = `pending.created(id)` puis `back({ force: true })`.
+Branchements : `useQuoteForm` et `useInvoiceForm` reçoivent `draft?: DocumentDraft<...> | null` (création : formulaire et référence pris de `restoreDraft(draft, true)`, profil par défaut non réappliqué ; modification : `restoreDraft(draft, isQuoteEditable(status))`, resp. `isInvoiceEditable`, sinon le document chargé). `QuoteOverlay` et `InvoiceOverlay` en écran : « Nouveau client » = `createClient(form, baseline, dirty)` ; en fenêtre (devis ouvert depuis un contrat) : `panels.newClient` inchangé. `ClientCreateOverlay` (mode écran) : lit `usePendingDraft()` lui-même, garde `pending.guard(formDirty)` et `onLeave`, et appelle `pending.created(id)` après la création ; `ClientsPage` n'est pas modifié par T9 (vue création : `onCreated` = `back({ force: true })`, comme en T4).
 
 Le panneau de création de client en couche (`useDocumentPanels`, cas `new-client`, mode fenêtre de `ClientCreateOverlay`) **reste** : il sert encore à `ExecutionOverlay` (Suivi, lot 2) et à `QuoteOverlay` ouvert en fenêtre par `ContractOverlay` (Contrats, lot 2), conformément à D.8. L'Import IA ne l'utilise pas (`ImportDetailOverlay` et `CatalogImportSection` n'appellent que `viewClient`). Il sera retiré au lot 2.
 
@@ -288,3 +295,7 @@ Décisions prises à sa place (réversibles) : saisie mise de côté dans `sessi
 - **Saisie mise de côté (T9)** : `action` de `shouldBlockFn` (1.171.0 au verrou) sert à reconnaître Retour du navigateur ; s'il manque, `tsc` le dit au job `frontend`, repli : comparer `next.pathname` à `href` de la saisie (exact dans la coque, les adresses de document n'ont pas de paramètres ; dans les aperçus la question serait posée à tort). Onglet dupliqué par le navigateur : `sessionStorage` et l'historique sont recopiés, la saisie est alors visible dans le double (écart à D.5, voir compte rendu). `sessionStorage` refusé (navigation privée stricte, quota) : `writeDraft` rend `false`, la question de N6 est posée. Rien de cela ne se voit avant les captures (CA3.8).
 - **Liens partagés vers une autre organisation** : « introuvable » ou liste vide (G, hors périmètre), comme la spec le dit.
 - **Vérification à l'écran absente** : tout CA3 reste non vérifié tant qu'aucun déploiement n'est autorisé ; les tests ne couvrent que la logique pure (D17).
+
+## État (clôture du 2026-12-17)
+
+T1 à T7 et T9 livrés, relus et acceptés (code `93e9904` à `88cad39`) ; T8 différée (CA3 à l'écran après mise en ligne). Contrats 4 et 7 ci-dessus mis à jour pour décrire le code livré.

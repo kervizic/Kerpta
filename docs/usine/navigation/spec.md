@@ -1,5 +1,5 @@
 # Navigation simple et uniforme
-Statut : prête (lot 1 : Clients, Devis, Factures ; lot 2 au tableau). Aucune question bloquante : les réponses par défaut sont appliquées (section « Questions »). Vérification à l'écran différée : ce passage n'a pas d'autorisation de déploiement (CA3).
+Statut : livrée (lot 1 sur `beta`, code `93e9904` à `88cad39`, non déployé ; lot 2 au tableau). CA3 (vérification à l'écran, T8) **à vérifier après mise en ligne** : rien n'a été vu à l'écran. Aucune question bloquante : les réponses par défaut sont appliquées (section « Questions »).
 
 Demande d'Emmanuel (propriétaire), transmise par l'orchestrateur le 2026-12-16, mot pour mot :
 
@@ -67,7 +67,7 @@ De haut en bas, à la largeur unique des pages (`PAGE_FRAME`), identique sur ord
 
 Les écrans de liste gardent leur gabarit actuel (bloc `Page`). Ils montrent « Retour » seulement quand on y est arrivé par un lien (par exemple la liste des devis ouverte depuis un client), jamais quand on y est arrivé par la barre latérale.
 
-Pendant le chargement d'un objet, Retour et le titre provisoire (« Devis », « Facture », « Client ») s'affichent tout de suite, le corps en squelette. Un objet introuvable (supprimé, d'une autre société, identifiant faux) affiche, sous Retour, l'état d'erreur « Devis introuvable » (« Facture introuvable », « Client introuvable ») avec « Réessayer ».
+Pendant le chargement d'un objet, Retour, le titre et la barre d'actions (vide) s'affichent tout de suite. Ouvert depuis une liste ou le tableau de bord qui le contenait, le titre est complet (« Devis DV-2026-0012 », nom du client) avec le badge de statut, et le client et le TTC connus de la liste ; sinon titre provisoire (« Devis », « Facture », « Client »). Le corps est en squelettes à la forme des sections (en-tête, tableau des lignes, récapitulatif), jamais une valeur d'un autre objet (`docs/usine/fluidite/spec.md`, B1.2 à B1.5). Un objet introuvable (supprimé, d'une autre société, identifiant faux) affiche, sous Retour, l'état d'erreur « Devis introuvable » (« Facture introuvable », « Client introuvable ») avec « Réessayer ».
 
 Pas d'animation entre deux écrans : l'écran change aussitôt.
 
@@ -97,9 +97,11 @@ Paramètres des listes (absents = valeur par défaut, jamais écrits) :
 | `du`, `au` | Devis, Factures | période (AAAA-MM-JJ) | aucune |
 | `statut` | Devis, Factures | statuts cochés, codes du registre `lib/status.ts`, séparés par des virgules | aucun |
 | `paye` | Factures | `non`, `partiel`, `oui` | aucun |
-| `vue` | Devis, Factures | `tous` ou `moi` (« Mes devis », « Mes factures ») | celui du rôle, comme aujourd'hui (`moi` pour `commercial`, sinon `tous`) |
+| `vue` | Devis, Factures | `tous` ou `moi` (« Mes devis », « Mes factures ») ; lu quel que soit le rôle, écrit seulement s'il diffère du défaut du rôle | celui du rôle, comme aujourd'hui (`moi` pour `commercial`, sinon `tous`) |
 | `archives` | Devis, Factures | `1` : interrupteur « Archivés » | absent |
-| `page` | toutes | page de la liste | 1 |
+| `page` | Clients, Devis, Factures | page de la liste | 1 |
+
+Suivi et Contrats ne lisent que `client` (lot 1) : tout autre paramètre de leur adresse, `page` compris, est ignoré et retiré à la réécriture ; un chemin plus long (`/app/suivi/<x>`) mène à leur liste.
 
 Règles d'écriture et de lecture :
 
@@ -157,7 +159,7 @@ Autres saisies ouvertes depuis un écran du lot 1 :
 
 - Écrans concernés : devis et facture modifiables (brouillon, nouveau), création de client. La fiche client enregistre chaque champ à la sortie : rien n'y est jamais en attente une fois le champ quitté.
 - « Modifié » veut dire : les valeurs du formulaire diffèrent de celles chargées (ou du formulaire vide d'une création). Revenir à la valeur d'origine rend l'écran non modifié. Un document en lecture seule n'est jamais modifié.
-- La confirmation de N6 s'affiche à la place de toute autre couche (jamais deux couches) ; « Rester » laisse l'écran et l'adresse inchangés ; « Quitter sans enregistrer » poursuit l'action demandée.
+- La confirmation de N6 s'affiche à la place de toute autre couche (jamais deux couches) ; « Rester » laisse l'écran et l'adresse inchangés ; « Quitter sans enregistrer » poursuit l'action demandée. Fermer la confirmation autrement (Échap, voile) vaut « Rester ». La décision (demander, rester, partir) est une fonction pure, `leaveDecision` de `lib/navigation.ts`.
 - Conséquence assumée : « Voir le client » depuis un devis modifié demande la confirmation ; pour garder le brouillon, l'enregistrer d'abord (Question 2).
 
 ### F. Clavier et focus
@@ -212,36 +214,38 @@ Décision : le lot 1 ne touche les pages du lot 2 que pour le filtre par client 
 
 ### CA1. La spec
 
-- [ ] CA1.1. Ce fichier dit la règle (N1 à N9), le gabarit unique, les adresses, recense chaque écran et contient le résumé en dix lignes.
-- [ ] CA1.2. `CLAUDE.md`, `.claude/rules/architecture.md`, spec 03 (« Navigation et écrans d'objet ») et spec 19 (section 16) ne contiennent plus la règle « toute navigation intra-page ouvre un overlay » et renvoient à cette règle, appliquée au lot 1 puis aux autres écrans (fait par l'analyste le 2026-12-16 avec la spec).
+- [x] CA1.1. Ce fichier dit la règle (N1 à N9), le gabarit unique, les adresses, recense chaque écran et contient le résumé en dix lignes.
+- [x] CA1.2. `CLAUDE.md`, `.claude/rules/architecture.md`, spec 03 (« Navigation et écrans d'objet ») et spec 19 (section 16) ne contiennent plus la règle « toute navigation intra-page ouvre un overlay » et renvoient à cette règle, appliquée au lot 1 puis aux autres écrans (fait par l'analyste le 2026-12-16 avec la spec).
 
 ### CA2. Logique pure, testée par vitest (tests rouges d'abord)
 
 Le dépôt n'a pas de socle de test de composant (vitest seul sur `src/lib/`, `pages/kit/`, `shell/`). Ces critères se testent sur des fonctions pures de `src/lib/` (noms et découpage au choix de l'architecte) ; **aucun socle de test de composant n'est ajouté** (pas de dépendance nouvelle). Les tests sont commités d'abord, rouges (fonctions absentes), SHA rouge noté dans la note de livraison, puis verts. Identifiants des exemples : UUID quelconques notés `C1`, `Q1`, `F1`.
 
-- [ ] CA2.1. Lecture d'une adresse : `/app/devis` -> liste des devis, aucun filtre, page 1 ; `/app/devis/Q1` -> devis Q1 ouvert ; `/app/devis/nouveau` -> création de devis ; `/app/factures/F1` -> facture F1 ; `/app/clients/C1` -> client C1 ; `/app/clients/nouveau` -> création de client ; `/app/devis/abc/def` -> liste des devis.
-- [ ] CA2.2. Filtres lus : `/app/devis?client=C1&nom=dup&numero=DV-2026&type=bpu&du=2026-01-01&au=2026-03-31&statut=draft,sent&vue=moi&archives=1&page=3` rend chacune de ces valeurs ; `/app/factures?type=avoir&paye=partiel` rend le type avoir et « Partiellement » ; `/app/clients?nom=dup&page=2` rend la recherche et la page.
-- [ ] CA2.3. Écriture : l'état de CA2.2 s'écrit exactement en cette adresse (ordre du tableau, défauts omis) ; pour toute adresse propre `a`, écrire(lire(a)) = `a` ; pour tout état `s`, lire(écrire(s)) = `s` ; liste sans filtre en page 1 -> `/app/devis` sans `?`.
-- [ ] CA2.4. Tolérance : paramètre inconnu ignoré ; `page=0`, `page=-2`, `page=abc` -> 1 ; `client=abc` (pas un UUID) ignoré ; `statut=draft,inconnu` -> `draft` seul ; `du=2026-13-45` ignoré ; `vue=autre` -> défaut du rôle ; dans chaque cas l'adresse réécrite est propre.
-- [ ] CA2.5. Le filtre client se lit et s'écrit : depuis le client C1, les liens « Devis », « Factures », « Contrats », « Suivi » valent `/app/devis?client=C1`, `/app/factures?client=C1`, `/app/contrats?client=C1`, `/app/suivi?client=C1` ; retirer l'étiquette sur `/app/devis?client=C1&statut=draft&page=2` donne `/app/devis?statut=draft` ; un changement de filtre ou d'onglet remet `page` à 1 et est un remplacement, l'ouverture d'un objet un ajout.
-- [ ] CA2.6. Retour : après le chemin `/app/clients?nom=dup&page=2` -> `/app/clients/C1` -> `/app/devis?client=C1` -> `/app/devis/Q1`, Retour depuis Q1 mène à `/app/devis?client=C1`, puis à `/app/clients/C1`, puis à `/app/clients?nom=dup&page=2`. Ouvert directement sur `/app/devis/Q1` (rien avant dans l'application), Retour mène à `/app/devis` (remplacement). Sur `/app/factures/F1` arrivé par « Facturer » depuis Q1, Retour mène à `/app/devis/Q1`.
-- [ ] CA2.7. Bouton « Retour » affiché : toujours sur un écran d'objet ; sur `/app/devis?client=C1` arrivé par le lien d'un client, oui ; sur `/app/factures` ouvert par la barre latérale, non (nouveau chemin, N8).
-- [ ] CA2.8. Garde de modification : devis chargé non touché -> non modifié ; une ligne changée -> modifié ; changée puis remise à sa valeur -> non modifié ; nouveau devis vide -> non modifié, un client choisi -> modifié ; même chose pour une facture et pour la création de client ; devis en lecture seule -> jamais modifié ; après un enregistrement réussi -> non modifié. Décision : écran modifié + quitter -> demander ; « Rester » -> l'adresse ne change pas ; « Quitter sans enregistrer » -> l'action demandée a lieu ; écran non modifié -> pas de question.
-- [ ] CA2.9. Échap : focus dans un champ de saisie -> pas de Retour ; couche ou liste déroulante ouverte -> pas de Retour ; sinon, sur un écran d'objet -> Retour.
-- [ ] CA2.10. Changement d'organisation : depuis `/app/devis/Q1`, `/app/devis?client=C1&page=2` ou `/app/clients?nom=x`, la nouvelle adresse est `/app/devis`, `/app/devis`, `/app/clients`.
-- [ ] CA2.11. Tableau de bord : les trois liens « À finaliser » valent `/app/devis?statut=draft`, `/app/factures?statut=draft`, `/app/factures?statut=validated`.
-- [ ] CA2.12. Les paramètres envoyés au serveur pour une liste filtrée par client contiennent `client_id` (devis, factures, contrats, suivi) ; sans filtre client, pas de `client_id` ; le filtre texte `nom` reste envoyé en `client_search` (devis, factures).
-- [ ] CA2.13. « Nouveau client » depuis un document (D.1) : depuis `/app/devis/Q1` modifié, `/app/devis/nouveau`, `/app/factures/F1` et `/app/factures/nouveau`, l'intention est l'ajout de `/app/clients/nouveau`, sans question ; la saisie mise de côté contient le formulaire et sa référence de garde ; mise en texte puis relue, elle est identique.
-- [ ] CA2.14. Après « Créer » (client C2) : l'adresse revient à celle du document ; le formulaire retrouvé est identique à celui mis de côté sauf `clientId` = C2 ; il est « modifié » pour la garde ; une seconde lecture de la saisie mise de côté ne rend rien.
-- [ ] CA2.15. Après Retour sans créer : formulaire identique, `clientId` inchangé (vide s'il l'était) ; formulaire client modifié -> question de N6 avant le retour, « Rester » laisse l'adresse `/app/clients/nouveau`.
-- [ ] CA2.16. Sur « Nouveau client » avec un document mis de côté modifié : barre latérale, lien, changement d'organisation -> question de N6 même si le formulaire client est vide ; document mis de côté non modifié et formulaire client vide -> pas de question.
-- [ ] CA2.17. Saisie mise de côté ignorée (document affiché tel que chargé) : autre organisation active, autre utilisateur, document devenu non modifiable. `/app/clients/nouveau` sans document en attente : « Créer » fait Retour comme en C, rien d'autre.
+- [x] CA2.1. Lecture d'une adresse : `/app/devis` -> liste des devis, aucun filtre, page 1 ; `/app/devis/Q1` -> devis Q1 ouvert ; `/app/devis/nouveau` -> création de devis ; `/app/factures/F1` -> facture F1 ; `/app/clients/C1` -> client C1 ; `/app/clients/nouveau` -> création de client ; `/app/devis/abc/def` -> liste des devis.
+- [x] CA2.2. Filtres lus : `/app/devis?client=C1&nom=dup&numero=DV-2026&type=bpu&du=2026-01-01&au=2026-03-31&statut=draft,sent&vue=moi&archives=1&page=3` rend chacune de ces valeurs ; `/app/factures?type=avoir&paye=partiel` rend le type avoir et « Partiellement » ; `/app/clients?nom=dup&page=2` rend la recherche et la page.
+- [x] CA2.3. Écriture : l'état de CA2.2 s'écrit exactement en cette adresse (ordre du tableau, défauts omis) ; pour toute adresse propre `a`, écrire(lire(a)) = `a` ; pour tout état `s`, lire(écrire(s)) = `s` ; liste sans filtre en page 1 -> `/app/devis` sans `?`.
+- [x] CA2.4. Tolérance : paramètre inconnu ignoré ; `page=0`, `page=-2`, `page=abc` -> 1 ; `client=abc` (pas un UUID) ignoré ; `statut=draft,inconnu` -> `draft` seul ; `du=2026-13-45` ignoré ; `vue=autre` -> défaut du rôle ; dans chaque cas l'adresse réécrite est propre.
+- [x] CA2.5. Le filtre client se lit et s'écrit : depuis le client C1, les liens « Devis », « Factures », « Contrats », « Suivi » valent `/app/devis?client=C1`, `/app/factures?client=C1`, `/app/contrats?client=C1`, `/app/suivi?client=C1` ; retirer l'étiquette sur `/app/devis?client=C1&statut=draft&page=2` donne `/app/devis?statut=draft` ; un changement de filtre ou d'onglet remet `page` à 1 et est un remplacement, l'ouverture d'un objet un ajout.
+- [x] CA2.6. Retour : après le chemin `/app/clients?nom=dup&page=2` -> `/app/clients/C1` -> `/app/devis?client=C1` -> `/app/devis/Q1`, Retour depuis Q1 mène à `/app/devis?client=C1`, puis à `/app/clients/C1`, puis à `/app/clients?nom=dup&page=2`. Ouvert directement sur `/app/devis/Q1` (rien avant dans l'application), Retour mène à `/app/devis` (remplacement). Sur `/app/factures/F1` arrivé par « Facturer » depuis Q1, Retour mène à `/app/devis/Q1`.
+- [x] CA2.7. Bouton « Retour » affiché : toujours sur un écran d'objet ; sur `/app/devis?client=C1` arrivé par le lien d'un client, oui ; sur `/app/factures` ouvert par la barre latérale, non (nouveau chemin, N8).
+- [x] CA2.8. Garde de modification : devis chargé non touché -> non modifié ; une ligne changée -> modifié ; changée puis remise à sa valeur -> non modifié ; nouveau devis vide -> non modifié, un client choisi -> modifié ; même chose pour une facture et pour la création de client ; devis en lecture seule -> jamais modifié ; après un enregistrement réussi -> non modifié. Décision : écran modifié + quitter -> demander ; « Rester » -> l'adresse ne change pas ; « Quitter sans enregistrer » -> l'action demandée a lieu ; écran non modifié -> pas de question.
+- [x] CA2.9. Échap : focus dans un champ de saisie -> pas de Retour ; couche ou liste déroulante ouverte -> pas de Retour ; sinon, sur un écran d'objet -> Retour.
+- [x] CA2.10. Changement d'organisation : depuis `/app/devis/Q1`, `/app/devis?client=C1&page=2` ou `/app/clients?nom=x`, la nouvelle adresse est `/app/devis`, `/app/devis`, `/app/clients`.
+- [x] CA2.11. Tableau de bord : les trois liens « À finaliser » valent `/app/devis?statut=draft`, `/app/factures?statut=draft`, `/app/factures?statut=validated`.
+- [x] CA2.12. Les paramètres envoyés au serveur pour une liste filtrée par client contiennent `client_id` (devis, factures, contrats, suivi) ; sans filtre client, pas de `client_id` ; le filtre texte `nom` reste envoyé en `client_search` (devis, factures).
+- [x] CA2.13. « Nouveau client » depuis un document (D.1) : depuis `/app/devis/Q1` modifié, `/app/devis/nouveau`, `/app/factures/F1` et `/app/factures/nouveau`, l'intention est l'ajout de `/app/clients/nouveau`, sans question ; la saisie mise de côté contient le formulaire et sa référence de garde ; mise en texte puis relue, elle est identique.
+- [x] CA2.14. Après « Créer » (client C2) : l'adresse revient à celle du document ; le formulaire retrouvé est identique à celui mis de côté sauf `clientId` = C2 ; il est « modifié » pour la garde ; une seconde lecture de la saisie mise de côté ne rend rien.
+- [x] CA2.15. Après Retour sans créer : formulaire identique, `clientId` inchangé (vide s'il l'était) ; formulaire client modifié -> question de N6 avant le retour, « Rester » laisse l'adresse `/app/clients/nouveau`.
+- [x] CA2.16. Sur « Nouveau client » avec un document mis de côté modifié : barre latérale, lien, changement d'organisation -> question de N6 même si le formulaire client est vide ; document mis de côté non modifié et formulaire client vide -> pas de question.
+- [x] CA2.17. Saisie mise de côté ignorée (document affiché tel que chargé) : autre organisation active, autre utilisateur, document devenu non modifiable. `/app/clients/nouveau` sans document en attente : « Créer » fait Retour comme en C, rien d'autre.
 
 ### CA3. Écrans du lot 1 (vérification à l'écran, différée)
 
 L'application ne tourne pas en local et ce passage n'a pas d'autorisation de déploiement : ces critères sont **vérifiés après mise en ligne** sur le serveur de test, dans les aperçus `/kit`, à 390 px, 768 px et 1440 px, en clair et en sombre, captures dans `.captures/navigation/` (hors git). Tant qu'ils ne le sont pas, la note de livraison et le compte rendu les disent « non vérifiés ».
 
-- [ ] CA3.1. Aperçus : chaque écran du lot 1 a une adresse d'aperçu qui l'ouvre directement (liste, objet, création), les liens entre Clients, Devis, Factures, Suivi, Contrats et Tableau de bord y fonctionnent, Retour et Suivant du navigateur y marchent ; un lien vers un écran sans aperçu garde le message « indisponible dans l'aperçu ». Les anciennes adresses `/kit?ecran=<écran>` ouvrent toujours la liste de l'écran. Les données fictives relient clients et documents (un client fictif a des devis, des factures, un contrat, un document de suivi), l'adaptateur factice filtre par `client_id` les quatre listes et rend l'`id` d'un avoir créé. Format des adresses d'aperçu : choisi par l'architecte, écrit dans cette spec à la clôture.
+État au 2026-12-17 : **tous à vérifier après mise en ligne** (T8 différée, aucun déploiement autorisé). Le code qui doit les tenir est livré et relu ; rien n'a été vu à l'écran.
+
+- [ ] CA3.1. Aperçus : chaque écran du lot 1 a une adresse d'aperçu qui l'ouvre directement (liste, objet, création), les liens entre Clients, Devis, Factures, Suivi, Contrats et Tableau de bord y fonctionnent, Retour et Suivant du navigateur y marchent ; un lien vers un écran sans aperçu garde le message « indisponible dans l'aperçu ». Les anciennes adresses `/kit?ecran=<écran>` ouvrent toujours la liste de l'écran. Les données fictives relient clients et documents (un client fictif a des devis, des factures, un contrat, un document de suivi), l'adaptateur factice filtre par `client_id` les quatre listes et rend l'`id` d'un avoir créé. Format des adresses d'aperçu : `/kit?ecran=<écran>&adresse=<adresse applicative encodée>` (par exemple `/kit?ecran=devis&adresse=%2Fapp%2Fdevis%2F<id>`) ; `adresse` est omise quand elle vaut le chemin de la liste de l'écran.
 - [ ] CA3.2. Plus aucune fenêtre ni couche ne s'ouvre pour montrer ou créer un client, un devis, une facture ou un avoir depuis un écran du lot 1 ou le tableau de bord ; aucun écran du lot 1 ne montre jamais deux couches (hors exception « Archiver » de la fiche article, section D).
 - [ ] CA3.3. Même gabarit mesuré sur client, devis, facture, avoir, nouveau client, nouveau devis, nouvelle facture : « Retour » au même endroit, titre de même style et même taille que le titre des listes, badge à côté du titre, barre d'actions en bas ; aucun défilement horizontal à 390 px.
 - [ ] CA3.4. Parcours A (A.1 à A.7) et B à l'écran, filtres et position de liste retrouvés après Retour ; rechargement sur chaque écran du parcours : même écran, mêmes filtres ; adresse collée dans un nouvel onglet : même écran.
@@ -252,20 +256,34 @@ L'application ne tourne pas en local et ce passage n'a pas d'autorisation de dé
 
 ### CA4. Non-régression
 
-- [ ] CA4.1. Chaque point des inventaires 19a, 19b (parties A et B) et 19c (partie A) est encore couvert ; les points du tableau « Non-régression » ci-dessous sont réécrits dans les inventaires à la clôture avec leur nouvelle forme et marqués `[~]` quand ils changent, avec la raison ; aucun autre point ne change.
+- [x] CA4.1. Chaque point des inventaires 19a, 19b (parties A et B) et 19c (partie A) est encore couvert ; les points du tableau « Non-régression » ci-dessous sont réécrits dans les inventaires à la clôture avec leur nouvelle forme et marqués `[~]` quand ils changent, avec la raison ; aucun autre point ne change.
 - [ ] CA4.2. Les tests vitest existants passent sans modification de leurs attentes, sauf ceux qui portent sur `?open=` ou sur le libellé d'un titre de fenêtre (à lister dans la note de livraison, avec la raison).
 
 ### CA5. Serveur (aucun changement attendu)
 
 - [ ] CA5.1. Aucun fichier de `backend/app/` ni de migration n'est modifié.
-- [ ] CA5.2. Nouveau fichier de test (nom au choix de l'architecte), fixtures `db`, `main_client`, `two_orgs` de `isolation_support.py` (et `invoice_orgs` si utile), sans modifier aucun fichier de test existant : pour `GET /quotes`, `GET /invoices`, `GET /contracts`, `GET /executions`, `client_id` = client de A rend les seuls documents de A de ce client, `total` égal au nombre rendu ; `client_id` = client de B rend une liste vide, `total` 0, rien de B dans la réponse ; `client_id` = UUID jamais inséré, liste vide. Test de caractérisation : **vert dès son premier commit** (le comportement existe), ce que la note de livraison dit.
+- [x] CA5.2. Nouveau fichier de test (nom au choix de l'architecte), fixtures `db`, `main_client`, `two_orgs` de `isolation_support.py` (et `invoice_orgs` si utile), sans modifier aucun fichier de test existant : pour `GET /quotes`, `GET /invoices`, `GET /contracts`, `GET /executions`, `client_id` = client de A rend les seuls documents de A de ce client, `total` égal au nombre rendu ; `client_id` = client de B rend une liste vide, `total` 0, rien de B dans la réponse ; `client_id` = UUID jamais inséré, liste vide. Test de caractérisation : **vert dès son premier commit** (le comportement existe), ce que la note de livraison dit.
 
 ### CA6. Fin
 
 - [ ] CA6.1. Contrôles GitHub `frontend` et `backend` verts sur le commit final de `beta`, `usine.py verif` enregistré.
 - [ ] CA6.2. À la clôture : cette spec (écarts), spec 03, spec 19, spec 00 si elle décrit l'ouverture des écrans, inventaires 19a à 19c, `CLAUDE.md`, `.claude/rules/architecture.md` et `.claude/rules/testing.md` (nouveaux tests), tableau de l'usine à jour.
 
+CA4.2, CA5.1 et CA6.1 sont tenus d'après les revues acceptées (contrôles verts, relecture du diff) ; l'analyste ne les a pas revérifiés à la clôture (diff complet non relu dans ce passage), d'où la case vide. CA6.2 : fait le 2026-12-17, sauf l'inventaire 19e (tableau de bord, décrit dans la spec 03) et la relecture de la spec 00.
+
+## Écarts entre prévu et livré
+
+- Paramètre `page` : Clients, Devis, Factures seulement ; Suivi et Contrats ne lisent que `client` (prévu : « toutes »). Corrigé dans « Adresses ».
+- `vue` : lu quel que soit le rôle, écrit seulement s'il diffère du défaut du rôle. Conséquence : `vue=tous` saisi à la main pour un rôle dont c'est la vue par défaut reste dans l'adresse (l'adresse n'est pas propre au sens des « Règles d'écriture » ; relevé au tableau).
+- Format d'adresse d'aperçu choisi : `/kit?ecran=<écran>&adresse=<adresse encodée>` (CA3.1).
+- `credit_note_for` : champ facultatif du type de facture de l'écran (prévu : `string | null` obligatoire).
+- Décision de la garde de N6 extraite en fonction pure `leaveDecision` (non prévue au plan ; testée par `leaveDecision.test.ts`). Session expirée sans question testée à part (`sessionExpiry.test.ts`).
+- Fichiers de test ajoutés en plus du plan : `navigationContext.test.ts`, `leaveDecision.test.ts`, `sessionExpiry.test.ts`, `previewLinks.test.ts`.
+- Comportement non demandé relevé : aucun.
+
 ## Non-régression (inventaires touchés par le lot 1)
+
+Réécrits dans 19a, 19b, 19c le 2026-12-17 (points marqués `[~]`, raison « navigation, lot 1 »).
 
 | Inventaire, point | Aujourd'hui | Après le lot 1 |
 |---|---|---|
@@ -309,7 +327,8 @@ L'application ne tourne pas en local et ce passage n'a pas d'autorisation de dé
 ## Contrats touchés
 
 - **Adresses de l'application** (nouveau contrat public : liens copiés, favoris) : chemins et paramètres de la section « Adresses ». `/app/factures?open=<id>` est supprimé (seul l'écran l'écrivait).
-- Appels au serveur : `client_id` désormais envoyé par l'écran à `GET /quotes`, `/invoices`, `/contracts`, `/executions` ; routes et réponses inchangées. Lectures nouvelles par l'écran : `GET /quotes/{id}` et `GET /invoices/{id}` pour le libellé des liens d'origine (routes existantes).
+- Appels au serveur : `client_id` désormais envoyé par l'écran à `GET /quotes`, `/invoices`, `/contracts`, `/executions` ; routes et réponses inchangées. Lectures nouvelles par l'écran : `GET /quotes/{id}` et `GET /invoices/{id}` pour le libellé des liens d'origine (routes existantes). Type de l'écran : `credit_note_for` est un champ facultatif d'une facture (`lib/invoices.ts`) ; absent ou nul, pas de ligne « Facture d'origine ». `POST /quotes/{id}/invoice` (son `invoice_id`) et `POST /invoices/{id}/credit-note` (son `id`) sont lus par l'écran pour ouvrir le document créé.
+- Mémoire de session de l'onglet : clé `kerpta.navigation.draft` (saisie mise de côté, N9), jeton `kpDraft` dans l'état de l'entrée d'historique ; état d'historique de l'application : `kpFrom` (adresse d'où l'on vient), `kpFocus` (ligne à refocaliser).
 - Kit de blocs : gabarit d'écran d'objet (« Retour », barre d'actions) et étiquette de filtre, construits avec les blocs et jetons existants ; l'usage du bloc `Overlay` se réduit aux couches de N5 et aux écrans du lot 2.
 - Adaptateur factice des aperçus : navigation entre écrans, filtre `client_id` des quatre listes, `id` de l'avoir créé.
 
@@ -365,3 +384,4 @@ Aucune n'est bloquante ; la réponse par défaut est appliquée.
 - 2026-12-16 : point d'étape (chef d'orchestre), fonctionnalité non close. T1 à T6 livrés, relus et acceptés sur `beta`, contrôles verts (dernier `83b31c5`), non déployés. Restent T7 (tableau de bord sans fenêtre et « À finaliser » ; filtre `client` lu par Suivi et Contrats avec `ClientFilterTag` et Retour ; aperçus `/kit` navigables, identifiants UUID, adaptateur factice qui filtre `client_id`), T8 (vérification ; bilan des inventaires 19a à 19c, dont 19b points 16, 22, 23, 24, 27, 31 et 65 ; format d'adresse d'aperçu `/kit?ecran=...&adresse=...` ; captures `.captures/navigation/` différées), puis la clôture des specs de référence. En l'état, constaté au code : depuis une fiche client, les liens « Contrats » et « Suivi » ouvrent la page sans filtre (le filtre n'est lu qu'en T7) ; depuis le tableau de bord, devis et factures s'ouvrent encore en fenêtre, et un lien dans cette fenêtre quitte le tableau de bord ; depuis Suivi, Contrats et Import IA, client et devis s'ouvrent encore en fenêtre. Aucun critère d'acceptation modifié.
 - 2026-12-16 : exception « créer un client en couche par-dessus le document » retirée, décision d'Emmanuel (« je veux un truc ultra simple et surtout uniforme »). Ajout de N9 et de D21, D22 ; N5 et section D réécrites ; Question 1 close ; recensement et non-régression (19a-58, 19b-29, 19c-25, 26) mis à jour. Critères ajoutés : CA2.13 à CA2.17, CA3.8 ; critère modifié : CA3.2 (ni fenêtre ni couche pour créer un client). À revoir : T5 et T6 (devis, factures : « Nouveau client » ouvre encore une couche via `useDocumentPanels`), T4 (écran « Nouveau client » : retour avec le client créé, garde du document mis de côté), T3 (socle : saisie mise de côté), T7 (aperçus `/kit` : parcours D). Travail nouveau pour l'architecte.
 - 2026-12-16 : D.5 aligné sur D.6 et CA2.14 (la saisie mise de côté ne survit au rechargement que sur « Nouveau client » ; le document revenu est un écran modifié ordinaire, avertissement du navigateur de N6) ; duplication d'onglet notée comme limite connue. Écarts relevés par l'architecte (plan, T9), correction demandée par le chef d'orchestre. Aucun critère d'acceptation modifié.
+- 2026-12-17 : clôture du lot 1 (analyste, à la demande du chef d'orchestre). T1 à T7 et T9 livrés, relus et acceptés (code `93e9904` à `88cad39`), non déployés ; T8 différée. Statut « livrée » ; CA1, CA2, CA4.1, CA5.2 cochés ; CA3 « à vérifier après mise en ligne ». Reportés : paramètres par liste (`page` pour Clients, Devis, Factures ; Suivi et Contrats : `client` seul), `vue`, format d'adresse d'aperçu, `credit_note_for` facultatif, `leaveDecision`, chargement d'un objet aligné sur la fluidité (T1 livrée). Section « Écarts » ajoutée. Specs de référence mises à jour : 03, 19, 19a, 19b, 19c, `CLAUDE.md`, `.claude/rules/architecture.md`, `.claude/rules/testing.md`, tableau.

@@ -32,39 +32,39 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 2. [x] Plusieurs statuts cochés : filtrage côté navigateur sur la page reçue. - `lib/invoices.ts` (`filterInvoices`)
 3. [~] Filtre « Payé » (Non / Partiellement / Oui) côté navigateur : Non = rien payé ; Partiellement = payé > 0 et < TTC ; Oui = payé >= TTC et TTC > 0. - `lib/invoices.ts` (`filterInvoices`). Écart : montants relus en nombres (`toAmount`) ; l'ancien filtre comparait des chaînes et « Non » ne trouvait jamais rien
 4. [x] Filtres appliqués après 300 ms de pause. - bloc `DataList` (filtres texte)
-5. [x] Retour en page 1 à chaque changement de filtre ou de bascule. - `pages/app/InvoicesPage.tsx`
+5. [~] Retour en page 1 à chaque changement de filtre ou de bascule. - `pages/app/InvoicesPage.tsx`. Écart (navigation, lot 1) : filtres et page dans l'adresse (`client`, `nom`, `numero`, `type=facture|avoir`, `du`, `au`, `statut`, `paye=non|partiel|oui`, `page`), changement sans nouvelle étape d'historique
 6. [x] Pagination par 25, Précédent / Suivant, « page x sur y ». - `pages/app/InvoicesPage.tsx` + bloc `DataList`
 7. [x] Colonnes : case à cocher, N° (numéro, sinon numéro de proforma, sinon tiret), Type (Facture / Avoir), Client (tiret si absent), Date, Échéance (tiret si absente), Total TTC, Payé (montant), Statut, action PDF. - `components/app/invoices/invoiceColumns.tsx`
 8. [x] Statuts : Brouillon, Validée, Envoyée, Partiel, Payée, En retard, Annulée. - `lib/status.ts` (registre unique). « En retard » et « Partiel » sont le statut affiché calculé par le serveur à la lecture (sujet `statuts-derives`, règle en spec 01, Factures) : le filtre `status` et le `total` portent sur lui
 9. [x] Nombre de filtres actifs visible. - bloc `DataList`
-10. [~] Bascule « Mes docs / Tous », par défaut « Mes docs » pour le rôle `commercial`. - `pages/app/InvoicesPage.tsx`. Écart : onglets « Toutes / Mes factures » comme les devis (l'ancien bouton basculait « Mes docs / Tous »)
-11. [x] Bascule « Archivées ». - `pages/app/InvoicesPage.tsx` (interrupteur)
+10. [~] Bascule « Mes docs / Tous », par défaut « Mes docs » pour le rôle `commercial`. - `pages/app/InvoicesPage.tsx`. Écart : onglets « Toutes / Mes factures » comme les devis (l'ancien bouton basculait « Mes docs / Tous ») ; dans l'adresse (`vue`, navigation lot 1, comme 19a point 40)
+11. [~] Bascule « Archivées ». - `pages/app/InvoicesPage.tsx` (interrupteur). Écart (navigation, lot 1) : dans l'adresse (`archives=1`)
 12. [x] Sélection multiple et « tout sélectionner » (page courante). - bloc `DataList`
 13. [x] Action groupée PDF : `POST /invoices/batch/pdf {ids}` -> `factures.zip` ou `facture.pdf` selon le type renvoyé. - `hooks/useInvoices.ts` (`useInvoiceBatch`), `lib/invoices.ts` (`invoiceBatchPdfFilename`)
 14. [x] Action groupée Archiver / Désarchiver (selon la bascule) : `POST /invoices/batch/archive {ids, archive}`. - `hooks/useInvoices.ts`, `pages/app/InvoicesPage.tsx`
 15. [~] Après action groupée : sélection vidée, liste rechargée. - `pages/app/InvoicesPage.tsx`. Écart : erreurs signalées par un toast (ignorées à l'origine)
-16. [x] Clic sur une ligne : ouverture de la facture en overlay. - `pages/app/InvoicesPage.tsx` + bloc `DataList`
+16. [~] Clic sur une ligne : ouverture de la facture. - `pages/app/InvoicesPage.tsx` + bloc `DataList`. Écart (navigation, lot 1) : écran de la facture ou de l'avoir à la place de la liste (`/app/factures/<id>`), plus d'overlay
 17. [x] PDF d'une ligne : `GET /invoices/{id}/pdf?download=1`, nom `{numero ou proforma ou "facture"}.pdf`. - `pages/app/InvoicesPage.tsx` (`invoicePdfName`)
 18. [~] États chargement et vide (« Aucune facture trouvée »). - bloc `DataList`. Nouveau : état d'erreur avec « Réessayer »
 19. [~] Mobile : cartes (case à cocher, numéro, statut, client, type et date, montant, PDF). À l'origine la carte affichait le total HT et le tableau le total TTC. - `components/app/invoices/invoiceColumns.tsx` (emplacements mobiles). Écart : la carte affiche le total TTC, comme le tableau (HT à l'origine)
 20. [x] Mobile : panneau de filtres. - bloc `DataList`
 21. [~] « Import IA » : `ImportDocumentModal documentType="invoice"` puis rechargement de la liste. - `components/app/ImportOverlay.tsx` (`documentType="invoice"`), même écart que 19a point 51 (toast de confirmation)
-22. [x] « Nouvelle facture » : overlay de création. - `pages/app/InvoicesPage.tsx`
-23. [x] Ouverture directe via `?open=<id>` (redirection depuis « Facturer » d'un devis). - `pages/app/InvoicesPage.tsx` (`initialTarget`)
-24. [x] Fermeture de l'overlay : liste rechargée. - `hooks/useInvoices.ts` (invalidation après chaque mutation)
+22. [~] « Nouvelle facture » : création. - `pages/app/InvoicesPage.tsx`. Écart (navigation, lot 1) : écran de création `/app/factures/nouveau`
+23. [~] Ouverture directe d'une facture par l'adresse. - `pages/app/InvoicesPage.tsx`. Écart assumé (navigation, lot 1) : `/app/factures/<id>` (toute facture, rechargeable, partageable) ; `?open=<id>` et `initialTarget` supprimés sans redirection ; « Facturer » d'un devis ouvre la facture sans rechargement (19a point 86)
+24. [~] Retour à la liste : liste rechargée. - `hooks/useInvoices.ts` (invalidation après chaque mutation). Écart (navigation, lot 1) : Retour remplace la fermeture de l'overlay
 
 ## B. Factures : formulaire (création, modification, consultation)
 
 25. [x] Chargement `GET /invoices/{id}` : statut, client, dates, profil, mode et délai de règlement, remise, référence client, n° de commande, notes, pied, coordonnées bancaires, lignes (aucune ligne -> une ligne vide). - `hooks/useInvoices.ts` (`useInvoice`), `lib/invoices.ts` (`invoiceToForm`)
 26. [x] Attente pendant le chargement. - `components/app/invoices/InvoiceOverlay.tsx` (squelette)
-27. [~] Titre « Nouvelle facture » / « Modifier la facture » / « Facture » (consultation) et badge de statut. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : « Consulter la facture » au lieu de « Facture », comme les devis
+27. [~] Titre « Nouvelle facture » / « Modifier la facture » / « Facture » (consultation) et badge de statut. - `components/app/invoices/InvoiceOverlay.tsx`. Écart assumé (navigation, lot 1) : titres « Nouvelle facture », « Facture FA-... », « Facture PF-... » (brouillon), « Avoir AV-... », « Avoir PF-... » (avoir brouillon) ; plus de « Modifier » ni « Consulter », le statut est dit par le badge
 28. [x] Consultation seule si statut autre que brouillon, avec le message « Facture non modifiable : une facture validée ne peut plus être modifiée (obligation légale française) ». - `components/app/invoices/InvoiceOverlay.tsx` (bloc `Notice`)
-29. [~] Client : liste `GET /clients?page_size=100`, recherche, « Nouveau client » -> formulaire de création -> client choisi, liste rechargée. - `components/app/documents/ClientField.tsx`, `components/app/documents/DocumentPanels.tsx`. Mêmes écarts que 19a point 58
+29. [~] Client : liste `GET /clients?page_size=100`, recherche, « Nouveau client » -> formulaire de création -> client choisi, liste rechargée. - `components/app/documents/ClientField.tsx`, `components/app/documents/DocumentPanels.tsx`. Mêmes écarts que 19a point 58, dont « Nouveau client » en écran normal avec saisie de la facture mise de côté (navigation lot 1, N9)
 30. [x] Choix d'un client : application de son profil de facturation. - `components/app/invoices/useInvoiceForm.ts`
-31. [x] « Voir le client » : fiche client (ClientPanel compact). - `components/app/documents/DocumentPanels.tsx` (ancien ClientPanel)
+31. [~] « Voir le client ». - `components/app/documents/ClientField.tsx`. Écart (navigation, lot 1) : lien (`AppLink`) vers l'écran du client, question de N6 si la facture est modifiée ; plus de fiche empilée. Ajouts : « Devis d'origine : DV-... » (facture issue d'un devis) et « Facture d'origine : FA-... » (avoir) en liens, absents si l'origine est illisible (`InvoiceHeaderFields.tsx`)
 32. [x] Profils `GET /billing/profiles` (« Aucun », suffixe « (défaut) ») ; en création, profil par défaut appliqué. - `components/app/documents/ProfileField.tsx`, `components/app/invoices/useInvoiceForm.ts`
 33. [x] Application d'un profil : profil choisi ; pied de page, mode de règlement, délai (et échéance = émission + délai) s'ils sont renseignés ; coordonnées bancaires du profil (IBAN, BIC, banque) ou aucune. - `lib/invoices.ts` (`applyInvoiceProfile`, testé)
-34. [~] « + Nouveau profil » (dans la liste) et « Modifier le profil » (crayon) : BillingProfileModal, puis liste des profils rechargée. - `components/app/documents/ProfileField.tsx` (boutons « Modifier le profil » et « Nouveau profil »), `components/app/documents/DocumentPanels.tsx` (ancien BillingProfileModal). Écart : « Nouveau profil » est un bouton à côté du champ, plus une ligne de la liste
+34. [~] « + Nouveau profil » (dans la liste) et « Modifier le profil » (crayon) : BillingProfileModal, puis liste des profils rechargée. - `components/app/documents/ProfileField.tsx` (boutons « Modifier le profil » et « Nouveau profil »), `components/app/documents/DocumentPanels.tsx` (ancien BillingProfileModal). Écart : « Nouveau profil » est un bouton à côté du champ, plus une ligne de la liste ; une seule couche par-dessus l'écran de la facture (navigation lot 1, transitoire jusqu'au lot 2)
 35. [x] Date d'émission (aujourd'hui par défaut) ; changement -> échéance recalculée si un délai est connu. - `lib/invoices.ts` (`changeIssueDate`, testé)
 36. [x] Date d'échéance effaçable. - `components/app/invoices/InvoiceHeaderFields.tsx`
 37. [~] Mode de règlement : `GET /billing/payment-methods`, « Non spécifié ». (Modifiable même en consultation à l'origine, sans pouvoir être enregistré.) - `components/app/invoices/InvoiceHeaderFields.tsx`, `hooks/useBilling.ts` (`usePaymentMethods`). Écart : désactivé en consultation
@@ -73,7 +73,7 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 40. [x] Taux de TVA : `GET /billing/vat-rates`, repli 20 / 10 / 5,5 / 2,1 / 0. - `hooks/useBilling.ts`
 41. [~] Lignes : référence, désignation avec recherche d'article (`GET /catalog/products`, client), détail, quantité, unité, PU HT, TVA, remise %, total HT, saisie TTC. - `components/app/documents/DocumentLinesSection.tsx` + bloc `LineEditor`. Même écart que 19a point 67 (saisie libre)
 42. [x] Choix d'un article : référence, nom + description, unité, prix, TVA ; saisie libre : la ligne n'est plus liée. - bloc `LineEditor`
-43. [x] « Modifier l'article » (ProductDetailModal) et « Actualiser depuis le catalogue » (`GET /catalog/products/{id}`). - `components/app/invoices/InvoiceOverlay.tsx`, `lib/documentLines.ts` (`applyCatalogProduct`)
+43. [~] « Modifier l'article » et « Actualiser depuis le catalogue » (`GET /catalog/products/{id}`). - `components/app/invoices/InvoiceOverlay.tsx`, `lib/documentLines.ts` (`applyCatalogProduct`). Écart (navigation, lot 1) : fiche article en une seule couche par-dessus l'écran (transitoire jusqu'au lot 2)
 44. [x] Supprimer une ligne (jamais la dernière), ajouter une ligne. - bloc `LineEditor`
 45. [x] Badge « n nouvel(s) article(s) sera(ont) créé(s) ». - `components/app/documents/DocumentLinesSection.tsx`
 46. [~] Alerte TVA à 0 % avec lien vers le profil de facturation (BillingProfileModal). - Remplacée sur l'écran de facture et d'avoir (2026-12-15, `docs/usine/facturx-tva-zero/`) par le champ « Motif de la TVA à 0 % » sous les lignes (`components/app/invoices/VatExemptionFields.tsx`, règles `vatExemptionState` de `lib/invoices.ts`, testées) : options « Autoliquidation », « Livraison de biens dans un autre pays de l'UE », « Exportation de biens hors de l'UE », « Autre opération exonérée » (option vide « Non choisi ») ; aide sous le champ ; « Autre opération exonérée » ajoute « Référence de l'exonération » (exemple affiché « Exonération de TVA, article 261, 4, 4° du CGI ») ; structure en franchise ou facture émise : lecture seule ; messages et blocages : spec 03, règles de saisie. `InvoiceOverlay.tsx` passe `zeroVatNotice={false}` à `DocumentLinesSection` ; l'alerte du bloc `LineEditor` (`zeroVatNotice`, vrai par défaut) reste sur les devis
@@ -85,17 +85,17 @@ Constats faits pendant le relevé (vérifiés dans le backend, lecture seule) :
 52. [x] Charge utile : client_id, issue_date, due_date ou null, payment_terms, payment_method ou null, billing_profile_id ou null, customer_reference ou null, purchase_order_number ou null, discount_type, discount_value, notes ou null, footer ou null, bank_details ou null, vat_exemption_reason ou null, vat_exemption_text (référence, seulement pour `exempt`, sinon null ; ajoutés le 2026-12-15), lignes (product_id, position, reference, description, quantity (1 si vide), unit, unit_price, vat_rate, discount_percent). - `lib/invoices.ts` (`buildInvoicePayload`, testé)
 53. [x] `POST /invoices` en création, `PATCH /invoices/{id}` en modification. - `hooks/useInvoices.ts` (`useSaveInvoice`)
 54. [x] « Valider » : enregistrement puis `POST /invoices/{id}/validate`. - `hooks/useInvoices.ts` (`validate`)
-55. [~] « Télécharger PDF » en brouillon : proforma `GET /invoices/{id}/pdf?proforma=true&download=1` (`proforma.pdf`), désactivé tant que la facture n'existe pas. - `components/app/invoices/InvoiceOverlay.tsx` (bouton icône d'en-tête). Écart : masqué tant que la facture n'existe pas (désactivé à l'origine)
-56. [x] Après enregistrement : fermeture. - `components/app/invoices/InvoiceOverlay.tsx`
+55. [~] « Télécharger PDF » en brouillon : proforma `GET /invoices/{id}/pdf?proforma=true&download=1` (`proforma.pdf`), désactivé tant que la facture n'existe pas. - `components/app/invoices/InvoiceOverlay.tsx` (bouton icône d'en-tête). Écart : masqué tant que la facture n'existe pas (désactivé à l'origine) ; bouton icône d'en-tête de l'écran (navigation lot 1)
+56. [~] Après enregistrement : retour à l'écran d'origine (comme Retour, sans question), liste rechargée. - `components/app/invoices/InvoiceOverlay.tsx`. Écart (navigation, lot 1) : remplace la fermeture ; « Envoyer » et « Marquer payée » restent sur la facture
 57. [x] Boutons désactivés pendant l'enregistrement ou sans client. - `components/app/documents/DocumentFooter.tsx`
-58. [~] Erreur d'enregistrement : message (détail de l'API) affiché, overlay ouvert. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : message dans un toast (détail de l'API), overlay ouvert
-59. [x] Consultation : « Télécharger PDF » (`GET /invoices/{id}/pdf?download=1`, `facture.pdf`). - `components/app/invoices/InvoiceOverlay.tsx`
+58. [~] Erreur d'enregistrement : message (détail de l'API) affiché, overlay ouvert. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : message dans un toast (détail de l'API), écran ouvert (navigation lot 1)
+59. [~] Consultation : « Télécharger PDF » (`GET /invoices/{id}/pdf?download=1`, `facture.pdf`). - `components/app/invoices/InvoiceOverlay.tsx`. Écart (navigation, lot 1) : bouton icône d'en-tête de l'écran
 60. [x] « Envoyer » si validée : `POST /invoices/{id}/send`, statut relu. - `hooks/useInvoices.ts` (`useInvoiceAction`), `lib/invoices.ts` (`invoiceActions`)
 61. [~] « Marquer payée » si envoyée, partielle ou en retard : `POST /invoices/{id}/mark-paid`. - `hooks/useInvoices.ts`. **Route backend cassée** (relevé partie A : `mark-paid` lit `invoices.situation_id`, colonne supprimée en 0030) : le bouton est raccordé à l'identique, l'appel échouera et l'erreur s'affiche désormais
-62. [~] « Créer un avoir » sauf brouillon, validée, annulée : `POST /invoices/{id}/credit-note`. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : confirmation avant création (aucune à l'origine)
+62. [~] « Créer un avoir » sauf brouillon, validée, annulée : `POST /invoices/{id}/credit-note`. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : confirmation avant création (aucune à l'origine) ; écart assumé (navigation, lot 1) : toast, puis l'avoir créé s'ouvre (la route rend son `id`), Retour ramène à la facture
 63. [~] Erreurs de ces actions : ignorées en silence à l'origine. - `components/app/invoices/InvoiceOverlay.tsx`. Écart : toasts de succès et d'erreur
 64. [x] Pièces jointes en consultation : liste, téléchargement, suppression, « Joindre » (`parent_type=invoice`). - `components/app/AttachmentsSection.tsx` (`parent_type=invoice`)
-65. [x] Fermeture : Annuler, croix, clic sur le voile. - bloc `Overlay`
+65. [~] Quitter la facture. - bloc `Page`, `lib/navigationContext.tsx`. Écart assumé (navigation, lot 1) : Retour (écran ou navigateur) et Échap hors champ ; plus de croix ni de voile ; « Annuler » et « Fermer » retirés de la barre d'actions ; une facture modifiée non enregistrée demande « Quitter sans enregistrer ? »
 
 ## C. Suivi (documents d'exécution) : liste
 

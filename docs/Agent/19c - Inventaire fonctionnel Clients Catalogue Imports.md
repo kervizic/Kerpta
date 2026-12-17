@@ -39,13 +39,13 @@ Constats faits pendant le relevé (backend en lecture seule) :
 
 ### A1. Liste (`/app/clients`)
 
-1. [x] En-tête « Clients » et bouton « Nouveau client » (ouvre la création). - `pages/app/ClientsPage.tsx`
+1. [~] En-tête « Clients » et bouton « Nouveau client » (ouvre la création). - `pages/app/ClientsPage.tsx`. Écart (navigation, lot 1) : écran de création `/app/clients/nouveau` ; recherche `nom` et `page` de la liste dans l'adresse
 2. [~] Recherche « Rechercher un client... » : `GET /clients {search, page}` à chaque frappe, retour en page 1. - `pages/app/ClientsPage.tsx`, `components/app/clients/clientColumns.tsx` (filtre texte de la colonne Nom, délai 300 ms du bloc), `lib/clients.ts` (`buildClientListParams`), `hooks/useClients.ts` (`useClientList`). Écart : le champ est le filtre de la colonne « Nom » (popover en desktop, panneau « Filtres » en mobile) comme sur les autres listes ; recherche espacée de 300 ms au lieu de chaque frappe
 3. [x] Colonnes : Nom, Type (Entreprise / Particulier), SIRET, Email, Tél ; tiret si vide. - `components/app/clients/clientColumns.tsx` (SIRET groupé par blocs de chiffres)
-4. [x] Clic sur une ligne -> fiche client. - `pages/app/ClientsPage.tsx` (clavier : ligne focusable + Entrée, fourni par DataList)
+4. [~] Clic sur une ligne -> fiche client. - `pages/app/ClientsPage.tsx` (clavier : ligne focusable + Entrée, fourni par DataList). Écart (navigation, lot 1) : écran du client à la place de la liste (`/app/clients/<id>`), focus sur la ligne au retour
 5. [x] États chargement (spinner) et vide (« Aucun client trouvé »). - `pages/app/ClientsPage.tsx` (Skeleton et EmptyState de DataList ; état d'erreur avec « Réessayer » en plus)
 6. [x] Pagination par 25, « Précédent / Suivant », « Page X / Y », affichée au-delà de 25. - `pages/app/ClientsPage.tsx` (`pagination` de DataList, `CLIENT_PAGE_SIZE`)
-7. [x] Fermeture de la fiche ou de la création -> liste rechargée. - `hooks/useClients.ts` (chaque mutation invalide `['clients', org]`)
+7. [~] Retour depuis la fiche ou la création -> liste rechargée. - `hooks/useClients.ts` (chaque mutation invalide `['clients', org]`). Écart (navigation, lot 1) : Retour (écran ou navigateur) remplace la fermeture ; « Créer » revient à l'écran d'origine
 8. [~] Mobile : aucune variante (tableau tronqué). - DataList : cartes (nom en titre, type en sous-titre, SIRET, email, téléphone), filtres en panneau. Écart voulu (spec)
 
 ### A2. Création de client (`CreateClientForm`, aussi ouverte depuis les documents)
@@ -65,17 +65,17 @@ Constats faits pendant le relevé (backend en lecture seule) :
 21. [x] Profil de facturation : liste (« Aucun profil » + profils), profil par défaut présélectionné ; sans profil : « Aucun profil de facturation. Créez-en un dans Paramètres > Facturation ». - `ClientCreateOverlay.tsx`, `hooks/useBilling.ts` (`useBillingProfiles`), `lib/clients.ts` (`profileLabel`, libellé corrigé, voir constats)
 22. [x] Notes internes. - `ClientCreateOverlay.tsx`
 23. [x] Enregistrement : `POST /clients {type, name, country_code (FR pour un particulier), siret sans espaces, company_siren si 9 chiffres, vat_number, email et phone du contact, billing_address si une voie est saisie, billing_profile_id, notes}` (champs vides omis), puis `POST /clients/{id}/contacts {..., is_primary: true}` si un champ de contact est rempli. - `hooks/useClients.ts` (`useCreateClient`), `lib/clients.ts` (`buildCreateClientPayload`, `buildPrimaryContactPayload`)
-24. [x] Erreur d'enregistrement -> message en tête du formulaire ; « Annuler » ferme. - `ClientCreateOverlay.tsx` (Notice danger) ; nouveau : toast « Client créé »
-25. [x] Depuis un document : le client créé est sélectionné dans le document et la liste des clients rechargée. - `components/app/documents/DocumentPanels.tsx` (`newClient(onCreated)`)
-26. [~] Présentation : ancien panneau plein écran dans `LegacyLayer` depuis les documents. - Overlay du kit empilé au-dessus du document (Échap ferme le plus haut), disponible dans l'aperçu `/kit`
+24. [~] Erreur d'enregistrement -> message en tête du formulaire. - `ClientCreateOverlay.tsx` (Notice danger) ; nouveau : toast « Client créé ». Écart (navigation, lot 1) : « Annuler » retiré, Retour le remplace (question de N6 si le formulaire est rempli)
+25. [~] Depuis un document : le client créé est sélectionné dans le document et la liste des clients rechargée. Écart assumé (navigation, lot 1, N9) : depuis l'écran d'un devis ou d'une facture, écran normal `/app/clients/nouveau` ; « Créer » revient au document, saisie intacte (mise de côté dans la mémoire de session de l'onglet, `lib/navigationContext.tsx`), client créé choisi ; Retour revient au document intact ; quitter par un autre chemin alors que le document est modifié pose la question de N6. Depuis une fenêtre du lot 2 (Suivi, devis ouvert depuis un contrat) : `newClient(onCreated)` de `components/app/documents/DocumentPanels.tsx`, inchangé
+26. [~] Présentation : ancien panneau plein écran dans `LegacyLayer` depuis les documents. - Écran normal au gabarit unique depuis les écrans du lot 1 (navigation, N9) ; overlay du kit empilé seulement depuis les fenêtres du lot 2 ; disponible dans l'aperçu `/kit`
 
 ### A3. Fiche client (`ClientPanel`, liste et documents)
 
 27. [x] Chargement : `GET /clients/{id}`, `GET /clients/{id}/contacts`, `GET /billing/profiles` ; « Client introuvable » en cas d'échec. - `components/app/clients/ClientOverlay.tsx`, `hooks/useClients.ts` (`useClient`, `useClientContacts`), `hooks/useBilling.ts` ; ErrorState avec « Réessayer »
-28. [x] En-tête : nom, type, SIRET formaté. - `ClientOverlay.tsx` (titre + description de l'Overlay)
+28. [~] En-tête : nom, type, SIRET formaté. - `ClientOverlay.tsx`. Écart (navigation, lot 1) : en-tête de l'écran (titre = nom, description = type et SIRET), « Retour » au-dessus, plus de « Fermer »
 29. [x] Sauvegarde automatique : chaque champ est enregistré à la sortie (ou Entrée) s'il a changé, `PATCH /clients/{id}` puis relecture de la fiche ; indicateur « Sauvegarde... » / « Sauvegardé » (1,5 s) / « Erreur » (3 s). - blocs `CommitInput`, `CommitTextarea`, `useSaveStatus`, `SaveIndicator` (`components/blocks/AutoSave.tsx`), `hooks/useClients.ts` (`useUpdateClient`)
 30. [x] Contacts : liste ; « Ajouter » crée aussitôt un contact vide (`POST /clients/{id}/contacts {first_name: "", last_name: "", is_primary: <premier contact>}`) puis le recharge. - `components/app/clients/ClientContactsSection.tsx` (SettingsList), `hooks/useClients.ts` (`useContactMutations`)
-31. [~] Contact : nom, prénom, email, téléphone, poste modifiables en place, chacun enregistré à la sortie (`PATCH /clients/{id}/contacts/{cid}`, valeur vide -> null). - `ClientContactsSection.tsx`. Écart : la liste montre nom, poste, email, téléphone ; « Modifier » (et l'ajout) ouvre un overlay où chaque champ garde la sauvegarde automatique
+31. [~] Contact : nom, prénom, email, téléphone, poste modifiables en place, chacun enregistré à la sortie (`PATCH /clients/{id}/contacts/{cid}`, valeur vide -> null). - `ClientContactsSection.tsx`. Écart : la liste montre nom, poste, email, téléphone ; « Modifier » (et l'ajout) ouvre un overlay où chaque champ garde la sauvegarde automatique ; inchangé par la navigation lot 1 (une seule couche, N5)
 32. [x] Badge « Contact principal ». - `ClientContactsSection.tsx` (SettingsList `isDefault` + nouveau `defaultLabel`)
 33. [~] Suppression d'un contact (`DELETE /clients/{id}/contacts/{cid}`), sans confirmation. - `ClientContactsSection.tsx`. Écart : confirmation demandée (ConfirmDialog de SettingsList), comme toute suppression du kit
 34. [~] Sans contact : email et téléphone du client affichés dans la section Contacts ; avec contacts : dans « Informations ». - `ClientOverlay.tsx`. Écart : email et téléphone toujours dans « Informations »
@@ -87,8 +87,8 @@ Constats faits pendant le relevé (backend en lecture seule) :
 40. [x] « Saisie libre » : `PATCH {siret: null}` puis adresse, complément, code postal, ville, pays modifiables (sauvegarde automatique dans `billing_address`). - `ClientAddressSection.tsx`
 41. [x] Particulier : adresse, complément, code postal, ville modifiables (sauvegarde automatique). - `ClientAddressSection.tsx`
 42. [x] Notes internes (sauvegarde automatique). - `ClientOverlay.tsx`
-43. [~] Statistiques : devis, facturé, solde (rouge si positif, vert sinon), factures, contrats, payé. - `ClientOverlay.tsx` (DescriptionList + Money). Écart : solde sans couleur
-44. [~] Mode `compact` (depuis les documents) : notes et statistiques masquées. - Supprimé : la fiche empilée est la même partout (overlay défilant)
+43. [~] Statistiques : devis, facturé, solde (rouge si positif, vert sinon), factures, contrats, payé. - `ClientOverlay.tsx` (DescriptionList + Money). Écart : solde sans couleur. Écart assumé (navigation, lot 1) : section « Documents » en tête de la fiche ; « N devis », « N factures », « N contrats » sont des liens vers les listes filtrées sur le client (`/app/devis?client=<id>`...), plus une ligne « Suivi : Voir les documents » ; un lien n'apparaît que si la page est visible dans la barre latérale (sinon le nombre seul, « Suivi » absent)
+44. [~] Mode `compact` (depuis les documents) : notes et statistiques masquées. - Supprimé : la fiche est la même partout. Navigation lot 1 : écran du client depuis le lot 1 ; fenêtre de même contenu seulement depuis les fenêtres du lot 2 (Suivi, Import IA)
 45. [x] Données entreprise INSEE si le client a un SIREN. - `components/app/clients/CompanyInfoSections.tsx`
 
 ### A4. Données entreprise (`CompanyInfoCard`, dans la fiche)
@@ -156,7 +156,7 @@ lecture seule ici) : non ajoutés. Les montants `Decimal` arrivent en chaînes J
 82. [x] « Archiver » (confirmation « L'article ne sera plus visible dans le catalogue mais restera dans l'historique. ») : `DELETE /catalog/products/{id}` puis fermeture. - `ProductOverlay.tsx` (ConfirmDialog destructif, pied de l'overlay)
 83. [x] « Désarchiver » si archivé : `PATCH /catalog/products/{id}/unarchive`. - `ProductOverlay.tsx`
 84. [x] Onglets Variantes / Achats / Paliers. - `components/app/catalog/ProductSubLists.tsx` (bloc `Tabs`)
-85. [~] Ouverte depuis les documents (« Modifier l'article ») dans `LegacyLayer`, indisponible dans l'aperçu. - `components/app/documents/DocumentPanels.tsx` : overlay empilé, disponible dans l'aperçu
+85. [~] Ouverte depuis les documents (« Modifier l'article ») dans `LegacyLayer`, indisponible dans l'aperçu. - `components/app/documents/DocumentPanels.tsx` : une seule couche par-dessus l'écran d'un devis ou d'une facture (navigation lot 1, transitoire jusqu'au lot 2), overlay empilé depuis les fenêtres du lot 2, disponible dans l'aperçu
 
 ### B4. Variantes client
 

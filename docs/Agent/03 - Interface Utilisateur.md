@@ -150,9 +150,12 @@ Trois niveaux, à respecter :
    `SuggestInput`, `ColorInput`, `AutoSave` (`CommitInput`, `CommitMoneyInput`, `CommitTextarea`,
    `SaveIndicator`, `useSaveStatus`, `useCheckedCommit`), `EmptyState`, `ErrorState`, `Skeleton`,
    `Toaster` / `toast`, `Tabs`, `FileDrop`, `FileButton`, `FilePreview`, `Notice`, `Meter`,
-   `Bars`, `CodeBlock`, `Disclosure`, `TextLink` ; largeurs et graisses dans `tokens.ts`.
+   `Bars`, `CodeBlock`, `Disclosure`, `TextLink`, `AppLink`, `SectionSkeleton` ; largeurs et
+   graisses dans `tokens.ts`.
 3. `src/components/app/` : blocs métier par domaine (`shell/`, `documents/` dont
-   `DocumentPanels.tsx` / `useDocumentPanels` pour les fenêtres empilées depuis un document,
+   `ObjectFrame` (écran ou fenêtre), `DocumentSkeleton` et `DocumentPanels.tsx` /
+   `useDocumentPanels` (couche unique depuis un écran du lot 1 : fiche article, profil ;
+   fenêtres empilées depuis les fenêtres du lot 2),
    `quotes/`, `invoices/`, `executions/`, `contracts/`, `clients/`, `catalog/`, `imports/`,
    `settings/`, `entry/`, `onboarding/`, `dashboard/`).
 
@@ -226,7 +229,7 @@ chargement / vide / erreur intégrés. Toute la ligne est cliquable et focusable
 ### Navigation et écrans d'objet
 
 Règle du 2026-12-16 (demande d'Emmanuel), détaillée dans `docs/usine/navigation/spec.md`
-(règles N1 à N8, gabarit, adresses). Elle remplace l'ancienne règle « toute navigation
+(règles N1 à N9, gabarit, adresses). Elle remplace l'ancienne règle « toute navigation
 intra-page ouvre un `Overlay`, jamais une nouvelle page ».
 
 - **Un écran à la fois** : un objet ouvert (client, devis, facture, avoir ; puis contrat,
@@ -242,17 +245,35 @@ intra-page ouvre un `Overlay`, jamais une nouvelle page ».
   son écran ; depuis un client, Devis, Factures, Contrats et Suivi mènent aux listes filtrées
   sur ce client (étiquette « Client : nom » retirable).
 - **Au plus une couche** par-dessus un écran : confirmation, choix dans une liste, petite
-  saisie annexe (créer le client du devis en cours, modifier un contact). Jamais un objet en
-  fenêtre, jamais d'empilement.
+  saisie annexe qui n'a pas d'écran à elle (ajouter ou modifier un contact du client). Jamais
+  un objet en fenêtre, jamais d'empilement. Exception transitoire jusqu'au lot 2 : fiche
+  article et profil de facturation ouverts en une couche depuis un devis ou une facture.
+- **Créer ce qui manque sans perdre sa saisie** (N9) : « Nouveau client » depuis un devis ou
+  une facture modifiable ouvre l'écran normal `/app/clients/nouveau`, sans question ; la saisie
+  du document est mise de côté dans la mémoire de session de l'onglet. « Créer » revient au
+  document, saisie intacte et client créé choisi ; Retour y revient, saisie intacte.
 - **Modification non enregistrée** : quitter l'écran (Retour, lien, barre latérale, Échap,
-  changement d'organisation) demande « Quitter sans enregistrer ? ».
+  changement d'organisation, déconnexion) demande « Quitter sans enregistrer ? » (« Rester »,
+  « Quitter sans enregistrer ») ; recharger : avertissement du navigateur ; session expirée :
+  aucune question.
+- **Clavier** : à l'ouverture d'un écran de l'application, focus sur son titre ; Échap sur un
+  écran d'objet fait Retour, sauf dans un champ ou avec une couche ouverte ; au retour sur une
+  liste, focus sur la ligne d'origine et position de défilement retrouvée.
+- **Changer d'organisation** ramène à la liste de la section, sans filtre.
+
+Construction : logique d'adresse en fonctions pures (`lib/navigation.ts`), contexte de
+navigation (`lib/navigationContext.tsx`, garde de N6 par `useBlocker` de TanStack Router),
+bloc `Page` étendu (`onBack`, `status`, `footer`, `backOnEscape`), bloc `AppLink` (vrai lien,
+ouvrable dans un nouvel onglet), étiquette `ClientFilterTag`, cadre `ObjectFrame` (écran sur le
+lot 1, fenêtre là où le lot 2 ouvre encore un objet).
 
 Application : lot 1 (Clients, Devis, Factures, tableau de bord, filtre client du Suivi et des
-Contrats), en cours de construction au 2026-12-16. Jusqu'à sa livraison, et pour Suivi,
-Contrats, Catalogue, Import IA et Réglages jusqu'au lot 2, l'ancien comportement reste en
+Contrats), livré sur `beta` (vérification à l'écran à faire après mise en ligne). Pour Suivi,
+Contrats, Catalogue, Import IA et Réglages, jusqu'au lot 2, l'ancien comportement reste en
 place : `Overlay` pour créer, voir, modifier (en-tête titre, statut, actions ; corps en
 `Section` rendue à plat ; pied collant ; focus initial dans le corps ; Échap ferme l'overlay le
-plus haut ; empilement possible).
+plus haut ; empilement possible, y compris d'un client ou d'un devis ouvert depuis ces
+fenêtres).
 
 ### Éditeur de lignes et totaux
 
@@ -263,13 +284,15 @@ recalculés côté client par `src/lib/money.ts`, calqué sur le backend (formul
 
 ### Tableau de bord (`pages/app/DashboardPage.tsx`, étape 6)
 
-`Page` « Tableau de bord », actions « Nouveau devis » et « Nouvelle facture » (fenêtres de
-création ouvertes par-dessus), puis trois `Section` : « Factures à encaisser » et « Devis en
+`Page` « Tableau de bord », actions « Nouveau devis » et « Nouvelle facture » (écrans de
+création `/app/devis/nouveau`, `/app/factures/nouveau`), puis trois `Section` : « Factures à encaisser » et « Devis en
 attente de réponse » (nombre en description, 5 documents en `DataList`, lien « Voir les… »,
 colonne Statut en `StatusBadge` portant le statut affiché rendu par le serveur, « En retard » ou
 « Expiré » compris ; aucune comparaison de date dans le navigateur), « À finaliser » (trois
-nombres en `DescriptionList`, chacun menant à sa page). Aucun montant agrégé : chaque montant est
-le TTC enregistré d'un document. Une ligne ouvre la fenêtre du document. Chaque section suit la
+nombres en `DescriptionList` menant aux listes filtrées : `/app/devis?statut=draft`,
+`/app/factures?statut=draft`, `/app/factures?statut=validated` ; en squelette sur trois
+colonnes pendant le chargement). Aucun montant agrégé : chaque montant est
+le TTC enregistré d'un document. Une ligne ouvre l'écran du document (aucune fenêtre). Chaque section suit la
 visibilité de son entrée dans la barre latérale ; `EmptyState` si aucune n'est visible. Règle
 détaillée : spec 01, section Tableau de bord. La cible à indicateurs (CA, encaissements,
 impayés, dépenses, trésorerie 12 mois, fil d'activité, alertes) n'est pas construite.
@@ -306,15 +329,55 @@ l'API ; ni tarifs ni statistiques.
 
 ### Feedback
 - Toast (`sonner`, coin bas-droit) pour toute action confirmée.
-- Squelettes de chargement (`Skeleton`), pas de spinner bloquant.
+- Squelettes de chargement (`Skeleton`), pas de spinner bloquant. Sous `/app`, aucun rond de
+  chargement plein écran : à l'actualisation, le cadre s'affiche d'abord (`ShellSkeleton`, puis
+  la coque sans attendre la liste des sociétés si la société active est connue de l'appareil ;
+  sélecteur de société et entrées de la barre latérale en squelette tant qu'elle manque) ;
+  pendant le téléchargement du code d'une page, son gabarit avec le titre de la section ; le
+  code des pages de la barre latérale est préchargé après le premier affichage. Le rond plein
+  écran reste pour les pages publiques.
+- Un objet (devis, facture, avoir, client) ouvert depuis une liste ou le tableau de bord
+  s'affiche aussitôt avec ce que la liste savait du même objet, dans la même société (titre
+  complet, statut, client, TTC) ; le reste en squelettes à la forme des sections (en-tête,
+  tableau des lignes, récapitulatif : `SectionSkeleton`, `DocumentSkeleton`), barre d'actions
+  présente. Jamais une valeur d'un autre objet. Nouveau devis, facture ou client : formulaire
+  complet et ligne vide sans attendre ; à l'arrivée des profils, le profil par défaut est
+  appliqué sur les seuls champs non saisis.
+- Mémoire de l'onglet : ce qui a été chargé reste 24 h et s'affiche aussitôt au retour, puis se
+  met à jour. Survoler, focaliser ou toucher une ligne d'une liste ou du tableau de bord, ou un
+  lien vers un objet du lot 1, prépare sa lecture (sauf donnée de moins de 30 s ou hors
+  connexion).
+- Un devis ou une facture modifiable n'est saisissable qu'une fois sa version relue auprès du
+  serveur dans l'onglet ; avant, il s'affiche en lecture.
+- Affichage immédiat seulement pour archiver une sélection (Devis, Factures) et pour les champs
+  et contacts de la fiche client : un refus du serveur remet la valeur ou les lignes d'origine.
+  Tout ce qui touche un numéro, un montant, un statut ou crée un document attend la réponse.
+
+### Hors connexion
+
+Hors connexion = le navigateur se dit hors ligne, ou la dernière requête n'a pas atteint le
+serveur, jusqu'à la prochaine réponse (même en erreur). Consultation seule : toute écriture est
+refusée aussitôt, jamais mise en attente ; `Page` affiche en tête « Hors connexion :
+consultation seule. Les modifications redeviennent possibles au retour du réseau. » et
+désactive ses actions et sa barre d'actions, `DataList` ses actions de sélection,
+`DocumentFooter` ses boutons, la fiche client ses champs et contacts. La barre du haut affiche
+« Hors connexion - données du JJ/MM/AAAA à HH:MM » (date de la donnée principale de l'écran). Un
+écran sans donnée affiche « Pas de connexion. Cet écran n'a pas été gardé sur cet appareil. »
+avec « Réessayer ». Au retour du réseau (événement du navigateur, ou relance des lectures
+actives toutes les 10 s tant que le navigateur se dit en ligne et que le serveur n'a pas
+répondu), les écrans se mettent à jour et les actions redeviennent possibles. Limite connue :
+les écrans du lot 2 (Suivi, Contrats, Catalogue, Import IA, Réglages) ne désactivent que leur
+pied et les actions du bloc `Page`. Données gardées sur l'appareil après fermeture de l'onglet :
+pas encore construit (`docs/usine/fluidite/spec.md`, B2).
 - Pas de confirmation pour les actions réversibles ; `ConfirmDialog` pour les destructions
   définitives (plus aucun `confirm()` / `alert()` natif dans le code réécrit).
 - Mouvement : `motion` (`motion/react`) et ressorts @fluid, uniquement sur `transform` et
   `opacity`, racine sous `MotionConfig reducedMotion="user"`.
 
 ### Raccourcis clavier
-En place : `[` replie la barre latérale, `Esc` ferme l'overlay le plus haut, `Entrée` ouvre la
-ligne focalisée d'une liste.
+En place : `[` replie la barre latérale, `Esc` ferme la couche ou l'overlay le plus haut, et sur
+un écran d'objet du lot 1 fait Retour (hors champ de saisie, sans couche ouverte), `Entrée`
+ouvre la ligne focalisée d'une liste ou suit un lien.
 
 Prévus (non implémentés) :
 
@@ -329,7 +392,9 @@ Prévus (non implémentés) :
 ### Mobile
 - Barre latérale en tiroir sous 1024 px.
 - Listes en cartes empilées sous `md` (768 px).
-- Overlays plein écran, pied d'actions sur plusieurs rangées si besoin.
+- Écrans d'objet du lot 1 sur toute la largeur, « Retour » en haut (seul moyen de revenir dans
+  l'application installée sur iPhone ou iPad), barre d'actions en bas ; overlays du lot 2 plein
+  écran ; pied d'actions sur plusieurs rangées si besoin.
 - Pas de fonctionnalité cachée sur mobile : parité complète avec le desktop.
 
 ### États vides

@@ -74,13 +74,17 @@ Titres factorisés (un seul exemplaire, utilisé par la donnée de départ et pa
 Profil par défaut à l'arrivée des profils (B1.6, CA2.4), dans `lib/billing.ts` :
 
 ```ts
-/** Profil par défaut posé ; pied de page du profil seulement si celui du formulaire est vide ; rien d'autre ne change. Sans profil par défaut : formulaire inchangé. */
-export function seedDefaultProfile<F extends { billingProfileId: string; footer: string }>(
-  form: F, profiles: readonly { id: string; is_default?: boolean | null; footer?: string | null }[],
-): F
+/** `apply` pose le profil par défaut sur la base, qui devient la nouvelle base ; chaque champ du formulaire
+ *  encore égal à l'ancienne base (non saisi) prend la valeur de la nouvelle, les champs saisis sont gardés.
+ *  Sans profil par défaut : rien ne change. */
+export function seedDefaultProfile<F extends object>(
+  form: F, baseline: F,
+  profiles: readonly { id: string; is_default?: boolean | null }[],
+  apply: (form: F, profileId: string) => F,
+): { form: F; baseline: F }
 ```
 
-`useQuoteForm` et `useInvoiceForm` l'utilisent à la place de `applyProfile` dans l'effet de création (sur le formulaire et sur la base, chacun par sa fonction de mise à jour) ; `applyProfile` reste pour le choix explicite d'un profil.
+`useQuoteForm` et `useInvoiceForm` l'appellent à l'arrivée des profils sur une création, avec leur fonction d'application de profil existante en `apply` (profil, pied de page, mode de règlement, délai, échéance recalculée depuis la date d'émission, RIB : `docs/Agent/19b`, points 32 et 33) ; le choix explicite d'un profil garde `applyProfile`. Reste relevé en revue (au tableau) : le formulaire est remplacé par valeur (`setForm(next)`), pas par fonction de mise à jour, et une échéance changée dans la fraction de seconde qui précède l'arrivée des profils peut être recalculée.
 
 ### 3. Coque : `frontend/src/components/app/shell/nav.ts` (complété, pur)
 
@@ -113,6 +117,7 @@ export function usePrefetchDetail(root: DetailRoot, url: (id: string) => string)
 - `DataList` : prop `onRowIntent?: (row: T) => void`, appelée sur survol, focus et toucher d'une ligne (table et cartes). T2 : actions de sélection désactivées hors connexion.
 - `AppLink` : prop `onIntent?: () => void` (survol, focus, toucher) pour les liens vers un objet du lot 1 (client d'un document, devis ou facture d'origine).
 - `States.tsx` : `SectionSkeleton({ title, shape, children? })`, `shape: 'fields' | 'table' | 'totals'` : une `Section` titrée dont le contenu est un squelette à la taille de la section (grille de champs, en-tête de tableau puis trois lignes, colonne de totaux à droite) ; `children` = faits connus affichés au-dessus (client, TTC). T2 : `ErrorState` inchangé, les écrans lui passent le texte de `loadState`.
+- `DocumentSkeleton({ start: ObjectStart })` (`components/app/documents/`, T1) : corps d'un devis ou d'une facture en attente, commun aux deux écrans : `SectionSkeleton` « En-tête » (`fields`, avec client et TTC de la donnée de départ s'ils sont connus), « Lignes » (`table`), « Récapitulatif » (`totals`).
 - `Page` (T2) : hors connexion, `Notice` « Hors connexion : consultation seule... » sous l'en-tête, et `actions` / `footer` désactivés. Le pied est rendu dès qu'un `footer` est fourni, même vide : barre d'actions présente à l'ouverture (B1.10).
 - Ces blocs lisent l'état de connexion par `useOffline()` (contrat 6), comme `Page` lit déjà `useInApp()`.
 
@@ -123,6 +128,8 @@ export interface ConnectionState { navigatorOnline: boolean; reachable: boolean 
 export type ConnectionEvent = 'browser-online' | 'browser-offline' | 'network-error' | 'server-response'
 export function nextConnection(s: ConnectionState, e: ConnectionEvent): ConnectionState   // 'browser-online' ne rend pas reachable ; toute réponse HTTP (4xx, 5xx compris) le rend
 export function isOffline(s: ConnectionState): boolean
+/** Vrai quand le navigateur se dit en ligne et que le serveur n'a pas répondu depuis l'erreur réseau : il faut sonder. */
+export function shouldProbe(s: ConnectionState): boolean
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 export function sendDecision(method: HttpMethod, offline: boolean): 'send' | 'refuse'      // GET toujours 'send' ; écriture hors connexion : 'refuse', jamais d'attente
@@ -145,7 +152,7 @@ export function loadState(i: { hasData: boolean; isError: boolean; offline: bool
 export function canEditDocument(i: { isNew: boolean; editableStatus: boolean; confirmed: boolean; offline: boolean }): boolean
 ```
 
-`connectionStore` (Zustand, aucun import de `lib/api`) : `state: ConnectionState`, `lastOkAt: number | null`, `screen: { updatedAt: number; confirmed: boolean } | null`, `report(e: ConnectionEvent, ok?: boolean)`, `setScreen(...)` ; écoute `online` / `offline` du navigateur ; `useOffline(): boolean`. `lib/api.ts` (`request`) : `sendDecision` avant `fetch` (refus = `ApiError` levée aussitôt, message d'erreur habituel par `httpError`), `network-error` sur exception de `fetch`, `server-response` sur toute réponse, `lastOkAt` sur réponse `ok`. `hooks/useScreenData.ts` (nouveau) : `useScreenData(queries: { dataUpdatedAt: number; data: unknown }[])` publie la plus ancienne date de la donnée principale de l'écran (liste, objet ; tableau de bord : ses requêtes) et la retire au démontage. `shell/ConnectionMention.tsx` (nouveau) : texte de `connectionMention` dans la barre du haut (`SidebarInsetTopbar`, enfant, sans modifier le composant).
+`connectionStore` (Zustand, aucun import de `lib/api`) : `state: ConnectionState`, `lastOkAt: number | null`, `screen: { updatedAt: number; confirmed: boolean } | null`, `report(e: ConnectionEvent, ok?: boolean)`, `setScreen(...)` ; écoute `online` / `offline` du navigateur ; `useOffline(): boolean`. Retour du réseau (B2.7) : à l'événement `online`, et toutes les 10 s (`PROBE_INTERVAL_MS`) si `shouldProbe(state)`, `queryClient.refetchQueries({ type: 'active' })` relit les écrans actifs ; la première réponse rend le serveur joignable. Ce branchement (au chargement du module) n'est pas testé, seule `shouldProbe` l'est (`connectionProbe.test.ts`). `lib/api.ts` (`request`) : `sendDecision` avant `fetch` (refus = `ApiError` levée aussitôt, message d'erreur habituel par `httpError`), `network-error` sur exception de `fetch`, `server-response` sur toute réponse, `lastOkAt` sur réponse `ok`. `hooks/useScreenData.ts` (nouveau) : `useScreenData(queries: { dataUpdatedAt: number; data: unknown }[])` publie la plus ancienne date de la donnée principale de l'écran (liste, objet ; tableau de bord : ses requêtes) et la retire au démontage ; `loadView(hasData, isError, offline, errorText)` rend `{ state, loading, error }` (texte d'erreur : `OFFLINE_EMPTY` hors connexion sans donnée, sinon celui de l'écran) ; `useScreenLoad(query, errorText)` réunit pour un écran `useScreenData`, `useOffline`, `confirmed` (`isConfirmed` sur la donnée de la requête) et `loadView`. `shell/ConnectionMention.tsx` (nouveau) : texte de `connectionMention` dans la barre du haut (`SidebarInsetTopbar`, enfant, sans modifier le composant).
 
 ### 7. Données gardées : `frontend/src/lib/deviceData.ts` (nouveau, pur) et `frontend/src/lib/deviceCache.ts` (nouveau, colle)
 
@@ -286,3 +293,7 @@ Décisions prises à sa place (réversibles) : `localStorage` plutôt qu'Indexed
 - **Squelette de coque et `Suspense`** : un `Suspense` mal placé remettrait le rond plein écran à l'actualisation. Vu par T4 (capture sous 3G lente) ; sans session, seul l'aperçu le montre.
 - **Blocs dépendants d'un store** : `Page`, `DataList`, `DocumentFooter` lisent `useOffline()` ; dans `/kit`, l'état est celui du navigateur (hors ligne simulé par Playwright), ce qui est voulu. Un test de bloc futur devra fournir ce store.
 - **Vérification à l'écran absente** : tout CA3 reste « non vérifié » tant qu'aucune mise en ligne n'est autorisée ; les tests ne couvrent que la logique pure.
+
+## État (2026-12-17)
+
+T1 (`194a9af` à `6f62c32`) et T2 (`bb709ad` à `833d46a`) livrés, relus et acceptés, non déployés ; contrats 2, 5 et 6 mis à jour pour décrire le code livré (`seedDefaultProfile`, `DocumentSkeleton`, `shouldProbe` et relance, `loadView` / `useScreenLoad`). Tests ajoutés en plus du plan : `profileSeed.test.ts` (T1), `connectionProbe.test.ts` (T2). Restent T3 et T4.
