@@ -28,6 +28,7 @@ export const KEPT_ROOTS: readonly string[] = [
   'units',
   'document-columns',
   'org-vat-regime',
+  'payment-methods',
 ]
 
 const DAY_MS = 24 * 60 * 60_000
@@ -53,6 +54,19 @@ export function isExpired(lastResponseAt: number | null, r: Retention, now: numb
 
 /** Cles de l'Import IA rangees sous la racine `quotes` (B2.6 exclut l'Import IA). */
 const IMPORT_SUBKEYS: readonly unknown[] = ['lines', 'mapper']
+
+/**
+ * Date a partir de laquelle une donnee recue peut de nouveau etre gardee : le passage sur
+ * 'off' la deplace, comme « Effacer » ou une echeance ; une autre duree la laisse (B2.5).
+ */
+export function eraseThreshold(previous: number, r: Retention, now: number): number {
+  return r === 'off' ? now : previous
+}
+
+/** Requete reussie et recue depuis le dernier effacement de l'onglet (B2.5). */
+export function isReceivedSince(state: { status: string; dataUpdatedAt: number }, threshold: number): boolean {
+  return state.status === 'success' && state.dataUpdatedAt >= threshold
+}
 
 export function isKeptQuery(key: QueryKey, orgId: string): boolean {
   return KEPT_ROOTS.includes(key[0] as string) && key[1] === orgId && !IMPORT_SUBKEYS.includes(key[2])

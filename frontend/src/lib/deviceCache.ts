@@ -16,7 +16,9 @@ import {
   buildSnapshot,
   clearDeviceData,
   dataKey,
+  eraseThreshold,
   isExpired,
+  isReceivedSince,
   ownerPair,
   readRetention,
   readSnapshot,
@@ -29,7 +31,7 @@ const WRITE_DELAY_MS = 1_000
 
 let client: QueryClient | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
-/** Apres un effacement, seule une donnee relue depuis le serveur est gardee de nouveau (B2.5). */
+/** Apres un effacement ou un passage sur 'off', seule une donnee relue depuis le serveur est gardee de nouveau (B2.5). */
 let erasedAt = 0
 
 function currentPair(): { userId: string; orgId: string } | null {
@@ -96,7 +98,7 @@ function save() {
     ...pair,
     now: Date.now(),
     queries: dehydrate(client, {
-      shouldDehydrateQuery: (q) => q.state.status === 'success' && q.state.dataUpdatedAt >= erasedAt,
+      shouldDehydrateQuery: (q) => isReceivedSince(q.state, erasedAt),
     }),
     orgs: useAuthStore.getState().orgs,
     modules: modules.orgId === pair.orgId && !modules.loading ? modules.config : null,
@@ -144,6 +146,7 @@ export function getRetention(userId: string): Retention {
 /** 'off' efface toutes les donnees gardees ; une autre duree s'applique aussitot (B2.4, B2.5). */
 export function setRetention(userId: string, r: Retention): void {
   localStorage.setItem(settingKey(userId), r)
+  erasedAt = eraseThreshold(erasedAt, r, Date.now())
   if (r === 'off') clearDeviceData(localStorage)
   else save()
 }
