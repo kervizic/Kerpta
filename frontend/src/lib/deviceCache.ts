@@ -9,7 +9,7 @@
 
 import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query'
 import { hasSession } from '@/lib/api'
-import { useAuthStore } from '@/stores/authStore'
+import { TOKEN_KEY, useAuthStore } from '@/stores/authStore'
 import { useConnectionStore } from '@/stores/connectionStore'
 import { useModuleStore } from '@/stores/moduleStore'
 import {
@@ -17,6 +17,7 @@ import {
   clearDeviceData,
   dataKey,
   isExpired,
+  ownerPair,
   readRetention,
   readSnapshot,
   seenKey,
@@ -32,8 +33,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let erasedAt = 0
 
 function currentPair(): { userId: string; orgId: string } | null {
-  const { token, user, activeOrgId } = useAuthStore.getState()
-  return token && user && activeOrgId ? { userId: user.id, orgId: activeOrgId } : null
+  return ownerPair(useAuthStore.getState(), localStorage.getItem(TOKEN_KEY))
 }
 
 function lastResponseAt(userId: string): number | null {

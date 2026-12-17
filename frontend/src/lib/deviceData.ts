@@ -51,8 +51,24 @@ export function isExpired(lastResponseAt: number | null, r: Retention, now: numb
   return r === 'off' || lastResponseAt === null || now - lastResponseAt >= retentionMs(r)
 }
 
+/** Cles de l'Import IA rangees sous la racine `quotes` (B2.6 exclut l'Import IA). */
+const IMPORT_SUBKEYS: readonly unknown[] = ['lines', 'mapper']
+
 export function isKeptQuery(key: QueryKey, orgId: string): boolean {
-  return KEPT_ROOTS.includes(key[0] as string) && key[1] === orgId
+  return KEPT_ROOTS.includes(key[0] as string) && key[1] === orgId && !IMPORT_SUBKEYS.includes(key[2])
+}
+
+/**
+ * Paire (utilisateur, societe) sous laquelle l'onglet peut lire et ecrire, seulement si son
+ * jeton est encore celui du stockage : un onglet reste ouvert apres une deconnexion ou une
+ * connexion d'un autre compte ailleurs n'ecrit rien (B2.5, B2.6).
+ */
+export function ownerPair(
+  state: { token: string | null; user: { id: string } | null; activeOrgId: string | null },
+  storedToken: string | null,
+): { userId: string; orgId: string } | null {
+  const { token, user, activeOrgId } = state
+  return token && token === storedToken && user && activeOrgId ? { userId: user.id, orgId: activeOrgId } : null
 }
 
 /** Copie sans coordonnees bancaires (`bank_details`, `bank_account_*`) ni champ au nom sensible, a toute profondeur. */

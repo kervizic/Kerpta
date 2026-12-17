@@ -54,7 +54,7 @@ interface AuthState {
   hasPermission: (perm: string) => boolean
 }
 
-const TOKEN_KEY = 'supabase_access_token'
+export const TOKEN_KEY = 'supabase_access_token'
 const USER_KEY = 'kerpta_user'
 const ACTIVE_ORG_KEY = 'kerpta_active_org'
 
