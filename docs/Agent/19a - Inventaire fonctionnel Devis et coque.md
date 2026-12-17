@@ -19,13 +19,13 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 
 1. [x] Sans jeton (`supabase_access_token`) : redirection vers `/login`, rien n'est rendu. - `components/app/AppShell.tsx`
 2. [x] Au montage : `GET /config/me` (fetchMe, statut super-admin) et `GET /organizations/me` (fetchOrgs). - `components/app/AppShell.tsx` (store inchangé)
-3. [x] Tant que la liste des organisations n'est pas chargée (`orgs === null`) : écran d'attente plein écran. - `components/app/AppShell.tsx`
+3. [~] Tant que la liste des organisations n'est pas chargée (`orgs === null`) : écran d'attente plein écran. Écart (fluidité, B1.11) : plus d'écran d'attente plein écran ; cadre aussitôt, sélecteur et entrées de la barre latérale en squelette (ou liste gardée sur l'appareil, B2), page montée dès que la société active est connue de l'appareil. - `components/app/AppShell.tsx` (`shellContent`), `components/app/shell/Sidebar.tsx`, `components/app/shell/ShellSkeleton.tsx`
 4. [x] Routage par correspondance de chemin dans `/app/$`, mêmes règles exactes ou par préfixe : `/app/config/api-keys`, `/app/config/stockage`, `/app/config/documents`, `/app/config/facturation`, `/app/config/ai`, `/app/org/settings`, `/app/org/modules`, `/app/clients`, `/app/catalogue*`, `/app/devis`, `/app/suivi`, `/app/contrats*`, `/app/imports`, `/app/factures`. - `components/app/shell/routes.tsx`
 5. [x] Pages « en cours de développement » pour les 11 préfixes : fournisseurs, devis-fournisseur, bons-commande, achats, frais, salaries, paie, journal, grand-livre, balance, tva. - `components/app/shell/routes.tsx`
 6. [x] Onboarding intégré si aucune organisation ou si chemin `/app/onboarding`, étape initiale lue dans `?action=create|join` (défaut `choice`). - `components/app/shell/routes.tsx`
 7. [x] Sinon : tableau de bord provisoire. - `components/app/shell/routes.tsx`
 8. [~] Chaque page est remontée au changement d'organisation (`key={activeOrgId}`). Écart (navigation, lot 1) : l'adresse revient aussi à la liste de la section, sans filtre (`orgSwitchHref`), après la question de N6 si l'écran est modifié. - `components/app/shell/routes.tsx`, `components/app/AppShell.tsx`
-9. [x] Pages chargées à la demande (lazy) avec indicateur d'attente (Suspense). - `components/app/shell/routes.tsx`
+9. [~] Pages chargées à la demande (lazy) avec indicateur d'attente (Suspense). Écart (fluidité, B1.1) : pendant l'attente, gabarit de page avec le titre de la section ; code des pages visibles dans la barre latérale préchargé en arrière-plan après le premier affichage. - `components/app/shell/routes.tsx` (`PAGE_IMPORTS`, `preloadPages`, `PageFallback`), `components/app/shell/nav.ts` (`pageTitleFor`, `sidebarHrefs`)
 10. [x] Les pages non réécrites s'affichent dans la nouvelle coque via `PageLayout` (conservé). - `components/app/PageLayout.tsx` (inchangé), `components/app/shell/AppFrame.tsx`
 
 ## B. Coque : barre latérale
@@ -34,7 +34,7 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 12. [~] Sélecteur d'organisation : logo miniature ou initiales, nom ; liste des organisations avec coche sur l'active ; choix -> `setActiveOrg` (localStorage `kerpta_active_org`). Écart : le rôle, affiché sous le nom à l'origine, est affiché dans le menu du sélecteur (le bloc @fluid n'a qu'une ligne). - `components/app/shell/OrgSwitcher.tsx`
 13. [x] Entrées « Créer une structure » (`/app/onboarding?action=create`) et « Rejoindre une structure » (`?action=join`). - `components/app/shell/OrgSwitcher.tsx`
 14. [x] « Aucune organisation » si la liste est vide. - `components/app/shell/OrgSwitcher.tsx`
-15. [x] Chargement des modules actifs (`GET /organizations/{id}/modules`) à chaque changement d'organisation. - `components/app/AppShell.tsx`
+15. [x] Chargement des modules actifs (`GET /organizations/{id}/modules`) à chaque changement d'organisation (et à l'ouverture, même si une copie gardée sur l'appareil les a posés : fluidité, B2.5 ter). - `components/app/AppShell.tsx`
 16. [x] « Chargement… » tant que le statut super-admin est inconnu. - `components/app/shell/Sidebar.tsx`
 17. [x] Entrée « Tableau de bord » (`/app`, active seulement en correspondance exacte). - `components/app/shell/nav.ts`, `Sidebar.tsx`
 18. [x] Sections Ventes, Achats, RH, Comptabilité : masquées si le module de section est désactivé ; entrées filtrées par module (`moduleKey`) et par permission (`permissionKey`) ; section masquée si vide. - `components/app/shell/nav.ts` (`visibleSections`)
@@ -45,7 +45,7 @@ Légende : `[x]` couvert, `[~]` couvert avec un écart assumé (décrit), `[ ]` 
 23. [x] « Configuration » (propriétaire ou admin de l'organisation) : Ma structure, Documents, Vente, Stockage, Modules ; « Modules » réservé au propriétaire. - `components/app/shell/nav.ts`
 24. [x] « Config Kerpta » (super-admin plateforme) : Clés API, Intelligence Artificielle. - `components/app/shell/nav.ts`
 25. [~] Profil : avatar ou initiale, nom, e-mail. Écart : l'e-mail est dans le menu du profil. - `components/app/shell/Sidebar.tsx`
-26. [x] Déconnexion (vide le stockage local, retour `/login`). - `components/app/shell/Sidebar.tsx`
+26. [~] Déconnexion (vide le stockage local, retour `/login`). Écart (fluidité, B2.2 et B2.5) : le menu du profil a aussi « Données sur cet appareil » (« Désactivé », « 1 jour », « 7 jours (conseillé) », « 30 jours », l'actif coché, puis « Effacer les données de cet appareil » avec confirmation) ; la déconnexion efface aussi toutes les données gardées sur l'appareil et la mémoire de l'onglet, le réglage reste. - `components/app/shell/Sidebar.tsx`, `components/app/AppShell.tsx`, `stores/authStore.ts`, `lib/deviceCache.ts`
 27. [x] Bascule clair / sombre (info-bulle « Mode clair » / « Mode sombre »). - `components/app/shell/Sidebar.tsx`
 28. [x] Mobile (moins de 1024 px) : barre haute avec bouton menu et logo, barre latérale en tiroir avec voile, fermeture au clic sur le voile, à Échap et à chaque navigation. - `components/app/shell/AppFrame.tsx`, `Sidebar.tsx`
 29. [x] Nouveau (bloc @fluid) : barre latérale repliable en desktop (bouton et raccourci `[`), navigation clavier dans les menus. - `components/app/shell/AppFrame.tsx`

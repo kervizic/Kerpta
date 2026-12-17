@@ -654,7 +654,7 @@ Vérification à l'écran du lot 1 : différée à sa mise en ligne (aperçus `/
 ## 17. Fluidité de l'affichage (2026-12-17, Emmanuel)
 
 Spec : `docs/usine/fluidite/spec.md`. Livré sur `beta` (T1 `194a9af` à `6f62c32`, T2 `bb709ad`
-à `833d46a`), non déployé ; données gardées sur l'appareil (B2) pas encore construites.
+à `833d46a`, T3 `97fe2ee` à `4344bfe`), non déployé ; vérification à l'écran après mise en ligne.
 
 - **Plus de rond plein écran sous `/app`** : `Suspense` propre à `/app` avec `ShellSkeleton` ;
   coque affichée dès que la société active est connue de l'appareil (`shellContent` de
@@ -685,3 +685,16 @@ Spec : `docs/usine/fluidite/spec.md`. Livré sur `beta` (T1 `194a9af` à `6f62c3
   Retour du réseau : relecture des écrans actifs à l'événement `online`, et toutes les 10 s
   tant que le navigateur se dit en ligne sans que le serveur ait répondu (`shouldProbe`).
   Chaque écran lit son état par `useScreenLoad` / `loadView` (`hooks/useScreenData.ts`).
+- **Données gardées sur l'appareil** (réglage par utilisateur dans le menu du profil, désactivé
+  par défaut ; comportement : spec 03, « Données gardées sur l'appareil ») : fonctions pures de
+  `lib/deviceData.ts` (`readRetention`, `isExpired`, `isKeptQuery` : racine de la liste fermée
+  `KEPT_ROOTS`, société active, Import IA exclu ; `scrub` : `bank_details`, `bank_account*` et
+  noms sensibles retirés ; `buildSnapshot`, `readSnapshot`, `clearDeviceData` ; `ownerPair` :
+  l'onglet n'écrit que si son jeton est celui du stockage) ; colle `lib/deviceCache.ts`
+  (`startDeviceCache` dans `main.tsx` avant le rendu : `hydrate` synchrone depuis
+  `localStorage`, sans remplacer une donnée en mémoire, au démarrage et à chaque changement de
+  jeton, utilisateur ou société ; écriture `dehydrate` au plus une fois par seconde et au
+  passage en arrière-plan ; `getRetention`, `setRetention`, `clearAllDeviceData`). Clés
+  `kerpta_device_setting:<user>`, `kerpta_device_seen:<user>`,
+  `kerpta_device_data:<user>:<org>`. `authStore.logout` efface les copies et vide la mémoire de
+  l'onglet. Aucune dépendance ajoutée (`dehydrate` / `hydrate` de TanStack Query).

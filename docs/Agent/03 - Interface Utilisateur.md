@@ -123,7 +123,8 @@ Coque : `src/components/app/AppShell.tsx` (session, organisations, modules) +
   et rôle (`nav.ts`, testé). Achats, RH et Comptabilité ouvrent pour l'instant une page
   « module en cours de développement ». Sans organisation, la coque n'affiche que l'onboarding,
   quel que soit le chemin (sauf les deux pages Config Kerpta pour un super-admin).
-- Pied : bascule clair / sombre, profil, déconnexion.
+- Pied : bascule clair / sombre, profil ; menu du profil : e-mail, « Données sur cet appareil »
+  (voir « Données gardées sur l'appareil »), déconnexion.
 - Clavier : les entrées d'un groupe replié sont retirées de l'ordre de tabulation (`inert` sur le
   `SidebarMenu` replié, `components/app/shell/Sidebar.tsx`) ; le contour de focus des entrées est
   dessiné par le calque mobile du bloc @fluid. Noms accessibles du bloc `sidebar-app` en
@@ -352,6 +353,10 @@ l'API ; ni tarifs ni statistiques.
 - Affichage immédiat seulement pour archiver une sélection (Devis, Factures) et pour les champs
   et contacts de la fiche client : un refus du serveur remet la valeur ou les lignes d'origine.
   Tout ce qui touche un numéro, un montant, un statut ou crée un document attend la réponse.
+- Pas de confirmation pour les actions réversibles ; `ConfirmDialog` pour les destructions
+  définitives (plus aucun `confirm()` / `alert()` natif dans le code réécrit).
+- Mouvement : `motion` (`motion/react`) et ressorts @fluid, uniquement sur `transform` et
+  `opacity`, racine sous `MotionConfig reducedMotion="user"`.
 
 ### Hors connexion
 
@@ -367,12 +372,41 @@ avec « Réessayer ». Au retour du réseau (événement du navigateur, ou relan
 actives toutes les 10 s tant que le navigateur se dit en ligne et que le serveur n'a pas
 répondu), les écrans se mettent à jour et les actions redeviennent possibles. Limite connue :
 les écrans du lot 2 (Suivi, Contrats, Catalogue, Import IA, Réglages) ne désactivent que leur
-pied et les actions du bloc `Page`. Données gardées sur l'appareil après fermeture de l'onglet :
-pas encore construit (`docs/usine/fluidite/spec.md`, B2).
-- Pas de confirmation pour les actions réversibles ; `ConfirmDialog` pour les destructions
-  définitives (plus aucun `confirm()` / `alert()` natif dans le code réécrit).
-- Mouvement : `motion` (`motion/react`) et ressorts @fluid, uniquement sur `transform` et
-  `opacity`, racine sous `MotionConfig reducedMotion="user"`.
+pied et les actions du bloc `Page`.
+
+### Données gardées sur l'appareil
+
+Référence : `docs/usine/fluidite/spec.md`, B2.
+
+- Réglage par appareil (navigateur) et par utilisateur, dans le menu du profil (pied de la barre
+  latérale) : « Données sur cet appareil » > « Désactivé », « 1 jour », « 7 jours (conseillé) »,
+  « 30 jours » (l'actif coché), puis « Effacer les données de cet appareil ». Désactivé pour un
+  utilisateur qui ne l'a jamais choisi sur l'appareil. Le réglage reste après une déconnexion.
+- Activé : après actualisation ou réouverture, ce qui a été vu s'affiche aussitôt (même sans
+  réseau, avec la mention de date de la barre du haut), puis se met à jour auprès du serveur ; la
+  copie ne remplace jamais une donnée déjà en mémoire de l'onglet. Affichée seulement pour le
+  même utilisateur, avec une session ouverte, dans la société active. Un devis ou une facture
+  affiché depuis la copie reste en lecture jusqu'à sa relecture auprès du serveur.
+- Durée comptée depuis la dernière réponse réussie du serveur pour cet utilisateur ; vérifiée à
+  l'ouverture, au retour sur l'onglet et à chaque écriture. Échue : les copies de cet
+  utilisateur (toutes ses sociétés) sont effacées.
+- Effacement de toutes les copies de l'appareil : à la déconnexion (mémoire de l'onglet vidée
+  aussi), au passage sur « Désactivé », par « Effacer » (confirmation « Effacer les données de
+  cet appareil ? Elles seront rechargées depuis le serveur. », « Annuler » / « Effacer » ; le
+  réglage ne change pas). Après « Effacer » ou une échéance, seules les données relues ensuite du
+  serveur sont gardées. Une session expirée (401) n'efface rien.
+- Gardé, par (utilisateur, société) : listes, détails (200 au plus, les plus récents) et
+  compteurs des Devis, Factures et avoirs, Clients, tableau de bord ; taux de TVA, unités,
+  colonnes, types de devis, régime de TVA, profils de facturation ; liste des sociétés et modules
+  actifs. Jamais : jeton au-delà de l'existant, clés, configuration IA, stockage, Réglages,
+  coordonnées bancaires (`bank_details`, tout champ `bank_account*`, tout champ dont le nom
+  contient `iban`, `bic`, `token`, `secret`, `password`, `api_key`), comptes bancaires, PDF et
+  fichiers, Suivi, Contrats, Catalogue, Import IA, requêtes en erreur ou en cours.
+- Un onglet n'écrit que tant que son jeton est celui du stockage du navigateur (déconnexion,
+  session expirée ou nouvelle connexion dans un autre onglet : il cesse d'écrire, sans message).
+- Données non chiffrées : sur un appareil déverrouillé, elles se lisent jusqu'à l'échéance ; seuls
+  le verrouillage, la déconnexion ou « Effacer » protègent. Quota du navigateur dépassé (environ
+  5 Mo) : rien n'est gardé pour la paire concernée.
 
 ### Raccourcis clavier
 En place : `[` replie la barre latérale, `Esc` ferme la couche ou l'overlay le plus haut, et sur

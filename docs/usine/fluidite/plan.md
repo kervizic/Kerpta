@@ -179,8 +179,10 @@ export function dataKey(userId: string, orgId: string): string
 export function readRetention(raw: string | null): Retention        // autre valeur ou absence -> 'off'
 export function retentionMs(r: Retention): number                   // 'off' -> 0
 export function isExpired(lastResponseAt: number | null, r: Retention, now: number): boolean   // vrai si 'off', aucune réponse, ou now - last >= durée
-export function isKeptQuery(key: QueryKey, orgId: string): boolean   // racine dans KEPT_ROOTS et key[1] === orgId
-export function scrub<T>(value: T): T                               // retire récursivement `bank_details` et toute clé /iban|bic|token|secret|password|api_key/i
+export function isKeptQuery(key: QueryKey, orgId: string): boolean   // racine dans KEPT_ROOTS, key[1] === orgId, et key[2] ni 'lines' ni 'mapper' (Import IA rangé sous 'quotes', exclu)
+/** Paire sous laquelle l'onglet lit et écrit, seulement si son jeton est encore celui du stockage (storedToken) ; sinon null. */
+export function ownerPair(state: { token: string | null; user: { id: string } | null; activeOrgId: string | null }, storedToken: string | null): { userId: string; orgId: string } | null
+export function scrub<T>(value: T): T                               // retire récursivement `bank_details`, toute clé commençant par `bank_account` et toute clé /iban|bic|token|secret|password|api_key/i
 export interface DeviceSnapshot {
   v: 1; userId: string; orgId: string; savedAt: number
   queries: DehydratedState                                          // requêtes réussies gardées, nettoyées
@@ -192,7 +194,7 @@ export function readSnapshot(raw: string | null, expect: { userId: string; orgId
 export function clearDeviceData(storage: Pick<Storage, 'length' | 'key' | 'removeItem'>): void   // toutes les clés DATA_PREFIX et SEEN_PREFIX, tous utilisateurs ; jamais SETTING_PREFIX
 ```
 
-`lib/deviceCache.ts` (non pur, sans import d'`authStore` pour éviter le cycle avec `lib/api.ts` : il s'abonne aux stores passés en argument) :
+`lib/deviceCache.ts` (non pur ; importe directement `authStore`, `connectionStore` et `moduleStore`, et `hasSession` de `lib/api.ts`, sans cycle au livré) :
 
 ```ts
 export function startDeviceCache(qc: QueryClient): void   // appelée dans main.tsx avant le rendu
@@ -201,7 +203,13 @@ export function setRetention(userId: string, r: Retention): void   // 'off' -> c
 export function clearAllDeviceData(): void                         // bouton « Effacer »
 ```
 
-Comportement de la colle : restauration synchrone (`readSnapshot` puis `hydrate`, `authStore.setState({ orgs })`, `moduleStore.setState({ config, orgId, loading: false })`) au démarrage et à chaque changement de (jeton, utilisateur, société active) ; écriture `dehydrate` + `buildSnapshot` au plus une fois par seconde sur les événements du cache, et au passage de l'onglet en arrière-plan ; `lastOkAt` du `connectionStore` recopié dans `seenKey` ; échéance vérifiée au démarrage, au retour sur l'onglet (`visibilitychange`) et à chaque écriture ; quota dépassé : copie de la paire (utilisateur, société) retirée, rien d'autre (aucun `console.log`). L'aperçu `/kit` a son propre `QueryClient` : jamais gardé.
+Comportement de la colle (livré) :
+- Paire courante = `ownerPair(authStore, localStorage[supabase_access_token])` : un onglet dont le jeton n'est plus celui du stockage (déconnexion ou 401 ailleurs, autre connexion) ne lit ni n'écrit plus, sans message.
+- Restauration synchrone au démarrage et à chaque changement de (jeton, utilisateur, société active) : échéance vérifiée, `readSnapshot`, puis `hydrate` des seules requêtes absentes de la mémoire de l'onglet (jamais par-dessus une donnée en mémoire) ; si `orgs` est encore `null`, `authStore.setState({ orgs, permissions })` avec les permissions de la société active de la copie ; si le `moduleStore` n'est pas déjà sur cette société, `moduleStore.setState({ config, orgId, loading: false })` (la coque relance aussitôt `loadModules`, qui repasse `loading` à vrai). Au changement de paire, une écriture en attente est abandonnée.
+- Écriture `dehydrate` (requêtes réussies reçues après le dernier effacement, `dataUpdatedAt >= erasedAt`) + `buildSnapshot` au plus une fois par seconde sur les événements du cache, et au passage de l'onglet en arrière-plan ; rien si le réglage est `off` ; `lastOkAt` du `connectionStore` recopié dans `seenKey` avant le contrôle d'échéance ; modules gardés seulement s'ils sont chargés pour la société active.
+- Échéance vérifiée au démarrage, au retour sur l'onglet (`visibilitychange`) et à chaque écriture : échue, seules les copies et la date de l'utilisateur concerné sont effacées (toutes ses sociétés), et `erasedAt` est posé.
+- `setRetention(off)` : `clearDeviceData` (toutes les copies) ; autre durée : écriture immédiate (échéance vérifiée). `clearAllDeviceData` : `clearDeviceData` et `erasedAt` posé ; réglage inchangé.
+- Quota dépassé : copie de la paire retirée, rien d'autre (aucun `console.log`). L'aperçu `/kit` a son propre `QueryClient` : jamais gardé.
 
 `authStore.logout` : `clearDeviceData(localStorage)` et `queryClient.clear()` (mémoire de l'onglet vidée : avec 24 h de mémoire, un autre compte ne doit rien voir, CA3.6). Une réponse 401 (`handle401`) n'efface rien.
 
@@ -296,4 +304,13 @@ Décisions prises à sa place (réversibles) : `localStorage` plutôt qu'Indexed
 
 ## État (2026-12-17)
 
-T1 (`194a9af` à `6f62c32`) et T2 (`bb709ad` à `833d46a`) livrés, relus et acceptés, non déployés ; contrats 2, 5 et 6 mis à jour pour décrire le code livré (`seedDefaultProfile`, `DocumentSkeleton`, `shouldProbe` et relance, `loadView` / `useScreenLoad`). Tests ajoutés en plus du plan : `profileSeed.test.ts` (T1), `connectionProbe.test.ts` (T2). Restent T3 et T4.
+T1 (`194a9af` à `6f62c32`), T2 (`bb709ad` à `833d46a`) et T3 (`97fe2ee` tests rouges `deviceData.test.ts`, `d6e917e` code, `cb5a452` tests rouges `deviceOwner.test.ts`, `4344bfe` correction) livrés, relus et acceptés, non déployés ; contrats 2, 5, 6 et 7 mis à jour pour décrire le code livré (`seedDefaultProfile`, `DocumentSkeleton`, `shouldProbe` et relance, `loadView` / `useScreenLoad`, `ownerPair`, `isKeptQuery` sans l'Import IA, `scrub` sur `bank_account*`, colle). Tests ajoutés en plus du plan : `profileSeed.test.ts` (T1), `connectionProbe.test.ts` (T2), `deviceOwner.test.ts` (T3). T4 : script prêt, non lancé (attend la mise en ligne).
+
+Écarts de T3 au plan, acceptés en revue :
+- `scrub` retire aussi tout champ `bank_account*` (au-delà du motif `iban|bic`).
+- `deviceCache.ts` importe trois stores (`authStore`, `connectionStore`, `moduleStore`) au lieu de s'abonner à des stores passés en argument.
+- Échéance : seule la copie de l'utilisateur concerné est effacée ; déconnexion, `off` et « Effacer » effacent toutes les copies de l'appareil.
+- Après « Effacer » ou une échéance, seules les données reçues ensuite sont gardées (`erasedAt`) ; le passage sur `off` ne pose pas `erasedAt` (relevé au tableau).
+- Restauration jamais par-dessus une donnée en mémoire ; permissions de la société active posées depuis la copie (au pire plus restrictives, le serveur reste la référence) ; modules relus aussitôt par la coque (relevé au tableau).
+- Écriture en attente abandonnée au changement de société ou d'utilisateur.
+- Un onglet cesse d'écrire en silence si son jeton n'est plus celui du stockage (`ownerPair`, correction `4344bfe`) ; Import IA (`['quotes', org, 'lines' | 'mapper', ...]`) exclu (même correction).

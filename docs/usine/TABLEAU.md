@@ -13,6 +13,11 @@ Une seule fonctionnalité en cours à la fois.
   - Dépendance de la CI à Maven Central : 404 passager au téléchargement du validateur Factur-X (job `backend`)
   - Absence de socle de test de composant (frontend)
 - Relevés du sujet « Actualiser » (2026-12-16) : les données INPI sont perdues dans le cache `companies` à l'actualisation (rappelé par les revues de la fluidité, 2026-12-17) ; `last_enriched_at` est posé même quand aucune donnée n'est obtenue
+- Relevés de la revue et de la clôture de la fluidité, T3 (2026-12-17, lus dans le code, non essayés) :
+  - **Modules restaurés de l'appareil repassés en chargement au démarrage** : la copie pose les modules actifs, puis la coque les relit aussitôt (`moduleStore.loadModules`, `loading` vrai) ; les entrées de la barre latérale qui en dépendent attendent donc cette relecture à l'actualisation, comme sans copie
+  - **« Désactivé » puis réactivation dans le même onglet** : contrairement à « Effacer » et à l'échéance, le passage sur « Désactivé » ne limite pas la copie aux données relues ensuite ; réactiver une durée regarde ce que l'onglet avait en mémoire (même utilisateur, même société)
+  - **Colle `lib/deviceCache.ts` non testée** (restauration, écriture différée, échéance au retour sur l'onglet, abandon de l'écriture en attente) : seules les fonctions pures de `lib/deviceData.ts` le sont ; l'absence d'effacement sur un 401 est vérifiée par lecture
+  - **Quota du navigateur** (environ 5 Mo) : au-delà, rien n'est gardé pour la paire (utilisateur, société), sans message ; copie limitée à ce que la mémoire de l'onglet (24 h) contient encore
 - Relevés des revues de la navigation (lot 1) et de la fluidité (T1, T2) (2026-12-17, lus dans le code, non essayés) :
   - **Échéance saisie avant l'arrivée des profils recalculée** : sur une nouvelle facture, une date d'échéance changée à la main dans la fraction de seconde qui précède l'arrivée des profils peut être recalculée depuis le délai du profil par défaut (B1.6 de la fluidité veut qu'un champ saisi soit gardé)
   - **`setForm` sans fonction de mise à jour à l'arrivée des profils** (`useQuoteForm`, `useInvoiceForm`) : une frappe qui arrive entre la lecture du formulaire et son remplacement peut être perdue (même fenêtre très courte)
@@ -234,9 +239,16 @@ Une seule fonctionnalité en cours à la fois.
 
 ## En cours
 
-- **Fluidité de l'affichage et données gardées sur l'appareil** - spec `docs/usine/fluidite/spec.md` (2026-12-16, prête), plan `docs/usine/fluidite/plan.md`. **T1** (`194a9af` à `6f62c32` : plus de rond plein écran sous `/app`, objet ouvert avec ce que la liste savait, squelettes à la forme des sections, préparation au survol, mémoire de l'onglet 24 h, profil par défaut sur les champs non saisis) et **T2** (`bb709ad` à `833d46a` : écritures sur la version du serveur, archivage et fiche client immédiats, hors connexion consultation seule, relance des lectures au retour du réseau) livrés, relus et acceptés sur `beta`, **non déployés** ; specs de référence (03, 19, `CLAUDE.md`, règles) mises à jour pour ce qui est livré le 2026-12-17. **Restent** : T3 (données gardées sur l'appareil, réglage du menu du profil, B2.1 à B2.6) et T4 (script de captures navigation et fluidité, sans commit), puis CA3 à l'écran après mise en ligne et clôture finale (inventaires 19a, 19b, 19c, 19e de la fluidité, spec 00)
+- Aucun sujet (la fluidité est en « Fait », vérification à l'écran après mise en ligne)
 
 ## En attente du propriétaire
+
+- **Questions du sujet `fluidite`** (`docs/usine/fluidite/spec.md`, « Questions ») ; aucune ne bloque, les réponses par défaut sont appliquées dans le code livré :
+  - **Q1. Réglage par défaut sur un nouvel appareil** : **réponse par défaut** : désactivé, « 7 jours (conseillé) » proposé
+  - **Q2. Saisir sans réseau** : **réponse par défaut** : non, consultation seule ; la saisie hors connexion avec envoi différé serait un sujet séparé
+  - **Q3. Déconnexion** : **réponse par défaut** : efface toutes les données gardées sur l'appareil (et la mémoire de l'onglet)
+  - **Q4. Ce qui est gardé** : **réponse par défaut** : Devis, Factures et avoirs, Clients, tableau de bord et données de référence ; Suivi, Contrats, Catalogue, Import IA avec le lot 2 de la navigation
+  - Mise en ligne sur le serveur de test (frontend seul) pour CA3, et session de test pour les captures connectées (CA3.4 à CA3.6) : attendent son autorisation écrite
 
 - **Questions et décisions du sujet `recherche-client-listes`** (`docs/usine/recherche-client-listes/spec.md`, « Questions » et « Décisions prises pour vous ») ; aucune ne bloque, les réponses par défaut sont appliquées :
   - **Q1. Devis dont le client enregistré est celui d'une autre société** (données anciennes, sans doute inexistantes) : **réponse par défaut** : visible dans la liste, colonne Client vide, jamais trouvé par la recherche (D6)
@@ -325,6 +337,8 @@ Une seule fonctionnalité en cours à la fois.
 - Confirmer les zones critiques de la fiche (`.claude/usine/fiche.md`, section 5)
 
 ## Fait
+
+- **Fluidité de l'affichage et données gardées sur l'appareil** - **Fait (non déployé, vérification à l'écran après mise en ligne)**. Spec `docs/usine/fluidite/spec.md` (livrée sur `beta`), plan `docs/usine/fluidite/plan.md`. T1 (`194a9af` à `6f62c32` : plus de rond plein écran sous `/app`, objet ouvert avec ce que la liste savait, squelettes à la forme des sections, préparation au survol, mémoire de l'onglet 24 h, profil par défaut sur les champs non saisis), T2 (`bb709ad` à `833d46a` : écritures sur la version du serveur, archivage et fiche client immédiats, hors connexion consultation seule, relance des lectures au retour du réseau) et T3 (`97fe2ee` à `4344bfe` : « Données sur cet appareil » dans le menu du profil, désactivé par défaut, 1, 7 ou 30 jours, « Effacer » ; copie par utilisateur et société, sans coordonnées bancaires ni secret, effacée à la déconnexion) livrés, relus et acceptés sur `beta`, aucun fichier du backend, aucune dépendance. **Non vérifié** : tout CA3 (captures `.captures/fluidite/`), script T4 prêt, non lancé, faute de mise en ligne autorisée ; parties connectées seulement avec une session de test. CA4 à CA6 à confirmer à la mise en ligne. Questions d'Emmanuel en « En attente du propriétaire ». Specs clôturées le 2026-12-17 (spec du sujet, plan, 03, 19, 19a, `CLAUDE.md`, `.claude/rules/architecture.md`, `.claude/rules/testing.md`) ; restent à reporter : inventaires 19b, 19c, 19e et spec 00 (points du tableau « Non-régression » de la spec)
 
 - **Navigation simple et uniforme, lot 1** (Clients, Devis, Factures et avoirs, tableau de bord, filtre client du Suivi et des Contrats) - **Fait (non déployé, T8 à l'écran après mise en ligne)**. Spec `docs/usine/navigation/spec.md` (livrée), plan `docs/usine/navigation/plan.md`. T1 à T7 et T9 livrés, relus et acceptés sur `beta` (code `93e9904` à `88cad39`), aucun fichier du backend ni migration (test de caractérisation `test_list_client_filter.py`). Un écran à la fois au gabarit unique, adresse qui porte filtres et objet ouvert, Retour qui ramène d'où l'on vient, liens entre client, devis, factures et avoirs, « Nouveau client » depuis un document sans couche (N9), confirmation avant de quitter un écran modifié. **Non vérifié** : tout CA3 (aperçus `/kit` navigables, gabarit, parcours A, B, D, clavier, N6 à l'écran ; captures `.captures/navigation/`), faute de mise en ligne autorisée. Specs clôturées le 2026-12-17 (spec du sujet, plan, 03, 19, 19a, 19b, 19c, `CLAUDE.md`, `.claude/rules/architecture.md`, `.claude/rules/testing.md`)
 

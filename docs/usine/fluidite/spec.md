@@ -1,5 +1,5 @@
 # Fluidité de l'affichage et données gardées sur l'appareil
-Statut : prête (en cours : T1 et T2 livrés sur `beta` le 2026-12-17, non déployés ; T3 « données gardées sur l'appareil » et T4 « script de captures » à faire). Aucune question bloquante : les réponses par défaut sont appliquées (section « Questions »). Développement après la fin de T9 de `docs/usine/navigation/spec.md` (même lot, cette spec en est la suite). Vérification à l'écran après mise en ligne (CA3).
+Statut : livrée sur `beta` (T1, T2, T3 livrés, relus et acceptés le 2026-12-17, non déployés ; vérification à l'écran après mise en ligne : CA3, script de captures T4 prêt, non lancé). Aucune question bloquante : les réponses par défaut sont appliquées, les quatre questions restent ouvertes pour Emmanuel (section « Questions »).
 
 Demande d'Emmanuel (propriétaire), du 2026-12-16, transmise par l'orchestrateur, mot pour mot :
 
@@ -106,14 +106,19 @@ Le menu, une fois affiché, ne disparaît plus en navigation : la coque est une 
 
 **B2.4 Durée.** Elle compte depuis la dernière réponse réussie du serveur pour cet utilisateur sur cet appareil. Une fois écoulée, toutes ses données gardées sont effacées ; c'est vérifié à l'ouverture de l'application, au retour sur l'onglet et à chaque enregistrement des données. Exemple (7 jours) : dernière réponse le 9 décembre à 10 h 00 ; ouverture le 16 décembre à 9 h 59 : gardées ; à 10 h 00 : effacées. Passer à une durée plus courte applique aussitôt la nouvelle durée.
 
-**B2.5 Effacement** de toutes les données gardées de l'appareil : à la déconnexion (« Déconnexion » du menu, après la question de N6), au passage sur « Désactivé », par « Effacer les données de cet appareil » (confirmation « Effacer les données de cet appareil ? Elles seront rechargées depuis le serveur. », boutons « Annuler » et « Effacer » ; le réglage ne change pas), et à l'échéance (B2.4). Une session expirée (401, jeton de plus de 7 jours) n'efface rien : les données restent dans la limite de la durée et ne s'affichent qu'après reconnexion du même utilisateur.
+**B2.5 Effacement** de toutes les données gardées de l'appareil (tous utilisateurs, toutes sociétés) : à la déconnexion (« Déconnexion » du menu, après la question de N6, mémoire de l'onglet vidée aussi), au passage sur « Désactivé », par « Effacer les données de cet appareil » (confirmation « Effacer les données de cet appareil ? Elles seront rechargées depuis le serveur. », boutons « Annuler » et « Effacer » ; le réglage ne change pas). À l'échéance (B2.4), seules les données de l'utilisateur concerné (toutes ses sociétés) sont effacées. Après « Effacer » ou une échéance, l'onglet ne garde de nouveau que ce qu'il relit ensuite du serveur, pas ce qu'il avait déjà en mémoire. Une session expirée (401, jeton de plus de 7 jours) n'efface rien : les données restent dans la limite de la durée et ne s'affichent qu'après reconnexion du même utilisateur.
+
+**B2.5 bis Onglets multiples.** Un onglet n'écrit sur l'appareil que tant que son jeton de connexion est encore celui du stockage du navigateur : après une déconnexion ou une session expirée dans un autre onglet, ou une nouvelle connexion (même ou autre compte) ailleurs, il cesse d'écrire, sans message. Une écriture en attente est abandonnée au changement d'utilisateur ou de société active.
+
+**B2.5 ter Restauration.** La copie de l'appareil ne remplace jamais une donnée déjà en mémoire de l'onglet. Si la liste des sociétés n'est pas encore reçue, celle de la copie est affichée avec les permissions de la société active qu'elle contient (au pire plus restrictives que celles du serveur, qui reste la référence). Les modules actifs de la copie sont posés, puis la coque les relit aussitôt auprès du serveur (pendant cette relecture, les entrées qui en dépendent attendent comme sans copie).
 
 **B2.6 Séparation et contenu.** Données rangées par utilisateur et par société : un autre compte sur le même appareil n'en voit aucune, une autre société du même compte non plus. Sont gardés seulement : listes, détails et compteurs des Devis, Factures et avoirs, Clients (avec contacts) et du tableau de bord ; données de référence nécessaires à leur affichage (taux de TVA, unités, colonnes des documents, types de devis, régime de TVA de la société, profils de facturation) ; liste des sociétés de l'utilisateur et modules actifs (pour le cadre, B1.11). Jamais gardés :
 - jeton de connexion et utilisateur au-delà de ce que `authStore` garde déjà ;
 - clés API, configuration IA, connexions de stockage, et tout ce qui vient des Réglages hors la liste ci-dessus ;
-- IBAN, BIC et coordonnées bancaires : `bank_details` des factures et `bank_account_*` des profils sont retirés de la copie gardée (B1.7 empêche toute saisie sur cette copie) ; comptes bancaires jamais gardés ;
+- IBAN, BIC et coordonnées bancaires : tout champ `bank_details` et tout champ dont le nom commence par `bank_account` (profils, factures, à toute profondeur) sont retirés de la copie gardée (B1.7 empêche toute saisie sur cette copie) ; comptes bancaires jamais gardés ;
 - PDF et fichiers (imports, pièces jointes) ;
-- Suivi, Contrats, Catalogue, Import IA (lot 2 de la navigation, Question 4) ;
+- Suivi, Contrats, Catalogue, Import IA (lot 2 de la navigation, Question 4), y compris les lectures de l'Import IA rangées sous la racine des devis (lignes et correspondances d'un import) ;
+- au-delà des 200 détails d'objets les plus récents par société ;
 - une requête en erreur ou pas encore arrivée.
 Garde-fou en plus de cette liste : tout champ dont le nom contient `iban`, `bic`, `token`, `secret`, `password` ou `api_key` est retiré de toute donnée gardée.
 
@@ -150,12 +155,12 @@ Ouverture d'un objet (B1.2 à B1.7)
 
 Données gardées (B2)
 
-- [ ] CA2.7. Réglage : valeurs lues `off`, `1`, `7`, `30` ; toute autre valeur ou absence -> `off` ; le réglage de U1 ne s'applique pas à U2 sur le même appareil.
-- [ ] CA2.8. Échéance : dernière réponse du serveur le 2026-12-09 à 10:00, durée 7 jours : à 2026-12-16 09:59 gardé, à 10:00 effacé ; 1 jour et 30 jours de même ; aucune réponse enregistrée -> rien n'est gardé ni rendu ; passage de 30 à 1 jour avec une dernière réponse il y a 2 jours -> effacé aussitôt.
-- [ ] CA2.9. Effacement : déconnexion, passage sur `off`, « Effacer » -> plus aucune donnée gardée sur l'appareil (tous utilisateurs et sociétés) ; le réglage reste après « Effacer » et après la déconnexion, et devient `off` seulement au passage sur `off`. Une réponse 401 n'efface rien.
-- [ ] CA2.10. Séparation : la clé de stockage de (U1, O1) diffère de celle de (U2, O1) et de (U1, O2) ; données écrites pour (U1, O1), relues pour (U2, O1) ou (U1, O2) -> rien ; relues pour (U1, O1) sans session (jeton absent) -> rien.
-- [ ] CA2.11. Rien de secret : à partir d'un cache qui contient des devis, factures (avec `bank_details` IBAN et BIC), profils (avec `bank_account_iban`, `bank_account_bic`), comptes bancaires, clés API, configuration IA, connexions de stockage, fichier d'import, catalogue, contrats, suivi, une requête en erreur et une en cours, la donnée gardée contient les devis, les factures sans `bank_details`, les profils sans champs bancaires, et rien d'autre de cette liste ; le texte gardé ne contient aucune des chaînes `iban`, `bic`, `token`, `secret`, `password`, `api_key` (casse ignorée), ni l'IBAN d'exemple. Garde-fou : un champ inconnu nommé `refresh_token` dans un devis est retiré.
-- [ ] CA2.12. Restauration : réglage `off`, ou durée écoulée, ou autre utilisateur, ou autre société -> rien n'est rendu ; sinon les données de (U1, O1) sont rendues avec leur date de réception.
+- [x] CA2.7. Réglage : valeurs lues `off`, `1`, `7`, `30` ; toute autre valeur ou absence -> `off` ; le réglage de U1 ne s'applique pas à U2 sur le même appareil.
+- [x] CA2.8. Échéance : dernière réponse du serveur le 2026-12-09 à 10:00, durée 7 jours : à 2026-12-16 09:59 gardé, à 10:00 effacé ; 1 jour et 30 jours de même ; aucune réponse enregistrée -> rien n'est gardé ni rendu ; passage de 30 à 1 jour avec une dernière réponse il y a 2 jours -> effacé aussitôt.
+- [x] CA2.9. Effacement : déconnexion, passage sur `off`, « Effacer » -> plus aucune donnée gardée sur l'appareil (tous utilisateurs et sociétés) ; le réglage reste après « Effacer » et après la déconnexion, et devient `off` seulement au passage sur `off`. Une réponse 401 n'efface rien.
+- [x] CA2.10. Séparation : la clé de stockage de (U1, O1) diffère de celle de (U2, O1) et de (U1, O2) ; données écrites pour (U1, O1), relues pour (U2, O1) ou (U1, O2) -> rien ; relues pour (U1, O1) sans session (jeton absent) -> rien.
+- [x] CA2.11. Rien de secret : à partir d'un cache qui contient des devis, factures (avec `bank_details` IBAN et BIC), profils (avec `bank_account_iban`, `bank_account_bic`), comptes bancaires, clés API, configuration IA, connexions de stockage, fichier d'import, catalogue, contrats, suivi, une requête en erreur et une en cours, la donnée gardée contient les devis, les factures sans `bank_details`, les profils sans champs bancaires, et rien d'autre de cette liste ; le texte gardé ne contient aucune des chaînes `iban`, `bic`, `token`, `secret`, `password`, `api_key` (casse ignorée), ni l'IBAN d'exemple. Garde-fou : un champ inconnu nommé `refresh_token` dans un devis est retiré.
+- [x] CA2.12. Restauration : réglage `off`, ou durée écoulée, ou autre utilisateur, ou autre société -> rien n'est rendu ; sinon les données de (U1, O1) sont rendues avec leur date de réception.
 
 Hors connexion (B2.7)
 
@@ -202,7 +207,7 @@ L'application ne tourne pas en local : vérifié sur le serveur de test, connect
 | Liste, archivage groupé (19a, 19b) | Lignes retirées après la réponse | Retirées aussitôt, remises si refus |
 | 19c, fiche client (champs, contacts) | Sauvegarde à la sortie du champ | Inchangé ; sur refus, valeur enregistrée remise |
 | 19e-1 | Rond orange plein écran (`Suspense` racine) | Gardé pour les pages publiques ; plus jamais sous `/app` |
-| Barre latérale, menu du profil (19a, B) | E-mail, Déconnexion | Plus « Données sur cet appareil » ; Déconnexion efface les données gardées |
+| Barre latérale, menu du profil (19a-25, 26) | E-mail, Déconnexion | Plus « Données sur cet appareil » ; Déconnexion efface les données gardées |
 
 ## Hors périmètre
 
@@ -250,7 +255,7 @@ Aucune de la fiche : ni montants (`money.ts`, `documentLines.ts` inchangés), ni
 - D7. Cadre affiché sans attendre la liste des sociétés ; la page charge avec la société active connue de l'appareil.
 - D8. Réglage dans le menu du profil, par appareil et par utilisateur ; quatre valeurs ; désactivé par défaut ; « 7 jours (conseillé) ».
 - D9. Durée comptée depuis la dernière réponse du serveur ; vérifiée à l'ouverture, au retour sur l'onglet et à chaque enregistrement.
-- D10. Déconnexion, « Désactivé » et « Effacer » effacent toutes les données gardées de l'appareil ; le réglage, lui, reste ; une session expirée n'efface rien.
+- D10. Déconnexion, « Désactivé » et « Effacer » effacent toutes les données gardées de l'appareil ; l'échéance efface celles de l'utilisateur concerné ; le réglage, lui, reste ; une session expirée n'efface rien.
 - D11. Gardé : lot 1 (Devis, Factures, avoirs, Clients, tableau de bord), données de référence, sociétés et modules ; liste fermée, plus un garde-fou sur les noms de champs.
 - D12. IBAN et coordonnées bancaires retirés de la copie gardée, y compris l'IBAN de la société imprimé sur ses factures.
 - D13. Hors connexion : consultation seule, un seul message en tête d'écran, aucune écriture mise en attente.
@@ -274,8 +279,22 @@ Aucune n'est bloquante ; la réponse par défaut est appliquée.
 4. Menu du profil (en bas à gauche) > « Données sur cet appareil » > « 7 jours » ; fermer et rouvrir Kerpta : les écrans déjà vus apparaissent aussitôt.
 5. Couper le réseau (mode avion) et rouvrir Kerpta : devis et factures déjà vus consultables avec « Hors connexion - données du ... », boutons d'écriture désactivés ; puis réseau rétabli, Déconnexion et reconnexion : plus rien de gardé avant le chargement.
 
+## Écarts entre prévu et livré
+
+- Échéance (B2.4, B2.5) : seule la copie de l'utilisateur concerné est effacée, pas celles des autres comptes de l'appareil (qui ont leur propre échéance) ; déconnexion, « Désactivé » et « Effacer » effacent toutes les copies. Accepté en revue.
+- Après « Effacer » ou une échéance, l'onglet ne regarde que les données relues ensuite (B2.5) ; ajout non prévu, accepté. Le passage sur « Désactivé » ne pose pas cette limite : si la personne réactive ensuite une durée dans le même onglet, ce que l'onglet avait déjà en mémoire est de nouveau gardé (même utilisateur, même société).
+- Restauration (B2.5 ter) : jamais par-dessus une donnée en mémoire ; permissions de la société active posées depuis la copie ; modules de la copie aussitôt relus auprès du serveur (`moduleStore.loadModules`), donc les entrées de la barre latérale qui en dépendent attendent cette relecture à l'actualisation, comme sans copie (B1.11 ne l'exige pas pour les modules ; relevé au tableau).
+- Onglets multiples (B2.5 bis) : un onglet cesse d'écrire, sans message, si son jeton n'est plus celui du stockage (autre onglet déconnecté, session expirée, reconnexion ailleurs) ; ajout non prévu, accepté.
+- Champs bancaires (B2.6) : tout champ `bank_account*` est retiré, quel que soit l'objet, en plus de `bank_details`.
+- Import IA (B2.6) : ses lectures rangées sous la racine des devis (`lines`, `mapper`) sont exclues ; trouvé et corrigé en revue (`4344bfe`).
+- Copie limitée par la mémoire de l'onglet (24 h, D4) : un onglet resté ouvert plus de 24 h ne garde plus ce qui n'a pas été revu depuis 24 h, même avec 7 ou 30 jours.
+- Quota du navigateur (environ 5 Mo pour tout le site) : au-delà, rien n'est gardé pour la paire (utilisateur, société) concernée, sans message.
+- Une réponse 401 n'efface rien (CA2.9) : vérifié par lecture du code (`handle401` de `lib/api.ts`), pas par un test.
+- Captures (CA3) : navigation dans `.captures/navigation/`, fluidité dans `.captures/fluidite/` ; script T4 prêt, non lancé.
+
 ## Journal
 
 - 2026-12-16 : création (analyste), sur la demande d'Emmanuel transmise par l'orchestrateur ; cause de la page grise relevée dans le code de `beta` (`d4d3233`). Specs de référence, `CLAUDE.md`, règles et tableau à mettre à jour à la clôture (un développeur modifie la navigation pendant ce passage).
 - 2026-12-17 : B1.6 et CA2.4 précisés (relecteur de T1, transmis par l'orchestrateur) : à l'arrivée des profils, le profil par défaut est appliqué en entier (`docs/Agent/19b`, points 32 et 33) sur les seuls champs non saisis, échéance recalculée depuis la date d'émission si le délai vient du profil ; cas de test à 45 jours ajouté. L'ancienne lecture « profil et pied de page seulement » perdait une fonction existante. T1 à revoir sur ce point.
 - 2026-12-17 : point de clôture partielle (analyste, à la demande du chef d'orchestre). T1 (`194a9af` à `6f62c32`) et T2 (`bb709ad` à `833d46a`) livrés, relus et acceptés, non déployés. Cochés : CA1.1, CA2.1 à CA2.6, CA2.13 à CA2.15 (tests `objectStart.test.ts`, `shellLoading.test.ts`, `profileSeed.test.ts`, `connection.test.ts`, `connectionProbe.test.ts`). Restent CA2.7 à CA2.12 (T3), CA3 (à l'écran après mise en ligne, T4), CA4 à CA6 à la clôture finale. Reporté dans les specs de référence ce qui est livré seulement (03 « Feedback » et « Hors connexion », 19 sections 3 et 17, `CLAUDE.md`, `.claude/rules/architecture.md` et `testing.md`) ; la partie B2 n'y figure pas. Écarts relevés en revue, non corrigés (au tableau) : une échéance saisie dans la fraction de seconde qui précède l'arrivée des profils peut être recalculée (contraire à B1.6 sur ce cas) ; écrans du lot 2 hors connexion : seuls le pied et les actions de `Page` sont désactivés (B2.7 demande toute action qui écrit ; l'écriture reste refusée par `lib/api.ts`). Ajout non prévu par la spec, conforme à B2.7 « au retour du réseau » : relecture des écrans actifs toutes les 10 s tant que le navigateur se dit en ligne et que le serveur est injoignable. Pièces jointes désactivées hors connexion (B2.7).
+- 2026-12-17 : clôture de T3 (analyste, à la demande du chef d'orchestre). T3 livré, relu et accepté, non déployé : `97fe2ee` (tests rouges `deviceData.test.ts`), `d6e917e` (code), `cb5a452` (tests rouges `deviceOwner.test.ts`), `4344bfe` (correction : écriture par le seul onglet du jeton courant, Import IA exclu). Cochés CA2.7 à CA2.12. Statut passé à « livrée sur `beta` » ; CA3 reste à vérifier après mise en ligne (script T4 prêt, non lancé), CA4 à CA6 non cochés. B2.5 (échéance : utilisateur concerné seulement ; après effacement, seules les données relues sont gardées), B2.5 bis (onglets multiples), B2.5 ter (restauration), B2.6 (`bank_account*`, Import IA, 200 détails) et D10 réécrits pour décrire le livré ; section « Écarts » ajoutée. Décisions d'Emmanuel appliquées par défaut, questions 1 à 4 toujours ouvertes. Reporté dans `CLAUDE.md`, `.claude/rules/architecture.md` et `testing.md`, specs 03 et 19, inventaire 19a, `TABLEAU.md`.
